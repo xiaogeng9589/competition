@@ -1,0 +1,1319 @@
+{
+  "httpMsg": {
+    "unauthorized": "未授权访问，请重新登录",
+    "forbidden": "禁止访问该资源",
+    "notFound": "请求的资源不存在",
+    "methodNotAllowed": "请求方法不允许",
+    "requestTimeout": "请求超时，请稍后重试",
+    "internalServerError": "服务器内部错误，请稍后重试",
+    "badGateway": "网关错误，请稍后重试",
+    "serviceUnavailable": "服务暂时不可用，请稍后重试",
+    "gatewayTimeout": "网关超时，请稍后重试",
+    "requestCancelled": "请求已取消",
+    "networkError": "网络连接异常，请检查网络连接",
+    "requestFailed": "请求失败",
+    "requestConfigError": "请求配置错误"
+  },
+  "topBar": {
+    "search": {
+      "title": "搜索"
+    },
+    "user": {
+      "userCenter": "个人中心",
+      "docs": "使用文档",
+      "github": "Github",
+      "lockScreen": "锁定屏幕",
+      "logout": "退出登录"
+    },
+    "guide": {
+      "title": "点击这里查看",
+      "theme": "主题风格",
+      "menu": "开启顶栏菜单",
+      "description": "等更多配置"
+    }
+  },
+  "common": {
+    "tips": "提示",
+    "cancel": "取消",
+    "confirm": "确定",
+    "delete": "删除",
+    "logOutTips": "您是否要退出登录?"
+  },
+  "search": {
+    "placeholder": "搜索页面",
+    "historyTitle": "搜索历史",
+    "switchKeydown": "切换",
+    "selectKeydown": "选择",
+    "exitKeydown": "关闭"
+  },
+  "setting": {
+    "menuType": {
+      "title": "菜单布局",
+      "list": ["垂直", "水平", "混合", "双列"]
+    },
+    "theme": {
+      "title": "主题风格",
+      "list": ["浅色", "深色", "系统"]
+    },
+    "menu": {
+      "title": "菜单风格"
+    },
+    "color": {
+      "title": "系统主题色"
+    },
+    "box": {
+      "title": "盒子样式",
+      "list": ["边框", "阴影"]
+    },
+    "container": {
+      "title": "容器宽度",
+      "list": ["铺满", "定宽"]
+    },
+    "basics": {
+      "title": "基础配置",
+      "list": {
+        "multiTab": "开启多标签栏",
+        "accordion": "侧边栏开启手风琴模式",
+        "collapseSidebar": "显示折叠侧边栏按钮",
+        "fastEnter": "显示快速入口",
+        "reloadPage": "显示重载页面按钮",
+        "breadcrumb": "显示全局面包屑导航",
+        "language": "显示多语言选择",
+        "progressBar": "显示顶部进度条",
+        "weakMode": "色弱模式",
+        "watermark": "全局水印",
+        "menuWidth": "菜单宽度",
+        "tabStyle": "标签页风格",
+        "pageTransition": "页面切换动画",
+        "borderRadius": "自定义圆角"
+      }
+    },
+    "tabStyle": {
+      "default": "默认",
+      "card": "卡片",
+      "google": "谷歌"
+    },
+    "transition": {
+      "list": {
+        "none": "无动画",
+        "fade": "淡入淡出",
+        "slideLeft": "左侧滑入",
+        "slideBottom": "下方滑入",
+        "slideTop": "上方滑入"
+      }
+    },
+    "actions": {
+      "resetConfig": "重置配置",
+      "copyConfig": "复制配置",
+      "copySuccess": "配置已复制到剪贴板，可粘贴到 src/config/setting.ts 文件中",
+      "copyFailed": "复制失败，请重试",
+      "resetFailed": "重置失败，请刷新页面后重试"
+    }
+  },
+  "notice": {
+    "title": "通知",
+    "btnRead": "标为已读",
+    "bar": ["通知", "消息", "代办"],
+    "text": ["暂无"],
+    "viewAll": "查看全部"
+  },
+  "worktab": {
+    "btn": {
+      "refresh": "刷新",
+      "fixed": "固定",
+      "unfixed": "取消固定",
+      "closeLeft": "关闭左侧",
+      "closeRight": "关闭右侧",
+      "closeOther": "关闭其他",
+      "closeAll": "关闭全部"
+    }
+  },
+  "login": {
+    "leftView": {
+      "title": "一款兼具设计美学与高效开发的后台系统",
+      "subTitle": "美观实用的界面，经过视觉优化，确保卓越的用户体验"
+    },
+    "title": "欢迎回来",
+    "subTitle": "输入您的账号和密码登录",
+    "roles": {
+      "super": "平台超级管理员",
+      "ownerDoctor": "诊所负责人 / 门店医生",
+      "doctor": "门店医生",
+      "nurse": "护理 / 治疗",
+      "receptionist": "前台 / 收费",
+      "pharmacist": "药房 / 库管"
+    },
+    "quickLogin": {
+      "label": "开发快捷登录",
+      "placeholder": "选择测试身份，自动填入账号密码",
+      "hint": "仅开发环境显示；选择后仍需完成滑块验证并点击登录。"
+    },
+    "placeholder": {
+      "username": "请输入账号",
+      "password": "请输入密码",
+      "slider": "请拖动滑块完成验证"
+    },
+    "sliderText": "按住滑块拖动",
+    "sliderSuccessText": "验证成功",
+    "rememberPwd": "记住密码",
+    "forgetPwd": "忘记密码",
+    "btnText": "登录",
+    "noAccount": "还没有账号？",
+    "register": "注册",
+    "success": {
+      "title": "登录成功",
+      "message": "欢迎回来"
+    }
+  },
+  "forgetPassword": {
+    "title": "忘记密码？",
+    "subTitle": "输入您的电子邮件来重置您的密码",
+    "placeholder": "请输入您的电子邮件",
+    "submitBtnText": "提交",
+    "backBtnText": "返回"
+  },
+  "register": {
+    "title": "创建账号",
+    "subTitle": "欢迎加入我们，请填写以下信息完成注册",
+    "placeholder": {
+      "username": "请输入账号",
+      "realName": "请输入姓名",
+      "phone": "请输入手机号",
+      "password": "请输入密码",
+      "confirmPassword": "请再次输入密码",
+      "clinicName": "请输入拟开诊所名称",
+      "clinicPhone": "请输入诊所联系电话",
+      "clinicAddress": "请输入诊所地址"
+    },
+    "rule": {
+      "confirmPasswordRequired": "请再次输入密码",
+      "passwordMismatch": "两次输入密码不一致!",
+      "usernameLength": "长度在 3 到 20 个字符",
+      "passwordLength": "密码长度不能小于6位",
+      "agreementRequired": "请同意隐私协议"
+    },
+    "agreeText": "我同意",
+    "privacyPolicy": "《隐私政策》",
+    "submitBtnText": "提交开通申请",
+    "applicationSubmitted": "申请已提交，请等待平台审核后登录",
+    "hasAccount": "已有账号？",
+    "toLogin": "去登录"
+  },
+  "identity": {
+    "add": "新增自定义身份",
+    "edit": "编辑身份",
+    "name": "身份名称",
+    "kind": "身份类型",
+    "clinic": "所属门店",
+    "description": "身份说明",
+    "operation": "操作",
+    "defaultKind": "默认身份",
+    "customKind": "自定义身份",
+    "allClinics": "所有门店",
+    "defaultReadonly": "系统预设",
+    "pageHint": "门店默认仅保留医生、护理/治疗、前台/收费、药房/库管四类身份；可按门店新增自定义身份。负责人和管理员在人员管理中配置。",
+    "codeHint": "身份编码由系统自动生成，创建后不可修改。可分配权限受当前诊所版本限制。",
+    "selectClinic": "请选择所属门店",
+    "namePlaceholder": "请输入身份名称",
+    "nameLength": "身份名称长度为 2 到 20 个字符",
+    "descriptionPlaceholder": "请输入职责说明（选填）",
+    "cancel": "取消",
+    "save": "保存",
+    "saveSuccess": "身份保存成功",
+    "permissions": "配置权限",
+    "delete": "删除身份",
+    "deleteTitle": "删除确认",
+    "deleteConfirm": "确定删除身份“{name}”吗？",
+    "deleteSuccess": "身份删除成功"
+  },
+  "platform": {
+    "organizationsTab": "诊所组织",
+    "applicationsTab": "开通申请",
+    "searchPlaceholder": "搜索诊所组织",
+    "organizationName": "组织名称",
+    "owner": "负责人",
+    "edition": "版本",
+    "clinicCount": "门店数",
+    "expiry": "到期时间",
+    "permanent": "长期有效",
+    "authorize": "授权设置",
+    "clinicName": "拟开诊所",
+    "applicant": "申请人",
+    "phone": "联系电话",
+    "address": "地址",
+    "status": "状态",
+    "pending": "待审核",
+    "approved": "已通过",
+    "rejected": "已驳回",
+    "approve": "通过",
+    "reject": "驳回",
+    "subscriptionTitle": "版本授权",
+    "maxClinics": "门店额度",
+    "primaryClinic": "主门店",
+    "period": "授权期限",
+    "startsAt": "开始时间",
+    "expiresAt": "到期时间",
+    "reviewRemark": "填写审核备注；驳回时必须填写原因",
+    "rejectRemarkRequired": "请填写驳回原因",
+    "saveSuccess": "授权已更新",
+    "reviewSuccess": "审核已完成"
+  },
+  "platformDashboard": {
+    "organizations": "诊所组织",
+    "active": "正常服务",
+    "readOnly": "只读服务",
+    "expiring": "30 天内到期",
+    "applications": "待审开通",
+    "upgrades": "待审升级",
+    "orders": "待支付订单",
+    "tickets": "待处理工单"
+  },
+  "platformPrivacy": {
+    "title": "客户数据隐私隔离",
+    "description": "超级管理员仅能管理组织元数据、授权、订单和服务工单，不能进入诊所工作空间，也不能访问患者、病历、处方、财务或库存数据。"
+  },
+  "lockScreen": {
+    "pwdError": "密码错误",
+    "lock": {
+      "inputPlaceholder": "请输入锁屏密码",
+      "btnText": "锁定"
+    },
+    "unlock": {
+      "inputPlaceholder": "请输入解锁密码",
+      "btnText": "解锁",
+      "backBtnText": "返回登录"
+    }
+  },
+  "greeting": {
+    "dawn": "凌晨了！",
+    "morning": "上午好！",
+    "afternoon": "下午好！",
+    "evening": "晚上好！"
+  },
+  "exceptionPage": {
+    "403": "抱歉，您无权访问该页面",
+    "404": "抱歉，您访问的页面不存在",
+    "500": "抱歉，服务器出错了",
+    "gohome": "返回首页",
+    "backToLogin": "返回登录"
+  },
+  "menus": {
+    "login": {
+      "title": "登录"
+    },
+    "register": {
+      "title": "注册"
+    },
+    "forgetPassword": {
+      "title": "忘密"
+    },
+    "outside": {
+      "title": "内嵌"
+    },
+    "dashboard": {
+      "title": "仪表",
+      "console": "工作"
+    },
+    "headquarters": {
+      "title": "总部管理",
+      "dashboard": "经营驾驶舱",
+      "commercial": "版本与服务"
+    },
+    "platform": {
+      "title": "平台管理",
+      "dashboard": "平台概览",
+      "organizations": "诊所与授权",
+      "commercial": "商业与服务"
+    },
+    "result": {
+      "title": "结果",
+      "success": "成功",
+      "fail": "失败"
+    },
+    "exception": {
+      "title": "异常",
+      "forbidden": "403",
+      "notFound": "404",
+      "serverError": "500"
+    },
+    "notification": {
+      "title": "通知",
+      "push": "推送"
+    },
+    "system": {
+      "title": "管理",
+      "user": "用户设置",
+      "organizationMembers": "成员设置",
+      "role": "权限设置",
+      "userCenter": "个人设置",
+      "clinicSettings": "诊所设置",
+      "appointmentSettings": "预约设置",
+      "consultationSettings": "问诊设置",
+      "feeSettings": "收费设置",
+      "inventorySettings": "库存设置",
+      "printingSettings": "打印设置",
+      "serviceItems": "诊疗项目设置",
+      "mySchedule": "我的排班设置",
+      "departmentSettings": "科室设置",
+      "dataPermissions": "权限设置",
+      "commercial": "产品服务设置",
+      "menu": "菜单设置",
+      "config": "参数设置",
+      "log": "日志设置",
+      "loginLog": "登录",
+      "operationLog": "操作",
+      "sensitiveLog": "审计",
+      "message": "消息",
+      "image": "图片",
+      "medicare": "医保设置",
+      "healthCard": "就诊卡设置",
+      "notification": "通知设置"
+    },
+    "clinic": {
+      "title": "诊所",
+      "list": "列表",
+      "department": "科室"
+    },
+    "employee": {
+      "title": "员工",
+      "list": "列表",
+      "permission": "权限",
+      "salary": "工资",
+      "schedule": "排班",
+      "approval": "排班审批"
+    },
+    "patient": {
+      "title": "患者",
+      "list": "档案",
+      "visit": "就诊"
+    },
+    "registration": {
+      "title": "挂号",
+      "list": "挂号",
+      "appointment": "预约"
+    },
+    "register": {
+      "title": "挂号",
+      "list": "挂号",
+      "appointment": "预约"
+    },
+    "outpatient": {
+      "title": "门诊",
+      "manage": "门诊",
+      "search": {
+        "placeholder": "姓名/电话/诊断单号"
+      },
+      "quickRegister": "快速接诊",
+      "status": {
+        "all": "全部",
+        "waiting": "待诊",
+        "inProgress": "就诊中",
+        "completed": "已诊",
+        "cancelled": "已取消",
+        "pendingExam": "待回诊"
+      },
+      "dateRange": {
+        "label": "日期范围：",
+        "today": "今天",
+        "days3": "近3天",
+        "days7": "近7天",
+        "days30": "近30天"
+      },
+      "empty": "暂无患者",
+      "noMore": "没有更多了",
+      "age": "岁",
+      "fetchFailed": "获取患者列表失败",
+      "newRegister": "新增挂号：{name}",
+      "registerCancelled": "挂号已取消：{name}",
+      "form": {
+        "name": "姓名",
+        "gender": "性别",
+        "age": "年龄",
+        "phone": "手机号码",
+        "idCard": "身份证号",
+        "department": "科室",
+        "doctor": "医生",
+        "registerFee": "挂号费",
+        "male": "男",
+        "female": "女",
+        "required": "*",
+        "selectDepartment": "选择科室",
+        "selectDoctor": "选择医生",
+        "optional": "选填"
+      },
+      "medicalRecord": {
+        "title": "写病历",
+        "format": "格式",
+        "save": "保存",
+        "selectFormat": "选择格式",
+        "westernFormat": "西医格式",
+        "chineseFormat": "中医格式",
+        "selectFields": "选择字段",
+        "restoreDefault": "恢复默认",
+        "restoredDefault": "已恢复默认设置",
+        "birthDate": "出生日期",
+        "noData": "暂无",
+        "noDepartment": "暂无科室",
+        "noDoctor": "暂无医生",
+        "noTime": "暂无时间",
+        "selectPatientHint": "请从左侧选择患者，或点击快速接诊",
+        "noQuickTerms": "暂无快捷词条",
+        "visitCompleted": "就诊完成",
+        "enterName": "请输入患者姓名",
+        "enterPhone": "请输入手机号码",
+        "selectDepartment": "请选择科室",
+        "selectDoctor": "请选择医生",
+        "registerSuccess": "接诊成功",
+        "appliedWestern": "已应用西医格式",
+        "appliedChinese": "已应用中医格式",
+        "selectPatientFirst": "请先选择患者",
+        "deleteSuccess": "删除成功",
+        "copiedHistory": "已复制历史病历到当前编辑区",
+        "missingDeptDoctor": "缺少科室或医生信息，无法创建就诊记录",
+        "prescriptionFailed": "处方提交失败：",
+        "prescriptionFailedDefault": "请检查药品信息",
+        "examinationFailed": "检查项目提交失败：",
+        "examinationFailedDefault": "请检查检查项目信息",
+        "chiefComplaint": "主诉",
+        "presentIllness": "现病史",
+        "pastHistory": "既往史",
+        "allergyHistory": "过敏史",
+        "familyHistory": "家族史",
+        "personalHistory": "个人史",
+        "lookDiagnosis": "望诊",
+        "listenDiagnosis": "闻诊",
+        "askDiagnosis": "问诊",
+        "pulseDiagnosis": "切诊",
+        "syndrome": "辨证",
+        "treatment": "治法",
+        "diagnosis": "诊断结果",
+        "physicalExam": "体格检查",
+        "temperature": "体温",
+        "systolicBP": "收缩压",
+        "diastolicBP": "舒张压",
+        "heartRate": "心率",
+        "respiratoryRate": "呼吸频率",
+        "height": "身高",
+        "weight": "体重",
+        "bmi": "BMI",
+        "bmiStatus": {
+          "underweight": "偏瘦",
+          "normal": "正常",
+          "overweight": "超重",
+          "obese": "肥胖"
+        },
+        "placeholders": {
+          "chiefComplaint": "请输入患者主诉",
+          "presentIllness": "请输入现病史",
+          "pastHistory": "既往体健，未见明显异常",
+          "allergyHistory": "否认药物过敏史",
+          "familyHistory": "请输入家族史",
+          "personalHistory": "请输入个人史",
+          "lookDiagnosis": "面色、舌象、形态等",
+          "listenDiagnosis": "声音、气味等",
+          "askDiagnosis": "症状、病史、饮食、睡眠等",
+          "pulseDiagnosis": "脉象、按诊等",
+          "syndrome": "请输入中医辨证",
+          "treatment": "请输入治法",
+          "diagnosis": "请输入诊断结果（必填）",
+          "differentialDiagnosis": "请输入鉴别诊断"
+        },
+        "differentialDiagnosis": "鉴别诊断",
+        "today": "今天",
+        "genderMale": "男",
+        "genderFemale": "女",
+        "genderUnknown": "未知",
+        "peTemperature": "体温 (℃)",
+        "peSystolicBP": "收缩压 (mmHg)",
+        "peDiastolicBP": "舒张压 (mmHg)",
+        "peHeartRate": "心率 (次/分)",
+        "peRespiratoryRate": "呼吸 (次/分)",
+        "peHeight": "身高 (cm)",
+        "peWeight": "体重 (kg)",
+        "peTextTemperature": "体温{value}℃",
+        "peTextBP": "血压{systolic}/{diastolic}mmHg",
+        "peTextSystolicBP": "收缩压{value}mmHg",
+        "peTextDiastolicBP": "舒张压{value}mmHg",
+        "peTextHeartRate": "心率{value}次/分",
+        "peTextRespiratoryRate": "呼吸{value}次/分",
+        "peTextHeight": "身高{value}cm",
+        "peTextWeight": "体重{value}kg",
+        "peTextSeparator": "，",
+        "drugAddedCount": "已添加 {count} 种药品",
+        "examAddedCount": "已添加 {count} 个检查项目"
+      },
+      "prescription": {
+        "title": "开处方",
+        "addDrug": "添加药品",
+        "drugName": "药品名称",
+        "specification": "规格",
+        "quantity": "数量",
+        "unit": "单位",
+        "usage": "用法",
+        "dosage": "用量",
+        "frequency": "频次",
+        "days": "天数",
+        "price": "单价",
+        "amount": "金额",
+        "stock": "库存",
+        "actions": "操作",
+        "delete": "删除",
+        "search": "搜索药品",
+        "category": "分类",
+        "allCategories": "全部分类",
+        "outOfStock": "缺货",
+        "selectDrugs": "选择药品",
+        "selected": "已选",
+        "confirm": "确定添加",
+        "empty": "暂无处方药品",
+        "clearTcm": "清除中药方",
+        "tcmFormula": "中药处方",
+        "herbUnit": "味药"
+      },
+      "examination": {
+        "title": "开检查",
+        "addItem": "添加项目",
+        "itemName": "项目名称",
+        "price": "价格",
+        "actions": "操作",
+        "delete": "删除",
+        "search": "搜索检查项目",
+        "selectItems": "选择检查项目",
+        "selected": "已选",
+        "confirm": "确定添加",
+        "itemType": "项目类型",
+        "laboratory": "检验",
+        "physical": "检查",
+        "imaging": "影像"
+      },
+      "advice": {
+        "title": "医嘱建议",
+        "placeholder": "请输入医嘱建议",
+        "lifestyle": "生活建议",
+        "lifestylePlaceholder": "请输入生活建议",
+        "followUpDate": "复诊时间",
+        "selectFollowUpDate": "选择复诊日期"
+      },
+      "fees": {
+        "registerFee": "挂号费",
+        "examinationFee": "检查费",
+        "prescriptionFee": "药品费",
+        "totalAmount": "总金额"
+      },
+      "actions": {
+        "cancel": "取消",
+        "confirm": "确定",
+        "print": "打印病历",
+        "complete": "完成就诊"
+      },
+      "history": {
+        "title": "就诊历史",
+        "empty": "暂无就诊记录",
+        "copyToRecord": "复制到病历",
+        "fillDiagnosis": "填入诊断",
+        "addExamination": "添加检查",
+        "addPrescription": "添加处方",
+        "fillAdvice": "填入医嘱",
+        "noData": "暂无",
+        "noDiagnosis": "暂无诊断",
+        "noComplaint": "暂无主诉",
+        "noPrescription": "暂无处方",
+        "aiAssist": "辅助诊疗",
+        "visitInfo": "就诊信息",
+        "department": "科室",
+        "doctor": "医生",
+        "time": "时间",
+        "clinic": "诊所",
+        "medicalInfo": "病历信息",
+        "chiefComplaint": "主诉",
+        "presentIllness": "现病史",
+        "diagnosis": "诊断",
+        "treatmentPlan": "治疗方案",
+        "prescriptionDrugs": "处方药品",
+        "drugCount": "共{count}种",
+        "days": "天",
+        "prescription": "处方",
+        "adviceAndNursing": "医嘱与护理",
+        "advice": "医嘱",
+        "nursing": "护理",
+        "statusDraft": "草稿",
+        "statusCompleted": "已完成",
+        "statusUnknown": "未知",
+        "visitTypeOutpatient": "门诊",
+        "unknownDoctor": "未知医生",
+        "unknownDepartment": "未知科室"
+      },
+      "aiAssist": {
+        "title": "AI诊疗助手",
+        "ready": "就绪",
+        "thinking": "思考中...",
+        "thinkingInProgress": "正在思考...",
+        "thinkingProcess": "思考过程",
+        "welcomeTitle": "智能诊疗助手",
+        "welcomeDesc": "填写主诉后点击分析",
+        "connecting": "正在连接 AI 服务...",
+        "diagnosisSuggestion": "诊断建议",
+        "examinationSuggestion": "检查建议",
+        "prescriptionSuggestion": "用药建议",
+        "adviceSuggestion": "医嘱建议",
+        "adopt": "采纳",
+        "adoptAll": "全部采纳",
+        "adopted": "已采纳建议",
+        "adoptedDiagnosis": "已采纳诊断",
+        "adoptedExamination": "已采纳检查",
+        "fillComplaintFirst": "请至少填写主诉或现病史",
+        "waitForCompletion": "分析中，请等待完成后再切换模型",
+        "targetFor": "针对",
+        "sideEffects": "副作用/禁忌",
+        "rationale": "用药依据与说明",
+        "risks": "风险提示与注意事项",
+        "antibioticAssessment": "抗生素使用评估",
+        "medicationGuide": "用药指导：",
+        "lifestyleAdvice": "生活建议：",
+        "dietAdvice": "饮食建议：",
+        "followUpAdvice": "复诊建议：",
+        "healthManagement": "健康管理：",
+        "analyze": "AI 分析",
+        "analyzing": "分析中...",
+        "tcmAnalyze": "AI 辨证开方",
+        "switchedTo": "已切换到 {name}",
+        "serviceFailed": "AI 服务请求失败",
+        "inquirySuggestion": "问诊补充建议",
+        "reason": "理由：",
+        "recommendPrefix": "推荐",
+        "recommendNum1": "一",
+        "recommendNum2": "二",
+        "recommendNum3": "三",
+        "recommendNum4": "四",
+        "recommendNum5": "五",
+        "tcm": {
+          "modelLabel": "模型：",
+          "modelPrefix": "中医·",
+          "treatmentLabel": "治疗：",
+          "herbCountLabel": "药味：",
+          "schools": {
+            "shanghan": "伤寒派",
+            "wenbing": "温病派",
+            "jingfang": "经方派",
+            "shifang": "时方派",
+            "huozhenpai": "火针派",
+            "butuopai": "补土派"
+          },
+          "treatments": {
+            "herbs": "中药",
+            "acupuncture": "针灸",
+            "moxibustion": "艾灸",
+            "cupping": "拔罐",
+            "scraping": "刮痧",
+            "plaster": "贴敷"
+          },
+          "herbCounts": {
+            "simple": "5-8味（精简方）",
+            "normal": "10-15味（常规方）",
+            "complex": "15-20味（复杂方）"
+          },
+          "completeness": {
+            "demographics": "性别、年龄、地域",
+            "history": "主诉、现病史、既往史",
+            "examination": "望闻切诊、体格检查、辅助检查"
+          },
+          "result": {
+            "syndromeAnalysis": "辨证分析",
+            "pathogenesis": "病因病机",
+            "syndromeType": "证型",
+            "treatmentPrinciple": "治法治则",
+            "herbPrescription": "中药处方",
+            "decoction": "煎服法",
+            "course": "疗程",
+            "contraindications": "配伍禁忌",
+            "noContraindication": "本方无配伍禁忌",
+            "hasContraindiction": "存在配伍禁忌，请注意",
+            "acupuncturePlan": "针灸方案",
+            "frequency": "频次",
+            "moxibustionPlan": "艾灸方案",
+            "points": "穴位",
+            "moxMethod": "灸法",
+            "duration": "时间",
+            "cuppingPlan": "拔罐方案",
+            "area": "部位",
+            "cupMethod": "罐法",
+            "retentionTime": "留罐时间",
+            "precautions": "注意事项",
+            "scrapingPlan": "刮痧方案",
+            "scrapeMethod": "手法",
+            "direction": "方向",
+            "plasterPlan": "贴敷方案",
+            "composition": "药物组成",
+            "plasterDuration": "贴敷时间",
+            "advice": "医嘱",
+            "dietCare": "饮食调护",
+            "lifestyleCare": "起居调摄",
+            "emotionalCare": "情志调养",
+            "followUpAdvice": "复诊建议",
+            "rawContent": "原始内容"
+          }
+        }
+      },
+      "medicationGuidance": {
+        "usage": "用药指导",
+        "dosage": "用法用量",
+        "precautions": "注意事项",
+        "contraindications": "禁忌症",
+        "adverseReactions": "不良反应",
+        "storageConditions": "贮藏条件",
+        "enterUsage": "请输入用药指导",
+        "enterDosage": "请输入用法用量",
+        "enterPrecautions": "请输入注意事项",
+        "enterContraindications": "请输入禁忌症",
+        "enterAdverseReactions": "请输入不良反应",
+        "enterStorageConditions": "请输入贮藏条件"
+      }
+    },
+    "medical": {
+      "title": "医务",
+      "diagnosis": "诊断",
+      "examination": "检查",
+      "prescription": "处方"
+    },
+    "drug": {
+      "title": "药品",
+      "archive": "档案",
+      "list": "列表",
+      "stock": "库存",
+      "category": "分类",
+      "batch": "批次",
+      "apply": "领用",
+      "gsp": "质管"
+    },
+    "inventory": {
+      "title": "库存",
+      "workbench": "库存信息"
+    },
+    "pharmacy": {
+      "title": "药房",
+      "workbench": "药台"
+    },
+    "finance": {
+      "title": "财务",
+      "fee": "费用",
+      "settlement": "结算"
+    },
+    "report": {
+      "title": "报表",
+      "revenue": "营收",
+      "business": "业务"
+    }
+  },
+  "clinic": {
+    "department": {
+      "create": "新增科室",
+      "edit": "编辑科室",
+      "clinic": "所属诊所",
+      "name": "科室名称",
+      "description": "描述",
+      "departmentDescription": "科室描述",
+      "sort": "排序",
+      "createdAt": "创建时间",
+      "actions": "操作",
+      "selectClinic": "请选择诊所",
+      "enterName": "请输入科室名称",
+      "enterDescription": "请输入科室描述",
+      "deleteTitle": "删除科室",
+      "deleteConfirm": "确定要删除该科室吗？",
+      "deleteSuccess": "删除成功",
+      "createSuccess": "新增成功",
+      "updateSuccess": "更新成功"
+    }
+  },
+  "inventoryWorkbench": {
+    "title": "库存信息",
+    "subtitle": "药品与医疗耗材统一账本 · 库存明细 · 采购入库 · 盘点 · 领用 · 报损",
+    "itemArchive": "药品耗材档案",
+    "warehouses": {
+      "center": "中心库房",
+      "store": "门店库房",
+      "pharmacy": "药房库位",
+      "material": "耗材库位"
+    },
+    "scopes": { "available": "可用库存", "frozen": "冻结库存", "warning": "预警库存" },
+    "metrics": {
+      "inbound": "待入库",
+      "outbound": "待出库",
+      "review": "待复核",
+      "alert": "库存预警"
+    },
+    "tabs": {
+      "overview": "库存总览",
+      "purchase": "采购入库",
+      "outbound": "领用出库",
+      "transfer": "库存调拨",
+      "damage": "调整报损",
+      "check": "库存盘点",
+      "trace": "预警追溯",
+      "supplier": "供应商",
+      "settlement": "结算成本"
+    },
+    "overviewTitle": "库存运行概览",
+    "overviewSubtitle": "按库房、库位和批次查看可用、冻结、预留及预警库存",
+    "newInbound": "新建采购入库",
+    "summary": {
+      "sku": "库存 SKU",
+      "skuHint": "药品、耗材与普通消耗物资",
+      "batch": "可用批次",
+      "batchHint": "按批次、库位和效期汇总",
+      "today": "今日出入库",
+      "todayHint": "入库 18 / 出库 28",
+      "abnormal": "异常库存",
+      "abnormalHint": "低库存、近效期或冻结待复核"
+    },
+    "stockSearch": "物资名称 / 编码 / 批次 / 库位",
+    "traceSearch": "追溯查询",
+    "columns": {
+      "item": "物资名称",
+      "sku": "库存编码",
+      "batch": "批次",
+      "location": "库位",
+      "available": "可用量",
+      "frozen": "冻结量",
+      "expiry": "有效期",
+      "status": "状态",
+      "action": "操作"
+    },
+    "stockStatus": {
+      "normal": "正常",
+      "low": "低库存",
+      "frozen": "冻结待处理",
+      "expiring": "近效期"
+    },
+    "detail": "详情",
+    "pendingDocuments": "待处理单据",
+    "pendingHint": "点击进入对应工作台",
+    "pending": {
+      "purchase": "采购验收入库",
+      "purchaseDesc": "到货后待验收、批次建账和上架",
+      "outbound": "领用出库",
+      "outboundDesc": "科室领用待拣货、复核和签收",
+      "transfer": "调拨确认",
+      "transferDesc": "跨库房调拨待调入方确认",
+      "check": "盘点复核",
+      "checkDesc": "盘盈盘亏差异等待审核"
+    },
+    "inventoryAlerts": "库存预警",
+    "risks": {
+      "low": "低库存",
+      "lowDesc": "16 个 SKU 低于安全库存线",
+      "expiry": "近效期与召回",
+      "expiryDesc": "23 个批次需要优先处理",
+      "frozen": "冻结库存",
+      "frozenDesc": "7 个批次因异常单据被锁定"
+    },
+    "viewAll": "查看全部",
+    "recentFlow": "近期库存流水",
+    "recentFlowHint": "每次入库、出库、发药、退药、调拨、报损和盘点都形成不可覆盖的流水",
+    "flow": {
+      "time": "时间",
+      "type": "类型",
+      "orderNo": "单据号",
+      "itemBatch": "物资 / 批次",
+      "quantity": "数量",
+      "operator": "经办人",
+      "status": "状态"
+    },
+    "board": {
+      "business": "单据 / 对象",
+      "summary": "处理摘要",
+      "status": "状态",
+      "owner": "负责人",
+      "action": "操作",
+      "process": "处理"
+    },
+    "boardMetrics": {
+      "pending": "待处理",
+      "review": "需审核",
+      "completed": "本月完成",
+      "abnormal": "异常"
+    },
+    "rowStatus": { "pending": "待处理", "processing": "处理中", "abnormal": "需关注" },
+    "operations": {
+      "purchase": {
+        "title": "采购与验收入库",
+        "description": "从采购到货、验收、异常冻结、批次建账到库位上架。",
+        "primary": "新增采购入库",
+        "submit": "提交验收入库",
+        "counterpartyPlaceholder": "请输入供应商"
+      },
+      "outbound": {
+        "title": "科室领用出库",
+        "description": "按领用申请完成拣货、批次复核、库存扣减和领取签收。",
+        "primary": "新增领用出库",
+        "submit": "提交领用出库",
+        "counterpartyPlaceholder": "请输入领用科室"
+      },
+      "transfer": {
+        "title": "库存调拨",
+        "description": "处理库房、库位和未来门店之间的调出、在途及调入确认。",
+        "primary": "新增调拨单",
+        "submit": "提交调拨",
+        "counterpartyPlaceholder": "请输入目标库房或库位"
+      },
+      "damage": {
+        "title": "调整、报损与退供",
+        "description": "处理过期、破损、污染、召回、退供、销毁及其他库存调整。",
+        "primary": "新增调整单",
+        "submit": "提交审核",
+        "counterpartyPlaceholder": "请输入调整或报损原因"
+      },
+      "check": {
+        "title": "库存盘点",
+        "description": "创建盘点任务、录入实盘数量、审核差异并生成调整流水。",
+        "primary": "新增盘点单",
+        "submit": "提交盘点",
+        "counterpartyPlaceholder": "请输入盘点范围或原因"
+      },
+      "trace": {
+        "title": "预警、召回与追溯",
+        "description": "按追溯码、批次、处方和单据查询采购到发退药或销毁的完整链路。",
+        "primary": "查询追溯链",
+        "submit": "查询",
+        "counterpartyPlaceholder": "请输入追溯条件"
+      },
+      "supplier": {
+        "title": "供应商与资质",
+        "description": "维护供应商、许可证、授权、合同、联系人和到期提醒。",
+        "primary": "新增供应商",
+        "submit": "保存供应商",
+        "counterpartyPlaceholder": "请输入供应商名称"
+      },
+      "settlement": {
+        "title": "采购结算与成本",
+        "description": "按供应商、验收入库单和发票汇总应付、付款与药品耗材成本。",
+        "primary": "新增结算单",
+        "submit": "提交结算审核",
+        "counterpartyPlaceholder": "请输入结算供应商"
+      }
+    },
+    "dialog": {
+      "businessNo": "业务单号",
+      "warehouse": "所属库房",
+      "businessDate": "业务日期",
+      "supplier": "供应商",
+      "targetWarehouse": "目标库房 / 库位",
+      "department": "领用科室",
+      "reason": "业务原因",
+      "details": "物资与批次明细",
+      "detailsHint": "数量使用可精确小数，正式提交后由后端事务更新库存流水",
+      "addLine": "添加明细",
+      "item": "物资",
+      "batch": "批次",
+      "expiry": "有效期",
+      "location": "库位",
+      "quantity": "数量",
+      "actualQuantity": "实盘量",
+      "unit": "单位",
+      "action": "操作",
+      "remark": "备注与凭证说明",
+      "remarkPlaceholder": "填写异常原因、验收结论、用途或审核说明",
+      "saveDraft": "保存草稿",
+      "enterBusinessNo": "请输入业务单号",
+      "selectWarehouse": "请选择库房",
+      "selectDate": "请选择业务日期"
+    },
+    "traceDrawer": {
+      "title": "库存与药品追溯链",
+      "placeholder": "追溯码 / 批次 / 处方号 / 单据号",
+      "currentItem": "当前追溯对象",
+      "received": "采购验收入库",
+      "receivedDesc": "国药控股供货，验收合格 120 盒，张库管",
+      "shelved": "批次建账并上架",
+      "shelvedDesc": "中心库房 A-01-03，可用库存 120 盒",
+      "reserved": "药房调配预留",
+      "reservedDesc": "关联处方 CF202607190015，预留 1 盒",
+      "dispensed": "扫码发药",
+      "dispensedDesc": "关联患者刘强，陈药师发药，库存扣减 1 盒"
+    },
+    "currentOperator": "当前库管",
+    "draft": "草稿",
+    "submitted": "待审核",
+    "messages": {
+      "draftSaved": "草稿已保存到当前工作台",
+      "submitted": "单据已提交并生成库存待办",
+      "archiveLinked": "药品耗材档案将复用现有药品档案并扩展耗材字段"
+    }
+  },
+  "pharmacyWorkbench": {
+    "title": "药房工作台",
+    "subtitle": "审方、调配、复核、扫码发药、退药与用药交代闭环",
+    "autoAuditEnabled": "AI/规则审方已启用",
+    "dispenseHistory": "发退药记录",
+    "searchPlaceholder": "患者 / 处方号 / 诊断",
+    "highRisk": "高风险",
+    "emptyQueue": "当前队列暂无处方",
+    "prescriptionNo": "处方号",
+    "doctor": "开方医生",
+    "allergy": "过敏史",
+    "amount": "处方金额",
+    "workflowTitle": "处方处理进度",
+    "workflowSubtitle": "医生签名后按审方结果自动进入药房队列",
+    "steps": {
+      "signed": "医生签名",
+      "audited": "审方",
+      "prepared": "调配",
+      "verified": "复核",
+      "dispensed": "发药"
+    },
+    "prescriptionItems": "处方明细与批次",
+    "itemSummary": "共 {count} 种药品，按近效期优先选择批次",
+    "printLabel": "打印标签",
+    "scanTrace": "扫码采集",
+    "columns": {
+      "medicine": "药品",
+      "batch": "批次 / 有效期",
+      "usage": "用法用量",
+      "quantity": "发药数量",
+      "trace": "追溯码",
+      "amount": "金额"
+    },
+    "notRequired": "无需采集",
+    "scanned": "已采集",
+    "notScanned": "待采集",
+    "guidanceTitle": "用药交代与随访",
+    "guidanceSubtitle": "发药完成后自动生成患者说明和随访任务",
+    "printGuidance": "打印用药单",
+    "medicationInstruction": "用药说明",
+    "followupPlan": "随访计划",
+    "auditTitle": "智能审方",
+    "auditSubtitle": "普通处方自动通过，高风险必须退回医生",
+    "recheck": "重新审方",
+    "riskBlocked": "高风险已拦截",
+    "riskBlockedDesc": "处方不能进入调配和发药环节",
+    "auditPassed": "审方通过",
+    "auditPassedDesc": "未发现需要阻断的用药风险",
+    "normal": "正常",
+    "needAction": "需处理",
+    "paymentTitle": "收费状态",
+    "receivable": "应收金额",
+    "arrearsRule": "允许先发后收；发药后自动生成欠费待收并进入前台待办。",
+    "feeNo": "收费单号",
+    "operationLog": "操作记录",
+    "viewAll": "全部记录",
+    "returnDoctor": "退回医生修改",
+    "startPrepare": "开始调配",
+    "completeVerify": "完成复核",
+    "confirmDispense": "确认发药",
+    "dispenseFirst": "先发药并记欠费",
+    "returnMedicine": "退药",
+    "scanDialogTitle": "采集药品追溯码",
+    "scanDialogHint": "追溯码必须与所选药品和批次一致；确认后用于发药扣减和全程追溯。",
+    "scanMedicine": "药品",
+    "traceCode": "追溯码",
+    "tracePlaceholder": "请扫描或输入追溯码",
+    "returnDialogTitle": "退药处理",
+    "returnDialogHint": "退药必须关联原发药记录，并同步处理退费、追溯码和库存回退。",
+    "returnReason": "退药原因",
+    "returnReasons": {
+      "patient": "患者主动退药",
+      "doctor": "医生调整处方",
+      "quality": "药品质量或包装异常"
+    },
+    "restockDecision": "库存处理",
+    "canRestock": "包装完好，可回原批次库存",
+    "cannotRestock": "不可回库，转报损或销毁",
+    "returnRemark": "退药说明",
+    "confirmReturn": "确认退药并退费",
+    "historyDrawerTitle": "发药、退药与追溯记录",
+    "warehouses": {
+      "pharmacy": "门诊药房",
+      "tcm": "中药房",
+      "center": "中心库房"
+    },
+    "queue": {
+      "all": "全部",
+      "review": "待审",
+      "prepare": "待调配",
+      "dispense": "待发药",
+      "done": "已完成"
+    },
+    "status": {
+      "review_pending": "待审方",
+      "returned_to_doctor": "已退回医生",
+      "audit_passed": "审方通过",
+      "preparing": "调配中",
+      "ready": "待发药",
+      "dispensed": "已发药",
+      "returned": "已退药"
+    },
+    "feeStatus": {
+      "unpaid": "待收费",
+      "paid": "已收费",
+      "arrears": "欠费待收",
+      "refunded": "已退费"
+    },
+    "currentOperator": "当前药师",
+    "auditChecks": {
+      "allergy": "过敏史冲突",
+      "duplicate": "重复用药",
+      "interaction": "药物相互作用",
+      "dose": "剂量与疗程",
+      "contraindication": "禁忌与特殊人群"
+    },
+    "hints": {
+      "highRisk": "存在高风险问题，必须退回医生修改后重新审方。",
+      "prepare": "审方已通过，可按近效期优先批次开始调配。",
+      "verify": "调配完成后需核对药品、批次、数量和患者信息。",
+      "scan": "请先采集所有必需的追溯码，再确认发药。",
+      "dispense": "复核和追溯码均已完成，可以确认发药。",
+      "dispensed": "已发药，可打印用药单或按原记录办理退药。",
+      "finished": "当前处方流程已结束，所有操作均保留审计记录。"
+    },
+    "log": {
+      "riskBlocked": "高风险拦截",
+      "riskBlockedDetail": "过敏或禁忌风险，禁止继续调配",
+      "auditPassed": "自动审方通过",
+      "auditPassedDetail": "AI/规则检查未发现高风险问题",
+      "returnDoctor": "退回医生",
+      "returnDoctorDetail": "要求修改处方后重新签名",
+      "prepare": "开始调配",
+      "prepareDetail": "已记录调配人并锁定批次库存",
+      "verify": "完成调配复核",
+      "verifyDetail": "药品、批次、数量和患者信息复核通过",
+      "trace": "采集追溯码",
+      "arrears": "生成欠费待收",
+      "arrearsDetail": "先发药后收费，已进入前台和收费员待办",
+      "dispense": "完成发药",
+      "dispenseDetail": "批次库存已扣减，随访任务已生成",
+      "returnMedicine": "完成退药",
+      "restocked": "包装完好，已回退原批次库存并同步退费",
+      "notRestocked": "不可回库，已转入报损待处理并同步退费"
+    },
+    "messages": {
+      "riskBlocked": "发现高风险问题，处方已拦截并退回医生",
+      "auditPassed": "审方通过，处方已进入待调配队列",
+      "returnedDoctor": "已退回医生修改",
+      "preparing": "已开始调配并锁定所选批次",
+      "verified": "调配复核完成，请采集追溯码后发药",
+      "noTraceRequired": "当前处方没有需要采集的追溯码",
+      "enterTraceCode": "请先扫描或输入追溯码",
+      "traceSuccess": "追溯码采集成功",
+      "dispensed": "发药完成，库存、追溯和随访记录已更新",
+      "returned": "退药、退费和库存处理已完成",
+      "labelQueued": "用药标签已加入打印队列",
+      "guidanceQueued": "患者用药单已加入打印队列"
+    },
+    "arrearsConfirm": "该处方尚未收费。继续发药将自动创建欠费待收记录，并通知前台/收费员追收。",
+    "arrearsConfirmTitle": "确认先发药后收费",
+    "dispenseAndCreateArrears": "确认发药并记欠费",
+    "returnConfirm": "确认后将同步退费、追溯码状态和库存回退，是否继续？"
+  },
+  "registerWorkbench": {
+    "registrationDesk": "挂号台",
+    "appointmentManagement": "预约管理",
+    "register": "挂号",
+    "newRegistration": "新增挂号 / 预约",
+    "allDoctors": "全部医生",
+    "doctorCount": "共 {count} 位",
+    "allDepartments": "全部科室",
+    "outpatientDoctor": "门诊医生",
+    "noDoctors": "暂无可用医生",
+    "quickTools": "快捷工具",
+    "callQueue": "叫号工作台",
+    "waitingCount": "待诊 {count} 人",
+    "queueBoard": "挂号看板",
+    "boardOverview": "工作总览",
+    "clickForToday": "点击回到今天",
+    "searchPlaceholder": "姓名 / 手机 / 诊号",
+    "list": "列表",
+    "board": "看板",
+    "export": "导出",
+    "workflowTitle": "预约挂号流程",
+    "workflowSubtitle": "登记到就诊，一屏协同",
+    "workflow": {
+      "appointment": "预约登记",
+      "confirm": "确认改期",
+      "checkin": "到院签到",
+      "triage": "候诊分诊",
+      "call": "叫号接诊"
+    },
+    "status": {
+      "all": "全部",
+      "waiting": "待就诊",
+      "inProgress": "就诊中",
+      "followUp": "待回诊",
+      "completed": "已完成",
+      "cancelled": "已取消",
+      "unknown": "未知"
+    },
+    "patient": "患者",
+    "queueNumber": "排队号",
+    "channel": "渠道",
+    "statusLabel": "状态",
+    "registrationFee": "挂号费",
+    "department": "科室",
+    "doctor": "医生",
+    "visitType": "初/复诊",
+    "expectedTime": "预计就诊",
+    "remark": "就诊备注",
+    "actions": "操作",
+    "appointment": "预约",
+    "walkIn": "现场",
+    "male": "男",
+    "female": "女",
+    "genderUnknown": "未知",
+    "ageUnknown": "年龄未知",
+    "ageYears": "{age}岁",
+    "details": "详情",
+    "call": "叫号",
+    "noPhone": "未留手机号",
+    "noRecords": "当前日期暂无挂号或预约",
+    "summary": "共 {count} 条，当前页挂号费实收",
+    "period": {
+      "am": "上午",
+      "pm": "下午",
+      "night": "晚上"
+    },
+    "callSuccess": "叫号成功",
+    "callFailed": "叫号失败",
+    "cancelReasonPrompt": "请输入取消原因（选填）",
+    "cancelTitle": "取消挂号",
+    "cancelReasonPlaceholder": "请输入取消原因",
+    "cancelSuccess": "取消成功",
+    "noExportData": "当前没有可导出的数据",
+    "exportFileName": "挂号预约",
+    "weekdays": {
+      "sun": "日",
+      "mon": "一",
+      "tue": "二",
+      "wed": "三",
+      "thu": "四",
+      "fri": "五",
+      "sat": "六"
+    }
+  },
+  "table": {
+    "form": {
+      "reset": "重置",
+      "submit": "提交"
+    },
+    "searchBar": {
+      "reset": "重置",
+      "search": "查询",
+      "expand": "展开",
+      "collapse": "收起",
+      "searchInputPlaceholder": "请输入",
+      "searchSelectPlaceholder": "请选择"
+    },
+    "selection": "选择",
+    "sizeOptions": {
+      "small": "紧凑",
+      "default": "默认",
+      "large": "宽松"
+    },
+    "column": {
+      "selection": "勾选",
+      "expand": "展开",
+      "index": "序号"
+    },
+    "zebra": "斑马纹",
+    "border": "边框",
+    "headerBackground": "表头背景"
+  }
+}

@@ -1,0 +1,149 @@
+import request from '@/utils/http'
+import type {
+  InventoryAlert,
+  InventoryBatchStock,
+  InventoryDashboard,
+  InventoryDocument,
+  InventoryDocumentInput,
+  InventoryDocumentType,
+  InventoryItem,
+  InventoryMovement,
+  InventorySettlement,
+  InventoryStock,
+  InventorySupplier,
+  PageResult,
+  TraceJob
+} from '@/views/inventory/types'
+
+type PageQuery = { page?: number; size?: number; keyword?: string; status?: string | number }
+
+const documentResource: Record<InventoryDocumentType, string> = {
+  receipt: 'receipts',
+  issue: 'issues',
+  damage: 'damages',
+  count: 'counts'
+}
+
+export const fetchInventoryDashboard = () =>
+  request.get<InventoryDashboard>({ url: '/api/inventory/dashboard' })
+
+export const fetchInventoryItems = (params?: PageQuery & { item_type?: string }) =>
+  request.get<PageResult<InventoryItem>>({ url: '/api/inventory/items', params })
+
+export const createInventoryItem = (data: {
+  item_type: 'consumable'
+  item_code: string
+  name: string
+  specification?: string
+  manufacturer?: string
+  minimum_unit: string
+  warning_quantity?: number
+  reference_cost?: number
+  trace_required?: boolean
+  units?: Array<{ unit_name: string; conversion_to_minimum: number }>
+}) => request.post<InventoryItem>({ url: '/api/inventory/items', data })
+
+export const fetchInventoryStocks = (params?: PageQuery & { item_type?: string }) =>
+  request.get<PageResult<InventoryStock>>({ url: '/api/inventory/stocks', params })
+
+export const fetchInventoryBatchStocks = (params?: PageQuery) =>
+  request.get<PageResult<InventoryBatchStock>>({ url: '/api/inventory/stocks/batches', params })
+
+export const fetchInventoryAlerts = (params?: PageQuery & { expiry_days?: number }) =>
+  request.get<PageResult<InventoryAlert>>({ url: '/api/inventory/alerts', params })
+
+export const fetchInventoryMovements = (
+  params?: PageQuery & { movement_type?: string; item_id?: number }
+) => request.get<PageResult<InventoryMovement>>({ url: '/api/inventory/movements', params })
+
+export const fetchInventoryDocuments = (type: InventoryDocumentType, params?: PageQuery) =>
+  request.get<PageResult<InventoryDocument>>({
+    url: `/api/inventory/${documentResource[type]}`,
+    params
+  })
+
+export const createInventoryDocument = (
+  type: InventoryDocumentType,
+  data: InventoryDocumentInput
+) =>
+  request.post<InventoryDocument>({
+    url: `/api/inventory/${documentResource[type]}`,
+    data,
+    headers: { 'Idempotency-Key': data.idempotency_key }
+  })
+
+export const inspectInventoryReceipt = (
+  id: number,
+  items: Array<{ id: number; qualified_qty: number; pending_qty: number; unqualified_qty: number }>
+) =>
+  request.post<InventoryDocument>({ url: `/api/inventory/receipts/${id}/inspect`, data: { items } })
+
+export const runInventoryDocumentAction = (
+  type: InventoryDocumentType,
+  id: number,
+  action: 'complete' | 'submit' | 'approve' | 'reject' | 'cancel',
+  data?: { remark?: string }
+) =>
+  request.post<InventoryDocument>({
+    url: `/api/inventory/${documentResource[type]}/${id}/${action}`,
+    data
+  })
+
+export const fetchInventorySuppliers = (params?: PageQuery) =>
+  request.get<PageResult<InventorySupplier>>({ url: '/api/inventory/suppliers', params })
+
+export const createInventorySupplier = (data: {
+  idempotency_key: string
+  supplier_name: string
+  supplier_code?: string
+  uscc?: string
+  license_no?: string
+  license_valid_to?: string
+  contact_name?: string
+  contact_phone?: string
+}) =>
+  request.post<InventorySupplier>({
+    url: '/api/inventory/suppliers',
+    data,
+    headers: { 'Idempotency-Key': data.idempotency_key }
+  })
+
+export const fetchInventorySettlements = (params?: PageQuery) =>
+  request.get<PageResult<InventorySettlement>>({ url: '/api/inventory/settlements', params })
+
+export const createInventorySettlement = (data: {
+  idempotency_key: string
+  supplier_id: number
+  receipt_document_ids: number[]
+  invoice_no?: string
+  invoice_amount?: number
+}) =>
+  request.post<InventorySettlement>({
+    url: '/api/inventory/settlements',
+    data,
+    headers: { 'Idempotency-Key': data.idempotency_key }
+  })
+
+export const runSettlementAction = (
+  id: number,
+  action: 'submit' | 'approve' | 'reject' | 'pay',
+  data?: { remark?: string; pay_method?: string }
+) => request.post<InventorySettlement>({ url: `/api/inventory/settlements/${id}/${action}`, data })
+
+export const fetchTraceJobs = (params?: PageQuery) =>
+  request.get<PageResult<TraceJob>>({ url: '/api/inventory/trace', params })
+
+export const createTraceJob = (data: {
+  idempotency_key: string
+  transaction_code: string
+  biz_no?: string
+  payload: Record<string, unknown>
+}) =>
+  request.post<TraceJob>({
+    url: '/api/inventory/trace',
+    data,
+    headers: { 'Idempotency-Key': data.idempotency_key }
+  })
+
+export const retryTraceJob = (id: number) =>
+  request.post<TraceJob>({ url: `/api/inventory/trace/jobs/${id}/retry` })

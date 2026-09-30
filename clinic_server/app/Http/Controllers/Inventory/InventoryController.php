@@ -1,0 +1,212 @@
+<?php
+
+namespace App\Http\Controllers\Inventory;
+
+use App\Exceptions\InventoryException;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Inventory\CreateSettlementRequest;
+use App\Http\Requests\Inventory\DispensePrescriptionRequest;
+use App\Http\Requests\Inventory\ImportNhsaCatalogRequest;
+use App\Http\Requests\Inventory\InspectReceiptRequest;
+use App\Http\Requests\Inventory\InventoryActionRequest;
+use App\Http\Requests\Inventory\MapNhsaCatalogRequest;
+use App\Http\Requests\Inventory\SaveInventoryItemRequest;
+use App\Http\Requests\Inventory\SaveSupplierRequest;
+use App\Http\Requests\Inventory\StoreInventoryDocumentRequest;
+use App\Http\Requests\Inventory\SubmitTraceRequest;
+use App\Models\Patient\PrescriptionOrder;
+use App\Services\Inventory\InventoryComplianceService;
+use App\Services\Inventory\InventoryQueryService;
+use App\Services\Inventory\InventoryWorkflowService;
+use App\Services\Inventory\PrescriptionInventoryService;
+use App\Support\Workspace\WorkspaceContext;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+class InventoryController extends Controller
+{
+    public function __construct(
+        private readonly InventoryQueryService $queries,
+        private readonly InventoryWorkflowService $workflow,
+        private readonly InventoryComplianceService $compliance,
+        private readonly PrescriptionInventoryService $prescriptions
+    ) {}
+
+    public function dashboard(Request $request): JsonResponse
+    {
+        return $this->success('库存总览获取成功', $this->queries->dashboard($request->user()));
+    }
+
+    public function items(Request $request): JsonResponse
+    {
+        return $this->success('库存档案获取成功', $this->queries->items($request->user(), $request->only(['page', 'size', 'keyword', 'item_type'])));
+    }
+
+    public function saveItem(SaveInventoryItemRequest $request, ?int $id = null): JsonResponse
+    {
+        $item = $this->compliance->saveItem($request->user(), $request->validated(), $id);
+
+        return $this->success($id ? '库存档案更新成功' : '库存档案创建成功', $item->toArray());
+    }
+
+    public function stocks(Request $request): JsonResponse
+    {
+        return $this->success('库存余额获取成功', $this->queries->stocks($request->user(), $request->only(['page', 'size', 'keyword', 'item_type'])));
+    }
+
+    public function batchStocks(Request $request): JsonResponse
+    {
+        return $this->success('库存批次余额获取成功', $this->queries->batchStocks($request->user(), $request->only(['page', 'size', 'keyword'])));
+    }
+
+    public function alerts(Request $request): JsonResponse
+    {
+        return $this->success('库存预警获取成功', $this->queries->alerts($request->user(), $request->only(['page', 'size', 'expiry_days'])));
+    }
+
+    public function movements(Request $request): JsonResponse
+    {
+        return $this->success('库存流水获取成功', $this->queries->movements($request->user(), $request->only(['page', 'size', 'movement_type', 'item_id'])));
+    }
+
+    public function documents(Request $request, string $type): JsonResponse
+    {
+        return $this->success('库存单据获取成功', $this->workflow->paginate($request->user(), $type, $request->only(['page', 'size', 'keyword', 'status'])));
+    }
+
+    public function document(Request $request, int $id, string $type): JsonResponse
+    {
+        return $this->success('库存单据详情获取成功', $this->workflow->show($request->user(), $id, $type)->toArray());
+    }
+
+    public function storeDocument(StoreInventoryDocumentRequest $request, string $type): JsonResponse
+    {
+        $validated = $request->validated();
+        $document = $this->workflow->create($request->user(), $type, $validated, $this->idempotencyKey($request, $validated));
+
+        return $this->created('库存单据创建成功', $document->toArray());
+    }
+
+    public function inspectReceipt(InspectReceiptRequest $request, int $id): JsonResponse
+    {
+        return $this->success('到货验收成功', $this->workflow->inspectReceipt($request->user(), $id, $request->validated())->toArray());
+    }
+
+    public function completeDocument(InventoryActionRequest $request, int $id, string $type): JsonResponse
+    {
+        return $this->success('库存单据完成成功', $this->workflow->complete($request->user(), $id, $type)->toArray());
+    }
+
+    public function submitDocument(InventoryActionRequest $request, int $id, string $type): JsonResponse
+    {
+        return $this->success('库存单据提交成功', $this->workflow->submit($request->user(), $id, $type)->toArray());
+    }
+
+    public function approveDocument(InventoryActionRequest $request, int $id, string $type): JsonResponse
+    {
+        return $this->success('库存单据审核通过', $this->workflow->approve($request->user(), $id, $type, $request->validated('remark'))->toArray());
+    }
+
+    public function rejectDocument(InventoryActionRequest $request, int $id, string $type): JsonResponse
+    {
+        return $this->success('库存单据已驳回', $this->workflow->reject($request->user(), $id, $type, (string) $request->validated('remark'))->toArray());
+    }
+
+    public function cancelDocument(InventoryActionRequest $request, int $id, string $type): JsonResponse
+    {
+        return $this->success('库存单据已取消', $this->workflow->cancel($request->user(), $id, $type)->toArray());
+    }
+
+    public function suppliers(Request $request): JsonResponse
+    {
+        return $this->success('供应商获取成功', $this->compliance->suppliers($request->user(), $request->only(['page', 'size', 'keyword'])));
+    }
+
+    public function saveSupplier(SaveSupplierRequest $request, ?int $id = null): JsonResponse
+    {
+        $validated = $request->validated();
+        $supplier = $this->compliance->saveSupplier(
+            $request->user(),
+            $validated,
+            $id,
+            $id ? null : $this->idempotencyKey($request, $validated)
+        );
+
+        return $this->success($id ? '供应商更新成功' : '供应商创建成功', (array) $supplier);
+    }
+
+    public function settlements(Request $request): JsonResponse
+    {
+        return $this->success('供应商结算获取成功', $this->compliance->settlements($request->user(), $request->only(['page', 'size', 'status'])));
+    }
+
+    public function createSettlement(CreateSettlementRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+
+        return $this->created('结算单创建成功', (array) $this->compliance->createSettlement(
+            $request->user(),
+            $validated,
+            $this->idempotencyKey($request, $validated)
+        ));
+    }
+
+    public function settlementAction(InventoryActionRequest $request, int $id, string $action): JsonResponse
+    {
+        return $this->success('结算操作成功', (array) $this->compliance->settlementAction($request->user(), $id, $action, $request->validated()));
+    }
+
+    public function catalogs(Request $request): JsonResponse
+    {
+        return $this->success('医保目录获取成功', $this->compliance->catalogs($request->user(), $request->only(['page', 'size', 'keyword', 'version'])));
+    }
+
+    public function importCatalog(ImportNhsaCatalogRequest $request): JsonResponse
+    {
+        return $this->success('医保目录导入成功', $this->compliance->importCatalog($request->user(), $request->validated()));
+    }
+
+    public function mapCatalog(MapNhsaCatalogRequest $request): JsonResponse
+    {
+        return $this->success('医保目录对码成功', (array) $this->compliance->mapCatalog($request->user(), $request->validated()));
+    }
+
+    public function traceJobs(Request $request): JsonResponse
+    {
+        return $this->success('追溯任务获取成功', $this->compliance->traceJobs($request->user(), $request->only(['page', 'size', 'status'])));
+    }
+
+    public function submitTrace(SubmitTraceRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+
+        return $this->created('追溯任务创建成功', (array) $this->compliance->submitTrace($request->user(), $validated, $this->idempotencyKey($request, $validated)));
+    }
+
+    public function retryTrace(InventoryActionRequest $request, int $id): JsonResponse
+    {
+        return $this->success('追溯任务已重试', (array) $this->compliance->retryTrace($request->user(), $id));
+    }
+
+    public function dispense(DispensePrescriptionRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+        $user = $request->user();
+        $prescription = PrescriptionOrder::query()
+            ->where('clinic_id', app(WorkspaceContext::class)->clinicId)
+            ->findOrFail($validated['prescription_id']);
+        $result = $this->prescriptions->dispense($prescription, $user, $this->idempotencyKey($request, $validated), $validated['remark'] ?? null);
+
+        return $this->success('处方发药成功', $result->toArray());
+    }
+
+    private function idempotencyKey(Request $request, array $validated): string
+    {
+        $key = trim((string) ($request->header('Idempotency-Key') ?: ($validated['idempotency_key'] ?? '')));
+        if ($key === '') {
+            throw new InventoryException('写操作必须提供 Idempotency-Key', 422, 42290);
+        }
+
+        return $key;
+    }
+}

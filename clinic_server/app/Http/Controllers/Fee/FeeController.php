@@ -1,0 +1,754 @@
+<?php
+
+namespace App\Http\Controllers\Fee;
+use App\Http\Controllers\Controller;
+
+use App\Models\Fee\FeeItem;
+use App\Models\Clinic\ClinicServiceItem;
+use App\Models\Patient\PatientInfo;
+use App\Models\Patient\PatientVisitRecord;
+use App\Models\Patient\RegisterRecord;
+use App\Models\Patient\PrescriptionOrder;
+use App\Models\Patient\ExaminationOrder;
+use App\Models\Patient\ExaminationItem;
+use App\Http\Requests\CreateFeeItemRequest;
+use App\Http\Requests\UpdateFeeItemRequest;
+use App\Http\Requests\DiscountFeeItemRequest;
+use App\Http\Requests\GetFeeItemsRequest;
+use App\Models\Fee\SettlementRecord;
+use App\Filters\GetFeeItemsFilter;
+use Illuminate\Http\Request;
+use Illuminate\Http\JsonResponse;
+
+class FeeController extends Controller
+{
+    /**
+     * 费用录入
+     */
+    public function createFeeItem(CreateFeeItemRequest $request): JsonResponse
+    {
+        $user = $request->user('sanctum');
+        $validated = $request->validated();
+
+        if (empty($validated['visit_id'])) {
+            return $this->error('无法找到有效的就诊记录，请先创建就诊记录或手动指定就诊记录ID', [], 400);
+        }
+
+        $patient = PatientInfo::find($validated['patient_id']);
+        if (!$user->isSuperAdmin() && $patient->clinic_id !== $user->clinic_id) {
+            return $this->error('无法操作其他诊所的患者费用', [], 403);
+        }
+
+        $visit = PatientVisitRecord::find($validated['visit_id']);
+        if (!$user->isSuperAdmin() && $visit->clinic_id !== $user->clinic_id) {
+            return $this->error('无法操作其他诊所的就诊记录费用', [], 403);
+        }
+
+        if (! empty($validated['service_item_id'])) {
+            $service = ClinicServiceItem::where('clinic_id', $patient->clinic_id)
+                ->where('enabled', true)->find($validated['service_item_id']);
+            if (! $service || $service->type !== $validated['type']) {
+                return $this->error('诊疗项目不可用于该诊所或费用类别', [], 422);
+            }
+        }
+
+        $feeItem = FeeItem::create([
+            'clinic_id' => $patient->clinic_id,
+            'patient_id' => $validated['patient_id'],
+            'visit_id' => $validated['visit_id'],
+            'type' => $validated['type'],
+            'relate_id' => $validated['relate_id'] ?? null,
+            'service_item_id' => $validated['service_item_id'] ?? null,
+            'amount' => $validated['amount'],
+            'discount' => 0,
+            'actual_amount' => $validated['amount'],
+        ]);
+
+        $feeItem->load(['patient', 'visit', 'clinic']);
+        return $this->created('费用录入成功', $feeItem->toArray());
+    }
+
+    /**
+     * 费用修改
+     */
+    public function updateFeeItem(UpdateFeeItemRequest $request, int $id): JsonResponse
+    {
+        $user = $request->user('sanctum');
+        $validated = $request->validated();
+
+        $feeItem = FeeItem::find($id);
+        if (!$feeItem) {
+            return $this->error('费用记录不存在', [], 404);
+        }
+        if (!$user->isSuperAdmin() && $feeItem->clinic_id !== $user->clinic_id) {
+            return $this->error('无法操作其他诊所的费用记录', [], 403);
+        }
+
+        $updateData = [];
+        if (isset($validated['type'])) {
+            $updateData['type'] = $validated['type'];
+        }
+        if (isset($validated['relate_id'])) {
+            $updateData['relate_id'] = $validated['relate_id'];
+        }
+        if (isset($validated['amount'])) {
+            $updateData['amount'] = $validated['amount'];
+            $updateData['actual_amount'] = $validated['amount'] - $feeItem->discount;
+        }
+
+        $feeItem->update($updateData);
+        $feeItem->load(['patient', 'visit', 'clinic']);
+        return $this->success('费用修改成功', $feeItem->toArray());
+    }
+
+    /**
+     * 费用减免
+     */
+    public function discountFeeItem(DiscountFeeItemRequest $request, int $id): JsonResponse
+    {
+        $user = $request->user('sanctum');
+        $validated = $request->validated();
+
+        $feeItem = FeeItem::find($id);
+        if (!$feeItem) {
+            return $this->error('费用记录不存在', [], 404);
+        }
+        if (!$user->isSuperAdmin() && $feeItem->clinic_id !== $user->clinic_id) {
+            return $this->error('无法操作其他诊所的费用记录', [], 403);
+        }
+        if ($validated['discount'] > $feeItem->amount) {
+            return $this->error('减免金额不能超过原费用金额', [], 400);
+        }
+
+        $feeItem->update([
+            'discount' => $validated['discount'],
+            'actual_amount' => $feeItem->amount - $validated['discount'],
+            'discount_reason' => $validated['discount_reason'],
+        ]);
+
+        $feeItem->load(['patient', 'visit', 'clinic']);
+        return $this->success('费用减免成功', $feeItem->toArray());
+    }
+
+    /**
+     * 获取费用记录列表
+     */
+    public function getFeeItems(GetFeeItemsRequest $request): JsonResponse
+    {
+        $user = $request->user('sanctum');
+        $validated = $request->validated();
+
+        $query = FeeItem::filter(new GetFeeItemsFilter(FeeItem::query(), $request->all()))
+            ->with(['patient', 'visit', 'clinic']);
+
+        if (!$user->isSuperAdmin()) {
+            $query->where('clinic_id', $user->clinic_id);
+        }
+
+        $feeItems = $query->orderBy('created_at', 'desc')
+            ->paginate($request->input('size', 20));
+
+        return $this->paginateData($feeItems, '费用记录获取成功');
+    }
+
+    /**
+     * 按患者分组的费用汇总列表（费用管理左侧面板）
+     *
+     * 数据来源：
+     * 1. 有费用记录的患者（从 FeeItem 表）
+     * 2. 当天已完成就诊但无费用的患者（从 RegisterRecord 表，status=3）
+     */
+    public function getPatientFeeList(Request $request): JsonResponse
+    {
+        $user = $request->user('sanctum');
+        $clinicId = $user->isSuperAdmin() ? null : $user->clinic_id;
+
+        // 日期参数 - 不设默认值，由前端控制
+        $date = $request->input('date');
+        $startDate = $request->input('start_date');
+        $endDate = $request->input('end_date');
+        $patientName = $request->input('patient_name');
+        $tab = $request->input('tab', 'charge');
+
+        // ========== 1. 从费用表获取有费用记录的患者 ==========
+        $feeQuery = FeeItem::query();
+        if ($clinicId) {
+            $feeQuery->where('clinic_id', $clinicId);
+        }
+        if ($date) {
+            $feeQuery->whereDate('created_at', $date);
+        }
+        if ($startDate) {
+            $feeQuery->whereDate('created_at', '>=', $startDate);
+        }
+        if ($endDate) {
+            $feeQuery->whereDate('created_at', '<=', $endDate);
+        }
+        if ($patientName) {
+            $feeQuery->whereHas('patient', fn($q) => $q->where('name', 'like', "%{$patientName}%"));
+        }
+
+        // 费用汇总
+        $feeList = (clone $feeQuery)
+            ->select('patient_id')
+            ->selectRaw(
+                'SUM(CASE WHEN status IN (?, ?) THEN actual_amount ELSE 0 END) as total_amount',
+                [FeeItem::STATUS_UNPAID, FeeItem::STATUS_ARREARS]
+            )
+            ->selectRaw('MAX(created_at) as latest_time')
+            ->selectRaw('MIN(status) as min_status')
+            ->groupBy('patient_id')
+            ->get()
+            ->keyBy('patient_id');
+
+        // ========== 2. 从挂号表获取当天已完成就诊的患者（补充无费用的） ==========
+        $registerQuery = RegisterRecord::where('status', 3); // 已完成就诊
+        if ($clinicId) {
+            $registerQuery->where('clinic_id', $clinicId);
+        }
+        if ($date) {
+            $registerQuery->whereDate('visit_date', $date);
+        }
+        if ($startDate) {
+            $registerQuery->whereDate('visit_date', '>=', $startDate);
+        }
+        if ($endDate) {
+            $registerQuery->whereDate('visit_date', '<=', $endDate);
+        }
+        if ($patientName) {
+            $registerQuery->whereHas('patient', fn($q) => $q->where('name', 'like', "%{$patientName}%"));
+        }
+
+        $completedPatients = $registerQuery
+            ->select('patient_id')
+            ->selectRaw('MAX(register_time) as latest_time')
+            ->groupBy('patient_id')
+            ->get()
+            ->keyBy('patient_id');
+
+        // ========== 3. 合并两个数据源 ==========
+        $allPatientIds = $feeList->keys()->merge($completedPatients->keys())->unique();
+        $patients = PatientInfo::whereIn('id', $allPatientIds)->get()->keyBy('id');
+
+        // 获取每个患者的费用状态详情
+        $patientFeeStatus = [];
+        foreach ($feeList as $patientId => $feeData) {
+            // 查询该患者是否有未付款(1)或欠费(3)的费用
+            $hasUnpaid = FeeItem::where('patient_id', $patientId)
+                ->where('status', 1)
+                ->when($date, fn($q) => $q->whereDate('created_at', $date))
+                ->when($startDate, fn($q) => $q->whereDate('created_at', '>=', $startDate))
+                ->when($endDate, fn($q) => $q->whereDate('created_at', '<=', $endDate))
+                ->when($clinicId, fn($q) => $q->where('clinic_id', $clinicId))
+                ->exists();
+
+            $hasArrears = FeeItem::where('patient_id', $patientId)
+                ->where('status', 3)
+                ->when($date, fn($q) => $q->whereDate('created_at', $date))
+                ->when($startDate, fn($q) => $q->whereDate('created_at', '>=', $startDate))
+                ->when($endDate, fn($q) => $q->whereDate('created_at', '<=', $endDate))
+                ->when($clinicId, fn($q) => $q->where('clinic_id', $clinicId))
+                ->exists();
+
+            $patientFeeStatus[$patientId] = [
+                'has_unpaid' => $hasUnpaid,
+                'has_arrears' => $hasArrears,
+            ];
+        }
+
+        $result = [];
+        foreach ($allPatientIds as $patientId) {
+            $patient = $patients->get($patientId);
+            $feeData = $feeList->get($patientId);
+            $registerData = $completedPatients->get($patientId);
+
+            $totalAmount = $feeData->total_amount ?? 0;
+            $latestTime = $feeData->latest_time ?? $registerData->latest_time ?? null;
+
+            $hasUnpaid = $patientFeeStatus[$patientId]['has_unpaid'] ?? false;
+            $hasArrears = $patientFeeStatus[$patientId]['has_arrears'] ?? false;
+
+            $result[] = [
+                'patient_id' => $patientId,
+                'patient_name' => $patient->name ?? '未知',
+                'total_amount' => $totalAmount,
+                'latest_time' => $latestTime,
+                'has_unpaid' => $hasUnpaid,
+                'has_arrears' => $hasArrears,
+                'has_fee' => $feeData !== null,
+            ];
+        }
+
+        // 按时间倒序排序
+        usort($result, fn($a, $b) => strtotime($b['latest_time'] ?? '1970-01-01') - strtotime($a['latest_time'] ?? '1970-01-01'));
+
+        // ========== 4. 计算各标签页的患者数 ==========
+        $allCount = count($result);
+        $repayCount = (clone $feeQuery)->where('status', 3)->distinct('patient_id')->count('patient_id');
+        $refundCount = (clone $feeQuery)->where('status', 4)->distinct('patient_id')->count('patient_id');
+
+        $tabsData = [
+            'retail' => 0,
+            'charge' => $allCount,
+            'refund' => $refundCount,
+            'repay' => $repayCount,
+        ];
+
+        // ========== 5. 根据 tab 过滤结果 ==========
+        if ($tab === 'repay') {
+            $repayPatientIds = (clone $feeQuery)->where('status', 3)->pluck('patient_id')->unique()->toArray();
+            $result = array_filter($result, fn($item) => in_array($item['patient_id'], $repayPatientIds));
+        } elseif ($tab === 'refund') {
+            $refundPatientIds = (clone $feeQuery)->where('status', 4)->pluck('patient_id')->unique()->toArray();
+            $result = array_filter($result, fn($item) => in_array($item['patient_id'], $refundPatientIds));
+        } elseif ($tab === 'retail') {
+            return $this->success('获取患者费用列表成功', ['list' => [], 'tabs' => $tabsData]);
+        }
+
+        $result = array_values($result);
+        $statusCounts = [
+            'all' => count($result),
+            'paid' => count(array_filter($result, fn($item) => $item['has_fee'] && !$item['has_unpaid'] && !$item['has_arrears'])),
+            'unpaid' => count(array_filter($result, fn($item) => $item['has_unpaid'] || $item['has_arrears'])),
+        ];
+
+        // ========== 6. 根据状态筛选过滤结果 ==========
+        $statusFilter = $request->input('status_filter');
+        if ($statusFilter === 'paid') {
+            // 已结清：有费用记录且没有未付款/欠费的费用
+            $result = array_filter($result, fn($item) => $item['has_fee'] && !$item['has_unpaid'] && !$item['has_arrears']);
+        } elseif ($statusFilter === 'unpaid') {
+            // 未付款：有未付款或欠费的
+            $result = array_filter($result, fn($item) => $item['has_unpaid'] || $item['has_arrears']);
+        }
+
+        return $this->success('获取患者费用列表成功', [
+            'list' => array_values($result),
+            'tabs' => $tabsData,
+            'status_counts' => $statusCounts,
+        ]);
+    }
+
+    /**
+     * 获取患者费用明细（费用管理右侧面板）
+     */
+    public function getPatientFeeDetail(Request $request, int $patientId): JsonResponse
+    {
+        $user = $request->user('sanctum');
+
+        $patient = PatientInfo::find($patientId);
+        if (!$patient) {
+            return $this->error('患者不存在', [], 404);
+        }
+        if (!$user->isSuperAdmin() && $patient->clinic_id !== $user->clinic_id) {
+            return $this->error('无权限查看该患者费用', [], 403);
+        }
+
+        $feeQuery = FeeItem::where('patient_id', $patientId)
+            ->with(['visit'])
+            ->orderBy('created_at', 'desc');
+
+        // 费用管理右侧面板仅展示待收款项（待付款/欠费）
+        $feeQuery->whereIn('status', [FeeItem::STATUS_UNPAID, FeeItem::STATUS_ARREARS]);
+
+        if (!$user->isSuperAdmin()) {
+            $feeQuery->where('clinic_id', $user->clinic_id);
+        }
+
+        if ($request->filled('date')) {
+            $feeQuery->whereDate('created_at', $request->input('date'));
+        }
+
+        $feeItems = $feeQuery->get();
+
+        $groups = [];
+        foreach ($feeItems as $fee) {
+            $detailItems = $this->getRelateDetailItems($fee);
+            $statusTextMap = [
+                1 => '待付款',
+                2 => '已付款',
+                3 => '欠费',
+                4 => '已退费',
+            ];
+            $groups[] = [
+                'fee_id' => $fee->id,
+                'type' => $fee->type,
+                'visit_id' => $fee->visit_id,
+                'amount' => $fee->amount,
+                'discount' => $fee->discount,
+                'actual_amount' => $fee->actual_amount,
+                'status' => $fee->status,
+                'status_text' => $statusTextMap[$fee->status] ?? '未知',
+                'created_at' => $fee->created_at,
+                'detail_items' => $detailItems,
+            ];
+        }
+
+        $settlements = SettlementRecord::where('patient_id', $patientId)
+            ->with(['operator'])
+            ->orderBy('pay_time', 'desc')
+            ->limit(20)
+            ->get()
+            ->map(function ($s) {
+                return [
+                    'id' => $s->id,
+                    'no' => $s->no,
+                    'total' => $s->total,
+                    'actual_pay' => $s->actual_pay,
+                    'pay_type' => $s->pay_type,
+                    'pay_time' => $s->pay_time,
+                    'operator' => $s->operator->real_name ?? $s->operator->username ?? '未知',
+                ];
+            });
+
+        return $this->success('获取患者费用明细成功', [
+            'patient' => [
+                'id' => $patient->id,
+                'name' => $patient->name,
+                'phone' => $patient->phone,
+                'gender' => $patient->gender,
+            ],
+            'fee_groups' => $groups,
+            'total_amount' => $feeItems->sum('actual_amount'),
+            'unpaid_amount' => $feeItems->where('status', FeeItem::STATUS_UNPAID)->sum('actual_amount'),
+            'settlements' => $settlements,
+        ]);
+    }
+
+    /**
+     * 获取患者收费历史（所有历史记录，不限日期）
+     */
+    public function getPatientFeeHistory(Request $request, int $patientId): JsonResponse
+    {
+        $user = $request->user('sanctum');
+
+        $patient = PatientInfo::find($patientId);
+        if (!$patient) {
+            return $this->error('患者不存在', [], 404);
+        }
+        if (!$user->isSuperAdmin() && $patient->clinic_id !== $user->clinic_id) {
+            return $this->error('无权限查看该患者费用', [], 403);
+        }
+
+        $feeQuery = FeeItem::where('patient_id', $patientId)
+            ->with(['visit'])
+            ->orderBy('created_at', 'desc');
+
+        if (!$user->isSuperAdmin()) {
+            $feeQuery->where('clinic_id', $user->clinic_id);
+        }
+
+        $feeItems = $feeQuery->get();
+
+        $statusTextMap = [
+            1 => '待付款',
+            2 => '已付款',
+            3 => '欠费',
+            4 => '已退费',
+        ];
+
+        $list = [];
+        foreach ($feeItems as $fee) {
+            $detailItems = $this->getRelateDetailItems($fee);
+
+            // 查找对应的结算记录
+            $settlement = null;
+            if ($fee->status === 2) {
+                $settlementRecord = SettlementRecord::where('patient_id', $patientId)
+                    ->whereDate('pay_time', $fee->paid_at ?? $fee->updated_at)
+                    ->with(['operator'])
+                    ->first();
+                if ($settlementRecord) {
+                    $settlement = [
+                        'pay_type' => $settlementRecord->pay_type,
+                        'pay_time' => $settlementRecord->pay_time,
+                        'operator' => $settlementRecord->operator->real_name ?? $settlementRecord->operator->username ?? '未知',
+                    ];
+                }
+            }
+
+            $list[] = [
+                'id' => $fee->id,
+                'type' => $fee->type,
+                'visit_id' => $fee->visit_id,
+                'amount' => $fee->amount,
+                'discount' => $fee->discount,
+                'actual_amount' => $fee->actual_amount,
+                'status' => $fee->status,
+                'status_text' => $statusTextMap[$fee->status] ?? '未知',
+                'created_at' => $fee->created_at,
+                'detail_items' => $detailItems,
+                'settlement' => $settlement,
+            ];
+        }
+
+        return $this->success('获取患者收费历史成功', [
+            'list' => $list,
+            'patient' => [
+                'id' => $patient->id,
+                'name' => $patient->name,
+            ],
+        ]);
+    }
+
+    /**
+     * 获取费用记录详情
+     */
+    public function getFeeItemDetail(Request $request, $id): JsonResponse
+    {
+        $user = $request->user('sanctum');
+
+        if (!is_numeric($id)) {
+            return $this->error('无效的费用ID', [], 400);
+        }
+
+        $feeItem = FeeItem::with(['patient', 'visit', 'clinic'])->find((int) $id);
+        if (!$feeItem) {
+            return $this->error('费用记录不存在', [], 404);
+        }
+        if (!$user->isSuperAdmin() && $feeItem->clinic_id !== $user->clinic_id) {
+            return $this->error('无权限查看该费用记录', [], 403);
+        }
+
+        $result = $feeItem->toArray();
+        $result['detail_items'] = $this->getRelateDetailItems($feeItem);
+        return $this->success('费用记录详情获取成功', $result);
+    }
+
+    /**
+     * 根据费用类型获取关联的明细项
+     */
+    private function getRelateDetailItems(FeeItem $feeItem): array
+    {
+        if ($feeItem->service_item_id) {
+            $service = ClinicServiceItem::withTrashed()->where('clinic_id', $feeItem->clinic_id)
+                ->find($feeItem->service_item_id);
+            if ($service) {
+                return [[
+                    'name' => $service->name,
+                    'detail' => $service->type,
+                    'quantity' => 1,
+                    'unit' => '次',
+                    'unit_price' => $feeItem->amount,
+                    'amount' => $feeItem->actual_amount,
+                ]];
+            }
+        }
+        $visitId = $feeItem->visit_id;
+        $type = $feeItem->type;
+
+        switch ($type) {
+            case '挂号费':
+                $register = RegisterRecord::find($feeItem->relate_id);
+                if (!$register) {
+                    return [];
+                }
+                $register->load(['department', 'doctor']);
+                return [[
+                    'name' => $register->type . '挂号',
+                    'detail' => ($register->department->name ?? '-') . ' / ' . ($register->doctor->name ?? '-'),
+                    'quantity' => 1,
+                    'unit' => '次',
+                    'unit_price' => $register->fee,
+                    'amount' => $register->fee,
+                ]];
+
+            case '药品费':
+                $prescriptions = PrescriptionOrder::where('visit_id', $visitId)
+                    ->with(['drugItems.drug'])
+                    ->get();
+                $items = [];
+                foreach ($prescriptions as $prescription) {
+                    foreach ($prescription->drugItems as $drugItem) {
+                        $items[] = [
+                            'name' => $drugItem->drug->name ?? '未知药品',
+                            'detail' => $drugItem->spec,
+                            'quantity' => $drugItem->quantity,
+                            'unit' => $drugItem->unit,
+                            'unit_price' => $drugItem->unit_price,
+                            'amount' => $drugItem->amount,
+                        ];
+                    }
+                }
+                return $items;
+
+            case '检查费':
+                $examinations = ExaminationOrder::where('visit_id', $visitId)->get();
+                $items = [];
+                foreach ($examinations as $exam) {
+                    $items[] = [
+                        'name' => $this->formatExaminationDisplayName($exam),
+                        'detail' => $exam->requirement ?: '-',
+                        'quantity' => 1,
+                        'unit' => '项',
+                        'unit_price' => $exam->fee,
+                        'amount' => $exam->fee,
+                    ];
+                }
+                return $items;
+
+            default:
+                return [];
+        }
+    }
+
+    private function formatExaminationDisplayName(ExaminationOrder $exam): string
+    {
+        $categories = ['检验', '检查', '影像'];
+        $type = trim((string) $exam->type);
+        $part = $exam->part === null ? '' : trim((string) $exam->part);
+        $feeText = $exam->fee !== null ? number_format((float) $exam->fee, 2, '.', '') : '';
+
+        if ($type === '') {
+            if ($part !== '') {
+                return $feeText !== '' ? ($part . '（¥' . $feeText . '）') : $part;
+            }
+            return $feeText !== '' ? ('检查项目（¥' . $feeText . '）') : '检查项目';
+        }
+
+        if (in_array($type, $categories, true)) {
+            if ($part !== '' && !in_array($part, $categories, true)) {
+                return $part . '（' . $type . '）';
+            }
+
+            $query = ExaminationItem::query()
+                ->where('status', 1)
+                ->where('type', $type);
+
+            $query->where(function ($q) use ($exam) {
+                $q->whereNull('clinic_id')
+                    ->orWhere('clinic_id', $exam->clinic_id);
+            });
+
+            if ($exam->fee !== null) {
+                $query->where('price', $exam->fee);
+            }
+
+            $matched = $query->limit(2)->get();
+            if ($matched->count() === 1) {
+                return $matched->first()->name . '（' . $type . '）';
+            }
+
+            return $feeText !== '' ? ($type . '（¥' . $feeText . '）') : $type;
+        }
+
+        return $type . ($part !== '' ? '（' . $part . '）' : '');
+    }
+
+    /**
+     * 标记费用为已付款
+     */
+    public function markPaid(Request $request, int $id): JsonResponse
+    {
+        $user = $request->user('sanctum');
+
+        $feeItem = FeeItem::find($id);
+        if (!$feeItem) {
+            return $this->error('费用记录不存在', [], 404);
+        }
+        if (!$user->isSuperAdmin() && $feeItem->clinic_id !== $user->clinic_id) {
+            return $this->error('无法操作其他诊所的费用记录', [], 403);
+        }
+        if ($feeItem->status === FeeItem::STATUS_PAID) {
+            return $this->error('该费用已付款，无需重复操作');
+        }
+
+        $feeItem->update([
+            'status' => FeeItem::STATUS_PAID,
+            'paid_at' => now(),
+        ]);
+
+        $settlementNo = 'SET' . now()->format('YmdHis') . \Illuminate\Support\Str::random(6);
+        SettlementRecord::create([
+            'clinic_id' => $feeItem->clinic_id,
+            'patient_id' => $feeItem->patient_id,
+            'no' => $settlementNo,
+            'total' => $feeItem->amount,
+            'discount' => $feeItem->discount,
+            'actual_pay' => $feeItem->actual_amount,
+            'pay_type' => '现金',
+            'insurance_pay' => 0,
+            'personal_pay' => $feeItem->actual_amount,
+            'pay_no' => null,
+            'pay_time' => now(),
+            'status' => 1,
+            'operator_id' => $user->id,
+        ]);
+
+        $feeItem->load(['patient', 'visit', 'clinic']);
+        return $this->success('标记已付款成功', $feeItem->toArray());
+    }
+
+    /**
+     * 标记费用为欠费
+     */
+    public function markArrears(Request $request, int $id): JsonResponse
+    {
+        $user = $request->user('sanctum');
+
+        $feeItem = FeeItem::find($id);
+        if (!$feeItem) {
+            return $this->error('费用记录不存在', [], 404);
+        }
+        if (!$user->isSuperAdmin() && $feeItem->clinic_id !== $user->clinic_id) {
+            return $this->error('无法操作其他诊所的费用记录', [], 403);
+        }
+        if ($feeItem->status === FeeItem::STATUS_PAID) {
+            return $this->error('该费用已付款，不能标记为欠费');
+        }
+
+        $feeItem->update([
+            'status' => FeeItem::STATUS_ARREARS,
+        ]);
+
+        $feeItem->load(['patient', 'visit', 'clinic']);
+        return $this->success('标记欠费成功', $feeItem->toArray());
+    }
+
+    /**
+     * 退费
+     */
+    public function refund(Request $request, int $id): JsonResponse
+    {
+        $user = $request->user('sanctum');
+
+        $feeItem = FeeItem::find($id);
+        if (!$feeItem) {
+            return $this->error('费用记录不存在', [], 404);
+        }
+        if (!$user->isSuperAdmin() && $feeItem->clinic_id !== $user->clinic_id) {
+            return $this->error('无法操作其他诊所的费用记录', [], 403);
+        }
+        if ($feeItem->status !== FeeItem::STATUS_PAID) {
+            return $this->error('只有已付款的费用才能退费');
+        }
+
+        $reason = $request->input('reason', '');
+
+        // 更新费用状态为已退费
+        $feeItem->update([
+            'status' => FeeItem::STATUS_REFUNDED,
+        ]);
+
+        // 创建退费结算记录（金额为负数）
+        $refundNo = 'REF' . now()->format('YmdHis') . \Illuminate\Support\Str::random(6);
+        SettlementRecord::create([
+            'clinic_id' => $feeItem->clinic_id,
+            'patient_id' => $feeItem->patient_id,
+            'no' => $refundNo,
+            'total' => -$feeItem->amount,
+            'discount' => 0,
+            'actual_pay' => -$feeItem->actual_amount,
+            'pay_type' => '退费',
+            'insurance_pay' => 0,
+            'personal_pay' => -$feeItem->actual_amount,
+            'pay_no' => null,
+            'pay_time' => now(),
+            'status' => 1,
+            'operator_id' => $user->id,
+        ]);
+
+        $feeItem->load(['patient', 'visit', 'clinic']);
+        return $this->success('退费成功', $feeItem->toArray());
+    }
+}

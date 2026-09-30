@@ -1,0 +1,895 @@
+<template>
+  <section class="rx-editor" aria-label="开处方">
+    <header class="rx-toolbar art-card-xs">
+      <strong>开处方</strong>
+      <ElButton size="small" :disabled="readonly" @click="showTemplates = true">处方模板</ElButton>
+      <ElButton
+        class="icon-button"
+        size="small"
+        :disabled="readonly"
+        title="暂存病历与处方"
+        aria-label="暂存病历与处方"
+        @click="emit('save')"
+        ><ArtSvgIcon icon="ri:save-line"
+      /></ElButton>
+      <div class="rx-types">
+        <ElButton
+          v-for="kind in kinds"
+          :key="kind.key"
+          size="small"
+          :disabled="readonly"
+          @click="addSection(kind.key)"
+        >
+          <ArtSvgIcon :icon="kind.icon" :class="['kind-icon', kind.key]" />{{ kind.label }}
+        </ElButton>
+        <ElDropdown v-if="!readonly" @command="handleMenu">
+          <ElButton text class="icon-button" aria-label="更多处方操作"
+            ><ArtSvgIcon icon="ri:more-2-fill"
+          /></ElButton>
+          <template #dropdown
+            ><ElDropdownMenu
+              ><ElDropdownItem command="restore">显示默认板块</ElDropdownItem
+              ><ElDropdownItem command="clear">清空处方</ElDropdownItem></ElDropdownMenu
+            ></template
+          >
+        </ElDropdown>
+      </div>
+    </header>
+
+    <article v-for="kind in visibleKinds" :key="kind.key" class="rx-section art-card-xs">
+      <header class="rx-section-header">
+        <ArtSvgIcon :icon="kind.icon" :class="['kind-icon', kind.key]" /><span>{{
+          kind.title
+        }}</span>
+        <template v-if="kind.key === 'herbal'">
+          <ElSelect v-model="regimen.form" size="small" class="herb-form" :disabled="readonly"
+            ><ElOption label="饮片" value="饮片" /><ElOption label="颗粒" value="颗粒"
+          /></ElSelect>
+          <ElCheckbox v-model="regimen.processing" :disabled="readonly">加工</ElCheckbox>
+        </template>
+        <div class="section-actions" v-if="!readonly">
+          <ElButton v-if="kind.key !== 'service'" text class="icon-button" title="处方模板" aria-label="处方模板" @click="showTemplates = true"><ArtSvgIcon icon="ri:file-list-2-line" /></ElButton>
+          <ElButton
+            text
+            class="icon-button"
+            title="暂存病历与处方"
+            aria-label="暂存病历与处方"
+            @click="emit('save')"
+            ><ArtSvgIcon icon="ri:save-line"
+          /></ElButton>
+          <ElButton
+            text
+            class="icon-button"
+            :aria-label="`删除${kind.title}`"
+            :title="`删除${kind.title}`"
+            @click="removeSection(kind.key)"
+            ><ArtSvgIcon icon="ri:delete-bin-line"
+          /></ElButton>
+        </div>
+      </header>
+
+      <div v-if="kind.key === 'herbal'" class="herbal-regimen">
+        <label
+          >共
+          <ElInputNumber
+            v-model="regimen.doses"
+            :min="1"
+            :max="99"
+            :controls="false"
+            :disabled="readonly"
+            aria-label="中药剂数"
+          />
+          剂</label
+        >
+        <ElSelect v-model="regimen.usage" :disabled="readonly" aria-label="中药用法"
+          ><ElOption v-for="v in ['煎服', '冲服', '外用']" :key="v" :label="v" :value="v"
+        /></ElSelect>
+        <span class="daily-dose">1日1剂</span>
+        <ElSelect v-model="regimen.frequency" :disabled="readonly" aria-label="中药频次"
+          ><ElOption v-for="v in ['1日1次', '1日2次', '1日3次']" :key="v" :label="v" :value="v"
+        /></ElSelect>
+        <label
+          >每次
+          <ElInputNumber
+            v-model="regimen.volume"
+            :min="1"
+            :max="1000"
+            :controls="false"
+            :disabled="readonly"
+            aria-label="每次毫升数"
+          />
+          ml</label
+        >
+        <span class="herbal-total">总克数 {{ herbWeight }} g</span>
+      </div>
+      <slot v-if="kind.key === 'herbal'" name="herbal-details" />
+
+      <div
+        v-if="kind.key !== 'service' && sectionLines(kind.key).length"
+        :class="['rx-lines', { 'herb-lines': kind.key === 'herbal' }]"
+      >
+        <div v-for="item in sectionLines(kind.key)" :key="items.indexOf(item)" class="rx-line">
+          <div class="line-name"
+            ><strong>{{ item.name }}</strong
+            ><ElTag v-if="!item.drugId || item.stock === 0" size="small" type="warning">{{ item.drugId ? '无库存' : '未录入药品库' }}</ElTag><small>{{ item.spec }}</small></div
+          >
+          <ElTooltip v-if="item.allowSplitSale" content="拆零销售"
+            ><ElSwitch
+              v-model="item.isSplitSale"
+              size="small"
+              :disabled="readonly"
+              @change="item.unit = item.isSplitSale ? item.minPackUnit : item.originalUnit"
+          /></ElTooltip>
+          <ElInputNumber
+            v-model="item.quantity"
+            :min="1"
+            :max="9999"
+            size="small"
+            controls-position="right"
+            :disabled="readonly"
+            :aria-label="`${item.name}数量`"
+          />
+          <span>{{ item.isSplitSale ? item.minPackUnit : item.unit }}</span>
+          <span class="line-price">¥{{ linePrice(item).toFixed(2) }}</span>
+          <ElButton
+            v-if="!readonly"
+            text
+            class="icon-button"
+            :aria-label="`移除${item.name}`"
+            @click="removeLine(item)"
+            ><ArtSvgIcon icon="ri:close-line"
+          /></ElButton>
+        </div>
+      </div>
+      <div v-if="kind.key === 'service'" class="rx-lines">
+        <div v-for="item in services" :key="item.id" class="rx-line">
+          <div class="line-name"
+            ><strong>{{ item.name }}</strong
+            ><small>{{ item.category }}</small></div
+          >
+          <ElInputNumber
+            v-model="item.quantity"
+            :min="1"
+            :max="99"
+            size="small"
+            controls-position="right"
+            :disabled="readonly || !!item.feeId"
+            :aria-label="`${item.name}次数`"
+          />
+          <span>次</span
+          ><span class="line-price">¥{{ (Number(item.price) * item.quantity).toFixed(2) }}</span>
+          <ElButton
+            v-if="!readonly && !item.feeId"
+            text
+            class="icon-button"
+            :aria-label="`移除${item.name}`"
+            @click="services = services.filter((s) => s !== item)"
+            ><ArtSvgIcon icon="ri:close-line"
+          /></ElButton>
+        </div>
+      </div>
+
+      <ElPopover
+        v-if="!readonly"
+        :visible="activeSearch === kind.key"
+        placement="bottom-start"
+        :width="searchWidth"
+        trigger="click"
+        :show-arrow="false"
+        popper-class="rx-search-popper"
+        @after-leave="searchError = ''"
+      >
+        <template #reference>
+          <div
+            class="rx-search"
+            :class="{ active: activeSearch === kind.key }"
+            :ref="(el) => setSearchElement(kind.key, el)"
+          >
+            <span v-if="kind.key === 'western'" class="search-leading"
+              ><ArtSvgIcon icon="ri:file-list-2-line"
+            /></span>
+            <ElInput
+              :model-value="activeSearch === kind.key ? keyword : ''"
+              :placeholder="
+                kind.key === 'service' ? '请输入诊疗项目名称搜索' : '请输入药品名称、编码搜索'
+              "
+              @focus="openSearch(kind.key)"
+              @click="openSearch(kind.key)"
+              @update:model-value="searchChanged"
+              @keydown.down.prevent="moveHighlight(1)"
+              @keydown.up.prevent="moveHighlight(-1)"
+              @keydown.enter.prevent="selectHighlighted"
+              @keydown.esc="closeSearch"
+            >
+              <template #prefix><ArtSvgIcon icon="ri:search-line" /></template>
+            </ElInput>
+          </div>
+        </template>
+        <div v-loading="loading" class="search-results">
+          <div v-if="searchError" class="search-message"
+            >{{ searchError }}
+            <ElButton link type="primary" @click="loadResults">重试</ElButton></div
+          >
+          <ElTable
+            v-else
+            :data="results"
+            max-height="280"
+            size="small"
+            :row-class-name="resultRowClass"
+            @row-click="selectResult"
+            @cell-mouse-enter="(row) => (highlighted = results.indexOf(row))"
+          >
+            <ElTableColumn
+              :label="activeSearch === 'service' ? '项目名称' : '药品名称'"
+              min-width="260"
+              ><template #default="{ row }"
+                ><span>{{ row.name }}</span
+                ><small class="result-spec">{{
+                  row.spec || row.category?.name || row.service?.category
+                }}</small></template
+              ></ElTableColumn
+            >
+            <ElTableColumn
+              v-if="activeSearch !== 'service'"
+              prop="medicare_code"
+              label="医保码"
+              min-width="110"
+              show-overflow-tooltip
+              ><template #default="{ row }">{{
+                row.medicare_code || row.medicine?.medical_insurance_code || '—'
+              }}</template></ElTableColumn
+            >
+            <ElTableColumn
+              v-if="activeSearch !== 'service'"
+              prop="manufacturer"
+              label="厂家"
+              min-width="150"
+              show-overflow-tooltip
+            />
+            <ElTableColumn v-if="activeSearch !== 'service'" label="库存" width="100" align="right"
+              ><template #default="{ row }"
+                >{{ Number(row.stock || 0) }}{{ row.unit }}</template
+              ></ElTableColumn
+            >
+            <ElTableColumn label="价格" width="90" align="right"
+              ><template #default="{ row }">{{
+                Number(row.sell_price || 0).toFixed(2)
+              }}</template></ElTableColumn
+            >
+            <ElTableColumn v-if="activeSearch !== 'service'" label="最近效期" width="112"
+              ><template #default="{ row }">{{
+                row.nearest_expiry_date?.slice(0, 10) || '—'
+              }}</template></ElTableColumn
+            >
+            <template #empty>{{ loading ? '正在加载…' : '没有匹配的项目' }}</template>
+          </ElTable>
+          <ElPagination
+            v-if="activeSearch !== 'service' && total > pageSize"
+            small
+            :current-page="page"
+            :page-size="pageSize"
+            :total="total"
+            layout="prev, pager, next"
+            @current-change="changePage"
+          />
+        </div>
+      </ElPopover>
+    </article>
+    <div v-if="items.length || services.length" class="rx-total"
+      >合计 <strong>¥ {{ totalPrice.toFixed(2) }}</strong></div
+    >
+
+    <ElDialog v-model="showTemplates" title="处方模板" width="520px" append-to-body>
+      <div class="template-create"
+        ><ElInput v-model="templateName" placeholder="模板名称" maxlength="40" /><ElButton
+          :disabled="!items.length || !templateName.trim()"
+          @click="saveTemplate"
+          >将当前药品存为模板</ElButton
+        ></div
+      >
+      <ElEmpty
+        v-if="!templates.length"
+        description="暂无模板，可将当前药品处方保存为模板"
+        :image-size="60"
+      />
+      <div v-for="(entry, index) in templates" :key="index" class="template-entry"
+        ><span>{{ entry.name }} · {{ entry.items.length }} 种药品</span
+        ><ElButton link type="primary" :loading="applyingTemplate" @click="applyTemplate(entry)"
+          >添加</ElButton
+        ><ElButton link type="danger" @click="deleteTemplate(index)">删除</ElButton></div
+      >
+    </ElDialog>
+  </section>
+</template>
+
+<script setup lang="ts">
+  import { computed, onBeforeUnmount, ref, watch } from 'vue'
+  import { ElMessage, ElMessageBox } from 'element-plus'
+  import { useEventListener } from '@vueuse/core'
+  import { fetchGetDrugList, fetchGetDrugDetail } from '@/api/drug'
+  import { fetchClinicServiceItems, type ClinicServiceItem } from '@/api/clinic-service-items'
+  import { useWorkspaceStore } from '@/store/modules/workspace'
+  import {
+    prescriptionKind,
+    type PrescriptionKind,
+    type PrescriptionLine,
+    type PrescriptionService,
+    type HerbalRegimen
+  } from './prescriptionTypes'
+
+  const props = defineProps<{ readonly: boolean }>()
+  const emit = defineEmits<{ save: []; 'clear-herbal': [] }>()
+  const items = defineModel<PrescriptionLine[]>({ required: true })
+  const services = defineModel<PrescriptionService[]>('services', { required: true })
+  const regimen = defineModel<HerbalRegimen>('regimen', { required: true })
+  interface DrugResult {
+    id: number
+    name: string
+    spec?: string
+    unit?: string
+    stock?: number
+    sell_price?: string | number
+    manufacturer?: string
+    medicare_code?: string
+    medicare_type?: string
+    nearest_expiry_date?: string
+    category?: { name: string }
+    medicine?: { medical_insurance_code?: string }
+    allow_split_sale?: number
+    split_price?: string | number
+    min_pack_qty?: number
+    min_pack_unit?: string
+    usage?: string
+    dosage?: string
+    frequency?: string
+    service?: ClinicServiceItem
+  }
+  const kinds: { key: PrescriptionKind; label: string; title: string; icon: string }[] = [
+    { key: 'western', label: '成药', title: '成药处方', icon: 'ri:capsule-fill' },
+    { key: 'infusion', label: '输注', title: '输注处方', icon: 'ri:syringe-fill' },
+    { key: 'herbal', label: '中药', title: '中药处方', icon: 'ri:leaf-fill' },
+    { key: 'external', label: '外治', title: '外治处方', icon: 'ri:heart-pulse-fill' },
+    { key: 'service', label: '诊疗', title: '诊疗项目', icon: 'ri:hand-heart-fill' }
+  ]
+  const shown = ref<PrescriptionKind[]>(['western', 'herbal', 'service'])
+  const visibleKinds = computed(() =>
+    kinds.filter(
+      (k) =>
+        shown.value.includes(k.key) ||
+        sectionLines(k.key).length ||
+        (k.key === 'service' && services.value.length)
+    )
+  )
+  const sectionLines = (kind: PrescriptionKind) =>
+    items.value.filter((item) => prescriptionKind(item) === kind)
+  const herbWeight = computed(() =>
+    sectionLines('herbal').reduce((sum, item) => sum + (item.quantity || 0), 0)
+  )
+  const linePrice = (item: PrescriptionLine) =>
+    (item.isSplitSale ? item.splitPrice || 0 : item.price || 0) * (item.quantity || 0)
+  const totalPrice = computed(
+    () =>
+      items.value.reduce((sum, item) => sum + linePrice(item), 0) +
+      services.value.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0)
+  )
+  const addSection = (kind: PrescriptionKind) => {
+    if (!shown.value.includes(kind)) shown.value.push(kind)
+  }
+  const removeLine = (item: PrescriptionLine) => {
+    items.value = items.value.filter((line) => line !== item)
+  }
+  async function removeSection(kind: PrescriptionKind) {
+    if (kind === 'service' && services.value.some((s) => s.feeId))
+      return ElMessage.warning('已录入费用的诊疗项目请到收费板块处理')
+    if (sectionLines(kind).length || (kind === 'service' && services.value.length)) {
+      try {
+        await ElMessageBox.confirm('删除该板块及其中已选择的项目？', '删除处方板块', {
+          type: 'warning'
+        })
+      } catch {
+        return
+      }
+    }
+    items.value = items.value.filter((item) => prescriptionKind(item) !== kind)
+    if (kind === 'herbal') emit('clear-herbal')
+    if (kind === 'service') services.value = []
+    shown.value = shown.value.filter((key) => key !== kind)
+    closeSearch()
+  }
+  async function handleMenu(command: string) {
+    if (command === 'restore') {
+      shown.value = ['western', 'herbal', 'service']
+      return
+    }
+    try {
+      await ElMessageBox.confirm('清空当前所有未提交的处方项目？', '清空处方', { type: 'warning' })
+    } catch {
+      return
+    }
+    items.value = []
+    services.value = services.value.filter((s) => s.feeId)
+    emit('clear-herbal')
+    closeSearch()
+  }
+
+  const activeSearch = ref<PrescriptionKind | null>(null)
+  const keyword = ref(''),
+    searchError = ref('')
+  const results = ref<DrugResult[]>([])
+  const loading = ref(false),
+    page = ref(1),
+    total = ref(0),
+    highlighted = ref(0)
+  const pageSize = 30
+  const searchWidth = ref(900)
+  const searchElements = new Map<PrescriptionKind, HTMLElement>()
+  const setSearchElement = (kind: PrescriptionKind, el: unknown) => {
+    if (el instanceof HTMLElement) searchElements.set(kind, el)
+    else searchElements.delete(kind)
+  }
+  let requestId = 0
+  let disposed = false
+  let searchTimer: ReturnType<typeof setTimeout> | undefined
+  function closeSearch() {
+    activeSearch.value = null
+    requestId++
+    clearTimeout(searchTimer)
+    loading.value = false
+  }
+  function openSearch(kind: PrescriptionKind) {
+    if (props.readonly || activeSearch.value === kind) return
+    activeSearch.value = kind
+    keyword.value = ''
+    page.value = 1
+    searchWidth.value = Math.max(
+      280,
+      Math.min(
+        searchElements.get(kind)?.getBoundingClientRect().width || 900,
+        window.innerWidth - 32
+      )
+    )
+    loadResults()
+  }
+  function searchChanged(value: string) {
+    keyword.value = value
+    page.value = 1
+    requestId++
+    results.value = []
+    loading.value = true
+    clearTimeout(searchTimer)
+    searchTimer = setTimeout(loadResults, 300)
+  }
+  async function loadResults() {
+    const kind = activeSearch.value
+    if (!kind) return
+    const id = ++requestId
+    loading.value = true
+    searchError.value = ''
+    results.value = []
+    try {
+      let rows: DrugResult[], count: number
+      if (kind === 'service') {
+        const response = await fetchClinicServiceItems(true)
+        rows = response.list
+          .filter((s) => s.name.includes(keyword.value.trim()))
+          .map((s) => ({ id: s.id, name: s.name, sell_price: s.price, service: s }))
+        count = rows.length
+      } else {
+        const response = await fetchGetDrugList({
+          page: page.value,
+          size: pageSize,
+          status: 1,
+          keyword: keyword.value.trim() || undefined,
+          prescription_kind: kind
+        })
+        rows = response.list as DrugResult[]
+        count = response.total || 0
+      }
+      if (id !== requestId) return
+      results.value = rows
+      total.value = count
+      highlighted.value = 0
+    } catch {
+      if (id === requestId) searchError.value = '加载失败，请重试'
+    } finally {
+      if (id === requestId) loading.value = false
+    }
+  }
+  function changePage(value: number) {
+    page.value = value
+    loadResults()
+  }
+  function moveHighlight(delta: number) {
+    highlighted.value = Math.max(0, Math.min(results.value.length - 1, highlighted.value + delta))
+  }
+  function selectHighlighted() {
+    const row = results.value[highlighted.value]
+    if (row) selectResult(row)
+  }
+  const resultRowClass = ({ row, rowIndex }: { row: DrugResult; rowIndex: number }) =>
+    `${rowIndex === highlighted.value ? 'rx-highlight' : ''} ${!row.service && Number(row.stock || 0) <= 0 ? 'rx-unavailable' : ''}`
+  function toLine(drug: DrugResult, kind: PrescriptionKind): PrescriptionLine {
+    const herbal = kind === 'herbal'
+    return {
+      drugId: drug.id,
+      name: drug.name,
+      spec: drug.spec || '',
+      quantity: herbal ? 10 : 1,
+      unit: herbal ? 'g' : drug.unit || '盒',
+      originalUnit: drug.unit || '盒',
+      price: Number(drug.sell_price || 0),
+      stock: Number(drug.stock || 0),
+      categoryName: herbal ? '中草药' : drug.category?.name,
+      prescriptionKind: kind,
+      usage: drug.usage || '',
+      dosage: drug.dosage || '',
+      frequency: drug.frequency || '',
+      days: 3,
+      medicare_type: drug.medicare_type,
+      allowSplitSale: drug.allow_split_sale === 1,
+      splitPrice: Number(drug.split_price || 0),
+      minPackQty: drug.min_pack_qty || 1,
+      minPackUnit: drug.min_pack_unit || '片',
+      isSplitSale: false
+    }
+  }
+  function selectResult(drug: DrugResult) {
+    if (props.readonly || !activeSearch.value || loading.value) return
+    if (drug.service) {
+      if (services.value.some((s) => s.id === drug.id))
+        return ElMessage.info('已添加该项目，请调整次数')
+      services.value = [...services.value, { ...drug.service, quantity: 1 }]
+    } else {
+      if (Number(drug.stock || 0) <= 0) return ElMessage.warning('该药品暂无库存')
+      if (items.value.some((item) => item.drugId === drug.id))
+        return ElMessage.info('已添加该药品，请调整数量')
+      items.value = [...items.value, toLine(drug, activeSearch.value)]
+    }
+    closeSearch()
+  }
+  useEventListener(document, 'pointerdown', (event) => {
+    const target = event.target as HTMLElement
+    if (!target.closest('.rx-search') && !target.closest('.rx-search-popper')) closeSearch()
+  })
+  watch(() => props.readonly, closeSearch)
+  onBeforeUnmount(() => {
+    disposed = true
+    closeSearch()
+  })
+
+  interface SavedTemplate {
+    name: string
+    items: PrescriptionLine[]
+  }
+  const workspace = useWorkspaceStore()
+  const templateKey = computed(() => `prescription_templates_${workspace.type}_${workspace.id}`)
+  const templates = ref<SavedTemplate[]>([])
+  const showTemplates = ref(false),
+    templateName = ref(''),
+    applyingTemplate = ref(false)
+  watch(showTemplates, (value) => {
+    if (value) {
+      try {
+        templates.value = JSON.parse(localStorage.getItem(templateKey.value) || '[]')
+      } catch {
+        templates.value = []
+      }
+    }
+  })
+  function persistTemplates() {
+    localStorage.setItem(templateKey.value, JSON.stringify(templates.value))
+  }
+  function saveTemplate() {
+    templates.value.push({
+      name: templateName.value.trim(),
+      items: JSON.parse(JSON.stringify(items.value))
+    })
+    try {
+      persistTemplates()
+      templateName.value = ''
+      ElMessage.success('模板已保存在此浏览器')
+    } catch {
+      templates.value.pop()
+      ElMessage.error('模板保存失败')
+    }
+  }
+  function deleteTemplate(index: number) {
+    templates.value.splice(index, 1)
+    persistTemplates()
+  }
+  async function applyTemplate(entry: SavedTemplate) {
+    if (applyingTemplate.value) return
+    applyingTemplate.value = true
+    try {
+      const pending = entry.items.filter(
+        (line) => line.drugId && !items.value.some((item) => item.drugId === line.drugId)
+      )
+      const fresh = await Promise.all(
+        pending.map(async (line) => {
+          const drug = (await fetchGetDrugDetail(line.drugId!)) as DrugResult & { status: number }
+          if (!drug.status || Number(drug.stock || 0) <= 0)
+            throw new Error(`${line.name}已下架或无库存`)
+          return {
+            ...toLine(drug, prescriptionKind(line)),
+            quantity: line.quantity,
+            usage: line.usage,
+            dosage: line.dosage,
+            frequency: line.frequency,
+            days: line.days
+          }
+        })
+      )
+      if (disposed) return
+      items.value = [...items.value, ...fresh]
+      showTemplates.value = false
+    } catch (error) {
+      ElMessage.error(error instanceof Error ? error.message : '模板药品加载失败')
+    } finally {
+      applyingTemplate.value = false
+    }
+  }
+</script>
+
+<style scoped lang="scss">
+  :deep(.tcm-prescription-section) { padding: 12px; border-bottom: 1px solid var(--el-border-color-lighter); }
+  :deep(.tcm-formula-header) { display: flex; gap: 12px; margin-bottom: 8px; font-weight: 600; }
+  :deep(.tcm-herb-list) { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+  :deep(.herb-main) { display: flex; align-items: center; gap: 8px; }
+  :deep(.herb-effect), :deep(.herb-count) { font-size: 12px; color: var(--el-text-color-secondary); }
+  :deep(.tcm-meta) { margin-top: 10px; font-size: 13px; }
+  .rx-editor {
+    flex-shrink: 0;
+    min-width: 0;
+  }
+  .rx-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 6px 12px;
+    background: var(--el-bg-color);
+    border-radius: 8px 8px 0 0;
+  }
+  .rx-toolbar strong {
+    font-size: 14px;
+    white-space: nowrap;
+  }
+  .rx-types {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-left: auto;
+  }
+  .rx-editor :deep(.el-button + .el-button) {
+    margin-left: 0;
+  }
+  .kind-icon {
+    margin-right: 6px;
+    font-size: 15px;
+  }
+  .western {
+    color: var(--el-color-primary);
+  }
+  .infusion {
+    color: var(--el-color-primary-light-3);
+  }
+  .herbal {
+    color: var(--el-color-success);
+  }
+  .external {
+    color: var(--el-color-danger);
+  }
+  .service {
+    color: var(--el-color-warning);
+  }
+  .rx-section {
+    margin-bottom: 16px;
+    overflow: visible;
+    background: var(--el-bg-color);
+  }
+  .rx-section-header {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-height: 42px;
+    padding: 4px 12px;
+    border-radius: 8px 8px 0 0;
+    background: var(--el-fill-color-light);
+    border-bottom: 1px solid var(--el-border-color-lighter);
+    font-size: 14px;
+  }
+  .section-actions {
+    display: flex;
+    gap: 4px;
+    margin-left: auto;
+  }
+  .icon-button {
+    min-width: 26px;
+    padding: 4px;
+    color: var(--el-text-color-secondary);
+  }
+  .herb-form {
+    width: 74px;
+    margin: 0 8px;
+  }
+  .herbal-regimen {
+    display: flex;
+    align-items: stretch;
+    flex-wrap: wrap;
+    min-height: 40px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+    font-size: 13px;
+  }
+  .herbal-regimen > label,
+  .daily-dose {
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    border-right: 1px solid var(--el-border-color-lighter);
+  }
+  .herbal-regimen > .el-select {
+    width: 92px;
+    border-right: 1px solid var(--el-border-color-lighter);
+  }
+  .herbal-regimen :deep(.el-select__wrapper) {
+    min-height: 39px;
+    box-shadow: none;
+    background: transparent;
+  }
+  .herbal-regimen .el-input-number {
+    width: 42px;
+  }
+  .herbal-regimen :deep(.el-input-number.is-without-controls .el-input__wrapper) {
+    padding: 0 2px;
+    box-shadow: none;
+    background: transparent;
+  }
+  .herbal-total {
+    align-self: center;
+    margin-left: auto;
+    padding: 8px 12px;
+    color: var(--el-text-color-secondary);
+  }
+  .rx-search {
+    display: flex;
+    min-width: 0;
+    min-height: 39px;
+    border-radius: 0 0 8px 8px;
+    overflow: hidden;
+  }
+  .search-leading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 38px;
+    color: var(--el-text-color-secondary);
+    border-right: 1px solid var(--el-border-color-lighter);
+  }
+  .rx-search :deep(.el-input__wrapper) {
+    border-radius: 0;
+    padding: 0 12px;
+    box-shadow: none;
+    background: transparent;
+    min-height: 39px;
+  }
+  .rx-search.active :deep(.el-input__wrapper) {
+    box-shadow: inset 0 0 0 1px var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
+  }
+  .rx-lines {
+    display: flex;
+    flex-direction: column;
+  }
+  .herb-lines {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  }
+  .rx-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+    font-size: 13px;
+  }
+  .line-name {
+    flex: 1;
+    min-width: 0;
+  }
+  .line-name strong {
+    font-weight: 500;
+  }
+  .line-name small {
+    display: block;
+    color: var(--el-text-color-secondary);
+  }
+  .rx-line .el-input-number {
+    width: 90px;
+    flex-shrink: 0;
+  }
+  .line-price {
+    min-width: 58px;
+    text-align: right;
+  }
+  .rx-total {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    padding: 0 12px 12px;
+    color: var(--el-text-color-secondary);
+  }
+  .rx-total strong {
+    color: var(--el-color-danger);
+  }
+  .template-create,
+  .template-entry {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+  .template-entry > span {
+    flex: 1;
+  }
+  @media (max-width: 760px) {
+    .rx-toolbar {
+      flex-wrap: wrap;
+    }
+    .rx-types {
+      margin-left: 0;
+      width: 100%;
+    }
+    .rx-line {
+      flex-wrap: wrap;
+    }
+    .herbal-total {
+      margin-left: 0;
+    }
+  }
+</style>
+
+<style lang="scss">
+  .el-popover.el-popper.rx-search-popper {
+    padding: 4px;
+    max-width: calc(100vw - 32px);
+    border-color: var(--art-card-border);
+    border-radius: 8px;
+    box-shadow: var(--el-box-shadow);
+  }
+  .rx-search-popper .search-results {
+    min-height: 90px;
+  }
+  .rx-search-popper .el-table {
+    --el-table-header-bg-color: var(--el-fill-color-light);
+    --el-table-row-hover-bg-color: var(--el-color-primary-light-8);
+    font-size: 13px;
+  }
+  .rx-search-popper .el-table .el-table__cell {
+    padding: 9px 0;
+    border-bottom: none;
+  }
+  .rx-search-popper .rx-highlight {
+    --el-table-tr-bg-color: var(--el-color-primary-light-8);
+  }
+  .rx-search-popper .el-table__row.rx-unavailable {
+    color: var(--el-text-color-placeholder);
+    cursor: not-allowed;
+  }
+  .rx-search-popper .el-table__row {
+    cursor: pointer;
+  }
+  .rx-search-popper .result-spec {
+    margin-left: 6px;
+    color: var(--el-text-color-secondary);
+  }
+  .rx-search-popper .search-message {
+    padding: 24px;
+    text-align: center;
+    color: var(--el-text-color-secondary);
+  }
+  .rx-search-popper .el-pagination {
+    justify-content: flex-end;
+    padding: 6px;
+  }
+</style>

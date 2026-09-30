@@ -1,0 +1,35 @@
+# Run with: docker compose -f compose.yaml -f compose.dev.yaml up -d --build
+services:
+  clinic_web:
+    build:
+      target: web-dev
+    environment:
+      VITE_DOCKER_DEV: "1"
+    volumes:
+      - ./clinic_web:/app
+      - web_dev_node_modules:/app/node_modules
+      - web_pnpm_store:/app/.pnpm-store
+      - ./clinic_web/.env:/app/.env:ro
+      - ./clinic_web/.env.development:/app/.env.development:ro
+    develop:
+      watch:
+        - action: sync
+          path: ./clinic_web
+          target: /app
+          ignore:
+            - node_modules/
+            - .pnpm-store/
+            - dist/
+            - .env
+            - .env.development
+
+  clinic_php:
+    volumes:
+      - ./docker/php/dev.ini:/usr/local/etc/php/conf.d/zz-dev.ini:ro
+
+  clinic_queue:
+    command: php artisan queue:listen --sleep=3 --tries=3
+
+volumes:
+  web_dev_node_modules:
+  web_pnpm_store:

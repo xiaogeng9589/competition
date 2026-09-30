@@ -1,0 +1,1318 @@
+{
+  "httpMsg": {
+    "unauthorized": "Unauthorized access, please login again",
+    "forbidden": "Access to this resource is forbidden",
+    "notFound": "The requested resource does not exist",
+    "methodNotAllowed": "Request method not allowed",
+    "requestTimeout": "Request timeout, please try again later",
+    "internalServerError": "Internal server error, please try again later",
+    "badGateway": "Bad gateway error, please try again later",
+    "serviceUnavailable": "Service temporarily unavailable, please try again later",
+    "gatewayTimeout": "Gateway timeout, please try again later",
+    "requestCancelled": "Request cancelled",
+    "networkError": "Network connection error, please check your connection",
+    "requestFailed": "Request failed",
+    "requestConfigError": "Request configuration error"
+  },
+  "topBar": {
+    "search": {
+      "title": "Search"
+    },
+    "user": {
+      "userCenter": "User center",
+      "docs": "Document",
+      "github": "Github",
+      "lockScreen": "Lock screen",
+      "logout": "Log out"
+    },
+    "guide": {
+      "title": "Click here to view",
+      "theme": "Theme style",
+      "menu": "Open top menu",
+      "description": "More configurations"
+    }
+  },
+  "common": {
+    "tips": "Prompt",
+    "cancel": "Cancel",
+    "confirm": "Confirm",
+    "delete": "Delete",
+    "logOutTips": "Do you want to log out?"
+  },
+  "search": {
+    "placeholder": "Search page",
+    "historyTitle": "Search history",
+    "switchKeydown": "Navigate",
+    "selectKeydown": "Select",
+    "exitKeydown": "Close"
+  },
+  "setting": {
+    "menuType": {
+      "title": "Menu Layout",
+      "list": ["Vertical", "Horizontal", "Mixed", "Dual"]
+    },
+    "theme": {
+      "title": "Theme Style",
+      "list": ["Light", "Dark", "System"]
+    },
+    "menu": {
+      "title": "Menu Style"
+    },
+    "color": {
+      "title": "Theme Color"
+    },
+    "box": {
+      "title": "Box Style",
+      "list": ["Border", "Shadow"]
+    },
+    "container": {
+      "title": "Container Width",
+      "list": ["Full", "Boxed"]
+    },
+    "basics": {
+      "title": "Basic Config",
+      "list": {
+        "multiTab": "Show work tab",
+        "accordion": "Sidebar opens accordion",
+        "collapseSidebar": "Show sidebar button",
+        "reloadPage": "Show reload page button",
+        "fastEnter": "Show fast enter",
+        "breadcrumb": "Show crumb navigation",
+        "language": "Show multilingual selection",
+        "progressBar": "Show top progress bar",
+        "weakMode": "Color Weakness Mode",
+        "watermark": "Global watermark",
+        "menuWidth": "Menu width",
+        "tabStyle": "Tab style",
+        "pageTransition": "Page animation",
+        "borderRadius": "Custom radius"
+      }
+    },
+    "tabStyle": {
+      "default": "Default",
+      "card": "Card",
+      "google": "Chrome"
+    },
+    "transition": {
+      "list": {
+        "none": "None",
+        "fade": "Fade",
+        "slideLeft": "Slide Left",
+        "slideBottom": "Slide Bottom",
+        "slideTop": "Slide Top"
+      }
+    },
+    "actions": {
+      "resetConfig": "Reset Config",
+      "copyConfig": "Copy Config",
+      "copySuccess": "Configuration copied to clipboard, paste it into src/config/setting.ts file",
+      "copyFailed": "Copy failed, please try again",
+      "resetFailed": "Reset failed, please refresh the page and try again"
+    }
+  },
+  "notice": {
+    "title": "Notice",
+    "btnRead": "Mark as read",
+    "bar": ["Notice", "Message", "Todo"],
+    "text": ["No"],
+    "viewAll": "View all"
+  },
+  "worktab": {
+    "btn": {
+      "refresh": "Refresh",
+      "fixed": "Fixed",
+      "unfixed": "Unfixed",
+      "closeLeft": "Close left",
+      "closeRight": "Close right",
+      "closeOther": "Close other",
+      "closeAll": "Close all"
+    }
+  },
+  "login": {
+    "leftView": {
+      "title": "A backend system of beauty and efficiency",
+      "subTitle": "A sleek and practical interface for a great user experience"
+    },
+    "title": "Welcome back",
+    "subTitle": "Please enter your account and password to login",
+    "roles": {
+      "super": "Platform Super Admin",
+      "ownerDoctor": "Clinic Owner / Store Doctor",
+      "doctor": "Store Doctor",
+      "nurse": "Nursing / Treatment",
+      "receptionist": "Reception / Cashier",
+      "pharmacist": "Pharmacy / Inventory"
+    },
+    "quickLogin": {
+      "label": "Development quick login",
+      "placeholder": "Select a test identity to fill credentials",
+      "hint": "Development only. Complete the slider verification and click Login to continue."
+    },
+    "placeholder": {
+      "username": "Please enter your account",
+      "password": "Please enter your password",
+      "slider": "Please slide to verify"
+    },
+    "sliderText": "Please slide to verify",
+    "sliderSuccessText": "Verification successful",
+    "rememberPwd": "Remember password",
+    "forgetPwd": "Forgot password",
+    "btnText": "Login",
+    "noAccount": "No account yet?",
+    "register": "Register",
+    "success": {
+      "title": "Login successful",
+      "message": "Welcome back"
+    }
+  },
+  "forgetPassword": {
+    "title": "Forgot password?",
+    "subTitle": "Enter your email to reset your password",
+    "placeholder": "Please enter your email",
+    "submitBtnText": "Submit",
+    "backBtnText": "Back"
+  },
+  "register": {
+    "title": "Create account",
+    "subTitle": "Welcome to join us, please fill in the following information to complete the registration",
+    "placeholder": {
+      "username": "Please enter your account",
+      "realName": "Please enter your name",
+      "phone": "Please enter your phone number",
+      "password": "Please enter your password",
+      "confirmPassword": "Please enter your password again",
+      "clinicName": "Proposed clinic name",
+      "clinicPhone": "Clinic contact number",
+      "clinicAddress": "Clinic address"
+    },
+    "rule": {
+      "confirmPasswordRequired": "Please enter your password again",
+      "passwordMismatch": "The two passwords are inconsistent!",
+      "usernameLength": "The length is 3 to 20 characters",
+      "passwordLength": "The password length cannot be less than 6 digits",
+      "agreementRequired": "Please agree to the privacy policy"
+    },
+    "agreeText": "I agree",
+    "privacyPolicy": "Privacy policy",
+    "submitBtnText": "Submit application",
+    "applicationSubmitted": "Application submitted. Please wait for platform approval before signing in.",
+    "hasAccount": "Already have an account?",
+    "toLogin": "To login"
+  },
+  "identity": {
+    "add": "Add custom identity",
+    "edit": "Edit identity",
+    "name": "Identity name",
+    "kind": "Type",
+    "clinic": "Clinic",
+    "description": "Description",
+    "operation": "Actions",
+    "defaultKind": "Default",
+    "customKind": "Custom",
+    "allClinics": "All clinics",
+    "defaultReadonly": "System default",
+    "pageHint": "Clinic identities are simplified to Doctor, Nursing/Treatment, Reception/Cashier, and Pharmacy/Inventory. Custom identities can be created per clinic; owners and administrators are managed as organization memberships.",
+    "codeHint": "The identity code is generated by the server and cannot be edited. Available permissions depend on the clinic edition.",
+    "selectClinic": "Select a clinic",
+    "namePlaceholder": "Enter an identity name",
+    "nameLength": "Identity name must be 2 to 20 characters",
+    "descriptionPlaceholder": "Describe the responsibilities (optional)",
+    "cancel": "Cancel",
+    "save": "Save",
+    "saveSuccess": "Identity saved",
+    "permissions": "Configure permissions",
+    "delete": "Delete identity",
+    "deleteTitle": "Delete identity",
+    "deleteConfirm": "Delete identity “{name}”?",
+    "deleteSuccess": "Identity deleted"
+  },
+  "platform": {
+    "organizationsTab": "Organizations",
+    "applicationsTab": "Applications",
+    "searchPlaceholder": "Search organizations",
+    "organizationName": "Organization",
+    "owner": "Owner",
+    "edition": "Edition",
+    "clinicCount": "Clinics",
+    "expiry": "Expires",
+    "permanent": "No expiry",
+    "authorize": "Authorization",
+    "clinicName": "Proposed clinic",
+    "applicant": "Applicant",
+    "phone": "Phone",
+    "address": "Address",
+    "status": "Status",
+    "pending": "Pending",
+    "approved": "Approved",
+    "rejected": "Rejected",
+    "approve": "Approve",
+    "reject": "Reject",
+    "subscriptionTitle": "Edition authorization",
+    "maxClinics": "Clinic limit",
+    "primaryClinic": "Primary clinic",
+    "period": "Authorization period",
+    "startsAt": "Starts at",
+    "expiresAt": "Expires at",
+    "reviewRemark": "Enter a review note; a rejection reason is required",
+    "rejectRemarkRequired": "Enter a rejection reason",
+    "saveSuccess": "Authorization updated",
+    "reviewSuccess": "Review completed"
+  },
+  "platformDashboard": {
+    "organizations": "Organizations",
+    "active": "Active",
+    "readOnly": "Read-only",
+    "expiring": "Expiring in 30 days",
+    "applications": "Pending applications",
+    "upgrades": "Pending upgrades",
+    "orders": "Pending orders",
+    "tickets": "Open tickets"
+  },
+  "platformPrivacy": {
+    "title": "Customer data privacy boundary",
+    "description": "Super administrators manage organization metadata, subscriptions, orders, and support only. They cannot enter clinic workspaces or access patient, medical, prescription, finance, or inventory data."
+  },
+  "lockScreen": {
+    "pwdError": "Password error",
+    "lock": {
+      "inputPlaceholder": "Please input lock screen password",
+      "btnText": "Lock"
+    },
+    "unlock": {
+      "inputPlaceholder": "Please input unlock password",
+      "btnText": "Unlock",
+      "backBtnText": "Back to login"
+    }
+  },
+  "greeting": {
+    "dawn": "Good morning!",
+    "morning": "Good morning!",
+    "afternoon": "Good afternoon!",
+    "evening": "Good evening!"
+  },
+  "exceptionPage": {
+    "403": "Sorry, you do not have permission to access this page",
+    "404": "Sorry, the page you are trying to access does not exist",
+    "500": "Sorry, there was an error on the server",
+    "gohome": "Go Home",
+    "backToLogin": "Back to Login"
+  },
+  "menus": {
+    "login": {
+      "title": "Login"
+    },
+    "register": {
+      "title": "Register"
+    },
+    "forgetPassword": {
+      "title": "Forget Password"
+    },
+    "outside": {
+      "title": "Outside"
+    },
+    "dashboard": {
+      "title": "Dashboard",
+      "console": "Console"
+    },
+    "headquarters": {
+      "title": "Headquarters",
+      "dashboard": "Operations Dashboard",
+      "commercial": "Edition & Service"
+    },
+    "platform": {
+      "title": "Platform",
+      "dashboard": "Platform Overview",
+      "organizations": "Clinics & Authorization",
+      "commercial": "Commercial & Service"
+    },
+    "result": {
+      "title": "Result Page",
+      "success": "Success",
+      "fail": "Fail"
+    },
+    "exception": {
+      "title": "Exception",
+      "forbidden": "403",
+      "notFound": "404",
+      "serverError": "500"
+    },
+    "notification": {
+      "title": "Notification",
+      "push": "Push Notification"
+    },
+    "system": {
+      "title": "Management",
+      "user": "User Settings",
+      "organizationMembers": "Member Settings",
+      "role": "Permission Settings",
+      "userCenter": "Personal Settings",
+      "clinicSettings": "Clinic Settings",
+      "appointmentSettings": "Appointment Settings",
+      "consultationSettings": "Consultation Settings",
+      "feeSettings": "Fee Settings",
+      "inventorySettings": "Inventory Settings",
+      "printingSettings": "Printing Settings",
+      "serviceItems": "Clinical Service Settings",
+      "mySchedule": "My Schedule Settings",
+      "departmentSettings": "Department Settings",
+      "dataPermissions": "Permission Settings",
+      "commercial": "Product & Service Settings",
+      "menu": "Menu Settings",
+      "config": "Parameter Settings",
+      "log": "Log Settings",
+      "loginLog": "Login Log",
+      "operationLog": "Operation Log",
+      "sensitiveLog": "Sensitive Audit",
+      "message": "Message",
+      "image": "Image",
+      "medicare": "Insurance Settings",
+      "healthCard": "Health Card Settings",
+      "notification": "Notification Settings"
+    },
+    "clinic": {
+      "title": "Clinic",
+      "list": "Clinic List",
+      "department": "Department"
+    },
+    "employee": {
+      "title": "Staff",
+      "list": "Staff List",
+      "permission": "Permissions",
+      "salary": "Payroll",
+      "schedule": "Schedules",
+      "approval": "Schedule Approvals"
+    },
+    "patient": {
+      "title": "Patient",
+      "list": "Patient List",
+      "visit": "Visit Record"
+    },
+    "registration": {
+      "title": "Registration",
+      "list": "Registration",
+      "appointment": "Appointment"
+    },
+    "register": {
+      "title": "Registration",
+      "list": "Registration",
+      "appointment": "Appointment"
+    },
+    "outpatient": {
+      "title": "Outpatient",
+      "manage": "Outpatient Management",
+      "search": {
+        "placeholder": "Name/Phone/Diagnosis No."
+      },
+      "quickRegister": "Quick Register",
+      "status": {
+        "all": "All",
+        "waiting": "Waiting",
+        "inProgress": "In Progress",
+        "completed": "Completed",
+        "cancelled": "Cancelled"
+      },
+      "dateRange": {
+        "label": "Date Range:",
+        "today": "Today",
+        "days3": "Last 3 Days",
+        "days7": "Last 7 Days",
+        "days30": "Last 30 Days"
+      },
+      "empty": "No patients",
+      "noMore": "No more",
+      "age": "y/o",
+      "fetchFailed": "Failed to fetch patient list",
+      "newRegister": "New registration: {name}",
+      "registerCancelled": "Registration cancelled: {name}",
+      "form": {
+        "name": "Name",
+        "gender": "Gender",
+        "age": "Age",
+        "phone": "Phone",
+        "idCard": "ID Card",
+        "department": "Department",
+        "doctor": "Doctor",
+        "registerFee": "Registration Fee",
+        "male": "Male",
+        "female": "Female",
+        "required": "*",
+        "selectDepartment": "Select Department",
+        "selectDoctor": "Select Doctor",
+        "optional": "Optional"
+      },
+      "medicalRecord": {
+        "title": "Medical Record",
+        "format": "Format",
+        "save": "Save",
+        "selectFormat": "Select Format",
+        "westernFormat": "Western Medicine",
+        "chineseFormat": "Chinese Medicine",
+        "selectFields": "Select Fields",
+        "restoreDefault": "Restore Default",
+        "restoredDefault": "Default settings restored",
+        "birthDate": "Date of Birth",
+        "noData": "N/A",
+        "noDepartment": "No Department",
+        "noDoctor": "No Doctor",
+        "noTime": "No Time",
+        "selectPatientHint": "Select a patient from the left, or click Quick Register",
+        "noQuickTerms": "No quick terms available",
+        "visitCompleted": "Visit completed",
+        "enterName": "Please enter patient name",
+        "enterPhone": "Please enter phone number",
+        "selectDepartment": "Please select department",
+        "selectDoctor": "Please select doctor",
+        "registerSuccess": "Registration successful",
+        "appliedWestern": "Western medicine format applied",
+        "appliedChinese": "Chinese medicine format applied",
+        "selectPatientFirst": "Please select a patient first",
+        "deleteSuccess": "Deleted successfully",
+        "copiedHistory": "History record copied to current editor",
+        "missingDeptDoctor": "Missing department or doctor info, cannot create visit record",
+        "prescriptionFailed": "Prescription submission failed: ",
+        "prescriptionFailedDefault": "Please check drug information",
+        "examinationFailed": "Examination submission failed: ",
+        "examinationFailedDefault": "Please check examination items",
+        "chiefComplaint": "Chief Complaint",
+        "presentIllness": "Present Illness",
+        "pastHistory": "Past History",
+        "allergyHistory": "Allergy History",
+        "familyHistory": "Family History",
+        "personalHistory": "Personal History",
+        "lookDiagnosis": "Inspection",
+        "listenDiagnosis": "Auscultation",
+        "askDiagnosis": "Inquiry",
+        "pulseDiagnosis": "Palpation",
+        "syndrome": "Syndrome",
+        "treatment": "Treatment",
+        "diagnosis": "Diagnosis",
+        "physicalExam": "Physical Examination",
+        "temperature": "Temperature",
+        "systolicBP": "Systolic BP",
+        "diastolicBP": "Diastolic BP",
+        "heartRate": "Heart Rate",
+        "respiratoryRate": "Respiratory Rate",
+        "height": "Height",
+        "weight": "Weight",
+        "bmi": "BMI",
+        "bmiStatus": {
+          "underweight": "Underweight",
+          "normal": "Normal",
+          "overweight": "Overweight",
+          "obese": "Obese"
+        },
+        "placeholders": {
+          "chiefComplaint": "Enter chief complaint",
+          "presentIllness": "Enter present illness",
+          "pastHistory": "No significant past medical history",
+          "allergyHistory": "No known drug allergies",
+          "familyHistory": "Enter family history",
+          "personalHistory": "Enter personal history",
+          "lookDiagnosis": "Complexion, tongue, appearance, etc.",
+          "listenDiagnosis": "Voice, odor, etc.",
+          "askDiagnosis": "Symptoms, history, diet, sleep, etc.",
+          "pulseDiagnosis": "Pulse, palpation, etc.",
+          "syndrome": "Enter TCM syndrome differentiation",
+          "treatment": "Enter treatment method",
+          "diagnosis": "Enter diagnosis (required)",
+          "differentialDiagnosis": "Enter differential diagnosis"
+        },
+        "differentialDiagnosis": "Differential Diagnosis",
+        "today": "Today",
+        "genderMale": "Male",
+        "genderFemale": "Female",
+        "genderUnknown": "Unknown",
+        "peTemperature": "Temp (℃)",
+        "peSystolicBP": "Systolic (mmHg)",
+        "peDiastolicBP": "Diastolic (mmHg)",
+        "peHeartRate": "Heart Rate (bpm)",
+        "peRespiratoryRate": "Resp Rate (bpm)",
+        "peHeight": "Height (cm)",
+        "peWeight": "Weight (kg)",
+        "peTextTemperature": "Temp {value}℃",
+        "peTextBP": "BP {systolic}/{diastolic}mmHg",
+        "peTextSystolicBP": "Systolic {value}mmHg",
+        "peTextDiastolicBP": "Diastolic {value}mmHg",
+        "peTextHeartRate": "HR {value}bpm",
+        "peTextRespiratoryRate": "RR {value}bpm",
+        "peTextHeight": "Ht {value}cm",
+        "peTextWeight": "Wt {value}kg",
+        "peTextSeparator": ", ",
+        "drugAddedCount": "Added {count} drug(s)",
+        "examAddedCount": "Added {count} examination item(s)"
+      },
+      "prescription": {
+        "title": "Prescription",
+        "addDrug": "Add Drug",
+        "drugName": "Drug Name",
+        "specification": "Specification",
+        "quantity": "Quantity",
+        "unit": "Unit",
+        "usage": "Usage",
+        "dosage": "Dosage",
+        "frequency": "Frequency",
+        "days": "Days",
+        "price": "Price",
+        "amount": "Amount",
+        "stock": "Stock",
+        "actions": "Actions",
+        "delete": "Delete",
+        "search": "Search drugs",
+        "category": "Category",
+        "allCategories": "All Categories",
+        "outOfStock": "Out of Stock",
+        "selectDrugs": "Select Drugs",
+        "selected": "Selected",
+        "confirm": "Confirm",
+        "empty": "No prescription drugs",
+        "clearTcm": "Clear TCM Formula",
+        "tcmFormula": "TCM Prescription",
+        "herbUnit": " herbs"
+      },
+      "examination": {
+        "title": "Examination",
+        "addItem": "Add Item",
+        "itemName": "Item Name",
+        "price": "Price",
+        "actions": "Actions",
+        "delete": "Delete",
+        "search": "Search examination items",
+        "selectItems": "Select Items",
+        "selected": "Selected",
+        "confirm": "Confirm",
+        "itemType": "Item Type",
+        "laboratory": "Laboratory",
+        "physical": "Physical",
+        "imaging": "Imaging"
+      },
+      "advice": {
+        "title": "Medical Advice",
+        "placeholder": "Enter medical advice",
+        "lifestyle": "Lifestyle Advice",
+        "lifestylePlaceholder": "Enter lifestyle advice",
+        "followUpDate": "Follow-up Date",
+        "selectFollowUpDate": "Select follow-up date"
+      },
+      "fees": {
+        "registerFee": "Registration Fee",
+        "examinationFee": "Examination Fee",
+        "prescriptionFee": "Prescription Fee",
+        "totalAmount": "Total Amount"
+      },
+      "actions": {
+        "cancel": "Cancel",
+        "confirm": "Confirm",
+        "print": "Print Record",
+        "complete": "Complete Visit"
+      },
+      "history": {
+        "title": "Visit History",
+        "empty": "No visit records",
+        "copyToRecord": "Copy to Record",
+        "fillDiagnosis": "Fill Diagnosis",
+        "addExamination": "Add Examination",
+        "addPrescription": "Add Prescription",
+        "fillAdvice": "Fill Advice",
+        "noData": "N/A",
+        "noDiagnosis": "No diagnosis",
+        "noComplaint": "No complaint",
+        "noPrescription": "No prescription",
+        "aiAssist": "AI Assistant",
+        "visitInfo": "Visit Information",
+        "department": "Department",
+        "doctor": "Doctor",
+        "time": "Time",
+        "clinic": "Clinic",
+        "medicalInfo": "Medical Information",
+        "chiefComplaint": "Chief Complaint",
+        "presentIllness": "Present Illness",
+        "diagnosis": "Diagnosis",
+        "treatmentPlan": "Treatment Plan",
+        "prescriptionDrugs": "Prescription Drugs",
+        "drugCount": "{count} drugs total",
+        "days": "days",
+        "prescription": "Prescription",
+        "adviceAndNursing": "Advice & Nursing",
+        "advice": "Advice",
+        "nursing": "Nursing",
+        "statusDraft": "Draft",
+        "statusCompleted": "Completed",
+        "statusUnknown": "Unknown",
+        "visitTypeOutpatient": "Outpatient",
+        "unknownDoctor": "Unknown Doctor",
+        "unknownDepartment": "Unknown Department"
+      },
+      "aiAssist": {
+        "title": "AI Medical Assistant",
+        "ready": "Ready",
+        "thinking": "Thinking...",
+        "thinkingInProgress": "Thinking...",
+        "thinkingProcess": "Thinking Process",
+        "welcomeTitle": "AI Medical Assistant",
+        "welcomeDesc": "Fill in chief complaint and click analyze",
+        "connecting": "Connecting to AI service...",
+        "diagnosisSuggestion": "Diagnosis Suggestion",
+        "examinationSuggestion": "Examination Suggestion",
+        "prescriptionSuggestion": "Prescription Suggestion",
+        "adviceSuggestion": "Medical Advice",
+        "adopt": "Adopt",
+        "adoptAll": "Adopt All",
+        "adopted": "Suggestion adopted",
+        "adoptedDiagnosis": "Diagnosis adopted",
+        "adoptedExamination": "Examination adopted",
+        "fillComplaintFirst": "Please enter chief complaint or present illness",
+        "waitForCompletion": "Analysis in progress, please wait before switching model",
+        "targetFor": "For ",
+        "sideEffects": "Side Effects/Contraindications",
+        "rationale": "Medication Rationale",
+        "risks": "Risks & Precautions",
+        "antibioticAssessment": "Antibiotic Assessment",
+        "medicationGuide": "Medication Guide: ",
+        "lifestyleAdvice": "Lifestyle Advice: ",
+        "dietAdvice": "Diet Advice: ",
+        "followUpAdvice": "Follow-up Advice: ",
+        "healthManagement": "Health Management: ",
+        "analyze": "AI Analyze",
+        "analyzing": "Analyzing...",
+        "tcmAnalyze": "AI TCM Diagnosis",
+        "switchedTo": "Switched to {name}",
+        "serviceFailed": "AI service request failed",
+        "inquirySuggestion": "Inquiry Suggestions",
+        "reason": "Reason: ",
+        "recommendPrefix": "Option ",
+        "recommendNum1": "1",
+        "recommendNum2": "2",
+        "recommendNum3": "3",
+        "recommendNum4": "4",
+        "recommendNum5": "5",
+        "tcm": {
+          "modelLabel": "Model: ",
+          "modelPrefix": "TCM · ",
+          "treatmentLabel": "Treatment: ",
+          "herbCountLabel": "Herbs: ",
+          "schools": {
+            "shanghan": "Shanghan School",
+            "wenbing": "Wenbing School",
+            "jingfang": "Classical Formula",
+            "shifang": "Contemporary Formula",
+            "huozhenpai": "Fire Needle School",
+            "butuopai": "Earth-Tonifying School"
+          },
+          "treatments": {
+            "herbs": "Herbal Medicine",
+            "acupuncture": "Acupuncture",
+            "moxibustion": "Moxibustion",
+            "cupping": "Cupping",
+            "scraping": "Gua Sha",
+            "plaster": "Plaster"
+          },
+          "herbCounts": {
+            "simple": "5-8 herbs (Simple)",
+            "normal": "10-15 herbs (Standard)",
+            "complex": "15-20 herbs (Complex)"
+          },
+          "completeness": {
+            "demographics": "Gender, Age, Region",
+            "history": "Complaint, Present & Past History",
+            "examination": "Four Examinations, Physical & Auxiliary"
+          },
+          "result": {
+            "syndromeAnalysis": "Syndrome Analysis",
+            "pathogenesis": "Pathogenesis",
+            "syndromeType": "Syndrome Type",
+            "treatmentPrinciple": "Treatment Principle",
+            "herbPrescription": "Herbal Prescription",
+            "decoction": "Decoction Method",
+            "course": "Course",
+            "contraindications": "Contraindications",
+            "noContraindication": "No contraindications in this formula",
+            "hasContraindiction": "Contraindications detected, please review",
+            "acupuncturePlan": "Acupuncture Plan",
+            "frequency": "Frequency",
+            "moxibustionPlan": "Moxibustion Plan",
+            "points": "Acupoints",
+            "moxMethod": "Moxibustion Method",
+            "duration": "Duration",
+            "cuppingPlan": "Cupping Plan",
+            "area": "Area",
+            "cupMethod": "Cupping Method",
+            "retentionTime": "Retention Time",
+            "precautions": "Precautions",
+            "scrapingPlan": "Gua Sha Plan",
+            "scrapeMethod": "Technique",
+            "direction": "Direction",
+            "plasterPlan": "Plaster Plan",
+            "composition": "Composition",
+            "plasterDuration": "Application Duration",
+            "advice": "Medical Advice",
+            "dietCare": "Dietary Care",
+            "lifestyleCare": "Lifestyle Care",
+            "emotionalCare": "Emotional Care",
+            "followUpAdvice": "Follow-up Advice",
+            "rawContent": "Raw Content"
+          }
+        }
+      },
+      "medicationGuidance": {
+        "usage": "Medication Guidance",
+        "dosage": "Dosage",
+        "precautions": "Precautions",
+        "contraindications": "Contraindications",
+        "adverseReactions": "Adverse Reactions",
+        "storageConditions": "Storage Conditions",
+        "enterUsage": "Enter medication guidance",
+        "enterDosage": "Enter dosage",
+        "enterPrecautions": "Enter precautions",
+        "enterContraindications": "Enter contraindications",
+        "enterAdverseReactions": "Enter adverse reactions",
+        "enterStorageConditions": "Enter storage conditions"
+      }
+    },
+    "medical": {
+      "title": "Medical Records",
+      "diagnosis": "Diagnosis",
+      "examination": "Examination",
+      "prescription": "Prescription"
+    },
+    "drug": {
+      "title": "Drug",
+      "archive": "Medicine Archive",
+      "list": "Drug List",
+      "stock": "Stock",
+      "category": "Drug Category",
+      "batch": "Batch",
+      "apply": "Drug Apply",
+      "gsp": "GSP Management"
+    },
+    "inventory": {
+      "title": "Inventory",
+      "workbench": "Inventory Workbench"
+    },
+    "pharmacy": {
+      "title": "Pharmacy",
+      "workbench": "Pharmacy Workbench"
+    },
+    "finance": {
+      "title": "Finance",
+      "fee": "Fee",
+      "settlement": "Settlement"
+    },
+    "report": {
+      "title": "Report",
+      "revenue": "Revenue Report",
+      "business": "Business Report"
+    }
+  },
+  "clinic": {
+    "department": {
+      "create": "Add Department",
+      "edit": "Edit Department",
+      "clinic": "Clinic",
+      "name": "Department Name",
+      "description": "Description",
+      "departmentDescription": "Department Description",
+      "sort": "Sort Order",
+      "createdAt": "Created At",
+      "actions": "Actions",
+      "selectClinic": "Please select a clinic",
+      "enterName": "Please enter a department name",
+      "enterDescription": "Please enter a department description",
+      "deleteTitle": "Delete Department",
+      "deleteConfirm": "Are you sure you want to delete this department?",
+      "deleteSuccess": "Department deleted successfully",
+      "createSuccess": "Department created successfully",
+      "updateSuccess": "Department updated successfully"
+    }
+  },
+  "inventoryWorkbench": {
+    "title": "Inventory Workbench",
+    "subtitle": "Closed loop for items, purchasing, acceptance, batches, locations, issues, counts, traceability and cost",
+    "itemArchive": "Item Master",
+    "warehouses": {
+      "center": "Central Warehouse",
+      "store": "Store Warehouse",
+      "pharmacy": "Pharmacy Location",
+      "material": "Supply Location"
+    },
+    "scopes": { "available": "Available", "frozen": "Frozen", "warning": "Alerts" },
+    "metrics": {
+      "inbound": "Inbound",
+      "outbound": "Outbound",
+      "review": "Review",
+      "alert": "Alerts"
+    },
+    "tabs": {
+      "overview": "Overview",
+      "purchase": "Purchasing",
+      "outbound": "Department Issue",
+      "transfer": "Transfer",
+      "damage": "Adjustment",
+      "check": "Stock Count",
+      "trace": "Alerts & Trace",
+      "supplier": "Suppliers",
+      "settlement": "Settlement & Cost"
+    },
+    "overviewTitle": "Inventory Operations Overview",
+    "overviewSubtitle": "Review available, frozen, reserved and warning stock by warehouse, location and batch",
+    "newInbound": "New Purchase Receipt",
+    "summary": {
+      "sku": "Inventory SKUs",
+      "skuHint": "Medicines, medical supplies and consumables",
+      "batch": "Available Batches",
+      "batchHint": "Summarized by batch, location and expiry",
+      "today": "Today's Movements",
+      "todayHint": "Inbound 18 / Outbound 28",
+      "abnormal": "Abnormal Stock",
+      "abnormalHint": "Low, expiring or frozen stock"
+    },
+    "stockSearch": "Item / Code / Batch / Location",
+    "traceSearch": "Trace Search",
+    "columns": {
+      "item": "Item",
+      "sku": "SKU",
+      "batch": "Batch",
+      "location": "Location",
+      "available": "Available",
+      "frozen": "Frozen",
+      "expiry": "Expiry",
+      "status": "Status",
+      "action": "Actions"
+    },
+    "stockStatus": {
+      "normal": "Normal",
+      "low": "Low stock",
+      "frozen": "Frozen",
+      "expiring": "Expiring"
+    },
+    "detail": "Details",
+    "pendingDocuments": "Pending Documents",
+    "pendingHint": "Open the related workbench",
+    "pending": {
+      "purchase": "Purchase Acceptance",
+      "purchaseDesc": "Pending acceptance, batch creation and shelving",
+      "outbound": "Department Issue",
+      "outboundDesc": "Pending picking, verification and receipt",
+      "transfer": "Transfer Confirmation",
+      "transferDesc": "Pending confirmation by destination",
+      "check": "Count Review",
+      "checkDesc": "Count variances pending approval"
+    },
+    "inventoryAlerts": "Inventory Alerts",
+    "risks": {
+      "low": "Low Stock",
+      "lowDesc": "16 SKUs below safety stock",
+      "expiry": "Expiry & Recall",
+      "expiryDesc": "23 batches need priority handling",
+      "frozen": "Frozen Stock",
+      "frozenDesc": "7 batches locked by abnormal documents"
+    },
+    "viewAll": "View All",
+    "recentFlow": "Recent Inventory Ledger",
+    "recentFlowHint": "Every receipt, issue, dispense, return, transfer, damage and count creates an immutable movement",
+    "flow": {
+      "time": "Time",
+      "type": "Type",
+      "orderNo": "Document No.",
+      "itemBatch": "Item / Batch",
+      "quantity": "Quantity",
+      "operator": "Operator",
+      "status": "Status"
+    },
+    "board": {
+      "business": "Document / Object",
+      "summary": "Summary",
+      "status": "Status",
+      "owner": "Owner",
+      "action": "Actions",
+      "process": "Process"
+    },
+    "boardMetrics": {
+      "pending": "Pending",
+      "review": "Needs Review",
+      "completed": "Completed This Month",
+      "abnormal": "Abnormal"
+    },
+    "rowStatus": { "pending": "Pending", "processing": "Processing", "abnormal": "Attention" },
+    "operations": {
+      "purchase": {
+        "title": "Purchase & Acceptance",
+        "description": "From purchase receipt and acceptance through quarantine, batch creation and shelving.",
+        "primary": "New Purchase Receipt",
+        "submit": "Submit Receipt",
+        "counterpartyPlaceholder": "Enter supplier"
+      },
+      "outbound": {
+        "title": "Department Issue",
+        "description": "Pick, verify, deduct and acknowledge department requisitions.",
+        "primary": "New Department Issue",
+        "submit": "Submit Issue",
+        "counterpartyPlaceholder": "Enter department"
+      },
+      "transfer": {
+        "title": "Inventory Transfer",
+        "description": "Manage outbound, in-transit and inbound confirmation across locations and stores.",
+        "primary": "New Transfer",
+        "submit": "Submit Transfer",
+        "counterpartyPlaceholder": "Enter target warehouse or location"
+      },
+      "damage": {
+        "title": "Adjustment, Damage & Supplier Return",
+        "description": "Handle expiry, damage, contamination, recall, supplier return and disposal.",
+        "primary": "New Adjustment",
+        "submit": "Submit for Review",
+        "counterpartyPlaceholder": "Enter reason"
+      },
+      "check": {
+        "title": "Stock Count",
+        "description": "Create count tasks, enter actual stock, approve variances and create adjustment movements.",
+        "primary": "New Stock Count",
+        "submit": "Submit Count",
+        "counterpartyPlaceholder": "Enter count scope or reason"
+      },
+      "trace": {
+        "title": "Alerts, Recall & Trace",
+        "description": "Trace the complete chain by code, batch, prescription or document.",
+        "primary": "Search Trace Chain",
+        "submit": "Search",
+        "counterpartyPlaceholder": "Enter trace criteria"
+      },
+      "supplier": {
+        "title": "Suppliers & Qualifications",
+        "description": "Maintain suppliers, licenses, authorizations, contracts, contacts and expiry alerts.",
+        "primary": "New Supplier",
+        "submit": "Save Supplier",
+        "counterpartyPlaceholder": "Enter supplier name"
+      },
+      "settlement": {
+        "title": "Purchase Settlement & Cost",
+        "description": "Summarize payables, payments and item cost by supplier, receipt and invoice.",
+        "primary": "New Settlement",
+        "submit": "Submit Settlement",
+        "counterpartyPlaceholder": "Enter supplier"
+      }
+    },
+    "dialog": {
+      "businessNo": "Document No.",
+      "warehouse": "Warehouse",
+      "businessDate": "Business Date",
+      "supplier": "Supplier",
+      "targetWarehouse": "Target Warehouse / Location",
+      "department": "Department",
+      "reason": "Reason",
+      "details": "Items and Batches",
+      "detailsHint": "Precise quantities are supported; the backend transaction will update stock movements after submission",
+      "addLine": "Add Line",
+      "item": "Item",
+      "batch": "Batch",
+      "expiry": "Expiry",
+      "location": "Location",
+      "quantity": "Quantity",
+      "actualQuantity": "Actual Qty",
+      "unit": "Unit",
+      "action": "Actions",
+      "remark": "Notes and Evidence",
+      "remarkPlaceholder": "Enter exception, acceptance, purpose or approval notes",
+      "saveDraft": "Save Draft",
+      "enterBusinessNo": "Enter a document number",
+      "selectWarehouse": "Select a warehouse",
+      "selectDate": "Select a date"
+    },
+    "traceDrawer": {
+      "title": "Inventory and Drug Trace Chain",
+      "placeholder": "Trace code / Batch / Prescription / Document",
+      "currentItem": "Current Trace Object",
+      "received": "Purchase accepted",
+      "receivedDesc": "120 boxes accepted from the supplier by warehouse staff",
+      "shelved": "Batch created and shelved",
+      "shelvedDesc": "Central warehouse A-01-03; 120 boxes available",
+      "reserved": "Reserved for preparation",
+      "reservedDesc": "Linked to prescription CF202607190015; 1 box reserved",
+      "dispensed": "Scanned and dispensed",
+      "dispensedDesc": "Dispensed to the patient by the pharmacist; stock deducted by 1 box"
+    },
+    "currentOperator": "Current stock manager",
+    "draft": "Draft",
+    "submitted": "Pending Review",
+    "messages": {
+      "draftSaved": "Draft saved in the current workbench",
+      "submitted": "Document submitted and an inventory task was created",
+      "archiveLinked": "The item master reuses the current medicine master and will extend supply fields"
+    }
+  },
+  "pharmacyWorkbench": {
+    "title": "Pharmacy Workbench",
+    "subtitle": "Closed loop for review, preparation, verification, trace scanning, dispensing and returns",
+    "autoAuditEnabled": "AI/rule review enabled",
+    "dispenseHistory": "Dispense & Return Records",
+    "searchPlaceholder": "Patient / Rx No. / Diagnosis",
+    "highRisk": "High risk",
+    "emptyQueue": "No prescriptions in this queue",
+    "prescriptionNo": "Prescription No.",
+    "doctor": "Prescriber",
+    "allergy": "Allergies",
+    "amount": "Amount",
+    "workflowTitle": "Prescription Progress",
+    "workflowSubtitle": "Signed prescriptions enter the pharmacy queue according to review results",
+    "steps": {
+      "signed": "Signed",
+      "audited": "Reviewed",
+      "prepared": "Prepared",
+      "verified": "Verified",
+      "dispensed": "Dispensed"
+    },
+    "prescriptionItems": "Items and Batches",
+    "itemSummary": "{count} medicines; earliest expiry batch is preferred",
+    "printLabel": "Print Labels",
+    "scanTrace": "Scan Trace Code",
+    "columns": {
+      "medicine": "Medicine",
+      "batch": "Batch / Expiry",
+      "usage": "Directions",
+      "quantity": "Dispense Qty",
+      "trace": "Trace Code",
+      "amount": "Amount"
+    },
+    "notRequired": "Not required",
+    "scanned": "Scanned",
+    "notScanned": "Pending",
+    "guidanceTitle": "Medication Guidance & Follow-up",
+    "guidanceSubtitle": "Create patient guidance and follow-up tasks after dispensing",
+    "printGuidance": "Print Guidance",
+    "medicationInstruction": "Medication instructions",
+    "followupPlan": "Follow-up plan",
+    "auditTitle": "Smart Prescription Review",
+    "auditSubtitle": "Normal prescriptions pass automatically; high-risk prescriptions return to the doctor",
+    "recheck": "Review Again",
+    "riskBlocked": "High risk blocked",
+    "riskBlockedDesc": "Preparation and dispensing are disabled",
+    "auditPassed": "Review passed",
+    "auditPassedDesc": "No blocking medication risk found",
+    "normal": "Normal",
+    "needAction": "Action required",
+    "paymentTitle": "Payment Status",
+    "receivable": "Receivable",
+    "arrearsRule": "Dispense-before-payment is allowed; an arrears task is created for the cashier/front desk.",
+    "feeNo": "Fee No.",
+    "operationLog": "Operation Log",
+    "viewAll": "View all",
+    "returnDoctor": "Return to Doctor",
+    "startPrepare": "Start Preparation",
+    "completeVerify": "Complete Verification",
+    "confirmDispense": "Confirm Dispense",
+    "dispenseFirst": "Dispense and Record Arrears",
+    "returnMedicine": "Return Medicine",
+    "scanDialogTitle": "Capture Drug Trace Code",
+    "scanDialogHint": "The trace code must match the selected medicine and batch and will be used for stock deduction and traceability.",
+    "scanMedicine": "Medicine",
+    "traceCode": "Trace code",
+    "tracePlaceholder": "Scan or enter a trace code",
+    "returnDialogTitle": "Medicine Return",
+    "returnDialogHint": "Returns must link to the original dispensing record and synchronize refunds, trace codes and stock reversal.",
+    "returnReason": "Return reason",
+    "returnReasons": {
+      "patient": "Patient requested",
+      "doctor": "Prescription changed",
+      "quality": "Quality or packaging issue"
+    },
+    "restockDecision": "Stock handling",
+    "canRestock": "Intact package; return to original batch",
+    "cannotRestock": "Do not restock; send to damage/disposal",
+    "returnRemark": "Return notes",
+    "confirmReturn": "Confirm Return and Refund",
+    "historyDrawerTitle": "Dispense, Return and Trace Records",
+    "warehouses": {
+      "pharmacy": "Outpatient Pharmacy",
+      "tcm": "TCM Pharmacy",
+      "center": "Central Warehouse"
+    },
+    "queue": {
+      "all": "All",
+      "review": "Review",
+      "prepare": "Prepare",
+      "dispense": "Dispense",
+      "done": "Completed"
+    },
+    "status": {
+      "review_pending": "Pending review",
+      "returned_to_doctor": "Returned to doctor",
+      "audit_passed": "Review passed",
+      "preparing": "Preparing",
+      "ready": "Ready to dispense",
+      "dispensed": "Dispensed",
+      "returned": "Returned"
+    },
+    "feeStatus": {
+      "unpaid": "Unpaid",
+      "paid": "Paid",
+      "arrears": "Arrears",
+      "refunded": "Refunded"
+    },
+    "currentOperator": "Current pharmacist",
+    "auditChecks": {
+      "allergy": "Allergy conflict",
+      "duplicate": "Duplicate therapy",
+      "interaction": "Drug interaction",
+      "dose": "Dose and course",
+      "contraindication": "Contraindications"
+    },
+    "hints": {
+      "highRisk": "A high-risk issue must be corrected and reviewed again.",
+      "prepare": "Review passed. Start preparation using the earliest-expiry batch.",
+      "verify": "Verify medicine, batch, quantity and patient information.",
+      "scan": "Capture all required trace codes before dispensing.",
+      "dispense": "Verification and trace capture are complete. Dispensing is available.",
+      "dispensed": "Dispensed. Print guidance or process a linked return.",
+      "finished": "The prescription workflow is complete and fully audited."
+    },
+    "log": {
+      "riskBlocked": "High-risk block",
+      "riskBlockedDetail": "Allergy or contraindication risk; preparation blocked",
+      "auditPassed": "Automatic review passed",
+      "auditPassedDetail": "No high-risk issue found by AI/rules",
+      "returnDoctor": "Returned to doctor",
+      "returnDoctorDetail": "Prescription must be edited and signed again",
+      "prepare": "Preparation started",
+      "prepareDetail": "Preparer recorded and batch stock reserved",
+      "verify": "Verification completed",
+      "verifyDetail": "Medicine, batch, quantity and patient verified",
+      "trace": "Trace code captured",
+      "arrears": "Arrears created",
+      "arrearsDetail": "Cashier and front-desk collection task created",
+      "dispense": "Dispensing completed",
+      "dispenseDetail": "Batch stock deducted and follow-up task created",
+      "returnMedicine": "Return completed",
+      "restocked": "Returned to original batch and refunded",
+      "notRestocked": "Sent to damage handling and refunded"
+    },
+    "messages": {
+      "riskBlocked": "High-risk issue found; prescription returned to the doctor",
+      "auditPassed": "Review passed and prescription moved to preparation",
+      "returnedDoctor": "Returned to the doctor",
+      "preparing": "Preparation started and selected batch reserved",
+      "verified": "Verification completed; capture trace codes before dispensing",
+      "noTraceRequired": "No trace code is required",
+      "enterTraceCode": "Scan or enter a trace code",
+      "traceSuccess": "Trace code captured",
+      "dispensed": "Dispensed; stock, trace and follow-up records updated",
+      "returned": "Return, refund and stock handling completed",
+      "labelQueued": "Medication labels added to print queue",
+      "guidanceQueued": "Patient guidance added to print queue"
+    },
+    "arrearsConfirm": "This prescription is unpaid. Continuing will create an arrears task for the cashier/front desk.",
+    "arrearsConfirmTitle": "Confirm Dispense Before Payment",
+    "dispenseAndCreateArrears": "Dispense and Create Arrears",
+    "returnConfirm": "This will synchronize the refund, trace status and stock reversal. Continue?"
+  },
+  "registerWorkbench": {
+    "registrationDesk": "Registration",
+    "appointmentManagement": "Appointments",
+    "register": "Register",
+    "newRegistration": "New Registration / Appointment",
+    "allDoctors": "All Doctors",
+    "doctorCount": "{count} doctors",
+    "allDepartments": "All Departments",
+    "outpatientDoctor": "Outpatient Doctor",
+    "noDoctors": "No doctors available",
+    "quickTools": "Quick Tools",
+    "callQueue": "Call Queue",
+    "waitingCount": "{count} waiting",
+    "queueBoard": "Queue Board",
+    "boardOverview": "Overview",
+    "clickForToday": "Click to return to today",
+    "searchPlaceholder": "Name / Phone / Visit No.",
+    "list": "List",
+    "board": "Board",
+    "export": "Export",
+    "workflowTitle": "Registration Workflow",
+    "workflowSubtitle": "One-screen coordination",
+    "workflow": {
+      "appointment": "Appointment",
+      "confirm": "Confirm / Reschedule",
+      "checkin": "Check-in",
+      "triage": "Triage",
+      "call": "Call Patient"
+    },
+    "status": {
+      "all": "All",
+      "waiting": "Waiting",
+      "inProgress": "In Progress",
+      "followUp": "Follow-up",
+      "completed": "Completed",
+      "cancelled": "Cancelled",
+      "unknown": "Unknown"
+    },
+    "patient": "Patient",
+    "queueNumber": "Queue No.",
+    "channel": "Channel",
+    "statusLabel": "Status",
+    "registrationFee": "Fee",
+    "department": "Department",
+    "doctor": "Doctor",
+    "visitType": "Visit Type",
+    "expectedTime": "Expected",
+    "remark": "Remarks",
+    "actions": "Actions",
+    "appointment": "Appointment",
+    "walkIn": "Walk-in",
+    "male": "Male",
+    "female": "Female",
+    "genderUnknown": "Unknown",
+    "ageUnknown": "Age unknown",
+    "ageYears": "{age} y/o",
+    "details": "Details",
+    "call": "Call",
+    "noPhone": "No phone",
+    "noRecords": "No registrations or appointments for this date",
+    "summary": "{count} records, current page fees",
+    "period": {
+      "am": "AM",
+      "pm": "PM",
+      "night": "Night"
+    },
+    "callSuccess": "Patient called successfully",
+    "callFailed": "Failed to call patient",
+    "cancelReasonPrompt": "Enter a reason (optional)",
+    "cancelTitle": "Cancel Registration",
+    "cancelReasonPlaceholder": "Enter a cancellation reason",
+    "cancelSuccess": "Cancelled successfully",
+    "noExportData": "There is no data to export",
+    "exportFileName": "registration-appointments",
+    "weekdays": {
+      "sun": "S",
+      "mon": "M",
+      "tue": "T",
+      "wed": "W",
+      "thu": "T",
+      "fri": "F",
+      "sat": "S"
+    }
+  },
+  "table": {
+    "form": {
+      "reset": "Reset",
+      "submit": "Submit"
+    },
+    "searchBar": {
+      "reset": "Reset",
+      "search": "Search",
+      "expand": "Expand",
+      "collapse": "Collapse",
+      "searchInputPlaceholder": "Please enter",
+      "searchSelectPlaceholder": "Please select"
+    },
+    "selection": "Select",
+    "sizeOptions": {
+      "small": "Compact",
+      "default": "Default",
+      "large": "Loose"
+    },
+    "column": {
+      "selection": "Select",
+      "expand": "Expand",
+      "index": "Index"
+    },
+    "zebra": "Zebra",
+    "border": "Border",
+    "headerBackground": "Header BG"
+  }
+}

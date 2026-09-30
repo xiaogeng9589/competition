@@ -1,0 +1,558 @@
+<!-- 顶部栏 -->
+<template>
+  <div
+    class="app-header-bar w-full bg-[var(--app-shell-bg,var(--default-bg-color))]"
+    :class="[
+      tabStyle === 'tab-card' || tabStyle === 'tab-google' ? 'mb-5 max-sm:mb-3 !bg-box' : ''
+    ]"
+  >
+    <div
+      class="app-header-main relative box-border flex-b select-none"
+      :class="[
+        tabStyle === 'tab-card' || tabStyle === 'tab-google'
+          ? 'border-b border-[var(--art-card-border)]'
+          : ''
+      ]"
+    >
+      <div class="header-left-area">
+        <RouterLink class="header-brand" :to="homePath" :aria-label="AppConfig.systemInfo.name">
+          <ArtLogo class="header-brand-logo" :size="36" />
+          <span class="header-brand-name">{{ AppConfig.systemInfo.name }}</span>
+        </RouterLink>
+        <ArtIconButton
+          v-if="shouldShowMenuToggle"
+          class="header-menu-toggle mr-2"
+          icon="ri:menu-line"
+          @click="toggleSidebar"
+        />
+        <ArtTopSubMenu v-if="shouldShowTopSubMenu" :list="currentSubMenuList" />
+      </div>
+
+      <div class="flex-c gap-2.5">
+        <!-- 全屏按钮 -->
+        <ArtIconButton
+          v-if="shouldShowFullscreen"
+          :icon="isFullscreen ? 'ri:fullscreen-exit-line' : 'ri:fullscreen-fill'"
+          :class="[!isFullscreen ? 'full-screen-btn' : 'exit-full-screen-btn', 'ml-3']"
+          class="max-md:!hidden"
+          @click="toggleFullScreen"
+        />
+
+        <!-- 国际化按钮 -->
+        <ElDropdown
+          @command="changeLanguage"
+          popper-class="langDropDownStyle"
+          v-if="shouldShowLanguage"
+        >
+          <ArtIconButton icon="ri:translate-2" class="language-btn text-[19px]" />
+          <template #dropdown>
+            <ElDropdownMenu>
+              <div v-for="item in languageOptions" :key="item.value" class="lang-btn-item">
+                <ElDropdownItem
+                  :command="item.value"
+                  :class="{ 'is-selected': locale === item.value }"
+                >
+                  <span class="menu-txt">{{ item.label }}</span>
+                  <ArtSvgIcon icon="ri:check-fill" v-if="locale === item.value" />
+                </ElDropdownItem>
+              </div>
+            </ElDropdownMenu>
+          </template>
+        </ElDropdown>
+
+        <!-- 通知按钮 -->
+        <ArtIconButton
+          v-if="shouldShowNotification && isClinicWorkspace"
+          icon="ri:notification-2-line"
+          class="notice-button relative"
+          @click="visibleNotice"
+        >
+          <div
+            v-if="notificationStore.unreadCount > 0"
+            class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-danger text-white text-[10px] flex items-center justify-center rounded-full border-2 border-background font-bold"
+          >
+            {{ notificationStore.unreadCount > 99 ? '99+' : notificationStore.unreadCount }}
+          </div>
+        </ArtIconButton>
+
+        <!-- 聊天按钮 -->
+        <ArtIconButton
+          v-if="shouldShowChat && isClinicWorkspace"
+          icon="ri:message-3-line"
+          class="chat-button relative"
+          @click="openChat"
+        >
+          <div
+            v-if="chatStore.totalUnreadCount > 0"
+            class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-danger text-white text-[10px] flex items-center justify-center rounded-full border-2 border-background font-bold"
+          >
+            {{ chatStore.totalUnreadCount > 99 ? '99+' : chatStore.totalUnreadCount }}
+          </div>
+        </ArtIconButton>
+
+        <!-- 设置按钮 -->
+        <div v-if="shouldShowSettings">
+          <ElPopover :visible="showSettingGuide" placement="bottom-start" :width="190" :offset="0">
+            <template #reference>
+              <div class="flex-cc">
+                <ArtIconButton icon="ri:settings-line" class="setting-btn" @click="openSetting" />
+              </div>
+            </template>
+            <template #default>
+              <p
+                >{{ $t('topBar.guide.title')
+                }}<span :style="{ color: systemThemeColor }"> {{ $t('topBar.guide.theme') }} </span
+                >、 <span :style="{ color: systemThemeColor }"> {{ $t('topBar.guide.menu') }} </span
+                >{{ $t('topBar.guide.description') }}
+              </p>
+            </template>
+          </ElPopover>
+        </div>
+
+        <!-- 主题切换按钮 -->
+        <ArtIconButton
+          v-if="shouldShowThemeToggle"
+          @click="themeAnimation"
+          :icon="isDark ? 'ri:sun-fill' : 'ri:moon-line'"
+        />
+
+        <!-- 用户头像、菜单 -->
+        <ArtUserMenu />
+      </div>
+    </div>
+
+    <!-- 标签页 -->
+    <ArtWorkTab />
+
+    <!-- 通知 -->
+    <ArtNotification v-model:value="showNotice" ref="notice" />
+  </div>
+</template>
+
+<script setup lang="ts">
+  import { useI18n } from 'vue-i18n'
+  import AppConfig from '@/config'
+  import { useRouter } from 'vue-router'
+  import { useFullscreen, useWindowSize } from '@vueuse/core'
+  import { LanguageEnum } from '@/enums/appEnum'
+  import { useSettingStore } from '@/store/modules/setting'
+  import { useUserStore } from '@/store/modules/user'
+  import { useMenuStore } from '@/store/modules/menu'
+  import { useChatStore } from '@/store/modules/chat'
+  import { useNotificationStore } from '@/store/modules/notification'
+  import { useWorkspaceStore } from '@/store/modules/workspace'
+  import { languageOptions } from '@/locales'
+  import { mittBus } from '@/utils/sys'
+  import { themeAnimation } from '@/utils/ui/animation'
+  import { useCommon } from '@/hooks/core/useCommon'
+  import { useHeaderBar } from '@/hooks/core/useHeaderBar'
+  import type { AppRouteRecord } from '@/types/router'
+  import ArtUserMenu from './widget/ArtUserMenu.vue'
+  import ArtTopSubMenu from '../art-menus/art-top-sub-menu/index.vue'
+
+  defineOptions({ name: 'ArtHeaderBar' })
+
+  const MOBILE_SIDEBAR_BREAKPOINT = 1180
+
+  const router = useRouter()
+  const { locale } = useI18n()
+
+  const settingStore = useSettingStore()
+  const userStore = useUserStore()
+  const menuStore = useMenuStore()
+  const chatStore = useChatStore()
+  const notificationStore = useNotificationStore()
+  const workspaceStore = useWorkspaceStore()
+  const isClinicWorkspace = computed(() => workspaceStore.type === 'clinic')
+
+  // 顶部栏功能配置
+  const {
+    shouldShowFullscreen,
+    shouldShowNotification,
+    shouldShowChat,
+    shouldShowLanguage,
+    shouldShowSettings,
+    shouldShowThemeToggle
+  } = useHeaderBar()
+
+  const { systemThemeColor, showSettingGuide, isDark, tabStyle, showMenuButton, menuOpen } =
+    storeToRefs(settingStore)
+
+  const { language } = storeToRefs(userStore)
+  const { menuList } = storeToRefs(menuStore)
+
+  const showNotice = ref(false)
+  const notice = ref(null)
+
+  const { width } = useWindowSize()
+  const shouldShowMenuToggle = computed(
+    () => showMenuButton.value && width.value <= MOBILE_SIDEBAR_BREAKPOINT
+  )
+
+  const currentActivePath = computed(() =>
+    String(router.currentRoute.value.meta.activePath || router.currentRoute.value.path)
+  )
+
+  const isMenuItemActive = (item: AppRouteRecord): boolean => {
+    if (item.path === currentActivePath.value) {
+      return true
+    }
+
+    return item.children?.some((child) => isMenuItemActive(child)) ?? false
+  }
+
+  const filterMenuItems = (items: AppRouteRecord[]): AppRouteRecord[] => {
+    return items
+      .filter((item) => {
+        if (item.meta.isHide) {
+          return false
+        }
+
+        if (item.children?.length) {
+          return filterMenuItems(item.children).length > 0
+        }
+
+        return true
+      })
+      .map((item) => ({
+        ...item,
+        children: item.children ? filterMenuItems(item.children) : undefined
+      }))
+  }
+
+  const currentRootMenu = computed(() =>
+    menuList.value.find((item) => !item.meta.isHide && isMenuItemActive(item))
+  )
+
+  const shouldHideCurrentTopSubMenu = computed(() => !!currentRootMenu.value?.meta?.hideTopSubMenu)
+
+  const currentSubMenuList = computed(() => {
+    const children = currentRootMenu.value?.children ?? []
+    return filterMenuItems(children)
+  })
+
+  const shouldShowTopSubMenu = computed(
+    () => !shouldHideCurrentTopSubMenu.value && currentSubMenuList.value.length > 1
+  )
+
+  const { isFullscreen, toggle: toggleFullscreen } = useFullscreen()
+
+  onMounted(() => {
+    initLanguage()
+    document.addEventListener('click', bodyCloseNotice)
+  })
+
+  onUnmounted(() => {
+    document.removeEventListener('click', bodyCloseNotice)
+  })
+
+  /**
+   * 切换全屏状态
+   */
+  const toggleFullScreen = (): void => {
+    toggleFullscreen()
+  }
+
+  const toggleSidebar = (): void => {
+    settingStore.setMenuOpen(!menuOpen.value)
+  }
+
+  const { refresh, homePath } = useCommon()
+
+  /**
+   * 刷新页面
+   * @param {number} time - 延迟时间，默认为0毫秒
+   */
+  const reload = (time: number = 0): void => {
+    setTimeout(() => {
+      refresh()
+    }, time)
+  }
+
+  /**
+   * 初始化语言设置
+   */
+  const initLanguage = (): void => {
+    locale.value = language.value
+  }
+
+  /**
+   * 切换系统语言
+   * @param {LanguageEnum} lang - 目标语言类型
+   */
+  const changeLanguage = (lang: LanguageEnum): void => {
+    if (locale.value === lang) return
+    locale.value = lang
+    userStore.setLanguage(lang)
+    reload(50)
+  }
+
+  /**
+   * 打开设置面板
+   */
+  const openSetting = (): void => {
+    mittBus.emit('openSetting')
+
+    // 隐藏设置引导提示
+    if (showSettingGuide.value) {
+      settingStore.hideSettingGuide()
+    }
+  }
+
+  /**
+   * 点击页面其他区域关闭通知面板
+   * @param {Event} e - 点击事件对象
+   */
+  const bodyCloseNotice = (e: any): void => {
+    if (!showNotice.value) return
+
+    const target = e.target as HTMLElement
+
+    // 检查是否点击了通知按钮或通知面板内部
+    const isNoticeButton = target.closest('.notice-button')
+    const isNoticePanel = target.closest('.art-notification-panel')
+
+    if (!isNoticeButton && !isNoticePanel) {
+      showNotice.value = false
+    }
+  }
+
+  /**
+   * 切换通知面板显示状态
+   */
+  const visibleNotice = (): void => {
+    showNotice.value = !showNotice.value
+  }
+
+  /**
+   * 打开聊天窗口
+   */
+  const openChat = (): void => {
+    mittBus.emit('openChat')
+  }
+</script>
+
+<style lang="scss" scoped>
+  .app-header-bar {
+    background: var(--app-shell-bg, var(--default-bg-color)) !important;
+  }
+
+  .app-header-main {
+    height: var(--app-navigation-size, 60px);
+  }
+
+  .header-left-area {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    min-width: 0;
+    height: var(--app-navigation-size, 60px);
+    line-height: normal;
+  }
+
+  .header-brand {
+    display: flex;
+    flex-shrink: 0;
+    gap: 10px;
+    align-items: center;
+    min-width: 0;
+    margin: 0 20px 0 12px;
+    color: var(--art-gray-900);
+    text-decoration: none;
+  }
+
+  .header-brand-logo {
+    flex-shrink: 0;
+  }
+
+  .header-brand-name {
+    overflow: hidden;
+    font-size: 20px;
+    font-weight: 400;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .header-menu-toggle {
+    display: none;
+    flex-shrink: 0;
+  }
+
+  /* Custom animations */
+  @keyframes rotate180 {
+    0% {
+      transform: rotate(0);
+    }
+
+    100% {
+      transform: rotate(180deg);
+    }
+  }
+
+  @keyframes shake {
+    0% {
+      transform: rotate(0);
+    }
+
+    25% {
+      transform: rotate(-5deg);
+    }
+
+    50% {
+      transform: rotate(5deg);
+    }
+
+    75% {
+      transform: rotate(-5deg);
+    }
+
+    100% {
+      transform: rotate(0);
+    }
+  }
+
+  @keyframes expand {
+    0% {
+      transform: scale(1);
+    }
+
+    50% {
+      transform: scale(1.1);
+    }
+
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  @keyframes shrink {
+    0% {
+      transform: scale(1);
+    }
+
+    50% {
+      transform: scale(0.9);
+    }
+
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  @keyframes moveUp {
+    0% {
+      transform: translateY(0);
+    }
+
+    50% {
+      transform: translateY(-3px);
+    }
+
+    100% {
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes breathing {
+    0% {
+      opacity: 0.4;
+      transform: scale(0.9);
+    }
+
+    50% {
+      opacity: 1;
+      transform: scale(1.1);
+    }
+
+    100% {
+      opacity: 0.4;
+      transform: scale(0.9);
+    }
+  }
+
+  /* Hover animation classes */
+  .refresh-btn:hover :deep(.art-svg-icon) {
+    animation: rotate180 0.5s;
+  }
+
+  .language-btn:hover :deep(.art-svg-icon) {
+    animation: moveUp 0.4s;
+  }
+
+  .setting-btn:hover :deep(.art-svg-icon) {
+    animation: rotate180 0.5s;
+  }
+
+  .full-screen-btn:hover :deep(.art-svg-icon) {
+    animation: expand 0.6s forwards;
+  }
+
+  .exit-full-screen-btn:hover :deep(.art-svg-icon) {
+    animation: shrink 0.6s forwards;
+  }
+
+  .notice-button:hover :deep(.art-svg-icon) {
+    animation: shake 0.5s ease-in-out;
+  }
+
+  .chat-button:hover :deep(.art-svg-icon) {
+    animation: shake 0.5s ease-in-out;
+  }
+
+  /* Breathing animation for chat dot */
+  .breathing-dot {
+    animation: breathing 1.5s ease-in-out infinite;
+  }
+
+  @media screen and (width <= 1180px) {
+    .header-menu-toggle {
+      display: inline-flex;
+    }
+  }
+
+  /* iPad breakpoint adjustments */
+  @media screen and (width <= 768px) {
+    .logo2 {
+      display: block !important;
+    }
+
+    /* 修复手机端头部溢出问题 */
+    .flex-b {
+      max-width: 100vw;
+      overflow-x: hidden;
+    }
+
+    .flex-c {
+      flex-shrink: 1;
+      min-width: 0;
+    }
+
+    /* 右侧按钮组不压缩 */
+    .gap-2\.5 {
+      flex-shrink: 0;
+      gap: 0.5rem;
+    }
+  }
+
+  @media screen and (width <= 640px) {
+    .header-brand {
+      flex-shrink: 1;
+      gap: 6px;
+      margin-right: 8px;
+      margin-left: 8px;
+    }
+
+    .header-brand-name {
+      font-size: 14px;
+    }
+
+    .btn-box {
+      width: 40px;
+    }
+
+    /* 进一步优化小屏幕 */
+    .gap-2\.5 {
+      gap: 0.25rem;
+    }
+  }
+</style>

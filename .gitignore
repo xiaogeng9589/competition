@@ -16,3 +16,10 @@ bin-release/
 # Project files, i.e. `.project`, `.actionScriptProperties` and `.flexProperties`
 # should NOT be excluded as they contain compiler settings and other important
 # information for Eclipse / Flash Builder.
+# Local Docker credentials
+/.env
+
+# Local environment and database exports
+/clinic_web/.env
+/clinic_web/.env.*.local
+/clinic_db.sql

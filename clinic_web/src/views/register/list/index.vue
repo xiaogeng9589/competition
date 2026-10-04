@@ -171,23 +171,6 @@
           </div>
         </header>
 
-        <section class="workflow-strip art-card-xs">
-          <div class="workflow-title">
-            <span><ArtSvgIcon icon="ri:route-line" /></span>
-            <div>
-              <strong>{{ t('registerWorkbench.workflowTitle') }}</strong>
-              <small>{{ t('registerWorkbench.workflowSubtitle') }}</small>
-            </div>
-          </div>
-          <div class="workflow-steps">
-            <template v-for="(step, index) in workflowSteps" :key="step">
-              <span>{{ index + 1 }}</span
-              ><b>{{ step }}</b>
-              <i v-if="index < workflowSteps.length - 1" />
-            </template>
-          </div>
-        </section>
-
         <section class="register-content art-table-card">
           <div class="status-toolbar">
             <div class="status-tabs">
@@ -729,9 +712,9 @@
 
   .register-workbench {
     display: grid;
-    grid-template-columns: 292px minmax(0, 1fr);
+    grid-template-columns: var(--art-business-sidebar-width) minmax(0, 1fr);
     height: 100%;
-    min-height: 720px;
+    min-height: 0;
     overflow: visible;
     background: var(--el-bg-color);
   }
@@ -739,6 +722,7 @@
   .schedule-sidebar {
     display: flex;
     flex-direction: column;
+    height: 100%;
     min-height: 0;
     overflow: hidden;
     background: var(--default-box-color);
@@ -1209,6 +1193,7 @@
     overflow: hidden;
     background: var(--default-box-color);
     border-radius: 0;
+    margin: 0;
   }
 
   .status-toolbar {
@@ -1531,10 +1516,6 @@
   }
 
   @media (width <= 1180px) {
-    .register-workbench {
-      grid-template-columns: 250px minmax(0, 1fr);
-    }
-
     .workflow-strip {
       display: none;
     }

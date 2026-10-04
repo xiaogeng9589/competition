@@ -16,6 +16,8 @@ class DefaultClinicSettingsSeeder extends Seeder
                 ['clinic_id' => $clinicId],
                 ClinicSetting::defaults()
             );
+            ClinicSetting::query()->where('clinic_id', $clinicId)->whereNull('schedule_shifts')
+                ->get()->each(fn (ClinicSetting $setting) => $setting->update(['schedule_shifts' => ClinicSetting::defaults()['schedule_shifts']]));
         }
 
         foreach ([

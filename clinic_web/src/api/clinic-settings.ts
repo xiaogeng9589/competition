@@ -37,6 +37,27 @@ export interface AppointmentSettings extends RegistrationSettings {
   intake_fields: Array<'name' | 'gender' | 'age' | 'address' | 'id_card'>
 }
 
+export type AppointmentOptions = Omit<AppointmentSettings, keyof RegistrationSettings>
+
+export type FeeRounding =
+  | 'none'
+  | 'ceil_tenth'
+  | 'ceil_yuan'
+  | 'floor_tenth'
+  | 'floor_yuan'
+  | 'round_tenth'
+  | 'round_yuan'
+export interface FeeSettings {
+  doctor_price_edit: boolean
+  cashier_item_price_edit: boolean
+  cashier_total_edit: boolean
+  fee_rounding: FeeRounding
+  unpaid_auto_close: boolean
+  unpaid_close_hours: number
+  arrears_enabled: boolean
+  refund_return_drugs: boolean
+}
+
 export interface PharmacySettings {
   rejection_reasons: string[]
 }
@@ -54,6 +75,7 @@ export interface PrintingSettings {
 export interface ClinicSettings {
   clinic: ClinicProfileSettings
   registration: AppointmentSettings
+  fee: FeeSettings
   pharmacy: PharmacySettings
   inventory: InventorySettings
   printing: PrintingSettings
@@ -66,7 +88,7 @@ export const fetchClinicSettings = () =>
 export const updateClinicProfileSettings = (data: ClinicProfileUpdate) =>
   request.put<ClinicProfileSettings>({ url: '/api/clinic-settings/clinic', data })
 
-export const updateRegistrationSettings = (data: RegistrationSettings) =>
+export const updateRegistrationSettings = (data: RegistrationSettings | AppointmentOptions) =>
   request.put<AppointmentSettings>({ url: '/api/clinic-settings/registration', data })
 
 export const updatePharmacySettings = (data: PharmacySettings) =>
@@ -77,3 +99,6 @@ export const updateInventorySettings = (data: InventorySettings) =>
 
 export const updatePrintingSettings = (data: PrintingSettings) =>
   request.put<PrintingSettings>({ url: '/api/clinic-settings/printing', data })
+
+export const updateFeeSettings = (data: FeeSettings) =>
+  request.put<FeeSettings>({ url: '/api/clinic-settings/fee', data })

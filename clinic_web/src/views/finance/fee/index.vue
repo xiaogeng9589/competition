@@ -3,7 +3,7 @@
   <div class="fee-page art-full-height">
     <ElContainer class="page-container">
       <!-- 左侧患者费用列表 -->
-      <ElAside width="340px" class="aside-left">
+      <ElAside width="var(--art-business-sidebar-width)" class="aside-left">
         <PatientFeeList
           ref="patientListRef"
           :pause-refresh="historyVisible || chargeVisible"
@@ -34,6 +34,7 @@
       v-model="historyVisible"
       :patient-id="selectedPatientId"
       :patient-name="selectedPatientName"
+      @refresh="handleChargeSubmit"
     />
   </div>
 </template>

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Services\Workspace\SoleDoctorOwnershipService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -49,6 +50,7 @@ class CompetitionDemoSeeder extends Seeder
                 );
                 $staffIds[$username] = $userId;
             }
+            app(SoleDoctorOwnershipService::class)->syncClinic((int) $clinicId);
             DB::table('clinic_departments')->where('id', $departmentId)
                 ->update(['leader_id' => $staffIds['doctor'], 'updated_at' => $now]);
 

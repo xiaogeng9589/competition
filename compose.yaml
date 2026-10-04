@@ -127,6 +127,25 @@ services:
     networks:
       - clinic_net
 
+  # Laravel 定时任务：收费单超时关闭
+  clinic_scheduler:
+    image: competition-clinic_php:latest
+    container_name: clinic_scheduler
+    restart: unless-stopped
+    env_file:
+      - ./clinic_server/.env
+    volumes:
+      - ./clinic_server:/var/www/html
+      - clinic_storage:/var/www/html/storage
+    command: php artisan schedule:work
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    networks:
+      - clinic_net
+
   # ============================================================
   # Redis：Session / Cache / Queue
   # ============================================================
@@ -144,6 +163,8 @@ services:
     image: mysql:8.0
     container_name: clinic_mysql
     restart: unless-stopped
+    ports:
+      - "127.0.0.1:${MYSQL_HOST_PORT:-3306}:3306"
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: clinic_db

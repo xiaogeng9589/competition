@@ -22,6 +22,14 @@ use Illuminate\Http\JsonResponse;
 
 class FeeController extends Controller
 {
+    public function updateLine(Request $request, int $id): JsonResponse
+    {
+        $data = $request->validate(['kind' => 'required|in:drug_item,examination,fee', 'line_id' => 'required|integer', 'unit_price' => 'required|numeric|between:0,99999999']);
+        $fee = FeeItem::findOrFail($id);
+        app(\App\Services\FeePolicyService::class)->updateLine($fee, $data);
+        return $this->success('单项价格已更新', $fee->fresh()->toArray());
+    }
+
     /**
      * 费用录入
      */
@@ -84,6 +92,12 @@ class FeeController extends Controller
             return $this->error('无法操作其他诊所的费用记录', [], 403);
         }
 
+        $policy = app(\App\Services\FeePolicyService::class);
+        $policy->assertCashier();
+        $policy->assertEditable($feeItem);
+        if (!$policy->settings((int) $feeItem->clinic_id)['cashier_item_price_edit']) {
+            return $this->error('诊所禁止收费员修改单项价格', [], 403, 403);
+        }
         $updateData = [];
         if (isset($validated['type'])) {
             $updateData['type'] = $validated['type'];
@@ -92,6 +106,9 @@ class FeeController extends Controller
             $updateData['relate_id'] = $validated['relate_id'];
         }
         if (isset($validated['amount'])) {
+            if ($validated['amount'] < $feeItem->discount) {
+                return $this->error('修改后的金额不能低于已有减免', [], 422);
+            }
             $updateData['amount'] = $validated['amount'];
             $updateData['actual_amount'] = $validated['amount'] - $feeItem->discount;
         }
@@ -116,6 +133,12 @@ class FeeController extends Controller
         if (!$user->isSuperAdmin() && $feeItem->clinic_id !== $user->clinic_id) {
             return $this->error('无法操作其他诊所的费用记录', [], 403);
         }
+        $policy = app(\App\Services\FeePolicyService::class);
+        $policy->assertCashier();
+        $policy->assertEditable($feeItem);
+        if (!$policy->settings((int) $feeItem->clinic_id)['cashier_item_price_edit']) {
+            return $this->error('诊所禁止收费员修改单项价格', [], 403, 403);
+        }
         if ($validated['discount'] > $feeItem->amount) {
             return $this->error('减免金额不能超过原费用金额', [], 400);
         }
@@ -135,6 +158,7 @@ class FeeController extends Controller
      */
     public function getFeeItems(GetFeeItemsRequest $request): JsonResponse
     {
+        app(\App\Services\FeePolicyService::class)->closeExpired((int) app(\App\Support\Workspace\WorkspaceContext::class)->clinicId);
         $user = $request->user('sanctum');
         $validated = $request->validated();
 
@@ -160,6 +184,7 @@ class FeeController extends Controller
      */
     public function getPatientFeeList(Request $request): JsonResponse
     {
+        app(\App\Services\FeePolicyService::class)->closeExpired((int) app(\App\Support\Workspace\WorkspaceContext::class)->clinicId);
         $user = $request->user('sanctum');
         $clinicId = $user->isSuperAdmin() ? null : $user->clinic_id;
 
@@ -171,7 +196,7 @@ class FeeController extends Controller
         $tab = $request->input('tab', 'charge');
 
         // ========== 1. 从费用表获取有费用记录的患者 ==========
-        $feeQuery = FeeItem::query();
+        $feeQuery = FeeItem::query()->where('status', '!=', FeeItem::STATUS_CLOSED);
         if ($clinicId) {
             $feeQuery->where('clinic_id', $clinicId);
         }
@@ -334,6 +359,7 @@ class FeeController extends Controller
      */
     public function getPatientFeeDetail(Request $request, int $patientId): JsonResponse
     {
+        app(\App\Services\FeePolicyService::class)->closeExpired((int) app(\App\Support\Workspace\WorkspaceContext::class)->clinicId);
         $user = $request->user('sanctum');
 
         $patient = PatientInfo::find($patientId);
@@ -369,6 +395,7 @@ class FeeController extends Controller
                 2 => '已付款',
                 3 => '欠费',
                 4 => '已退费',
+                5 => '已关闭',
             ];
             $groups[] = [
                 'fee_id' => $fee->id,
@@ -376,7 +403,7 @@ class FeeController extends Controller
                 'visit_id' => $fee->visit_id,
                 'amount' => $fee->amount,
                 'discount' => $fee->discount,
-                'actual_amount' => $fee->actual_amount,
+                'actual_amount' => $fee->settled_amount ?? $fee->actual_amount,
                 'status' => $fee->status,
                 'status_text' => $statusTextMap[$fee->status] ?? '未知',
                 'created_at' => $fee->created_at,
@@ -409,6 +436,7 @@ class FeeController extends Controller
                 'gender' => $patient->gender,
             ],
             'fee_groups' => $groups,
+            'fee_policy' => app(\App\Services\FeePolicyService::class)->settings((int) $patient->clinic_id),
             'total_amount' => $feeItems->sum('actual_amount'),
             'unpaid_amount' => $feeItems->where('status', FeeItem::STATUS_UNPAID)->sum('actual_amount'),
             'settlements' => $settlements,
@@ -420,6 +448,7 @@ class FeeController extends Controller
      */
     public function getPatientFeeHistory(Request $request, int $patientId): JsonResponse
     {
+        app(\App\Services\FeePolicyService::class)->closeExpired((int) app(\App\Support\Workspace\WorkspaceContext::class)->clinicId);
         $user = $request->user('sanctum');
 
         $patient = PatientInfo::find($patientId);
@@ -445,6 +474,7 @@ class FeeController extends Controller
             2 => '已付款',
             3 => '欠费',
             4 => '已退费',
+            5 => '已关闭',
         ];
 
         $list = [];
@@ -455,7 +485,7 @@ class FeeController extends Controller
             $settlement = null;
             if ($fee->status === 2) {
                 $settlementRecord = SettlementRecord::where('patient_id', $patientId)
-                    ->whereDate('pay_time', $fee->paid_at ?? $fee->updated_at)
+                    ->when($fee->settlement_id, fn ($query) => $query->whereKey($fee->settlement_id), fn ($query) => $query->whereDate('pay_time', $fee->paid_at ?? $fee->updated_at))
                     ->with(['operator'])
                     ->first();
                 if ($settlementRecord) {
@@ -473,7 +503,7 @@ class FeeController extends Controller
                 'visit_id' => $fee->visit_id,
                 'amount' => $fee->amount,
                 'discount' => $fee->discount,
-                'actual_amount' => $fee->actual_amount,
+                'actual_amount' => $fee->settled_amount ?? $fee->actual_amount,
                 'status' => $fee->status,
                 'status_text' => $statusTextMap[$fee->status] ?? '未知',
                 'created_at' => $fee->created_at,
@@ -496,6 +526,7 @@ class FeeController extends Controller
      */
     public function getFeeItemDetail(Request $request, $id): JsonResponse
     {
+        app(\App\Services\FeePolicyService::class)->closeExpired((int) app(\App\Support\Workspace\WorkspaceContext::class)->clinicId);
         $user = $request->user('sanctum');
 
         if (!is_numeric($id)) {
@@ -525,6 +556,7 @@ class FeeController extends Controller
                 ->find($feeItem->service_item_id);
             if ($service) {
                 return [[
+                    'line_id' => $feeItem->id, 'kind' => 'fee',
                     'name' => $service->name,
                     'detail' => $service->type,
                     'quantity' => 1,
@@ -561,6 +593,7 @@ class FeeController extends Controller
                 foreach ($prescriptions as $prescription) {
                     foreach ($prescription->drugItems as $drugItem) {
                         $items[] = [
+                            'line_id' => $drugItem->id, 'kind' => 'drug_item',
                             'name' => $drugItem->drug->name ?? '未知药品',
                             'detail' => $drugItem->spec,
                             'quantity' => $drugItem->quantity,
@@ -577,6 +610,7 @@ class FeeController extends Controller
                 $items = [];
                 foreach ($examinations as $exam) {
                     $items[] = [
+                        'line_id' => $exam->id, 'kind' => 'examination',
                         'name' => $this->formatExaminationDisplayName($exam),
                         'detail' => $exam->requirement ?: '-',
                         'quantity' => 1,
@@ -640,43 +674,10 @@ class FeeController extends Controller
      */
     public function markPaid(Request $request, int $id): JsonResponse
     {
-        $user = $request->user('sanctum');
-
-        $feeItem = FeeItem::find($id);
-        if (!$feeItem) {
-            return $this->error('费用记录不存在', [], 404);
-        }
-        if (!$user->isSuperAdmin() && $feeItem->clinic_id !== $user->clinic_id) {
-            return $this->error('无法操作其他诊所的费用记录', [], 403);
-        }
-        if ($feeItem->status === FeeItem::STATUS_PAID) {
-            return $this->error('该费用已付款，无需重复操作');
-        }
-
-        $feeItem->update([
-            'status' => FeeItem::STATUS_PAID,
-            'paid_at' => now(),
-        ]);
-
-        $settlementNo = 'SET' . now()->format('YmdHis') . \Illuminate\Support\Str::random(6);
-        SettlementRecord::create([
-            'clinic_id' => $feeItem->clinic_id,
-            'patient_id' => $feeItem->patient_id,
-            'no' => $settlementNo,
-            'total' => $feeItem->amount,
-            'discount' => $feeItem->discount,
-            'actual_pay' => $feeItem->actual_amount,
-            'pay_type' => '现金',
-            'insurance_pay' => 0,
-            'personal_pay' => $feeItem->actual_amount,
-            'pay_no' => null,
-            'pay_time' => now(),
-            'status' => 1,
-            'operator_id' => $user->id,
-        ]);
-
-        $feeItem->load(['patient', 'visit', 'clinic']);
-        return $this->success('标记已付款成功', $feeItem->toArray());
+        $fee = FeeItem::findOrFail($id);
+        $policy = app(\App\Services\FeePolicyService::class);
+        $policy->settle($request->user(), ['patient_id' => $fee->patient_id, 'fee_item_ids' => [$fee->id]]);
+        return $this->success('收费成功', $fee->fresh()->toArray());
     }
 
     /**
@@ -684,25 +685,9 @@ class FeeController extends Controller
      */
     public function markArrears(Request $request, int $id): JsonResponse
     {
-        $user = $request->user('sanctum');
-
-        $feeItem = FeeItem::find($id);
-        if (!$feeItem) {
-            return $this->error('费用记录不存在', [], 404);
-        }
-        if (!$user->isSuperAdmin() && $feeItem->clinic_id !== $user->clinic_id) {
-            return $this->error('无法操作其他诊所的费用记录', [], 403);
-        }
-        if ($feeItem->status === FeeItem::STATUS_PAID) {
-            return $this->error('该费用已付款，不能标记为欠费');
-        }
-
-        $feeItem->update([
-            'status' => FeeItem::STATUS_ARREARS,
-        ]);
-
-        $feeItem->load(['patient', 'visit', 'clinic']);
-        return $this->success('标记欠费成功', $feeItem->toArray());
+        $fee = FeeItem::findOrFail($id);
+        app(\App\Services\FeePolicyService::class)->arrears($fee);
+        return $this->success('标记欠费成功', $fee->fresh()->toArray());
     }
 
     /**
@@ -710,45 +695,9 @@ class FeeController extends Controller
      */
     public function refund(Request $request, int $id): JsonResponse
     {
-        $user = $request->user('sanctum');
-
-        $feeItem = FeeItem::find($id);
-        if (!$feeItem) {
-            return $this->error('费用记录不存在', [], 404);
-        }
-        if (!$user->isSuperAdmin() && $feeItem->clinic_id !== $user->clinic_id) {
-            return $this->error('无法操作其他诊所的费用记录', [], 403);
-        }
-        if ($feeItem->status !== FeeItem::STATUS_PAID) {
-            return $this->error('只有已付款的费用才能退费');
-        }
-
-        $reason = $request->input('reason', '');
-
-        // 更新费用状态为已退费
-        $feeItem->update([
-            'status' => FeeItem::STATUS_REFUNDED,
-        ]);
-
-        // 创建退费结算记录（金额为负数）
-        $refundNo = 'REF' . now()->format('YmdHis') . \Illuminate\Support\Str::random(6);
-        SettlementRecord::create([
-            'clinic_id' => $feeItem->clinic_id,
-            'patient_id' => $feeItem->patient_id,
-            'no' => $refundNo,
-            'total' => -$feeItem->amount,
-            'discount' => 0,
-            'actual_pay' => -$feeItem->actual_amount,
-            'pay_type' => '退费',
-            'insurance_pay' => 0,
-            'personal_pay' => -$feeItem->actual_amount,
-            'pay_no' => null,
-            'pay_time' => now(),
-            'status' => 1,
-            'operator_id' => $user->id,
-        ]);
-
-        $feeItem->load(['patient', 'visit', 'clinic']);
-        return $this->success('退费成功', $feeItem->toArray());
+        $data = $request->validate(['reason' => 'nullable|string|max:200']);
+        $fee = FeeItem::findOrFail($id);
+        $result = app(\App\Services\FeePolicyService::class)->refund($fee, $request->user(), $data['reason'] ?? '');
+        return $this->success('退费成功', $result->toArray());
     }
 }

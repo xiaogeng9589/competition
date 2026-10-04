@@ -43,6 +43,13 @@
                 @click.stop="handleRefund(group)"
                 >退费</ElButton
               >
+              <ElButton
+                v-if="group.status === 1 && detail.fee_policy?.arrears_enabled"
+                link
+                type="warning"
+                @click.stop="handleArrears(group)"
+                >欠费</ElButton
+              >
               <span class="group-amount">¥{{ group.actual_amount }}</span>
             </div>
           </div>
@@ -57,7 +64,15 @@
               <ElTableColumn prop="name" label="名称" min-width="160"></ElTableColumn>
               <ElTableColumn prop="detail" label="规格" width="120"></ElTableColumn>
               <ElTableColumn prop="unit_price" label="单价" width="80" align="right">
-                <template #default="{ row }">{{ row.unit_price }}</template>
+                <template #default="{ row }"
+                  ><ElButton
+                    v-if="detail.fee_policy?.cashier_item_price_edit && row.line_id"
+                    link
+                    type="primary"
+                    @click="editLine(group, row)"
+                    >{{ row.unit_price }}</ElButton
+                  ><span v-else>{{ row.unit_price }}</span></template
+                >
               </ElTableColumn>
               <ElTableColumn prop="unit" label="单位" width="60" align="center"></ElTableColumn>
               <ElTableColumn prop="quantity" label="数量" width="70" align="center"></ElTableColumn>
@@ -81,7 +96,12 @@
   import { ref, watch } from 'vue'
   import { ArrowRight } from '@element-plus/icons-vue'
   import { ElMessageBox, ElMessage } from 'element-plus'
-  import { fetchGetPatientFeeDetail, fetchRefundFee } from '@/api/finance'
+  import {
+    fetchGetPatientFeeDetail,
+    fetchRefundFee,
+    fetchMarkFeeArrears,
+    fetchUpdateFeeLine
+  } from '@/api/finance'
 
   const props = defineProps<{ patientId: number | null }>()
   const emit = defineEmits<{
@@ -94,6 +114,34 @@
   const detail = ref<any>({})
   const expandedGroups = ref<Set<number>>(new Set())
 
+  const editLine = async (group: any, row: any) => {
+    try {
+      const { value } = await ElMessageBox.prompt(`修改“${row.name}”的单价`, '单项议价', {
+        inputValue: String(row.unit_price),
+        inputPattern: /^\d+(\.\d{1,2})?$/,
+        inputErrorMessage: '请输入非负金额，最多两位小数'
+      })
+      await fetchUpdateFeeLine(group.fee_id, {
+        kind: row.kind,
+        line_id: row.line_id,
+        unit_price: Number(value)
+      })
+      await loadDetail()
+      emit('refresh')
+    } catch (error) {
+      if (error !== 'cancel' && error !== 'close') console.error(error)
+    }
+  }
+  const handleArrears = async (group: any) => {
+    try {
+      await ElMessageBox.confirm('确认将该收费单记为欠费？之后可以还款。', '欠费收费')
+      await fetchMarkFeeArrears(group.fee_id)
+      await loadDetail()
+      emit('refresh')
+    } catch (error) {
+      if (error !== 'cancel' && error !== 'close') console.error(error)
+    }
+  }
   const toggleGroup = (idx: number | string) => {
     const i = Number(idx)
     if (expandedGroups.value.has(i)) expandedGroups.value.delete(i)
@@ -198,7 +246,7 @@
     let totalAmount = 0
     if (detail.value?.fee_groups) {
       for (const group of detail.value.fee_groups) {
-        if (group.status === 1) {
+        if (group.status === 1 || group.status === 3) {
           if (group.fee_id) unpaidFeeIds.push(group.fee_id)
           totalAmount += parseFloat(group.actual_amount || 0)
         }

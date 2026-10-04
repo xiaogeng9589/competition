@@ -206,18 +206,25 @@ test('clinic administrator can manage only their own schedules', function () {
 });
 
 test('ordinary doctor cannot manage clinic schedules', function () {
-    $membership = DB::table('user_clinics as membership')
-        ->join('roles as role', 'role.id', '=', 'membership.role_id')
-        ->join('users as user', 'user.id', '=', 'membership.user_id')
-        ->where('role.code', 'DOCTOR')->where('membership.status', 1)->where('user.status', 1)
-        ->whereNull('membership.deleted_at')->first(['membership.clinic_id', 'membership.user_id']);
-    if (! $membership) {
-        $this->markTestSkipped('需要普通医生账号');
-    }
+    $clinicId = DB::table('clinic_infos')->whereNull('deleted_at')->value('id');
+    $roleId = DB::table('roles')->where('code', 'DOCTOR')->whereNull('clinic_id')
+        ->whereNull('organization_id')->where('status', 1)->value('id');
+    $doctor = \App\Models\System\User::query()->create([
+        'username' => 'ordinary_schedule_doctor_'.uniqid(), 'real_name' => '普通医生测试',
+        'password' => \Illuminate\Support\Facades\Hash::make('password'), 'status' => 1,
+    ]);
+    DB::table('user_clinics')->insert([
+        'clinic_id' => $clinicId, 'user_id' => $doctor->id, 'role_id' => $roleId,
+        'is_primary' => 1, 'status' => 1, 'created_at' => now(), 'updated_at' => now(),
+    ]);
 
-    Sanctum::actingAs(\App\Models\System\User::findOrFail($membership->user_id));
-    $this->withHeaders(['X-Workspace-Type' => 'clinic', 'X-Workspace-Id' => (string) $membership->clinic_id])
-        ->getJson('/api/employee-schedules/doctors')->assertForbidden();
+    Sanctum::actingAs($doctor);
+    // 查看医生列表允许普通岗位访问；修改排班必须拥有管理员权限。
+    $this->withHeaders(['X-Workspace-Type' => 'clinic', 'X-Workspace-Id' => (string) $clinicId])
+        ->postJson('/api/employee-schedules/weekly', [
+            'doctor_id' => $doctor->id,
+            'items' => array_map(fn ($weekday) => ['weekday' => $weekday, 'status' => 2], range(1, 7)),
+        ])->assertForbidden();
 });
 
 test('clinic administrator can save and reload appointment settings', function () {
@@ -243,11 +250,16 @@ test('clinic administrator can save and reload appointment settings', function (
         'release_time' => '21:00',
         'expiry_minutes' => 20,
         'onsite_checkin' => true,
-        'intake_fields' => ['name', 'gender', 'age', 'address'],
+        'intake_fields' => ['address', 'id_card'],
     ]))->assertOk()->assertJsonPath('data.release_days', 5);
     $this->withHeaders($headers)->getJson('/api/clinic-settings')
         ->assertOk()->assertJsonPath('data.registration.booking_mode', 'interval')
-        ->assertJsonPath('data.registration.release_days', 5);
+        ->assertJsonPath('data.registration.release_days', 5)
+        ->assertJsonPath('data.registration.booking_interval', 30)
+        ->assertJsonPath('data.registration.release_time', '21:00')
+        ->assertJsonPath('data.registration.expiry_minutes', 20)
+        ->assertJsonPath('data.registration.onsite_checkin', true)
+        ->assertJsonPath('data.registration.intake_fields', ['name', 'gender', 'age', 'address', 'id_card']);
 });
 
 test('clinic administrator schedule changes appear in the weekly grid data', function () {

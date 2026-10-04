@@ -19,8 +19,9 @@ export default ({ mode }: { mode: string }) => {
   const isProd = mode === 'production'
   const isDockerDev = process.env.VITE_DOCKER_DEV === '1'
   const { VITE_VERSION, VITE_PORT, VITE_BASE_URL, VITE_API_URL, VITE_API_PROXY_URL } = env
-  const serverPort = Number(VITE_PORT || '3006')
-  const apiProxyTarget = VITE_API_PROXY_URL || 'http://localhost:8000'
+  const serverPort = Number(VITE_PORT || (isDockerDev ? '80' : '3006'))
+  const apiProxyTarget =
+    VITE_API_PROXY_URL || (isDockerDev ? 'http://clinic_nginx:80' : 'http://127.0.0.1:3006')
 
   console.log(`🚀 API_URL = ${VITE_API_URL}`)
   console.log(`🚀 VERSION = ${VITE_VERSION}`)
@@ -32,6 +33,7 @@ export default ({ mode }: { mode: string }) => {
     base: VITE_BASE_URL,
     server: {
       port: serverPort,
+      strictPort: isDockerDev,
       proxy: {
         '/api': {
           target: apiProxyTarget,
@@ -56,7 +58,7 @@ export default ({ mode }: { mode: string }) => {
           changeOrigin: true
         }
       },
-      host: true,
+      host: isDockerDev ? '0.0.0.0' : '127.0.0.1',
       watch: {
         usePolling: true, // 开启轮询，解决 Windows Docker 下热更新失效的问题
         interval: 1000

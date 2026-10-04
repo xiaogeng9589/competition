@@ -37,7 +37,7 @@ class SettlementRecord extends BaseModel
         'fund_pay',
         'acct_pay',
         'cash_pay',
-        'pre_settle_info'
+        'pre_settle_info', 'payment_breakdown', 'rounding_adjustment'
     ];
 
     protected $casts = [
@@ -54,6 +54,8 @@ class SettlementRecord extends BaseModel
         'fund_pay' => 'decimal:2',
         'acct_pay' => 'decimal:2',
         'cash_pay' => 'decimal:2',
+        'payment_breakdown' => 'array',
+        'rounding_adjustment' => 'decimal:2',
         'pre_settle_info' => 'json'
     ];
 

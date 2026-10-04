@@ -16,6 +16,7 @@ use App\Models\Organization\OrganizationMember;
 use App\Models\System\Role;
 use App\Models\System\User;
 use App\Services\Workspace\EditionEntitlementService;
+use App\Services\Workspace\SoleDoctorOwnershipService;
 use App\Services\Workspace\WorkspaceService;
 use App\Support\Workspace\WorkspaceContext;
 use Illuminate\Http\JsonResponse;
@@ -469,10 +470,12 @@ class UserController extends Controller
                 ]);
             }
 
+            app(SoleDoctorOwnershipService::class)->syncForUser((int) $newUser->id);
+
             return $newUser;
         });
 
-        $newUser->load(['clinics:id,name,organization_id']);
+        $newUser->refresh()->load(['clinics:id,name,organization_id']);
 
         return $this->created('用户创建成功', $newUser->toArray());
     }
@@ -541,6 +544,7 @@ class UserController extends Controller
                 $targetUser->update($updateData);
             }
             if (! isset($validated['memberships'])) {
+                app(SoleDoctorOwnershipService::class)->syncForUser((int) $targetUser->id);
                 return;
             }
             $organizationClinicIds = DB::table('clinic_infos')->where('organization_id', $organizationId)->pluck('id');
@@ -561,8 +565,9 @@ class UserController extends Controller
                     ]
                 );
             }
+            app(SoleDoctorOwnershipService::class)->syncForUser((int) $targetUser->id);
         });
-        $targetUser->load(['clinics:id,name,organization_id']);
+        $targetUser->refresh()->load(['clinics:id,name,organization_id']);
 
         return $this->success('用户更新成功', $targetUser->toArray());
     }
@@ -592,8 +597,11 @@ class UserController extends Controller
             return $error;
         }
 
-        $targetUser->delete();
-        $targetUser->tokens()->delete();
+        DB::transaction(function () use ($targetUser) {
+            $targetUser->delete();
+            $targetUser->tokens()->delete();
+            app(SoleDoctorOwnershipService::class)->syncForUser((int) $targetUser->id);
+        });
 
         return $this->success('用户删除成功');
     }
@@ -623,7 +631,10 @@ class UserController extends Controller
         if ($newStatus === 0 && ($error = $this->ensureCanDeactivateOrganizationManager($targetUser->id))) {
             return $error;
         }
-        $targetUser->update(['status' => $newStatus]);
+        DB::transaction(function () use ($targetUser, $newStatus) {
+            $targetUser->update(['status' => $newStatus]);
+            app(SoleDoctorOwnershipService::class)->syncForUser((int) $targetUser->id);
+        });
 
         // 禁用时清除token强制下线
         if ($newStatus === 0) {

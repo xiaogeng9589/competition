@@ -27,6 +27,7 @@ class DatabaseSeeder extends Seeder
             CompetitionDemoSeeder::class,
             PharmacyDemoSeeder::class,
             ServiceCatalogDemoSeeder::class,
+            SoleDoctorOwnershipSeeder::class,
         ]);
     }
 }

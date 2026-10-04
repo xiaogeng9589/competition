@@ -29,7 +29,7 @@ class FeeItem extends BaseModel
         'actual_amount',
         'discount_reason',
         'status',
-        'paid_at'
+        'paid_at', 'settlement_id', 'settled_amount'
     ];
 
     protected $casts = [
@@ -42,6 +42,8 @@ class FeeItem extends BaseModel
         'discount' => 'decimal:2',
         'actual_amount' => 'decimal:2',
         'status' => 'integer',
+        'settlement_id' => 'integer',
+        'settled_amount' => 'decimal:2',
         'paid_at' => 'datetime'
     ];
 
@@ -50,6 +52,8 @@ class FeeItem extends BaseModel
     const STATUS_PAID = 2;     // 已付款
     const STATUS_ARREARS = 3;  // 欠费
     const STATUS_REFUNDED = 4; // 已退费
+
+    const STATUS_CLOSED = 5; // 已关闭
 
     // 关联诊所（多对一）
     public function clinic(): BelongsTo

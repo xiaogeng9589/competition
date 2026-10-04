@@ -82,7 +82,7 @@ export function fetchBindDoctors(id: number, data: { doctor_ids: number[] }) {
 
 // 获取科室下的医生列表
 export function fetchGetDepartmentDoctors(deptId: number) {
-  return request.get({
+  return request.get<{ list: Array<{ id: number; real_name: string | null; username: string }> }>({
     url: `/api/departments/${deptId}/doctors`
   })
 }

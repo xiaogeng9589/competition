@@ -5,6 +5,8 @@ services:
       target: web-dev
     environment:
       VITE_DOCKER_DEV: "1"
+      VITE_PORT: "80"
+      VITE_API_PROXY_URL: "http://clinic_nginx:80"
     volumes:
       - ./clinic_web:/app
       - web_dev_node_modules:/app/node_modules

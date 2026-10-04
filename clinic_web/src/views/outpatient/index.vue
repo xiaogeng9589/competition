@@ -3,7 +3,7 @@
   <div class="outpatient-page">
     <ElContainer class="page-container" :direction="containerDirection">
       <!-- 左侧/顶部患者列表 -->
-      <ElAside :width="sidePanelWidth" class="aside-left">
+      <ElAside :width="leftPanelWidth" class="aside-left">
         <PatientList
           ref="patientListRef"
           @select-patient="handleSelectPatient"
@@ -146,7 +146,8 @@
   // 判断是否为垂直布局（平板或手机）
   const isVertical = computed(() => width.value < 1024)
 
-  // 桌面端两侧保持等宽并随视口伸缩，窄屏时切换为整行布局
+  // 左栏与预约工作台统一，窄屏时切换为整行布局
+  const leftPanelWidth = computed(() => (isVertical.value ? '100%' : 'var(--art-business-sidebar-width)'))
   const sidePanelWidth = computed(() => (isVertical.value ? '100%' : 'clamp(280px, 18vw, 320px)'))
 
   // 容器方向
@@ -375,7 +376,7 @@
         .aside-left,
         .aside-right {
           flex-shrink: 0;
-          min-width: 280px;
+          min-width: 0;
           height: 100%;
           padding: 0;
           overflow: hidden;

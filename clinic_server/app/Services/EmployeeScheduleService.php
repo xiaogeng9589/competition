@@ -20,6 +20,7 @@ class EmployeeScheduleService
         if ($temp) {
             return [
                 'source' => 'temporary',
+                'shift_details' => $temp->shift_details ?? [],
                 'id' => $temp->id,
                 'clinic_id' => $temp->clinic_id,
                 'doctor_id' => $temp->doctor_id,

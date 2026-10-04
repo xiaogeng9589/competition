@@ -72,6 +72,15 @@ class PrescriptionController extends Controller
             $item['medicare_type'] = $drug->medicare_type;
         }
 
+        if (isset($validated['amount'])) {
+            $policy = app(\App\Services\FeePolicyService::class);
+            if (!$policy->settings((int) $visit->clinic_id)['doctor_price_edit']
+                && $policy->cents($validated['amount']) !== $policy->cents($totalAmount)) {
+                return $this->error('诊所禁止医生修改处方金额', [], 403, 403);
+            }
+            $totalAmount = $validated['amount'];
+        }
+
         // 创建处方单
         $prescription = PrescriptionOrder::create([
             'clinic_id' => $visit->clinic_id,

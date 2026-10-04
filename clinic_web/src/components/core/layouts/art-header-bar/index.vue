@@ -373,6 +373,12 @@
     white-space: nowrap;
   }
 
+  @media screen and (width > 1180px) {
+    .header-brand {
+      margin-left: calc((var(--app-sidebar-width, 80px) - 36px) / 2);
+    }
+  }
+
   .header-menu-toggle {
     display: none;
     flex-shrink: 0;

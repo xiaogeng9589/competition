@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Services\Workspace\SoleDoctorOwnershipService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -53,6 +54,7 @@ class SingleClinicDemoSeeder extends Seeder
                 ['clinic_id' => $clinicId, 'name' => '测试患者'],
                 ['gender' => 1, 'age' => 30, 'phone' => '13900000000', 'created_at' => $now, 'updated_at' => $now]
             );
+            app(SoleDoctorOwnershipService::class)->syncClinic((int) $clinicId);
         });
     }
 }

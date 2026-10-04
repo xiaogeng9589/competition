@@ -21,6 +21,7 @@ class CreatePrescriptionRequest extends FormRequest
     {
         return [
             'visit_id' => 'required|integer|exists:patient_visit_records,id,deleted_at,NULL',
+            'amount' => 'nullable|numeric|between:0,99999999',
             'drug_items' => 'required|array|min:1',
             'drug_items.*.drug_id' => 'required|integer|exists:drug_infos,id,deleted_at,NULL',
             'drug_items.*.spec' => 'required|string|max:50',

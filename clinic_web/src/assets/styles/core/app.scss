@@ -204,6 +204,16 @@ html {
 }
 
 // 容器全高
+:root {
+  --art-business-sidebar-width: 292px;
+}
+
+@media (width <= 1180px) {
+  :root {
+    --art-business-sidebar-width: 250px;
+  }
+}
+
 .art-full-height {
   height: var(--art-full-height);
   display: flex;

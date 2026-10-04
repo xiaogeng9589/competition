@@ -6,12 +6,10 @@
   import {
     fetchClinicSettings,
     updateClinicProfileSettings,
-    updateRegistrationSettings,
     updatePharmacySettings,
     updateInventorySettings,
     updatePrintingSettings,
     type ClinicProfileSettings,
-    type RegistrationSettings,
     type InventorySettings,
     type PrintingSettings
   } from '@/api/clinic-settings'
@@ -20,6 +18,7 @@
   defineOptions({ name: 'ClinicSettings' })
 
   const AppointmentSettings = defineAsyncComponent(() => import('@/views/system/appointment-settings/index.vue'))
+  const FeeSettings = defineAsyncComponent(() => import('@/views/system/fee-settings/index.vue'))
   const ServiceItems = defineAsyncComponent(() => import('@/views/system/service-items/index.vue'))
   const DepartmentSettings = defineAsyncComponent(() => import('@/views/clinic/department/index.vue'))
   const RoleSettings = defineAsyncComponent(() => import('@/views/system/role/index.vue'))
@@ -31,7 +30,7 @@
   const router = useRouter()
   const workspace = useWorkspaceStore()
   const sectionFromRoute = (): Section => {
-    if (route.path === '/system/appointment-settings' || route.path === '/system/consultation-settings' || route.path === '/system/my-schedule') return 'appointment'
+    if (route.path === '/system/appointment-settings' || route.path === '/system/consultation-settings') return 'appointment'
     if (route.path === '/system/service-items') return 'serviceItems'
     if (route.path === '/system/fee-settings') return 'registration'
     if (route.path === '/system/inventory-settings') return 'inventory'
@@ -64,12 +63,6 @@
     license: null,
     medical_license_no: null
   })
-  const registration = reactive<RegistrationSettings>({
-    registration_fee: 10,
-    morning_slots: 8,
-    afternoon_slots: 12,
-    evening_slots: 6
-  })
   const rejectionReasons = ref('')
   const inventory = reactive<InventorySettings>({ expiry_warning_days: 30 })
   const printing = reactive<PrintingSettings>({ receipt_title: null, receipt_footer: '请妥善保管此凭证', receipt_paper: '80mm' })
@@ -98,9 +91,6 @@
     try {
       const result = await fetchClinicSettings()
       Object.assign(clinic, result.clinic)
-      Object.assign(registration, result.registration, {
-        registration_fee: Number(result.registration.registration_fee)
-      })
       rejectionReasons.value = result.pharmacy.rejection_reasons.join('\n')
       Object.assign(inventory, result.inventory)
       Object.assign(printing, result.printing)
@@ -114,7 +104,7 @@
   }
 
   function checkAndLoadSettings() {
-    const nativeSections: Section[] = ['clinic', 'contact', 'registration', 'pharmacy', 'inventory', 'printing']
+    const nativeSections: Section[] = ['clinic', 'contact', 'pharmacy', 'inventory', 'printing']
     if (nativeSections.includes(activeSection.value) && !settingsLoaded.value) {
       void loadSettings()
     }
@@ -147,19 +137,6 @@
       })
       Object.assign(clinic, result)
       ElMessage.success('诊所信息已保存')
-    } catch {
-      // 请求层展示服务端错误。
-    } finally {
-      saving.value = null
-    }
-  }
-
-  async function saveRegistration() {
-    saving.value = 'registration'
-    try {
-      const result = await updateRegistrationSettings({ ...registration })
-      Object.assign(registration, result, { registration_fee: Number(result.registration_fee) })
-      ElMessage.success('挂号规则已保存，新挂号立即使用')
     } catch {
       // 请求层展示服务端错误。
     } finally {
@@ -252,7 +229,7 @@
           :class="{ active: activeSection === 'serviceItems' }"
           @click="selectSection('serviceItems')"
         >
-          <ArtSvgIcon icon="ri:stethoscope-line" />诊疗项目设置
+          <ArtSvgIcon icon="ri:stethoscope-line" />诊疗项目
         </button>
         <button
           type="button"
@@ -305,10 +282,11 @@
 
       <main
         class="settings-content art-card-xs"
-        :class="{ 'profile-content': activeSection === 'profile', 'embedded-content': ['appointment', 'serviceItems', 'department', 'role', 'log', 'commercial'].includes(activeSection) }"
+        :class="{ 'profile-content': activeSection === 'profile', 'embedded-content': ['appointment', 'registration', 'serviceItems', 'department', 'role', 'log', 'commercial'].includes(activeSection) }"
       >
         <UserCenter v-if="activeSection === 'profile'" embedded />
         <AppointmentSettings v-else-if="activeSection === 'appointment'" />
+        <FeeSettings v-else-if="activeSection === 'registration'" />
         <ServiceItems v-else-if="activeSection === 'serviceItems'" />
         <DepartmentSettings v-else-if="activeSection === 'department'" />
         <RoleSettings v-else-if="activeSection === 'role'" />
@@ -431,65 +409,6 @@
           </ElForm>
         </template>
 
-        <template v-else-if="activeSection === 'registration'">
-          <div class="section-header">
-            <div><h3>收费设置</h3><p>号源上限按每位医生、每个时段计算</p></div>
-          </div>
-          <ElForm label-position="top" class="settings-form">
-            <ElFormItem label="新挂号默认费用">
-              <ElInputNumber
-                v-model="registration.registration_fee"
-                :disabled="!canEdit"
-                :min="0"
-                :max="9999.99"
-                :precision="2"
-                :step="1"
-              />
-              <span class="field-unit">元</span>
-            </ElFormItem>
-            <div class="form-grid">
-              <ElFormItem label="上午号源上限"
-                ><ElInputNumber
-                  v-model="registration.morning_slots"
-                  :disabled="!canEdit"
-                  :min="1"
-                  :max="100"
-                  :step="1"
-              /></ElFormItem>
-              <ElFormItem label="下午号源上限"
-                ><ElInputNumber
-                  v-model="registration.afternoon_slots"
-                  :disabled="!canEdit"
-                  :min="1"
-                  :max="100"
-                  :step="1"
-              /></ElFormItem>
-              <ElFormItem label="晚上号源上限"
-                ><ElInputNumber
-                  v-model="registration.evening_slots"
-                  :disabled="!canEdit"
-                  :min="1"
-                  :max="100"
-                  :step="1"
-              /></ElFormItem>
-            </div>
-            <ElAlert
-              title="号源上限修改后，挂号页的余号和后台挂号校验会同步更新。"
-              type="info"
-              :closable="false"
-              show-icon
-            />
-            <div v-if="canEdit" class="form-actions"
-              ><ElButton
-                type="primary"
-                :loading="saving === 'registration'"
-                @click="saveRegistration"
-                >保存挂号规则</ElButton
-              ></div
-            >
-          </ElForm>
-        </template>
-
         <template v-else-if="activeSection === 'pharmacy'">
           <div class="section-header">
             <div><h3>药房设置</h3><p>维护审方退回时常用的原因，药师仍可编辑具体说明</p></div>
@@ -595,7 +514,8 @@
   }
   .settings-layout {
     display: grid;
-    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-columns: 200px minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
     gap: 14px;
     min-height: 0;
     flex: 1;
@@ -604,7 +524,11 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
+    height: 100%;
+    min-height: 0;
     padding: 12px;
+    overflow-y: auto;
+    width: 100%;
   }
   .settings-nav button {
     display: flex;
@@ -679,9 +603,11 @@
   @media (width <= 760px) {
     .settings-layout {
       grid-template-columns: 1fr;
+      grid-template-rows: auto minmax(0, 1fr);
     }
     .settings-nav {
       flex-direction: row;
+      height: auto;
       overflow-x: auto;
     }
     .settings-nav button {

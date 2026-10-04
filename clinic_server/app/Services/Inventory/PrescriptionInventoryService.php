@@ -85,6 +85,14 @@ class PrescriptionInventoryService
             if ($locked->inventory_status === 'dispensed') {
                 return $locked;
             }
+            app(\App\Services\FeePolicyService::class)->closeExpired((int) $locked->clinic_id);
+            $fee = \App\Models\Fee\FeeItem::query()->where('clinic_id', $locked->clinic_id)
+                ->where('visit_id', $locked->visit_id)->where('type', '药品费')->whereNull('service_item_id')->first();
+            $arrearsAllowed = \App\Models\Clinic\ClinicSetting::valuesForClinic((int) $locked->clinic_id)['arrears_enabled'];
+            if (!$fee || !($fee->status === \App\Models\Fee\FeeItem::STATUS_PAID
+                || ($arrearsAllowed && $fee->status === \App\Models\Fee\FeeItem::STATUS_ARREARS))) {
+                throw new InventoryException('处方尚未缴费，不能发药', 409, 40965);
+            }
             if ($locked->inventory_status !== 'reserved') {
                 throw new InventoryException('处方未成功预占库存，不能发药', 409, 40963);
             }
@@ -109,4 +117,26 @@ class PrescriptionInventoryService
             return $locked->fresh(['drugItems.drug', 'patient']);
         }, 3);
     }
+    public function returnOnRefund(PrescriptionOrder $prescription, object $operator, string $key): void
+    {
+        DB::transaction(function () use ($prescription, $operator, $key) {
+            $locked = PrescriptionOrder::query()->whereKey($prescription->id)->lockForUpdate()->firstOrFail();
+            if ($locked->inventory_status === 'returned') return;
+            if ($locked->inventory_status !== 'dispensed') {
+                $this->release($locked, $operator, $key);
+                return;
+            }
+            $rows = InventoryReservation::query()->where('clinic_id', $locked->clinic_id)
+                ->where('prescription_id', $locked->id)->where('status', 'consumed')->lockForUpdate()->get();
+            if ($rows->isEmpty()) throw new InventoryException('找不到发药批次，无法自动退药', 409, 40966);
+            foreach ($rows as $row) {
+                // 退回药品进入冻结库存，保留批次追溯，待质量确认后方可重新发放。
+                $this->ledger->mutate((int) $locked->clinic_id, (int) $row->batch_id, 0, (float) $row->quantity, 0,
+                    'prescription_return', (int) $operator->id, $key.':'.$row->id);
+                $row->update(['status' => 'returned', 'released_at' => now()]);
+            }
+            $locked->update(['inventory_status' => 'returned', 'inventory_message' => '退费退药入冻结库存']);
+        }, 3);
+    }
+
 }

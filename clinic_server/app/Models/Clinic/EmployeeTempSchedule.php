@@ -25,7 +25,8 @@ class EmployeeTempSchedule extends BaseModel
         'night_start',
         'night_end',
         'status',
-        'remark'
+        'remark',
+        'shift_details',
     ];
 
     protected $casts = [
@@ -33,7 +34,8 @@ class EmployeeTempSchedule extends BaseModel
         'doctor_id' => 'integer',
         'dept_id' => 'integer',
         'schedule_date' => 'date',
-        'status' => 'integer'
+        'status' => 'integer',
+        'shift_details' => 'array',
     ];
 
     public function doctor(): BelongsTo

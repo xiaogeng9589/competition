@@ -12,6 +12,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
     Route::prefix('fees')->middleware('workspace:clinic')->group(function () {
         Route::post('/', [FeeController::class, 'createFeeItem']);
         Route::put('/{id}', [FeeController::class, 'updateFeeItem']);
+        Route::put('/{id}/line-price', [FeeController::class, 'updateLine']);
         Route::put('/{id}/discount', [FeeController::class, 'discountFeeItem']);
         Route::get('/patient-list', [FeeController::class, 'getPatientFeeList']);
         Route::get('/patient/{patientId}', [FeeController::class, 'getPatientFeeDetail'])->where('patientId', '[0-9]+');
@@ -42,6 +43,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
 // ==================== 结算管理接口 ====================
 Route::middleware(['auth:sanctum'])->group(function () {
     Route::prefix('settlements')->middleware('workspace:clinic')->group(function () {
+        Route::post('/charge', [SettlementController::class, 'charge']);
         Route::post('/cash', [SettlementController::class, 'cashSettlement']);
         Route::post('/insurance', [SettlementController::class, 'insuranceSettlement']);
         Route::post('/online', [SettlementController::class, 'onlineSettlement']);

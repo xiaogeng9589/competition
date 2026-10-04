@@ -51,7 +51,10 @@
                 </div>
                 <div class="amount-row">
                   <span>小计</span>
-                  <span class="amount">¥{{ item.actual_amount }}</span>
+                  <span class="amount">¥{{ item.actual_amount }}</span
+                  ><ElButton v-if="item.status === 2" link type="danger" @click="refund(item)"
+                    >退费</ElButton
+                  >
                 </div>
               </div>
               <div v-if="item.settlement" class="card-footer">
@@ -69,9 +72,23 @@
 
 <script setup lang="ts">
   import { computed, ref, watch } from 'vue'
+  import { ElMessageBox } from 'element-plus'
   import { ArrowRight } from '@element-plus/icons-vue'
-  import { fetchGetPatientFeeHistory } from '@/api/finance'
+  import { fetchGetPatientFeeHistory, fetchRefundFee } from '@/api/finance'
 
+  const refund = async (item: any) => {
+    try {
+      await ElMessageBox.confirm(
+        `确认退费 ¥${item.actual_amount}？退药按诊所收费设置执行。`,
+        '退费确认'
+      )
+      await fetchRefundFee(item.id)
+      await loadHistory()
+      emit('refresh')
+    } catch (error) {
+      if (error !== 'cancel' && error !== 'close') console.error(error)
+    }
+  }
   const props = defineProps<{
     modelValue: boolean
     patientId: number | null
@@ -80,6 +97,7 @@
 
   const emit = defineEmits<{
     (e: 'update:modelValue', value: boolean): void
+    (e: 'refresh'): void
   }>()
 
   const visible = computed({

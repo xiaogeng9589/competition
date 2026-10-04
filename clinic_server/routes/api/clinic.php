@@ -40,9 +40,8 @@ Route::middleware(['auth:sanctum'])->group(function () {
     });
 });
 
-// ==================== 我的排班（工作台用，登录即可） ====================
+// ==================== 历史排班申请与审批 ====================
 Route::middleware(['auth:sanctum'])->group(function () {
-    Route::get('/my-schedule', [EmployeeScheduleController::class, 'mySchedule'])->middleware('workspace:clinic');
     Route::prefix('doctor-schedule-requests')->group(function () {
         Route::get('/mine', [DoctorScheduleRequestController::class, 'mine'])->middleware(['workspace:clinic', 'permission:DOCTOR_SCHEDULE']);
         Route::post('/mine', [DoctorScheduleRequestController::class, 'submit'])->middleware(['workspace:clinic', 'permission:DOCTOR_SCHEDULE']);
@@ -54,6 +53,8 @@ Route::middleware(['auth:sanctum'])->group(function () {
 // ==================== 员工排班管理接口 ====================
 Route::middleware(['auth:sanctum'])->group(function () {
     Route::prefix('employee-schedules')->middleware('workspace:organization,clinic')->group(function () {
+        Route::get('/shifts', [EmployeeScheduleController::class, 'shifts']);
+        Route::put('/shifts', [EmployeeScheduleController::class, 'saveShifts']);
         Route::get('/doctors', [EmployeeScheduleController::class, 'doctors']);
         Route::get('/weekly', [EmployeeScheduleController::class, 'weekly']);
         Route::post('/weekly', [EmployeeScheduleController::class, 'saveWeekly']);

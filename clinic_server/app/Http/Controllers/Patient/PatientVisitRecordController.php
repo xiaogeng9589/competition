@@ -84,7 +84,7 @@ class PatientVisitRecordController extends Controller
             if (!in_array('药品费', $existingFees)) {
                 $prescriptions = $visitRecord->prescriptionOrders()->get();
                 $totalDrugAmount = $prescriptions->sum('amount');
-                if ($totalDrugAmount > 0) {
+                if ($prescriptions->isNotEmpty() && $totalDrugAmount >= 0) {
                     FeeItem::create([
                         'clinic_id' => $clinicId,
                         'patient_id' => $patientId,

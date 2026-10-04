@@ -1,1434 +1,839 @@
 <template>
-  <div class="employee-schedule-page art-full-height" v-loading="loading">
-    <section class="schedule-toolbar">
-      <div class="toolbar">
-        <ElSelect v-model="query.dept_id" placeholder="按科室筛选" clearable style="width: 180px" @change="onDeptChange">
-          <ElOption v-for="d in deptList" :key="d.id" :label="d.name" :value="d.id" />
-        </ElSelect>
-        <ElSelect v-model="query.doctor_id" placeholder="按医生筛选" clearable filterable style="width: 200px" @change="onDoctorChange">
-          <ElOption v-for="d in doctorList" :key="d.id" :label="d.real_name || d.username" :value="d.id" />
-        </ElSelect>
-        <ElDatePicker
-          v-if="activeView === 'month'"
-          v-model="calendarDate"
-          type="month"
-          placeholder="跳转月份"
-          :clearable="false"
-          style="width: 140px"
-        />
-        <ElButton type="primary" @click="onSearch">查询</ElButton>
-        <ElButton v-if="canManage" @click="openWeeklyConfig">班次管理</ElButton>
-        <ElButton v-if="canManage" @click="copyLastWeek">复制上周排班</ElButton>
-        <ElButton v-if="canManage" @click="openBatchDialog('batch')">批量排班</ElButton>
-        <ElButton v-if="canManage" type="warning" @click="openBatchDialog('rest')">一键设为休息</ElButton>
+  <div class="employee-schedule-page">
+    <div class="schedule-toolbar">
+      <div class="week-navigation">
+        <ElButton :icon="ArrowLeft" aria-label="上一周" @click="changeWeek(-1)" />
+        <span>{{ weekRange }}</span>
+        <ElButton :icon="ArrowRight" aria-label="下一周" @click="changeWeek(1)" />
+        <ElButton @click="goThisWeek">本周</ElButton>
       </div>
-    </section>
-
+      <div v-if="canManage" class="schedule-actions">
+        <ElButton :icon="CopyDocument" :disabled="loading || !doctors.length" @click="openCopy"
+          >复制上周排班</ElButton
+        >
+        <ElButton :icon="Calendar" :disabled="loading" @click="openShiftManager">班次管理</ElButton>
+      </div>
+    </div>
     <ElAlert v-if="loadError" type="error" :closable="false" class="schedule-error">
-      <template #title>排班加载失败 <ElButton type="primary" link @click="initialize">重试</ElButton></template>
+      <template #title
+        >排班加载失败 <ElButton link type="primary" @click="initialize">重试</ElButton></template
+      >
     </ElAlert>
-
-    <section class="schedule-board">
-      <ElTabs v-model="activeView" @tab-change="onViewChange">
-        <!-- 月视图：Element Plus 日历组件展示整个月排班 -->
-        <ElTabPane label="月视图" name="month">
-          <div class="calendar-wrapper">
-            <ElCalendar v-model="calendarDate" class="schedule-calendar">
-              <template #header>
-                <div class="calendar-custom-header">
-                  <div class="header-left">
-                    <span class="calendar-title">{{ formatCalendarTitle(calendarDate) }}</span>
-                    <span v-if="query.doctor_id" class="calendar-subtitle">（已筛选：{{ currentDoctorName }}）</span>
-                    <span v-else class="calendar-subtitle">（全门诊医生排班总览）</span>
-                  </div>
-                  <div class="header-right">
-                    <div class="schedule-legend">
-                      <span class="legend-item"><i class="legend-dot work"></i>出诊</span>
-                      <span class="legend-item"><i class="legend-dot rest"></i>休息</span>
-                      <span class="legend-item"><i class="legend-dot stop"></i>停诊</span>
-                      <span class="legend-item"><i class="legend-badge-mini">临</i>临时排班</span>
-                    </div>
-                    <ElButtonGroup>
-                      <ElButton size="small" @click="changeCalendarMonth(-1)">上个月</ElButton>
-                      <ElButton size="small" @click="goCalendarToday">本月</ElButton>
-                      <ElButton size="small" @click="changeCalendarMonth(1)">下个月</ElButton>
-                    </ElButtonGroup>
-                  </div>
-                </div>
-              </template>
-              <template #date-cell="{ data }">
-                <div
-                  class="calendar-cell-content"
-                  :class="{
-                    'is-today': data.day === todayStr,
-                    'is-past': data.day < todayStr,
-                    'not-current-month': data.type !== 'current-month',
-                    'is-clickable': canManage || (query.doctor_id ? !!getDoctorSchedule(data.day) : getDoctorsOnDate(data.day).length > 0)
-                  }"
-                  @click="onCalendarCellClick(data.day)"
-                >
-                  <div class="cell-top-bar">
-                    <span class="day-num">{{ Number(data.day.slice(8)) }}</span>
-                    <span v-if="data.day === todayStr" class="today-badge">今日</span>
+    <div v-loading="loading" class="week-table-wrap">
+      <table class="week-table" aria-label="问诊周排班">
+        <thead>
+          <tr>
+            <th class="doctor-column">
+              <ElSelect
+                v-model="departmentId"
+                placeholder="全部科室"
+                clearable
+                @change="changeDepartment"
+              >
+                <ElOption
+                  v-for="department in departments"
+                  :key="department.id"
+                  :label="department.name"
+                  :value="department.id"
+                />
+              </ElSelect>
+            </th>
+            <th v-for="day in days" :key="day.date" :class="{ today: day.date === today }"
+              >周{{ day.label }} {{ day.date.slice(5) }}</th
+            >
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-if="!doctors.length"
+            ><td colspan="8" class="empty-row">{{
+              departmentId ? '该科室暂无医生' : '暂无医生'
+            }}</td></tr
+          >
+          <tr v-for="doctor in doctors" :key="doctor.id">
+            <td class="doctor-column">{{ doctor.real_name || doctor.username }}</td>
+            <td
+              v-for="day in days"
+              :key="day.date"
+              :class="{
+                today: day.date === today,
+                selected:
+                  selectedDoctor?.id === doctor.id && dayForm.date === day.date && cellMenuVisible
+              }"
+              @click="
+                (canManage || scheduleMap[doctor.id]?.[day.date]) &&
+                openDay(doctor, day.date, $event)
+              "
+            >
+              <button
+                type="button"
+                class="schedule-cell"
+                :disabled="!canManage && !scheduleMap[doctor.id]?.[day.date]"
+              >
+                <template v-if="scheduleMap[doctor.id]?.[day.date]">
+                  <template v-if="scheduleMap[doctor.id][day.date].status === 1">
                     <span
-                      v-if="query.doctor_id && getDoctorSchedule(data.day)?.source === 'temporary'"
-                      class="temp-mark"
-                      title="临时排班"
-                    >临</span>
-                  </div>
-
-                  <div class="cell-body">
-                    <!-- 筛选了具体医生时 -->
-                    <template v-if="query.doctor_id">
-                      <template v-if="getDoctorSchedule(data.day)">
-                        <div v-if="getDoctorSchedule(data.day).status === 1" class="shifts-list">
-                          <div
-                            v-for="s in visibleShifts(getDoctorSchedule(data.day))"
-                            :key="s.key"
-                            class="shift-pill"
-                            :class="s.key"
-                          >
-                            <span class="shift-name">{{ s.label }}</span>
-                            <span class="shift-limit">号 {{ s.limit }}</span>
-                          </div>
-                          <span v-if="!visibleShifts(getDoctorSchedule(data.day)).length" class="empty-shift-text">未设时段</span>
-                        </div>
-                        <div v-else-if="getDoctorSchedule(data.day).status === 2" class="status-pill rest">
-                          <span>休息</span>
-                        </div>
-                        <div v-else-if="getDoctorSchedule(data.day).status === 3" class="status-pill stop">
-                          <span>停诊</span>
-                        </div>
-                      </template>
-                      <div v-else class="no-schedule-box">
-                        <span class="placeholder-text">{{ canManage && data.day >= todayStr ? '+ 设置排班' : '未排班' }}</span>
-                      </div>
-                    </template>
-
-                    <!-- 未选医生时，展示该天所有医生的排班列表 -->
-                    <template v-else>
-                      <div v-if="getDoctorsOnDate(data.day).length" class="doc-schedule-list">
-                        <div
-                          v-for="item in getDoctorsOnDate(data.day).slice(0, 3)"
-                          :key="item.doctor_id"
-                          class="doc-schedule-item"
-                          :class="item.status === 1 ? 'is-work' : 'is-rest'"
-                          @click.stop="openWeekCellDialog(findDoctorById(item.doctor_id), data.day)"
-                        >
-                          <span class="doc-name">{{ item.doctor_name }}</span>
-                          <span class="doc-shift">{{ formatDoctorShiftSummary(item) }}</span>
-                          <span v-if="item.source === 'temporary'" class="mini-temp">临</span>
-                        </div>
-                        <div v-if="getDoctorsOnDate(data.day).length > 3" class="more-docs-tag">
-                          +{{ getDoctorsOnDate(data.day).length - 3 }} 位医生
-                        </div>
-                      </div>
-                      <div v-else class="no-schedule-box">
-                        <span class="placeholder-text">{{ canManage && data.day >= todayStr ? '+ 排班' : '无排班' }}</span>
-                      </div>
-                    </template>
-                  </div>
-                </div>
-              </template>
-            </ElCalendar>
-          </div>
-        </ElTabPane>
-
-        <!-- 周视图：表格展示 -->
-        <ElTabPane label="周视图" name="week">
-          <div class="week-nav-bar">
-            <ElButton text size="small" @click="changeWeek(-1)">&#8249;</ElButton>
-            <span class="week-range-label">{{ weekRangeLabel }}</span>
-            <ElButton text size="small" @click="changeWeek(1)">&#8250;</ElButton>
-            <ElButton size="small" @click="goThisWeek">本周</ElButton>
-          </div>
-          <div class="week-table-wrap">
-            <table class="week-table">
-              <thead>
-                <tr>
-                  <th class="doctor-col">医生</th>
-                  <th v-for="d in weekDates" :key="d.date" :class="{ 'col-today': d.isToday }">
-                    <div>周{{ d.weekLabel }}</div>
-                    <div class="week-date-sub">{{ d.date.slice(5) }}</div>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-if="!weekDoctorList.length"><td colspan="8" class="empty-row">暂无医生，请先在诊所中添加医生</td></tr>
-                <tr v-for="doc in weekDoctorList" :key="doc.id">
-                  <td class="doctor-col">{{ doc.real_name || doc.username }}</td>
-                  <td v-for="d in weekDates" :key="d.date" class="schedule-cell"
-                    :class="{
-                      'col-today': d.isToday,
-                      'cell-past': d.date < todayStr,
-                      'cell-clickable': canManage || !!weekMap[doc.id]?.[d.date]
-                    }"
-                    @click="(canManage ? d.date >= todayStr : !!weekMap[doc.id]?.[d.date]) && openWeekCellDialog(doc, d.date)">
-                    <template v-if="weekMap[doc.id]?.[d.date]">
-                      <template v-if="weekMap[doc.id][d.date].status === 1">
-                        <div v-for="shift in visibleShifts(weekMap[doc.id][d.date])" :key="shift.key" class="shift-line">
-                          <span>{{ shift.label }}</span><small>号 {{ shift.limit }}</small>
-                        </div>
-                        <span v-if="!visibleShifts(weekMap[doc.id][d.date]).length" class="unset-shift">未设班次</span>
-                      </template>
-                      <span v-else class="shift-tag tag-rest">{{ shiftLabel(weekMap[doc.id][d.date]) }}</span>
-                      <span v-if="weekMap[doc.id][d.date].source === 'temporary'" class="temp-mark">临</span>
-                    </template>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-        </ElTabPane>
-      </ElTabs>
-    </section>
-
-    <!-- 选择医生弹窗（未筛选医生点击单元格时） -->
-    <ElDialog v-model="selectDoctorVisible" title="选择排班医生" width="420px">
-      <ElForm label-width="80px">
-        <ElFormItem label="排班日期">
-          <ElTag type="info">{{ selectedCellDate }}</ElTag>
-        </ElFormItem>
-        <ElFormItem label="选择医生" required>
-          <ElSelect v-model="selectedDoctorId" placeholder="请选择医生" style="width: 100%">
-            <ElOption
-              v-for="d in doctorList"
-              :key="d.id"
-              :label="d.real_name || d.username"
-              :value="d.id"
-            />
-          </ElSelect>
-        </ElFormItem>
-      </ElForm>
-      <template #footer>
-        <ElButton @click="selectDoctorVisible = false">取消</ElButton>
-        <ElButton type="primary" :disabled="!selectedDoctorId" @click="confirmDoctorForDate">下一步</ElButton>
-      </template>
-    </ElDialog>
-
-    <ElDialog v-model="weeklyVisible" title="固定周排班设置" width="920px">
-      <ElTable :data="weeklyForm" border>
-        <ElTableColumn label="星期" width="90">
-          <template #default="{ row }">{{ weekLabel(row.weekday) }}</template>
-        </ElTableColumn>
-        <ElTableColumn label="上午" width="220"><template #default="{ row }">
-            <div class="slot-cell">
-              <ElTimePicker v-model="row.am_start" value-format="HH:mm" format="HH:mm" /> -
-              <ElTimePicker v-model="row.am_end" value-format="HH:mm" format="HH:mm" />
-              <ElButton v-for="p in timePresets.am" :key="p.label" link size="small" @click="applyPreset(row, 'am', p)">
-                {{ p.label }}</ElButton>
-            </div>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="下午" width="220"><template #default="{ row }">
-            <div class="slot-cell">
-              <ElTimePicker v-model="row.pm_start" value-format="HH:mm" format="HH:mm" /> -
-              <ElTimePicker v-model="row.pm_end" value-format="HH:mm" format="HH:mm" />
-              <ElButton v-for="p in timePresets.pm" :key="p.label" link size="small" @click="applyPreset(row, 'pm', p)">
-                {{ p.label }}</ElButton>
-            </div>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="晚上" width="220"><template #default="{ row }">
-            <div class="slot-cell">
-              <ElTimePicker v-model="row.night_start" value-format="HH:mm" format="HH:mm" /> -
-              <ElTimePicker v-model="row.night_end" value-format="HH:mm" format="HH:mm" />
-              <ElButton v-for="p in timePresets.night" :key="p.label" link size="small"
-                @click="applyPreset(row, 'night', p)">{{ p.label }}</ElButton>
-            </div>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="状态" width="140">
-          <template #default="{ row }">
-            <ElSelect v-model="row.status">
-              <ElOption label="正常出诊" :value="1" />
-              <ElOption label="休息停诊" :value="2" />
-            </ElSelect>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn label="备注" min-width="180"><template #default="{ row }">
-            <ElInput v-model="row.remark" />
-          </template>
-        </ElTableColumn>
+                      v-for="shift in dayShifts(scheduleMap[doctor.id][day.date])"
+                      :key="shift.period"
+                      class="day-shift"
+                    >
+                      {{ shift.name }} <small>号{{ shift.quota }}</small>
+                    </span>
+                  </template>
+                  <span v-else class="rest-label">{{
+                    scheduleMap[doctor.id][day.date].status === 2 ? '休息' : ''
+                  }}</span>
+                </template>
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <ElDialog v-model="shiftsVisible" title="班次管理" width="min(600px, 94vw)" align-center>
+      <ElTable :data="shifts" border class="shift-table">
+        <ElTableColumn label="班次" min-width="150"
+          ><template #default="{ row }"
+            >{{ row.name }} <ElTag v-if="row.preset" type="info" size="small">预设</ElTag></template
+          ></ElTableColumn
+        >
+        <ElTableColumn label="时间" min-width="140"
+          ><template #default="{ row }">{{ row.start }} - {{ row.end }}</template></ElTableColumn
+        >
+        <ElTableColumn prop="quota" label="默认号源量" min-width="100" />
+        <ElTableColumn label="操作" width="100"
+          ><template #default="{ row }"
+            ><ElButton
+              v-if="canManage"
+              link
+              type="primary"
+              :disabled="saving"
+              @click="editShift(row)"
+              >编辑</ElButton
+            ><ElButton v-if="canManage && !row.preset" link type="danger" @click="deleteShift(row)"
+              >删除</ElButton
+            ></template
+          ></ElTableColumn
+        >
       </ElTable>
-      <template #footer>
-        <ElButton @click="weeklyVisible = false">{{ canManage ? '取消' : '关闭' }}</ElButton>
-        <ElButton v-if="canManage" type="primary" @click="saveWeekly">保存固定周排班</ElButton>
-      </template>
+      <ElButton
+        v-if="canManage"
+        class="add-shift"
+        type="primary"
+        plain
+        :disabled="shifts.length >= 23"
+        @click="editShift()"
+        >新增</ElButton
+      >
     </ElDialog>
-
     <ElDialog
-      v-model="tempVisible"
-      :title="canManage ? (tempDoctorLabel ? `临时单日排班 - ${tempDoctorLabel}` : '临时单日排班') : (tempDoctorLabel ? `排班详情 - ${tempDoctorLabel}` : '排班详情')"
-      width="720px"
+      v-model="shiftEditorVisible"
+      :title="shiftForm.id ? '编辑班次' : '新增班次'"
+      width="min(420px, 94vw)"
     >
-      <ElForm :model="tempForm" label-width="95px" :disabled="!canManage">
-        <ElFormItem label="日期">
-          <ElDatePicker v-model="tempForm.schedule_date" type="date" value-format="YYYY-MM-DD" :disabled="!canManage" />
-        </ElFormItem>
-        <ElFormItem label="上午时段">
-          <ElTimePicker v-model="tempForm.am_start" value-format="HH:mm" format="HH:mm" /> -
-          <ElTimePicker v-model="tempForm.am_end" value-format="HH:mm" format="HH:mm" />
-          <div v-if="canManage" class="preset-row">
-            <ElButton v-for="p in timePresets.am" :key="p.label" link size="small"
-              @click="applyPreset(tempForm, 'am', p)">
-              {{ p.label }}</ElButton>
-          </div>
-        </ElFormItem>
-        <ElFormItem label="下午时段">
-          <ElTimePicker v-model="tempForm.pm_start" value-format="HH:mm" format="HH:mm" /> -
-          <ElTimePicker v-model="tempForm.pm_end" value-format="HH:mm" format="HH:mm" />
-          <div v-if="canManage" class="preset-row">
-            <ElButton v-for="p in timePresets.pm" :key="p.label" link size="small"
-              @click="applyPreset(tempForm, 'pm', p)">
-              {{ p.label }}</ElButton>
-          </div>
-        </ElFormItem>
-        <ElFormItem label="晚上时段">
-          <ElTimePicker v-model="tempForm.night_start" value-format="HH:mm" format="HH:mm" /> -
-          <ElTimePicker v-model="tempForm.night_end" value-format="HH:mm" format="HH:mm" />
-          <div v-if="canManage" class="preset-row">
-            <ElButton v-for="p in timePresets.night" :key="p.label" link size="small"
-              @click="applyPreset(tempForm, 'night', p)">{{ p.label }}</ElButton>
-          </div>
-        </ElFormItem>
-        <ElFormItem label="状态">
-          <ElSelect v-model="tempForm.status" style="width:100%">
-            <ElOption label="正常出诊" :value="1" />
-            <ElOption label="临时停诊" :value="3" />
-          </ElSelect>
-        </ElFormItem>
-        <ElFormItem label="备注">
-          <ElInput v-model="tempForm.remark" type="textarea" />
-        </ElFormItem>
+      <ElForm label-position="top" :disabled="saving">
+        <ElFormItem label="班次名称" required
+          ><ElInput v-model="shiftForm.name" :disabled="shiftForm.preset" maxlength="30"
+        /></ElFormItem>
+        <ElFormItem label="所属时段"
+          ><ElSegmented
+            v-model="shiftForm.period"
+            :disabled="shiftForm.preset"
+            :options="periodOptions"
+        /></ElFormItem>
+        <ElFormItem label="时间" required
+          ><ElTimePicker
+            v-model="shiftForm.range"
+            :disabled="shiftForm.preset"
+            is-range
+            format="HH:mm"
+            value-format="HH:mm"
+            :clearable="false"
+            style="width: 100%"
+        /></ElFormItem>
+        <ElFormItem label="默认号源量" required
+          ><ElInputNumber
+            v-model="shiftForm.quota"
+            :min="1"
+            :max="100"
+            controls-position="right"
+            aria-label="默认号源量"
+        /></ElFormItem>
       </ElForm>
-      <template #footer>
-        <ElButton @click="tempVisible = false">{{ canManage ? '取消' : '关闭' }}</ElButton>
-        <ElButton v-if="canManage" type="primary" @click="saveTemp">保存</ElButton>
-      </template>
+      <template #footer
+        ><ElButton @click="shiftEditorVisible = false">取消</ElButton
+        ><ElButton type="primary" :loading="saving" @click="saveShift">保存</ElButton></template
+      >
     </ElDialog>
-
-    <ElDialog v-model="batchVisible" :title="batchMode === 'batch' ? '批量排班' : '一键设为休息'" width="560px">
-      <ElForm :model="batchForm" label-width="90px">
-        <ElFormItem label="日期范围">
-          <ElDatePicker v-model="batchDateRange" type="daterange" value-format="YYYY-MM-DD" />
-        </ElFormItem>
-        <ElFormItem label="生效星期">
-          <ElCheckboxGroup v-model="batchForm.weekdays">
-            <ElCheckbox v-for="i in 7" :key="i" :label="i">{{ weekLabel(i) }}</ElCheckbox>
-          </ElCheckboxGroup>
-        </ElFormItem>
-        <template v-if="batchMode === 'batch'">
-          <ElFormItem label="上午">
-            <ElTimePicker v-model="batchForm.am_start" value-format="HH:mm" format="HH:mm" /> -
-            <ElTimePicker v-model="batchForm.am_end" value-format="HH:mm" format="HH:mm" />
-            <div class="preset-row">
-              <ElButton v-for="p in timePresets.am" :key="p.label" link size="small"
-                @click="applyPreset(batchForm, 'am', p)">{{ p.label }}</ElButton>
-            </div>
-          </ElFormItem>
-          <ElFormItem label="下午">
-            <ElTimePicker v-model="batchForm.pm_start" value-format="HH:mm" format="HH:mm" /> -
-            <ElTimePicker v-model="batchForm.pm_end" value-format="HH:mm" format="HH:mm" />
-            <div class="preset-row">
-              <ElButton v-for="p in timePresets.pm" :key="p.label" link size="small"
-                @click="applyPreset(batchForm, 'pm', p)">{{ p.label }}</ElButton>
-            </div>
-          </ElFormItem>
-          <ElFormItem label="晚上">
-            <ElTimePicker v-model="batchForm.night_start" value-format="HH:mm" format="HH:mm" /> -
-            <ElTimePicker v-model="batchForm.night_end" value-format="HH:mm" format="HH:mm" />
-            <div class="preset-row">
-              <ElButton v-for="p in timePresets.night" :key="p.label" link size="small"
-                @click="applyPreset(batchForm, 'night', p)">{{ p.label }}</ElButton>
-            </div>
-          </ElFormItem>
-        </template>
-        <ElFormItem label="备注">
-          <ElInput v-model="batchForm.remark" />
-        </ElFormItem>
-      </ElForm>
-      <template #footer>
-        <ElButton @click="batchVisible = false">取消</ElButton>
-        <ElButton type="primary" @click="submitBatch">提交</ElButton>
-      </template>
+    <ElPopover
+      :visible="cellMenuVisible"
+      :virtual-ref="cellAnchor"
+      virtual-triggering
+      :width="dayVisible ? 540 : 310"
+      :placement="dayVisible ? 'bottom-start' : 'top-start'"
+      :show-arrow="false"
+      popper-class="schedule-cell-popover"
+      :popper-style="{ padding: dayVisible ? '0' : '4px', maxWidth: 'calc(100vw - 24px)' }"
+    >
+      <div v-if="!dayVisible" class="cell-actions">
+        <ElButton :icon="Edit" text :disabled="!canEditDay" @click="dayVisible = true"
+          >编辑</ElButton
+        >
+        <ElButton :icon="CopyDocument" text :disabled="!hasSelectedSchedule" @click="copyCell"
+          >复制</ElButton
+        >
+        <ElButton
+          :icon="DocumentCopy"
+          text
+          :disabled="!canEditDay || !clipboard"
+          :loading="saving"
+          @click="pasteCell"
+          >粘贴</ElButton
+        >
+        <ElButton
+          :icon="Delete"
+          text
+          :disabled="!canEditDay || !hasSelectedSchedule"
+          :loading="saving"
+          @click="clearCell"
+          >清空</ElButton
+        >
+      </div>
+      <div v-else class="cell-editor">
+        <div class="cell-editor-scroll">
+          <ElTable :data="dayRows" class="day-shift-table">
+            <ElTableColumn label="班次" min-width="135"
+              ><template #default="{ row }"
+                ><ElCheckbox
+                  v-model="row.enabled"
+                  :disabled="saving"
+                  @change="toggleDayShift(row)"
+                  >{{ row.name }}</ElCheckbox
+                ></template
+              ></ElTableColumn
+            >
+            <ElTableColumn label="时间" min-width="125"
+              ><template #default="{ row }">{{ row.start }}-{{ row.end }}</template></ElTableColumn
+            >
+            <ElTableColumn min-width="120"
+              ><template #header>号源量 <span class="required-mark">*</span></template
+              ><template #default="{ row }"
+                ><ElInputNumber
+                  v-if="row.enabled"
+                  v-model="row.quota"
+                  :min="1"
+                  :max="100"
+                  :controls="false"
+                  :disabled="saving"
+                  aria-label="班次号源量" /></template
+            ></ElTableColumn>
+            <ElTableColumn label="诊室" min-width="120"
+              ><template #default="{ row }"
+                ><ElInput
+                  v-if="row.enabled"
+                  v-model="row.room"
+                  :disabled="saving"
+                  maxlength="30"
+                  placeholder="选填"
+                  aria-label="班次诊室" /></template
+            ></ElTableColumn>
+          </ElTable>
+        </div>
+        <div class="cell-editor-footer"
+          ><ElButton :disabled="saving" @click="closeCell">取消</ElButton
+          ><ElButton type="primary" :loading="saving" @click="saveDay">保存</ElButton></div
+        >
+      </div>
+    </ElPopover>
+    <ElDialog v-model="copyVisible" title="复制上周排班" width="min(420px, 94vw)">
+      <ElForm label-position="top"
+        ><ElFormItem label="选择医生"
+          ><ElSelect v-model="copyDoctorId" style="width: 100%"
+            ><ElOption
+              v-for="doctor in doctors"
+              :key="doctor.id"
+              :value="doctor.id"
+              :label="doctor.real_name || doctor.username" /></ElSelect></ElFormItem
+      ></ElForm>
+      <p class="field-note">将上周排班复制到 {{ weekRange }}，覆盖该医生这一周的排班。</p>
+      <template #footer
+        ><ElButton @click="copyVisible = false">取消</ElButton
+        ><ElButton type="primary" :disabled="!copyDoctorId" :loading="saving" @click="copyWeek"
+          >复制</ElButton
+        ></template
+      >
     </ElDialog>
   </div>
 </template>
-
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref, watch } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { useWorkspaceStore } from '@/store/modules/workspace'
-import { fetchGetDepartmentList, fetchGetDepartmentDoctors } from '@/api/clinic'
-import {
-  fetchBatchSetSchedule,
-  fetchCopyLastWeek,
-  fetchDeleteTempSchedule,
-  fetchGetMergedSchedules,
-  fetchGetWeeklySchedules,
-  fetchOneClickRest,
-  fetchSaveTempSchedule,
-  fetchSaveWeeklySchedules,
-  fetchScheduleDoctors,
-  type ScheduleDoctor
-} from '@/api/employee-schedule'
+  import { computed, onMounted, onBeforeUnmount, reactive, ref } from 'vue'
+  import { ElMessage } from 'element-plus'
+  import {
+    ArrowLeft,
+    ArrowRight,
+    Calendar,
+    CopyDocument,
+    DocumentCopy,
+    Edit,
+    Delete
+  } from '@element-plus/icons-vue'
+  import { useWorkspaceStore } from '@/store/modules/workspace'
+  import { fetchGetDepartmentList, fetchGetDepartmentDoctors } from '@/api/clinic'
+  import {
+    fetchCopyLastWeek,
+    fetchGetMergedSchedules,
+    fetchSaveTempSchedule,
+    fetchScheduleDoctors,
+    fetchScheduleShifts,
+    saveScheduleShifts,
+    type ScheduleDoctor,
+    type ScheduleDay,
+    type ScheduleShift,
+    type ShiftPeriod
+  } from '@/api/employee-schedule'
 
-defineOptions({ name: 'EmployeeSchedule' })
-
-const props = withDefaults(
-  defineProps<{
-    slotLimits?: { morning_slots: number; afternoon_slots: number; evening_slots: number }
+  defineOptions({ name: 'EmployeeSchedule' })
+  const props = defineProps<{
     editable?: boolean
-  }>(),
-  {
-    slotLimits: () => ({ morning_slots: 8, afternoon_slots: 12, evening_slots: 6 }),
-    editable: undefined
+  }>()
+  const workspace = useWorkspaceStore()
+  const canManage = computed(
+    () =>
+      props.editable ??
+      (['ADMIN', 'DOCTOR_ADMIN'].includes(workspace.role?.code || '') ||
+        workspace.permissions.includes('EMPLOYEE_SCHEDULE'))
+  )
+  const formatDate = (date: Date) =>
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  const monday = () => {
+    const date = new Date()
+    date.setDate(date.getDate() - ((date.getDay() + 6) % 7))
+    date.setHours(0, 0, 0, 0)
+    return date
   }
-)
-
-const workspace = useWorkspaceStore()
-const canManage = computed(() => {
-  if (props.editable !== undefined) {
-    return props.editable
-  }
-  if (workspace.type === 'clinic') {
-    return ['ADMIN', 'DOCTOR_ADMIN'].includes(workspace.role?.code || '') || workspace.permissions.includes('EMPLOYEE_SCHEDULE')
-  }
-  return workspace.permissions.includes('EMPLOYEE_SCHEDULE')
-})
-
-const loading = ref(false)
-const loadError = ref(false)
-const activeView = ref<'month' | 'week'>('month')
-const calendarDate = ref<Date>(new Date())
-const deptList = ref<any[]>([])
-const doctorList = ref<any[]>([])
-const allDoctors = ref<ScheduleDoctor[]>([])
-const records = ref<any[]>([])
-const weekStart = ref<Date>((() => {
-  const t = new Date()
-  const w = t.getDay() || 7
-  t.setDate(t.getDate() - w + 1)
-  t.setHours(0, 0, 0, 0)
-  return t
-})())
-const weekRecords = ref<any[]>([])
-const tempDoctorId = ref<number | undefined>(undefined)
-const tempDoctorLabel = ref('')
-
-const query = reactive({ doctor_id: undefined as number | undefined, dept_id: undefined as number | undefined })
-
-const selectDoctorVisible = ref(false)
-const selectedCellDate = ref('')
-const selectedDoctorId = ref<number | undefined>(undefined)
-
-const weeklyVisible = ref(false)
-const weeklyForm = ref(
-  Array.from({ length: 7 }, (_, i) => ({
-    weekday: i + 1,
-    am_start: '',
-    am_end: '',
-    pm_start: '',
-    pm_end: '',
-    night_start: '',
-    night_end: '',
-    status: 1,
-    remark: ''
-  }))
-)
-
-const tempVisible = ref(false)
-const tempForm = reactive<any>({
-  id: undefined,
-  schedule_date: '',
-  am_start: '',
-  am_end: '',
-  pm_start: '',
-  pm_end: '',
-  night_start: '',
-  night_end: '',
-  status: 1,
-  remark: ''
-})
-
-const batchVisible = ref(false)
-const batchMode = ref<'batch' | 'rest'>('batch')
-const batchDateRange = ref<[string, string] | []>([])
-const batchForm = reactive<any>({
-  weekdays: [1, 2, 3, 4, 5],
-  am_start: '',
-  am_end: '',
-  pm_start: '',
-  pm_end: '',
-  night_start: '',
-  night_end: '',
-  remark: ''
-})
-
-const fmtD = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-const todayStr = fmtD(new Date())
-
-const recordsByDate = computed(() => {
-  const map: Record<string, any[]> = {}
-  records.value.forEach((r) => {
-    if (!map[r.date]) map[r.date] = []
-    map[r.date].push(r)
-  })
-  return map
-})
-
-const findDoctorById = (id: number) => {
-  return doctorList.value.find((d) => d.id === id) || { id, real_name: '', username: '' }
-}
-
-const currentDoctorName = computed(() => {
-  if (!query.doctor_id) return ''
-  const doc = findDoctorById(query.doctor_id)
-  return doc.real_name || doc.username || ''
-})
-
-const getDoctorSchedule = (day: string) => {
-  if (!query.doctor_id) return null
-  return records.value.find((r) => r.doctor_id === query.doctor_id && r.date === day) || null
-}
-
-const getDoctorsOnDate = (day: string) => {
-  return recordsByDate.value[day] || []
-}
-
-const formatCalendarTitle = (d: Date) => {
-  return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月`
-}
-
-const changeCalendarMonth = (delta: number) => {
-  const d = new Date(calendarDate.value)
-  d.setDate(1)
-  d.setMonth(d.getMonth() + delta)
-  calendarDate.value = d
-}
-
-const goCalendarToday = () => {
-  calendarDate.value = new Date()
-}
-
-const formatDoctorShiftSummary = (row: any) => {
-  if (!row) return ''
-  if (row.status === 2) return '休息'
-  if (row.status === 3) return '停诊'
-  const hasAm = !!row.am_start && !!row.am_end
-  const hasPm = !!row.pm_start && !!row.pm_end
-  const hasNight = !!row.night_start && !!row.night_end
-  if (hasAm && hasPm && hasNight) return '全天+夜'
-  if (hasAm && hasPm) return '全天'
-  if (hasAm) return '上午'
-  if (hasPm) return '下午'
-  if (hasNight) return '晚上'
-  return '出诊'
-}
-
-const weekDates = computed(() =>
-  Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(weekStart.value)
-    d.setDate(d.getDate() + i)
-    const date = fmtD(d)
-    return { date, weekLabel: ['一', '二', '三', '四', '五', '六', '日'][i], isToday: date === todayStr }
-  })
-)
-
-const weekRangeLabel = computed(() =>
-  weekDates.value.length ? `${weekDates.value[0].date} ~ ${weekDates.value[6].date}` : ''
-)
-
-const weekDoctorList = computed(() =>
-  query.doctor_id ? doctorList.value.filter((d) => d.id === query.doctor_id) : doctorList.value
-)
-
-const weekMap = computed(() => {
-  const map: Record<number, Record<string, any>> = {}
-  weekRecords.value.forEach((r) => {
-    if (!map[r.doctor_id]) map[r.doctor_id] = {}
-    map[r.doctor_id][r.date] = r
-  })
-  return map
-})
-
-const weekLabel = (n: number) => ['一', '二', '三', '四', '五', '六', '日'][n - 1] || '-'
-
-const timePresets = {
-  am: [
-    { label: '8:00-12:00', start: '08:00', end: '12:00' },
-    { label: '8:30-12:00', start: '08:30', end: '12:00' },
-    { label: '9:00-12:00', start: '09:00', end: '12:00' }
-  ],
-  pm: [
-    { label: '14:00-17:30', start: '14:00', end: '17:30' },
-    { label: '14:00-18:00', start: '14:00', end: '18:00' },
-    { label: '13:30-17:00', start: '13:30', end: '17:00' }
-  ],
-  night: [
-    { label: '18:30-21:00', start: '18:30', end: '21:00' },
-    { label: '19:00-21:30', start: '19:00', end: '21:30' },
-    { label: '18:00-20:00', start: '18:00', end: '20:00' }
-  ]
-} as const
-
-const applyPreset = (obj: any, slot: 'am' | 'pm' | 'night', preset: { start: string; end: string }) => {
-  obj[`${slot}_start`] = preset.start
-  obj[`${slot}_end`] = preset.end
-}
-
-const shiftLabel = (r: any) => {
-  if (!r) return ''
-  if (r.status === 2) return '休息'
-  if (r.status === 3) return '停诊'
-  const hasAm = !!r.am_start, hasPm = !!r.pm_start, hasNight = !!r.night_start
-  if (hasAm && hasPm && hasNight) return '全天+夜'
-  if (hasAm && hasPm) return '全天'
-  if (hasAm) return '上午班'
-  if (hasPm) return '下午班'
-  if (hasNight) return '晚上班'
-  return '出诊'
-}
-
-const visibleShifts = (row: any) =>
-  [
-    { key: 'am', label: '上午班', limit: props.slotLimits.morning_slots, active: !!row.am_start && !!row.am_end },
-    { key: 'pm', label: '下午班', limit: props.slotLimits.afternoon_slots, active: !!row.pm_start && !!row.pm_end },
-    { key: 'night', label: '晚上班', limit: props.slotLimits.evening_slots, active: !!row.night_start && !!row.night_end }
-  ].filter((shift) => shift.active)
-
-const getCalendarRange = (date: Date) => {
-  const y = date.getFullYear()
-  const m = date.getMonth()
-  const firstDay = new Date(y, m, 1)
-  const dayOfWeek = firstDay.getDay() || 7
-  const startDate = new Date(firstDay)
-  startDate.setDate(startDate.getDate() - (dayOfWeek - 1))
-
-  const lastDay = new Date(y, m + 1, 0)
-  const lastDayOfWeek = lastDay.getDay() || 7
-  const endDate = new Date(lastDay)
-  endDate.setDate(endDate.getDate() + (7 - lastDayOfWeek))
-
-  return [fmtD(startDate), fmtD(endDate)] as [string, string]
-}
-
-const loadBase = async () => {
-  const [deptRes, doctorRes] = await Promise.all([
-    fetchGetDepartmentList({ page: 1, size: 100 }),
-    fetchScheduleDoctors()
-  ])
-  deptList.value = (deptRes as any).list || []
-  allDoctors.value = doctorRes.list || []
-  doctorList.value = allDoctors.value
-}
-
-const onDeptChange = async () => {
-  query.doctor_id = undefined
-  if (!query.dept_id) {
-    doctorList.value = allDoctors.value
-  } else {
-    const res = await fetchGetDepartmentDoctors(query.dept_id)
-    doctorList.value = (res as any).list || []
-  }
-  if (activeView.value === 'month') loadMerged()
-  else loadWeekData()
-}
-
-const onDoctorChange = () => {
-  if (activeView.value === 'month') loadMerged()
-  else loadWeekData()
-}
-
-const onSearch = () => {
-  if (activeView.value === 'month') loadMerged()
-  else loadWeekData()
-}
-
-const loadMerged = async () => {
-  const range = getCalendarRange(calendarDate.value)
-  loading.value = true
-  try {
-    const res = (await fetchGetMergedSchedules({
-      doctor_id: query.doctor_id,
-      dept_id: query.dept_id,
-      start_date: range[0],
-      end_date: range[1]
-    })) as any
-    records.value = (res.list || []).sort((a: any, b: any) => String(a.date).localeCompare(String(b.date)))
-  } finally {
-    loading.value = false
-  }
-}
-
-const openWeeklyConfig = async () => {
-  if (!query.doctor_id) return ElMessage.warning('请先选择医生')
-  const res = (await fetchGetWeeklySchedules({ doctor_id: query.doctor_id })) as any
-  const map = new Map((res.list || []).map((r: any) => [r.weekday, r]))
-  weeklyForm.value = Array.from({ length: 7 }, (_, i) => {
-    const row: any = map.get(i + 1)
-    return {
-      weekday: i + 1,
-      am_start: row?.am_start?.slice(0, 5) || '',
-      am_end: row?.am_end?.slice(0, 5) || '',
-      pm_start: row?.pm_start?.slice(0, 5) || '',
-      pm_end: row?.pm_end?.slice(0, 5) || '',
-      night_start: row?.night_start?.slice(0, 5) || '',
-      night_end: row?.night_end?.slice(0, 5) || '',
-      status: row?.status || 1,
-      remark: row?.remark || ''
+  const weekStart = ref(monday())
+  const today = formatDate(new Date())
+  const days = computed(() =>
+    Array.from({ length: 7 }, (_, i) => {
+      const date = new Date(weekStart.value)
+      date.setDate(date.getDate() + i)
+      return { date: formatDate(date), label: ['一', '二', '三', '四', '五', '六', '日'][i] }
+    })
+  )
+  const weekRange = computed(() => `${days.value[0].date}~${days.value[6].date}`)
+  const loading = ref(false)
+  const saving = ref(false)
+  const loadError = ref(false)
+  const departments = ref<Array<{ id: number; name: string }>>([])
+  const allDoctors = ref<ScheduleDoctor[]>([])
+  const doctors = ref<ScheduleDoctor[]>([])
+  const departmentId = ref<number>()
+  const records = ref<ScheduleDay[]>([])
+  const shifts = ref<ScheduleShift[]>([])
+  const periods: ShiftPeriod[] = ['am', 'pm', 'night']
+  const periodNames = { am: '上午', pm: '下午', night: '晚上' }
+  const periodOptions = periods.map((value) => ({ value, label: periodNames[value] }))
+  const scheduleMap = computed(() => {
+    const map: Record<number, Record<string, ScheduleDay>> = {}
+    for (const row of records.value) {
+      ;(map[row.doctor_id] ||= {})[row.date] = row
     }
+    return map
   })
-  weeklyVisible.value = true
-}
-
-const saveWeekly = async () => {
-  if (!query.doctor_id) return
-  await fetchSaveWeeklySchedules({ doctor_id: query.doctor_id, dept_id: query.dept_id, items: weeklyForm.value })
-  ElMessage.success('固定周排班保存成功')
-  weeklyVisible.value = false
-  if (activeView.value === 'week') loadWeekData()
-  else loadMerged()
-}
-
-const openTempDialog = (row: any, doctor?: { id: number; name: string }) => {
-  tempDoctorId.value = doctor?.id ?? query.doctor_id
-  tempDoctorLabel.value = doctor?.name ?? ''
-  Object.assign(tempForm, {
-    id: row.source === 'temporary' ? row.id : undefined,
-    schedule_date: row.date,
-    am_start: row.am_start?.slice(0, 5) || '',
-    am_end: row.am_end?.slice(0, 5) || '',
-    pm_start: row.pm_start?.slice(0, 5) || '',
-    pm_end: row.pm_end?.slice(0, 5) || '',
-    night_start: row.night_start?.slice(0, 5) || '',
-    night_end: row.night_end?.slice(0, 5) || '',
-    status: row.source === 'temporary' ? row.status : 1,
-    remark: row.remark || ''
-  })
-  tempVisible.value = true
-}
-
-const saveTemp = async () => {
-  const docId = tempDoctorId.value ?? query.doctor_id
-  if (!docId) return ElMessage.warning('请先选择医生')
-  await fetchSaveTempSchedule({ ...tempForm, doctor_id: docId, dept_id: query.dept_id })
-  ElMessage.success('临时排班保存成功')
-  tempVisible.value = false
-  if (activeView.value === 'week') loadWeekData()
-  else loadMerged()
-}
-
-const mondayOf = (d: Date) => {
-  const t = new Date(d)
-  const w = t.getDay() || 7
-  t.setDate(t.getDate() - w + 1)
-  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`
-}
-
-const copyLastWeek = async () => {
-  if (!query.doctor_id) return ElMessage.warning('请先选择医生')
-  await ElMessageBox.confirm('将把上周排班复制到本周，已有的本周临时排班会被覆盖，确认继续？', '复制上周排班', {
-    type: 'warning'
-  })
-  await fetchCopyLastWeek({ doctor_id: query.doctor_id, week_start: mondayOf(weekStart.value) })
-  ElMessage.success('复制上周排班成功')
-  if (activeView.value === 'week') loadWeekData()
-  else loadMerged()
-}
-
-const openBatchDialog = (mode: 'batch' | 'rest') => {
-  if (!query.doctor_id) return ElMessage.warning('请先选择医生')
-  batchMode.value = mode
-  batchVisible.value = true
-}
-
-const submitBatch = async () => {
-  if (batchDateRange.value.length !== 2 || !query.doctor_id) return ElMessage.warning('请补全参数')
-  const payload = {
-    doctor_id: query.doctor_id,
-    dept_id: query.dept_id,
-    start_date: batchDateRange.value[0],
-    end_date: batchDateRange.value[1],
-    weekdays: batchForm.weekdays,
-    am_start: batchForm.am_start,
-    am_end: batchForm.am_end,
-    pm_start: batchForm.pm_start,
-    pm_end: batchForm.pm_end,
-    night_start: batchForm.night_start,
-    night_end: batchForm.night_end,
-    remark: batchForm.remark
+  const dayShifts = (row: ScheduleDay) =>
+    periods
+      .filter((period) => row[`${period}_start`] && row[`${period}_end`])
+      .map((period) => {
+        const start = row[`${period}_start`]!.slice(0, 5),
+          end = row[`${period}_end`]!.slice(0, 5)
+        const shift = shifts.value.find(
+          (s) => s.period === period && s.start === start && s.end === end
+        )
+        return {
+          period,
+          start,
+          end,
+          name: row.shift_details?.[period]?.name || shift?.name || `${periodNames[period]}班`,
+          quota: row.shift_details?.[period]?.quota ?? shift?.quota ?? defaultQuota(period)
+        }
+      })
+  const defaultQuota = (period: ShiftPeriod) =>
+    shifts.value.find((s) => s.period === period)?.quota ?? 20
+  let loadVersion = 0
+  const loadWeek = async () => {
+    const version = ++loadVersion
+    loading.value = true
+    loadError.value = false
+    try {
+      const result = await fetchGetMergedSchedules({
+        dept_id: departmentId.value,
+        start_date: days.value[0].date,
+        end_date: days.value[6].date
+      })
+      if (version === loadVersion) records.value = result.list
+    } catch {
+      if (version === loadVersion) {
+        records.value = []
+        loadError.value = true
+      }
+    } finally {
+      if (version === loadVersion) loading.value = false
+    }
   }
-  if (batchMode.value === 'batch') await fetchBatchSetSchedule({ ...payload, status: 1 })
-  else await fetchOneClickRest(payload)
-  ElMessage.success('操作成功')
-  batchVisible.value = false
-  if (activeView.value === 'week') loadWeekData()
-  else loadMerged()
-}
-
-const loadWeekData = async () => {
-  loading.value = true
-  try {
-    const res = (await fetchGetMergedSchedules({
-      doctor_id: query.doctor_id,
-      dept_id: query.dept_id,
-      start_date: weekDates.value[0].date,
-      end_date: weekDates.value[6].date
-    })) as any
-    weekRecords.value = res.list || []
-  } finally {
-    loading.value = false
+  const initialize = async () => {
+    loading.value = true
+    loadError.value = false
+    try {
+      const [departmentResult, doctorResult, shiftResult] = await Promise.all([
+        fetchGetDepartmentList({ page: 1, size: 100 }),
+        fetchScheduleDoctors(),
+        fetchScheduleShifts()
+      ])
+      departments.value = departmentResult.list || []
+      allDoctors.value = doctorResult.list
+      shifts.value = shiftResult.list
+      await changeDepartment()
+    } catch {
+      loadError.value = true
+    } finally {
+      loading.value = false
+    }
   }
-}
-
-const changeWeek = (delta: number) => {
-  const d = new Date(weekStart.value)
-  d.setDate(d.getDate() + delta * 7)
-  weekStart.value = d
-  loadWeekData()
-}
-
-const goThisWeek = () => {
-  weekStart.value = new Date(`${mondayOf(new Date())}T00:00:00`)
-  loadWeekData()
-}
-
-const openWeekCellDialog = (doc: any, date: string) => {
-  if (!doc || !doc.id) return
-  const row = activeView.value === 'week' ? weekMap.value[doc.id]?.[date] : records.value.find((r) => r.doctor_id === doc.id && r.date === date)
-  if (!canManage.value && !row) return
-  if (canManage.value && date < todayStr && !row) return
-  openTempDialog(
-    row ?? {
+  let departmentVersion = 0
+  const changeDepartment = async () => {
+    closeCell()
+    const version = ++departmentVersion
+    loading.value = true
+    try {
+      const result = departmentId.value
+        ? (await fetchGetDepartmentDoctors(departmentId.value)).list
+        : allDoctors.value
+      if (version !== departmentVersion) return
+      doctors.value = result || []
+      await loadWeek()
+    } catch {
+      loadError.value = true
+    } finally {
+      if (version === departmentVersion) loading.value = false
+    }
+  }
+  const changeWeek = (delta: number) => {
+    closeCell()
+    const date = new Date(weekStart.value)
+    date.setDate(date.getDate() + 7 * delta)
+    weekStart.value = date
+    void loadWeek()
+  }
+  const goThisWeek = () => {
+    closeCell()
+    weekStart.value = monday()
+    void loadWeek()
+  }
+  const shiftsVisible = ref(false)
+  const openShiftManager = async () => {
+    loading.value = true
+    try {
+      shifts.value = (await fetchScheduleShifts()).list
+      shiftsVisible.value = true
+    } finally {
+      loading.value = false
+    }
+  }
+  const shiftEditorVisible = ref(false)
+  const shiftForm = reactive({
+    id: '',
+    name: '',
+    period: 'am' as ShiftPeriod,
+    range: ['08:00', '12:00'] as [string, string],
+    quota: 20,
+    preset: false
+  })
+  const editShift = (shift?: ScheduleShift) => {
+    Object.assign(shiftForm, {
+      id: shift?.id || '',
+      name: shift?.name || '',
+      period: shift?.period || 'am',
+      range: shift ? [shift.start, shift.end] : ['08:00', '12:00'],
+      quota: shift?.quota ?? defaultQuota('am'),
+      preset: shift?.preset ?? false
+    })
+    shiftEditorVisible.value = true
+  }
+  const storeShifts = async (items: ScheduleShift[]) => {
+    const result = await saveScheduleShifts(
+      items.map(({ id, name, period, start, end, quota }) => ({
+        id,
+        name,
+        period,
+        start,
+        end,
+        quota
+      }))
+    )
+    shifts.value = result.list
+  }
+  const saveShift = async () => {
+    if (!shiftForm.name.trim() || !shiftForm.range || shiftForm.range[0] >= shiftForm.range[1])
+      return ElMessage.warning('请填写班次名称和正确的起止时间')
+    if (!Number.isInteger(shiftForm.quota) || shiftForm.quota < 1 || shiftForm.quota > 100)
+      return ElMessage.warning('默认号源量应为 1 至 100 的整数')
+    saving.value = true
+    try {
+      const item: ScheduleShift = {
+        id: shiftForm.id || crypto.randomUUID(),
+        name: shiftForm.name.trim(),
+        period: shiftForm.period,
+        start: shiftForm.range[0],
+        end: shiftForm.range[1],
+        preset: shiftForm.preset,
+        quota: shiftForm.quota
+      }
+      await storeShifts(
+        shiftForm.id
+          ? shifts.value.map((s) => (s.id === item.id ? item : s))
+          : [...shifts.value, item]
+      )
+      shiftEditorVisible.value = false
+      ElMessage.success('班次已保存')
+    } finally {
+      saving.value = false
+    }
+  }
+  const deleteShift = async (shift: ScheduleShift) => {
+    if (!canManage.value || shift.preset || saving.value) return
+    saving.value = true
+    try {
+      await storeShifts(shifts.value.filter((s) => s.id !== shift.id))
+      ElMessage.success('班次已删除')
+    } finally {
+      saving.value = false
+    }
+  }
+  interface DayShiftRow {
+    id: string
+    period: ShiftPeriod
+    name: string
+    start: string
+    end: string
+    enabled: boolean
+    quota: number
+    room: string
+  }
+  const dayVisible = ref(false)
+  const cellMenuVisible = ref(false)
+  const cellAnchor = ref<HTMLElement>()
+  const selectedDoctor = ref<ScheduleDoctor>()
+  const dayForm = reactive({ date: '', remark: '', dept_id: null as number | null })
+  const dayRows = ref<DayShiftRow[]>([])
+  const clipboard = ref<ScheduleDay | null>(null)
+  const canEditDay = computed(() => canManage.value && dayForm.date >= today && !saving.value)
+  const hasSelectedSchedule = computed(
+    () =>
+      !!selectedDoctor.value &&
+      scheduleMap.value[selectedDoctor.value.id]?.[dayForm.date]?.status === 1
+  )
+  const closeCell = () => {
+    cellMenuVisible.value = false
+    dayVisible.value = false
+  }
+  const rowsForDay = (record?: ScheduleDay): DayShiftRow[] => {
+    const result = shifts.value.map((shift) => ({
+      id: shift.id,
+      period: shift.period,
+      name: shift.name,
+      start: shift.start,
+      end: shift.end,
+      enabled: false,
+      quota: shift.quota,
+      room: ''
+    }))
+    if (record?.status === 1)
+      for (const period of periods) {
+        const start = record[`${period}_start`]?.slice(0, 5),
+          end = record[`${period}_end`]?.slice(0, 5)
+        if (!start || !end) continue
+        let row = result.find(
+          (item) => item.period === period && item.start === start && item.end === end
+        )
+        if (!row) {
+          row = {
+            id: `current-${period}`,
+            period,
+            name: record.shift_details?.[period]?.name || `${periodNames[period]}班`,
+            start,
+            end,
+            enabled: false,
+            quota: defaultQuota(period),
+            room: ''
+          }
+          result.push(row)
+        }
+        Object.assign(row, {
+          enabled: true,
+          name: record.shift_details?.[period]?.name || row.name,
+          quota: record.shift_details?.[period]?.quota ?? row.quota,
+          room: record.shift_details?.[period]?.room || ''
+        })
+      }
+    return result
+  }
+  const openDay = (doctor: ScheduleDoctor, date: string, event: MouseEvent) => {
+    if (saving.value) return
+    selectedDoctor.value = doctor
+    cellAnchor.value = event.currentTarget as HTMLElement
+    const record = scheduleMap.value[doctor.id]?.[date]
+    Object.assign(dayForm, {
       date,
-      source: 'weekly',
-      am_start: '',
-      am_end: '',
-      pm_start: '',
-      pm_end: '',
-      night_start: '',
-      night_end: '',
-      status: 1,
-      remark: ''
-    },
-    { id: doc.id, name: doc.real_name || doc.username }
-  )
-}
-
-const onCalendarCellClick = (day: string) => {
-  if (query.doctor_id) {
-    const doc = findDoctorById(query.doctor_id)
-    const row = getDoctorSchedule(day)
-    if (!canManage.value && !row) return
-    if (canManage.value && day < todayStr && !row) return
-    openTempDialog(
-      row ?? {
-        date: day,
-        source: 'weekly',
-        am_start: '',
-        am_end: '',
-        pm_start: '',
-        pm_end: '',
-        night_start: '',
-        night_end: '',
-        status: 1,
-        remark: ''
-      },
-      { id: doc.id, name: doc.real_name || doc.username }
-    )
-    return
+      remark: record?.remark || '',
+      dept_id: record?.dept_id ?? departmentId.value ?? null
+    })
+    dayRows.value = rowsForDay(record)
+    dayVisible.value = false
+    cellMenuVisible.value = true
   }
-
-  // 未选医生模式
-  if (!canManage.value) {
-    return
+  const toggleDayShift = (row: DayShiftRow) => {
+    if (row.enabled)
+      for (const other of dayRows.value)
+        if (other.id !== row.id && other.period === row.period) other.enabled = false
   }
-  if (day < todayStr) return
-
-  if (doctorList.value.length === 1) {
-    const doc = doctorList.value[0]
-    const row = records.value.find((r) => r.doctor_id === doc.id && r.date === day)
-    openTempDialog(
-      row ?? {
-        date: day,
-        source: 'weekly',
-        am_start: '',
-        am_end: '',
-        pm_start: '',
-        pm_end: '',
-        night_start: '',
-        night_end: '',
-        status: 1,
-        remark: ''
-      },
-      { id: doc.id, name: doc.real_name || doc.username }
-    )
-    return
-  }
-
-  // 诊所多位医生时，弹窗先选医生
-  selectedCellDate.value = day
-  selectedDoctorId.value = doctorList.value[0]?.id
-  selectDoctorVisible.value = true
-}
-
-const confirmDoctorForDate = () => {
-  if (!selectedDoctorId.value || !selectedCellDate.value) return
-  selectDoctorVisible.value = false
-  const doc = findDoctorById(selectedDoctorId.value)
-  const row = records.value.find((r) => r.doctor_id === doc.id && r.date === selectedCellDate.value)
-  openTempDialog(
-    row ?? {
-      date: selectedCellDate.value,
-      source: 'weekly',
-      am_start: '',
-      am_end: '',
-      pm_start: '',
-      pm_end: '',
-      night_start: '',
-      night_end: '',
-      status: 1,
-      remark: ''
-    },
-    { id: doc.id, name: doc.real_name || doc.username }
-  )
-}
-
-const onViewChange = (tabName: string | number) => {
-  if (tabName === 'month') {
-    loadMerged()
-  } else if (tabName === 'week') {
-    loadWeekData()
-  }
-}
-
-watch(
-  () => `${calendarDate.value.getFullYear()}-${calendarDate.value.getMonth()}`,
-  () => {
-    if (activeView.value === 'month') {
-      loadMerged()
+  const submitRows = async (rows: DayShiftRow[], remark = dayForm.remark) => {
+    if (!selectedDoctor.value || !canEditDay.value) return
+    const enabled = rows.filter((row) => row.enabled)
+    if (enabled.some((row) => !Number.isInteger(row.quota) || row.quota < 1 || row.quota > 100))
+      return ElMessage.warning('请填写 1 至 100 的号源量')
+    saving.value = true
+    try {
+      await fetchSaveTempSchedule({
+        doctor_id: selectedDoctor.value.id,
+        dept_id: dayForm.dept_id,
+        schedule_date: dayForm.date,
+        status: enabled.length ? 1 : 3,
+        remark,
+        shift_details: Object.fromEntries(
+          enabled.map((row) => [
+            row.period,
+            { name: row.name, quota: row.quota, room: row.room.trim() || null }
+          ])
+        ),
+        ...Object.fromEntries(
+          periods.flatMap((period) => {
+            const row = enabled.find((item) => item.period === period)
+            return [
+              [`${period}_start`, row?.start || null],
+              [`${period}_end`, row?.end || null]
+            ]
+          })
+        )
+      })
+      closeCell()
+      await loadWeek()
+      ElMessage.success(enabled.length ? '排班已保存' : '排班已清空')
+    } finally {
+      saving.value = false
     }
   }
-)
-
-const initialize = async () => {
-  loading.value = true
-  loadError.value = false
-  try {
-    await loadBase()
-    if (activeView.value === 'month') {
-      await loadMerged()
-    } else {
-      await loadWeekData()
-    }
-  } catch {
-    loadError.value = true
-  } finally {
-    loading.value = false
+  const saveDay = () => submitRows(dayRows.value)
+  const copyCell = () => {
+    const record =
+      selectedDoctor.value && scheduleMap.value[selectedDoctor.value.id]?.[dayForm.date]
+    if (!record || record.status !== 1) return
+    clipboard.value = JSON.parse(JSON.stringify(record)) as ScheduleDay
+    ElMessage.success('已复制排班，可选择其他日期粘贴')
+    closeCell()
   }
-}
-
-onMounted(initialize)
+  const pasteCell = () => {
+    if (clipboard.value)
+      return submitRows(rowsForDay(clipboard.value), clipboard.value.remark || '')
+  }
+  const clearCell = () => submitRows([], '')
+  const handleOutside = (event: PointerEvent) => {
+    const target = event.target as HTMLElement
+    if (
+      !saving.value &&
+      !target.closest('.schedule-cell-popover') &&
+      !target.closest('.schedule-cell')
+    )
+      closeCell()
+  }
+  onMounted(() => document.addEventListener('pointerdown', handleOutside))
+  onBeforeUnmount(() => document.removeEventListener('pointerdown', handleOutside))
+  const copyVisible = ref(false)
+  const copyDoctorId = ref<number>()
+  const openCopy = () => {
+    copyDoctorId.value = doctors.value.length === 1 ? doctors.value[0].id : undefined
+    copyVisible.value = true
+  }
+  const copyWeek = async () => {
+    if (!canManage.value || !copyDoctorId.value) return
+    saving.value = true
+    try {
+      await fetchCopyLastWeek({ doctor_id: copyDoctorId.value, week_start: days.value[0].date })
+      copyVisible.value = false
+      ElMessage.success('排班已复制')
+      await loadWeek()
+    } finally {
+      saving.value = false
+    }
+  }
+  onMounted(initialize)
 </script>
-
-<style lang="scss" scoped>
-.employee-schedule-page {
-  min-width: 0;
-  background: var(--el-bg-color);
-}
-.schedule-toolbar {
-  padding: 16px 0;
-  border-bottom: 1px solid var(--el-border-color-lighter);
-}
-.schedule-board {
-  min-width: 0;
-  padding-top: 4px;
-}
-.schedule-error {
-  margin: 12px 0;
-}
-.empty-row {
-  height: 100px;
-  color: var(--el-text-color-secondary);
-  text-align: center !important;
-}
-.unset-shift {
-  color: var(--el-text-color-placeholder);
-  font-size: 12px;
-}
-.toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  align-items: center;
-}
-
-/* ================= 月历视图样式 ================= */
-.calendar-wrapper {
-  min-width: 0;
-}
-
-.schedule-calendar {
-  --el-calendar-cell-width: auto;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 6px;
-  background: var(--el-bg-color);
-
-  :deep(.el-calendar__header) {
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--el-border-color-lighter);
+<style scoped lang="scss">
+  .employee-schedule-page {
+    min-width: 0;
+    background: var(--el-bg-color);
   }
-
-  :deep(.el-calendar__body) {
-    padding: 12px 16px 16px;
+  .schedule-toolbar,
+  .week-navigation,
+  .schedule-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
   }
-
-  :deep(.el-calendar-table) {
-    thead th {
-      color: var(--el-text-color-regular);
-      font-weight: 600;
-      padding: 10px 0;
+  .schedule-toolbar {
+    justify-content: space-between;
+    padding: 16px 0 12px;
+  }
+  .week-navigation {
+    font-size: 14px;
+  }
+  .week-navigation .el-button + .el-button,
+  .schedule-actions .el-button + .el-button {
+    margin-left: 0;
+  }
+  .week-table-wrap {
+    overflow-x: auto;
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 6px;
+  }
+  .week-table {
+    width: 100%;
+    min-width: 960px;
+    table-layout: fixed;
+    border-spacing: 0;
+    color: var(--el-text-color-regular);
+    font-size: 13px;
+    th,
+    td {
+      border-right: 1px solid var(--el-border-color-lighter);
       border-bottom: 1px solid var(--el-border-color-lighter);
+      text-align: left;
+    }
+    th {
+      height: 46px;
+      padding: 0 16px;
+      font-weight: 400;
+      background: var(--el-fill-color-light);
+    }
+    td {
+      height: 48px;
+      padding: 0;
+      vertical-align: top;
+    }
+    th:last-child,
+    td:last-child {
+      border-right: 0;
+    }
+    tr:last-child td {
+      border-bottom: 0;
+    }
+    .doctor-column {
+      width: 180px;
+      padding: 12px 16px;
+    }
+    th.doctor-column {
+      padding: 0 8px;
+    }
+    .today {
+      background: var(--el-fill-color-light);
     }
   }
-
-  :deep(.el-calendar-day) {
-    min-height: 100px;
-    height: auto;
-    padding: 4px;
-    transition: background-color 0.15s ease;
-    box-sizing: border-box;
-
-    &:hover {
-      background-color: var(--el-fill-color-light);
-    }
+  .doctor-column :deep(.el-select__wrapper) {
+    background: transparent;
+    box-shadow: none;
   }
-}
-
-.calendar-custom-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  width: 100%;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.header-left {
-  display: flex;
-  align-items: baseline;
-  gap: 10px;
-}
-
-.calendar-title {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
-
-.calendar-subtitle {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-}
-
-.header-right {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-}
-
-.schedule-legend {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 12px;
-  color: var(--el-text-color-secondary);
-}
-
-.legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.legend-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  display: inline-block;
-
-  &.work {
-    background-color: var(--el-color-primary);
-  }
-  &.rest {
-    background-color: var(--el-color-info);
-  }
-  &.stop {
-    background-color: var(--el-color-danger);
-  }
-}
-
-.legend-badge-mini {
-  font-style: normal;
-  font-size: 10px;
-  font-weight: 700;
-  padding: 0 3px;
-  border-radius: 2px;
-  background-color: var(--el-color-warning-light-9);
-  color: var(--el-color-warning);
-}
-
-.calendar-cell-content {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-  min-height: 92px;
-  cursor: default;
-  border-radius: 4px;
-
-  &.is-clickable {
+  .schedule-cell {
+    width: 100%;
+    min-height: 48px;
+    padding: 8px 12px;
+    text-align: left;
+    color: inherit;
+    background: transparent;
+    border: 0;
     cursor: pointer;
   }
-
-  &.not-current-month {
-    opacity: 0.38;
-  }
-
-  &.is-past {
-    opacity: 0.55;
+  .schedule-cell:disabled {
     cursor: default;
   }
-}
-
-.cell-top-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 2px 4px 4px;
-}
-
-.day-num {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--el-text-color-primary);
-}
-
-.is-today .day-num {
-  color: var(--el-color-primary);
-}
-
-.today-badge {
-  font-size: 10px;
-  padding: 1px 6px;
-  border-radius: 10px;
-  background-color: var(--el-color-primary);
-  color: #fff;
-  line-height: 1.3;
-}
-
-.cell-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.shifts-list {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.shift-pill {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 11px;
-  line-height: 1.4;
-
-  &.am {
-    background: color-mix(in srgb, var(--el-color-success-light-9) 85%, var(--el-bg-color));
-    color: var(--el-color-success);
-    border-left: 2px solid var(--el-color-success);
+  .week-table td:has(.schedule-cell:not(:disabled)) {
+    cursor: pointer;
   }
-
-  &.pm {
-    background: color-mix(in srgb, var(--el-color-warning-light-9) 85%, var(--el-bg-color));
-    color: var(--el-color-warning);
-    border-left: 2px solid var(--el-color-warning);
-  }
-
-  &.night {
-    background: color-mix(in srgb, var(--el-color-primary-light-9) 85%, var(--el-bg-color));
-    color: var(--el-color-primary);
-    border-left: 2px solid var(--el-color-primary);
-  }
-}
-
-.shift-name {
-  font-weight: 500;
-}
-
-.shift-limit {
-  font-size: 10px;
-  opacity: 0.85;
-}
-
-.status-pill {
-  padding: 3px 6px;
-  border-radius: 4px;
-  font-size: 11px;
-  text-align: center;
-  font-weight: 500;
-
-  &.rest {
+  .week-table td:has(.schedule-cell:not(:disabled)):hover:not(.selected) {
     background: var(--el-fill-color);
+  }
+  .day-shift {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    line-height: 24px;
+    color: var(--el-color-primary);
+    small {
+      display: block;
+      color: var(--el-text-color-secondary);
+      font-size: 11px;
+    }
+  }
+  .rest-label,
+  .field-note {
+    color: var(--el-text-color-secondary);
+    font-size: 13px;
+  }
+  .field-note {
+    margin: 0;
+    line-height: 1.6;
+  }
+  .empty-row {
+    padding: 30px !important;
+    text-align: center !important;
     color: var(--el-text-color-secondary);
   }
-
-  &.stop {
-    background: var(--el-color-danger-light-9);
+  .add-shift {
+    margin-top: 12px;
+  }
+  .week-table td.selected {
+    background: color-mix(in srgb, var(--el-color-primary) 10%, var(--el-bg-color));
+    box-shadow: inset 0 0 0 1px var(--el-color-primary);
+  }
+  .cell-actions {
+    display: flex;
+    justify-content: space-between;
+  }
+  .cell-actions :deep(.el-button) {
+    padding: 7px 8px;
+    margin-left: 0;
+  }
+  .cell-editor-scroll {
+    overflow-x: auto;
+  }
+  .day-shift-table {
+    min-width: 500px;
+  }
+  .day-shift-table :deep(.el-input-number) {
+    width: 92px;
+  }
+  .day-shift-table :deep(.el-checkbox) {
+    margin-right: 0;
+  }
+  .cell-editor-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    padding: 10px 12px;
+    border-top: 1px solid var(--el-border-color-lighter);
+  }
+  .required-mark {
     color: var(--el-color-danger);
   }
-}
-
-.no-schedule-box {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 48px;
-  color: var(--el-text-color-placeholder);
-  font-size: 11px;
-
-  &:hover .placeholder-text {
-    color: var(--el-color-primary);
+  .schedule-error {
+    margin-bottom: 12px;
   }
-}
-
-.doc-schedule-list {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-
-.doc-schedule-item {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 2px 6px;
-  border-radius: 4px;
-  font-size: 11px;
-  background: var(--el-fill-color-light);
-  color: var(--el-text-color-primary);
-  border-left: 2px solid var(--el-color-primary);
-  cursor: pointer;
-
-  &:hover {
-    background: var(--el-fill-color);
-  }
-
-  &.is-rest {
-    border-left-color: var(--el-color-info);
-    color: var(--el-text-color-secondary);
-  }
-}
-
-.doc-name {
-  font-weight: 500;
-  max-width: 58px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.doc-shift {
-  font-size: 10px;
-  color: var(--el-text-color-secondary);
-}
-
-.mini-temp {
-  font-size: 10px;
-  color: var(--el-color-warning);
-  font-weight: 700;
-  margin-left: 2px;
-}
-
-.more-docs-tag {
-  font-size: 10px;
-  color: var(--el-text-color-secondary);
-  text-align: right;
-  padding: 0 4px;
-}
-
-.empty-shift-text {
-  font-size: 11px;
-  color: var(--el-text-color-placeholder);
-  padding: 2px 6px;
-}
-
-/* ================= 周表格视图样式 ================= */
-.slot-cell {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
-}
-
-.preset-row {
-  display: inline-flex;
-  gap: 2px;
-  margin-left: 6px;
-}
-
-.week-nav-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 0 12px;
-}
-
-.week-range-label {
-  font-size: 14px;
-  font-weight: 500;
-  min-width: 200px;
-  text-align: center;
-}
-
-.week-table-wrap {
-  overflow-x: auto;
-}
-
-.week-table {
-  width: 100%;
-  border-collapse: collapse;
-
-  th,
-  td {
-    border: 1px solid var(--el-border-color-lighter);
-    padding: 6px 10px;
-    text-align: center;
-    font-size: 13px;
-    vertical-align: middle;
-  }
-
-  th {
-    background: var(--el-fill-color-light);
-    font-weight: 600;
-    white-space: nowrap;
-
-    &.col-today {
-      color: var(--el-color-primary);
-      background: var(--el-color-primary-light-9);
-    }
-  }
-
-  .doctor-col {
-    text-align: left;
-    white-space: nowrap;
-    font-weight: 600;
-    min-width: 80px;
-    background: var(--el-fill-color-extra-light);
-  }
-
-  .schedule-cell {
-    cursor: default;
-    min-width: 128px;
-    height: 64px;
-    text-align: left;
-
-    &.cell-clickable {
-      cursor: pointer;
-
-      &:hover {
-        background: var(--el-fill-color);
-      }
-    }
-
-    &.col-today {
-      background: color-mix(in srgb, var(--el-color-primary-light-9) 40%, var(--el-bg-color) 60%);
-    }
-
-    &.cell-past {
-      opacity: 0.55;
-      cursor: default;
-    }
-  }
-}
-
-.shift-line {
-  display: flex;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 3px 0;
-  white-space: nowrap;
-
-  small {
-    color: var(--el-text-color-secondary);
-  }
-}
-
-.shift-tag {
-  display: inline-block;
-  font-size: 12px;
-  padding: 2px 7px;
-  border-radius: 4px;
-  font-weight: 500;
-
-  &.tag-full {
-    color: var(--el-color-primary);
-    background: var(--el-color-primary-light-9);
-  }
-
-  &.tag-am {
-    color: #058d74;
-    background: #e6f9f5;
-  }
-
-  &.tag-pm {
-    color: #bf6f00;
-    background: #fff8e8;
-  }
-
-  &.tag-night {
-    color: #6d28d9;
-    background: #f3f0ff;
-  }
-
-  &.tag-rest {
-    color: #868e96;
-    background: var(--el-fill-color);
-  }
-
-  &.tag-work {
-    color: var(--el-color-success);
-    background: var(--el-color-success-light-9);
-  }
-}
-
-.temp-mark {
-  font-size: 10px;
-  color: var(--el-color-warning);
-  margin-left: 3px;
-  font-weight: 700;
-}
-
-.week-date-sub {
-  font-size: 11px;
-  font-weight: normal;
-  color: var(--el-text-color-secondary);
-}
-
-.cell-past {
-  opacity: 0.45;
-  cursor: not-allowed !important;
-
-  &:hover {
-    background: transparent !important;
-  }
-}
 </style>

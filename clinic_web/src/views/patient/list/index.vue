@@ -988,7 +988,7 @@
     --patient-sidebar-width: clamp(260px, 18vw, 300px);
 
     display: grid;
-    grid-template-columns: var(--patient-sidebar-width) minmax(0, 1fr) var(--patient-sidebar-width);
+    grid-template-columns: var(--art-business-sidebar-width) minmax(0, 1fr) var(--patient-sidebar-width);
     gap: clamp(14px, 1.2vw, 20px);
     height: calc(100vh - var(--app-navigation-size, 60px) - 32px);
     min-height: 560px;

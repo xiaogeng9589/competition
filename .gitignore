@@ -23,3 +23,6 @@ bin-release/
 /clinic_web/.env
 /clinic_web/.env.*.local
 /clinic_db.sql
+
+# WeChat developer tools local preferences
+/clinic_program/project.private.config.json

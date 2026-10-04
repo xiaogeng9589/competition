@@ -68,16 +68,6 @@ export const systemRoutes: AppRouteRecord = {
       }
     },
     {
-      path: '/system/my-schedule',
-      name: 'MyDoctorSchedule',
-      component: '/system/clinic-settings',
-      meta: {
-        title: 'menus.system.mySchedule',
-        permission: 'DOCTOR_SCHEDULE',
-        workspaceTypes: ['clinic']
-      }
-    },
-    {
       path: '/system/department-settings',
       name: 'DepartmentSettings',
       component: '/system/clinic-settings',

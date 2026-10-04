@@ -638,7 +638,8 @@
         </div>
         <div class="amount-detail">
           <span class="label">{{ $t('menus.outpatient.fees.prescriptionFee') }}:</span>
-          <span class="value">¥{{ prescriptionFee.toFixed(2) }}</span>
+          <ElInputNumber v-if="doctorPriceEdit && !isReadOnly && prescriptionList.length" v-model="prescriptionAmountOverride" :min="0" :max="99999999" :precision="2" :controls="false" :placeholder="prescriptionFee.toFixed(2)" aria-label="处方金额" style="width: 110px" />
+          <span v-else class="value">¥{{ prescriptionFee.toFixed(2) }}</span>
         </div>
         <div v-if="prescriptionServices.length" class="amount-detail">
           <span class="label">诊疗项目:</span>
@@ -782,6 +783,7 @@
 </template>
 
 <script setup lang="ts">
+  import { fetchClinicSettings } from '@/api/clinic-settings'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import { Warning, Postcard } from '@element-plus/icons-vue'
   import { fetchScanHealthCard } from '@/api/health-card'
@@ -2972,6 +2974,13 @@
     }
   }
 
+  const doctorPriceEdit = ref(false)
+  const prescriptionAmountOverride = ref<number>()
+  onMounted(async () => {
+    try { doctorPriceEdit.value = (await fetchClinicSettings()).fee.doctor_price_edit }
+    catch { doctorPriceEdit.value = false }
+  })
+  watch(() => props.patient, () => { prescriptionAmountOverride.value = undefined })
   // ========== 费用计算 ==========
   // 挂号费
   const registerFee = computed(() => {
@@ -2991,7 +3000,7 @@
 
   // 总金额
   const totalAmount = computed(() => {
-    return registerFee.value + prescriptionFee.value + serviceFee.value
+    return registerFee.value + (prescriptionAmountOverride.value ?? prescriptionFee.value) + serviceFee.value
   })
 
   // 监听患者变化，重置就诊记录ID
@@ -3966,7 +3975,8 @@
           try {
             await fetchAddPrescription({
               visit_id: visitId,
-              drug_items: drugItems
+              drug_items: drugItems,
+              ...(doctorPriceEdit.value && prescriptionAmountOverride.value !== undefined ? { amount: prescriptionAmountOverride.value } : {})
             })
           } catch (error: any) {
             console.error('提交处方失败:', error)

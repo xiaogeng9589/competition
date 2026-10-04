@@ -222,17 +222,6 @@
 
 <template>
   <div class="pharmacy-page art-full-height">
-    <header class="page-header art-card-xs">
-      <div>
-        <h2>药房工作台</h2>
-        <p>审方、核对发药，流程与处方和库存实时关联</p>
-      </div>
-      <ElButton :loading="loading" @click="loadPrescriptions">
-        <ArtSvgIcon icon="ri:refresh-line" />
-        刷新处方
-      </ElButton>
-    </header>
-
     <div class="workbench-grid">
       <aside class="queue-panel art-card-xs">
         <div class="queue-search">
@@ -488,7 +477,7 @@
   .workbench-grid {
     display: grid;
     flex: 1;
-    grid-template-columns: 280px minmax(0, 1fr) 255px;
+    grid-template-columns: var(--art-business-sidebar-width) minmax(0, 1fr) 255px;
     gap: 12px;
     min-height: 0;
   }
@@ -500,7 +489,7 @@
     min-height: 0;
   }
 
-  .queue-panel { display: flex; flex-direction: column; overflow: hidden; }
+  .queue-panel { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
   .queue-search { padding: 14px; }
   .queue-tabs {
     display: grid;
@@ -581,14 +570,15 @@
   .empty-detail { display: grid; place-items: center; }
 
   @media (width <= 1250px) {
-    .workbench-grid { grid-template-columns: 245px minmax(0, 1fr); }
+    .workbench-grid { grid-template-columns: var(--art-business-sidebar-width) minmax(0, 1fr); }
+    .queue-panel { grid-row: 1 / span 2; }
     .action-panel { grid-column: 2; }
     .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (width <= 850px) {
     .pharmacy-page { height: auto; }
     .workbench-grid { grid-template-columns: 1fr; }
-    .queue-panel { max-height: 350px; }
+    .queue-panel { grid-row: auto; height: auto; max-height: 350px; }
     .prescription-detail { overflow: visible; }
     .action-panel { grid-column: 1; }
   }

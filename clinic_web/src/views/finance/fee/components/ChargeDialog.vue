@@ -17,7 +17,7 @@
         >多种支付</div
       >
       <div class="pay-tab-spacer"></div>
-      <ElRadioGroup v-model="discountType" size="small">
+      <ElRadioGroup v-model="discountType" size="small" :disabled="!feePolicy.cashier_total_edit">
         <ElRadio value="none">无优惠</ElRadio>
         <ElRadio value="amount">金额优惠</ElRadio>
         <ElRadio value="percent">比例优惠</ElRadio>
@@ -84,6 +84,19 @@
       </div>
     </div>
 
+    <div v-if="feePolicy.cashier_total_edit" class="pay-inputs"
+      ><div class="input-group"
+        ><span class="input-label">整单金额：</span
+        ><ElInputNumber
+          v-model="manualAmount"
+          :min="0"
+          :max="99999999"
+          :precision="2"
+          :controls="false"
+          placeholder="按应收金额"
+        /><span>元</span></div
+      ></div
+    >
     <!-- 底部金额 -->
     <div class="pay-summary">
       <span
@@ -96,10 +109,18 @@
 
     <template #footer>
       <ElButton @click="dialogVisible = false">取消</ElButton>
-      <ElButton type="primary" :loading="submitting" @click="handleCharge(false)"
+      <ElButton
+        type="primary"
+        :loading="submitting"
+        :disabled="policyLoading"
+        @click="handleCharge(false)"
         >立即收费</ElButton
       >
-      <ElButton type="warning" :loading="submitting" @click="handleCharge(true)"
+      <ElButton
+        type="warning"
+        :loading="submitting"
+        :disabled="policyLoading"
+        @click="handleCharge(true)"
         >收费并打印小票</ElButton
       >
     </template>
@@ -109,11 +130,19 @@
       <h3>{{ receipt.title }}</h3>
       <p>收费时间：{{ receipt.time }}</p>
       <p>患者：{{ receipt.patient }}</p>
-      <div v-for="(item, index) in receipt.items" :key="index" class="receipt-line"><span>{{ item.name }}</span><span>¥{{ item.amount }}</span></div>
-      <div class="receipt-total"><span>合计</span><b>¥{{ receipt.total }}</b></div>
+      <div v-for="(item, index) in receipt.items" :key="index" class="receipt-line"
+        ><span>{{ item.name }}</span
+        ><span>¥{{ item.amount }}</span></div
+      >
+      <div class="receipt-total"
+        ><span>合计</span><b>¥{{ receipt.total }}</b></div
+      >
       <p v-if="receipt.footer" class="receipt-footer">{{ receipt.footer }}</p>
     </div>
-    <template #footer><ElButton @click="receiptVisible = false">关闭</ElButton><ElButton type="primary" @click="printReceipt">打印</ElButton></template>
+    <template #footer
+      ><ElButton @click="receiptVisible = false">关闭</ElButton
+      ><ElButton type="primary" @click="printReceipt">打印</ElButton></template
+    >
   </ElDialog>
 </template>
 
@@ -121,8 +150,8 @@
   import { ref, computed, watch, reactive } from 'vue'
   import { CircleCheckFilled } from '@element-plus/icons-vue'
   import { ElMessage } from 'element-plus'
-  import { fetchGetFeeDetail, fetchMarkFeePaid } from '@/api/finance'
-  import { fetchClinicSettings } from '@/api/clinic-settings'
+  import { fetchGetFeeDetail, fetchCharge } from '@/api/finance'
+  import { fetchClinicSettings, type FeeSettings } from '@/api/clinic-settings'
 
   interface Props {
     visible: boolean
@@ -147,8 +176,44 @@
   const discountValue = ref('0')
   const discountPercent = ref('0')
   const submitting = ref(false)
+  const policyLoading = ref(false)
+  const manualAmount = ref<number>()
+  const feePolicy = ref<FeeSettings>({
+    doctor_price_edit: false,
+    cashier_item_price_edit: false,
+    cashier_total_edit: false,
+    fee_rounding: 'none',
+    unpaid_auto_close: false,
+    unpaid_close_hours: 24,
+    arrears_enabled: false,
+    refund_return_drugs: false
+  })
+  const roundAmount = (amount: number) => {
+    const mode = feePolicy.value.fee_rounding,
+      cents = Math.round(amount * 100)
+    if (mode === 'none') return cents / 100
+    const unit = mode.endsWith('yuan') ? 100 : 10
+    const value = cents / unit
+    return (
+      ((mode.startsWith('ceil')
+        ? Math.ceil(value)
+        : mode.startsWith('floor')
+          ? Math.floor(value)
+          : Math.round(value)) *
+        unit) /
+      100
+    )
+  }
   const receiptVisible = ref(false)
-  const receipt = ref({ title: '', patient: '', time: '', footer: '', paper: '80mm', total: '0.00', items: [] as Array<{ name: string; amount: string }> })
+  const receipt = ref({
+    title: '',
+    patient: '',
+    time: '',
+    footer: '',
+    paper: '80mm',
+    total: '0.00',
+    items: [] as Array<{ name: string; amount: string }>
+  })
 
   // 单种支付
   const selectedMethod = ref('aggregate')
@@ -209,8 +274,11 @@
 
   const totalAmountVal = computed(() => props.totalAmount || 0)
 
-  const actualPay = computed(() => {
+  const negotiatedAmount = computed(() => {
+    if (feePolicy.value.cashier_total_edit && manualAmount.value !== undefined)
+      return Number(manualAmount.value)
     const total = totalAmountVal.value
+    if (!feePolicy.value.cashier_total_edit) return total
     if (discountType.value === 'amount') {
       return Math.max(0, total - (parseFloat(discountValue.value) || 0))
     }
@@ -220,7 +288,12 @@
     return total
   })
 
-  const onOpen = () => {
+  const actualPay = computed(() => roundAmount(negotiatedAmount.value))
+  watch(actualPay, (val) => {
+    singlePayAmount.value = val.toFixed(2)
+  })
+  const onOpen = async () => {
+    manualAmount.value = undefined
     payMode.value = 'single'
     selectedMethod.value = 'aggregate'
     singlePayAmount.value = totalAmountVal.value.toFixed(2)
@@ -229,6 +302,15 @@
     discountType.value = 'none'
     discountValue.value = '0'
     discountPercent.value = '0'
+    policyLoading.value = true
+    try {
+      feePolicy.value = (await fetchClinicSettings()).fee
+      singlePayAmount.value = actualPay.value.toFixed(2)
+    } catch {
+      dialogVisible.value = false
+    } finally {
+      policyLoading.value = false
+    }
   }
 
   watch(totalAmountVal, (val) => {
@@ -242,9 +324,33 @@
     }
     submitting.value = true
     try {
-      for (const feeId of props.unpaidFeeIds) {
-        await fetchMarkFeePaid(feeId)
+      const payments =
+        payMode.value === 'single'
+          ? [
+              {
+                method: getMethodLabel(selectedMethod.value),
+                amount: Number(singlePayAmount.value)
+              }
+            ]
+          : multiSelected.value.map((key) => ({
+              method: getMethodLabel(key),
+              amount: Number(multiAmounts[key])
+            }))
+      if (
+        !payments.length ||
+        payments.some((payment) => !Number.isFinite(payment.amount) || payment.amount < 0) ||
+        !Number.isFinite(negotiatedAmount.value)
+      ) {
+        ElMessage.warning('请填写有效的支付金额')
+        return
       }
+      const result = await fetchCharge({
+        patient_id: props.patientId,
+        fee_item_ids: props.unpaidFeeIds,
+        actual_amount: negotiatedAmount.value,
+        payments
+      })
+      if (result.change_amount > 0) ElMessage.info(`找零 ¥${result.change_amount.toFixed(2)}`)
       ElMessage.success('收费成功')
       if (print) {
         try {
@@ -252,18 +358,23 @@
             fetchClinicSettings(),
             Promise.all(props.unpaidFeeIds.map((id) => fetchGetFeeDetail(id)))
           ])
-          const items = details.map((fee: any) => ({ name: fee.type || '费用', amount: Number(fee.actual_amount || 0).toFixed(2) }))
+          const items = result.fee_items.map((fee) => ({
+            name: fee.type || '费用',
+            amount: Number(fee.settled_amount || 0).toFixed(2)
+          }))
           receipt.value = {
             title: settings.printing.receipt_title || settings.clinic.name,
             patient: (details[0] as any)?.patient?.name || '患者',
             time: new Date().toLocaleString('zh-CN'),
             footer: settings.printing.receipt_footer || '',
             paper: settings.printing.receipt_paper,
-            total: items.reduce((sum, item) => sum + Number(item.amount), 0).toFixed(2),
+            total: Number(result.settlement.actual_pay).toFixed(2),
             items
           }
           receiptVisible.value = true
-        } catch { ElMessage.warning('收费已完成，小票预览暂时无法加载') }
+        } catch {
+          ElMessage.warning('收费已完成，小票预览暂时无法加载')
+        }
       }
       dialogVisible.value = false
       emit('submit')
@@ -273,24 +384,60 @@
       submitting.value = false
     }
   }
-  const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] || char)
+  const escapeHtml = (value: string) =>
+    value.replace(
+      /[&<>"']/g,
+      (char) =>
+        ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char] || char
+    )
   const printReceipt = () => {
     const popup = window.open('', '_blank', 'width=440,height=640')
     if (!popup) return ElMessage.warning('浏览器阻止了打印窗口，请允许弹出窗口后重试')
     const data = receipt.value
-    const lines = data.items.map((item) => `<div class="line"><span>${escapeHtml(item.name)}</span><span>¥${escapeHtml(item.amount)}</span></div>`).join('')
-    popup.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>收费小票</title><style>@page{size:${data.paper} auto;margin:4mm}body{font:13px Arial,"Microsoft YaHei",sans-serif;width:${data.paper};box-sizing:border-box;padding:8px;margin:0;color:#111}h2{text-align:center;font-size:17px}.line,.total{display:flex;justify-content:space-between;gap:12px;padding:6px 0}.total{border-top:1px dashed #777;margin-top:8px;font-weight:bold}footer{text-align:center;border-top:1px dashed #777;margin-top:12px;padding-top:10px}</style></head><body><h2>${escapeHtml(data.title)}</h2><p>收费时间：${escapeHtml(data.time)}</p><p>患者：${escapeHtml(data.patient)}</p>${lines}<div class="total"><span>合计</span><span>¥${escapeHtml(data.total)}</span></div><footer>${escapeHtml(data.footer)}</footer><script>window.onload=()=>window.print()<\/script></body></html>`)
+    const lines = data.items
+      .map(
+        (item) =>
+          `<div class="line"><span>${escapeHtml(item.name)}</span><span>¥${escapeHtml(item.amount)}</span></div>`
+      )
+      .join('')
+    // Keep the closing script tag split so the Vue parser does not end this component script.
+    const closeScript = '</' + 'script>'
+    popup.document.write(
+      `<!doctype html><html><head><meta charset="utf-8"><title>收费小票</title><style>@page{size:${data.paper} auto;margin:4mm}body{font:13px Arial,"Microsoft YaHei",sans-serif;width:${data.paper};box-sizing:border-box;padding:8px;margin:0;color:#111}h2{text-align:center;font-size:17px}.line,.total{display:flex;justify-content:space-between;gap:12px;padding:6px 0}.total{border-top:1px dashed #777;margin-top:8px;font-weight:bold}footer{text-align:center;border-top:1px dashed #777;margin-top:12px;padding-top:10px}</style></head><body><h2>${escapeHtml(data.title)}</h2><p>收费时间：${escapeHtml(data.time)}</p><p>患者：${escapeHtml(data.patient)}</p>${lines}<div class="total"><span>合计</span><span>¥${escapeHtml(data.total)}</span></div><footer>${escapeHtml(data.footer)}</footer><script>window.onload=()=>window.print()${closeScript}</body></html>`
+    )
     popup.document.close()
   }
 </script>
 
 <style scoped lang="scss">
-  .receipt-preview { max-width: 280px; margin: 0 auto; font-size: 13px; }
-  .receipt-preview h3 { text-align: center; margin: 0 0 14px; font-size: 17px; }
-  .receipt-preview p { margin: 8px 0; }
-  .receipt-line, .receipt-total { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; }
-  .receipt-total, .receipt-footer { border-top: 1px dashed var(--el-border-color); }
-  .receipt-footer { padding-top: 10px; text-align: center; }
+  .receipt-preview {
+    max-width: 280px;
+    margin: 0 auto;
+    font-size: 13px;
+  }
+  .receipt-preview h3 {
+    text-align: center;
+    margin: 0 0 14px;
+    font-size: 17px;
+  }
+  .receipt-preview p {
+    margin: 8px 0;
+  }
+  .receipt-line,
+  .receipt-total {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 7px 0;
+  }
+  .receipt-total,
+  .receipt-footer {
+    border-top: 1px dashed var(--el-border-color);
+  }
+  .receipt-footer {
+    padding-top: 10px;
+    text-align: center;
+  }
   .pay-tabs {
     display: flex;
     align-items: center;

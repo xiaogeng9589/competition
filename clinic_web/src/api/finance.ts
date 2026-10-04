@@ -141,3 +141,19 @@ export function fetchGetSettlementPrint(id: number) {
     url: `/api/settlements/${id}/print`
   })
 }
+
+export interface ChargeResult {
+  settlement: { id: number; actual_pay: string; rounding_adjustment: string; pay_type: string }
+  fee_items: Array<{ type: string; settled_amount: string }>
+  change_amount: number
+}
+export const fetchCharge = (data: {
+  patient_id: number
+  fee_item_ids: number[]
+  actual_amount: number
+  payments: Array<{ method: string; amount: number }>
+}) => request.post<ChargeResult>({ url: '/api/settlements/charge', data })
+export const fetchUpdateFeeLine = (
+  id: number,
+  data: { kind: string; line_id: number; unit_price: number }
+) => request.put({ url: `/api/fees/${id}/line-price`, data })

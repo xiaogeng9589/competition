@@ -134,10 +134,10 @@ class RegisterRecordController extends Controller
             }
         }
         // 号源上限以诊所设置为准
-        $maxSlots = match ($timePeriod) {
-            'am' => $clinicSettings['morning_slots'],
-            'pm' => $clinicSettings['afternoon_slots'],
-            'night' => $clinicSettings['evening_slots'],
+        $maxSlots = $schedule['shift_details'][$timePeriod]['quota'] ?? match ($timePeriod) {
+            'am' => $schedule['shift_details']['am']['quota'] ?? $clinicSettings['morning_slots'],
+            'pm' => $schedule['shift_details']['pm']['quota'] ?? $clinicSettings['afternoon_slots'],
+            'night' => $schedule['shift_details']['night']['quota'] ?? $clinicSettings['evening_slots'],
             default => 0,
         };
 
@@ -228,9 +228,9 @@ class RegisterRecordController extends Controller
         // 号源上限
         $clinicSettings = ClinicSetting::valuesForClinic((int) $clinicId);
         $limits = [
-            'am' => $clinicSettings['morning_slots'],
-            'pm' => $clinicSettings['afternoon_slots'],
-            'night' => $clinicSettings['evening_slots'],
+            'am' => $schedule['shift_details']['am']['quota'] ?? $clinicSettings['morning_slots'],
+            'pm' => $schedule['shift_details']['pm']['quota'] ?? $clinicSettings['afternoon_slots'],
+            'night' => $schedule['shift_details']['night']['quota'] ?? $clinicSettings['evening_slots'],
         ];
 
         // 查询已用号源

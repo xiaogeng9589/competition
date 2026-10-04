@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Models\System\Permission;
 use App\Models\System\Role;
 use App\Models\System\RolePermission;
+use App\Services\Workspace\SoleDoctorOwnershipService;
 use Illuminate\Database\Seeder;
 
 class RolePermissionsSeeder extends Seeder
@@ -267,6 +268,7 @@ class RolePermissionsSeeder extends Seeder
                 ['deleted_at', 'updated_at']
             );
         }
+        app(SoleDoctorOwnershipService::class)->syncAll();
     }
 
     /**

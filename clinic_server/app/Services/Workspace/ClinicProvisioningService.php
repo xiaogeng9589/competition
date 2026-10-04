@@ -96,6 +96,7 @@ class ClinicProvisioningService
             ]);
 
             $user->update(['status' => 1]);
+            app(SoleDoctorOwnershipService::class)->syncClinic((int) $clinic->id);
             $application->update([
                 'status' => ClinicRegistrationApplication::APPROVED,
                 'reviewed_by' => $reviewer->id,

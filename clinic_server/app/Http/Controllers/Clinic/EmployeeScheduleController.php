@@ -14,6 +14,27 @@ use App\Support\Workspace\WorkspaceContext;
 
 class EmployeeScheduleController extends Controller
 {
+    public function shifts(Request $request)
+    {
+        return $this->success('班次获取成功', ['list' => app(\App\Services\ScheduleShiftService::class)->list($this->getClinicIdForView($request))]);
+    }
+
+    public function saveShifts(Request $request)
+    {
+        $clinicId = $this->organizationClinicId($request);
+        $data = $request->validate([
+            'items' => 'required|array|min:3|max:23',
+            'items.*' => 'required|array:id,name,period,start,end,quota',
+            'items.*.id' => 'required|string|max:64|distinct',
+            'items.*.name' => 'required|string|max:30',
+            'items.*.period' => 'required|in:am,pm,night',
+            'items.*.start' => 'required|date_format:H:i',
+            'items.*.end' => 'required|date_format:H:i',
+            'items.*.quota' => 'sometimes|required|integer|between:1,100',
+        ]);
+        return $this->success('班次保存成功', ['list' => app(\App\Services\ScheduleShiftService::class)->save($clinicId, $data['items'])]);
+    }
+
     public function __construct(private readonly EmployeeScheduleService $scheduleService)
     {
     }
@@ -236,7 +257,12 @@ class EmployeeScheduleController extends Controller
             'night_start' => 'nullable|date_format:H:i',
             'night_end' => 'nullable|date_format:H:i',
             'status' => 'required|integer|in:1,3',
-            'remark' => 'nullable|string|max:255'
+            'remark' => 'nullable|string|max:255',
+            'shift_details' => 'nullable|array:am,pm,night',
+            'shift_details.*' => 'required|array:name,quota,room',
+            'shift_details.*.name' => 'required|string|max:30',
+            'shift_details.*.quota' => 'required|integer|between:1,100',
+            'shift_details.*.room' => 'nullable|string|max:30',
         ]);
 
         $clinicId = $this->organizationClinicId($request);
@@ -259,7 +285,8 @@ class EmployeeScheduleController extends Controller
                 'night_start' => $validated['night_start'] ? $validated['night_start'] . ':00' : null,
                 'night_end' => $validated['night_end'] ? $validated['night_end'] . ':00' : null,
                 'status' => $validated['status'],
-                'remark' => $validated['remark'] ?? null
+                'remark' => $validated['remark'] ?? null,
+                'shift_details' => $validated['shift_details'] ?? null
             ]
         );
 
@@ -338,6 +365,7 @@ class EmployeeScheduleController extends Controller
                     $list[] = [
                         'id' => $row->id,
                         'source' => 'temporary',
+                        'shift_details' => $row->shift_details ?? [],
                         'doctor_id' => $row->doctor_id,
                         'doctor_name' => $row->doctor?->real_name ?: $row->doctor?->username,
                         'dept_id' => $row->dept_id,
@@ -426,6 +454,7 @@ class EmployeeScheduleController extends Controller
                 'night_start' => $merged['night_start'],
                 'night_end' => $merged['night_end'],
                 'status' => (int) $merged['status'] === 1 ? 1 : 3,
+                'shift_details' => json_encode($merged['shift_details'] ?? [], JSON_UNESCAPED_UNICODE),
                 'remark' => '复制上周(' . $sourceDate->toDateString() . ')',
                 'deleted_at' => null,
                 'updated_at' => now(),
@@ -437,7 +466,7 @@ class EmployeeScheduleController extends Controller
             DB::table('employee_temp_schedules')->upsert(
                 $rows,
                 ['clinic_id', 'doctor_id', 'schedule_date'],
-                ['deleted_at', 'dept_id', 'am_start', 'am_end', 'pm_start', 'pm_end', 'night_start', 'night_end', 'status', 'remark', 'updated_at']
+                ['deleted_at', 'dept_id', 'am_start', 'am_end', 'pm_start', 'pm_end', 'night_start', 'night_end', 'status', 'remark', 'shift_details', 'updated_at']
             );
         }
 
@@ -519,85 +548,4 @@ class EmployeeScheduleController extends Controller
         return $this->batchSet($request);
     }
 
-    /**
-     * 我的排班 - 工作台用，自动取当前登录用户本月排班
-     */
-    public function mySchedule(Request $request)
-    {
-        $user = $request->user('sanctum');
-        $clinicId = (int) app(WorkspaceContext::class)->clinicId;
-        $doctorId = (int) $user->id;
-
-        $validated = $request->validate([
-            'year' => 'nullable|integer|min:2020|max:2099',
-            'month' => 'nullable|integer|between:1,12'
-        ]);
-
-        $year = $validated['year'] ?? now()->year;
-        $month = $validated['month'] ?? now()->month;
-        $now = Carbon::create($year, $month, 1);
-        $start = $now->copy()->startOfMonth()->toDateString();
-        $end = $now->copy()->endOfMonth()->toDateString();
-
-        $weekly = EmployeeWeekSchedule::with(['department:id,name'])
-            ->where('clinic_id', $clinicId)
-            ->where('doctor_id', $doctorId)
-            ->get()
-            ->keyBy('weekday');
-
-        $temp = EmployeeTempSchedule::with(['department:id,name'])
-            ->where('clinic_id', $clinicId)
-            ->where('doctor_id', $doctorId)
-            ->whereBetween('schedule_date', [$start, $end])
-            ->get()
-            ->keyBy(fn($row) => Carbon::parse($row->schedule_date)->toDateString());
-
-        $list = [];
-        $cursor = Carbon::parse($start);
-        $endCursor = Carbon::parse($end);
-
-        while ($cursor->lte($endCursor)) {
-            $date = $cursor->toDateString();
-            $weekday = $cursor->dayOfWeekIso;
-
-            if ($temp->has($date)) {
-                $row = $temp->get($date);
-                $list[] = [
-                    'date' => $date,
-                    'weekday' => $weekday,
-                    'am_start' => $row->am_start,
-                    'am_end' => $row->am_end,
-                    'pm_start' => $row->pm_start,
-                    'pm_end' => $row->pm_end,
-                    'night_start' => $row->night_start,
-                    'night_end' => $row->night_end,
-                    'status' => (int) $row->status,
-                    'source' => 'temporary',
-                    'remark' => $row->remark
-                ];
-            } elseif ($weekly->has($weekday)) {
-                $row = $weekly->get($weekday);
-                $list[] = [
-                    'date' => $date,
-                    'weekday' => $weekday,
-                    'am_start' => $row->am_start,
-                    'am_end' => $row->am_end,
-                    'pm_start' => $row->pm_start,
-                    'pm_end' => $row->pm_end,
-                    'night_start' => $row->night_start,
-                    'night_end' => $row->night_end,
-                    'status' => (int) $row->status,
-                    'source' => 'weekly',
-                    'remark' => $row->remark
-                ];
-            }
-
-            $cursor->addDay();
-        }
-
-        return $this->success('我的排班获取成功', [
-            'list' => $list,
-            'month' => $now->format('Y-m')
-        ]);
-    }
 }

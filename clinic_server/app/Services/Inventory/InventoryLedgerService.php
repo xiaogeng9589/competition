@@ -61,7 +61,7 @@ class InventoryLedgerService
 
         $remaining = round($quantity, 4);
         $allocations = collect();
-        $rows = InventoryBalance::query()
+        $rows = InventoryBalance::withoutGlobalScope('workspace_clinic')
             ->from('inventory_balances as balances')
             ->join('inventory_batches as batches', 'batches.id', '=', 'balances.batch_id')
             ->where('balances.clinic_id', $clinicId)

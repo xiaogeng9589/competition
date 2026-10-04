@@ -10,12 +10,20 @@ class ClinicSetting extends BaseModel
         'clinic_id', 'registration_fee', 'morning_slots', 'afternoon_slots',
         'evening_slots', 'rejection_reasons', 'expiry_warning_days',
         'receipt_title', 'receipt_footer', 'receipt_paper',
+        'doctor_price_edit', 'cashier_item_price_edit', 'cashier_total_edit', 'unpaid_auto_close', 'arrears_enabled', 'refund_return_drugs', 'fee_rounding', 'unpaid_close_hours',
         'booking_mode', 'booking_interval', 'booking_enabled', 'release_days',
-        'release_time', 'expiry_minutes', 'onsite_checkin', 'intake_fields',
+        'release_time', 'expiry_minutes', 'onsite_checkin', 'intake_fields', 'schedule_shifts',
     ];
 
     protected $casts = [
         'clinic_id' => 'integer',
+        'doctor_price_edit' => 'boolean',
+        'cashier_item_price_edit' => 'boolean',
+        'cashier_total_edit' => 'boolean',
+        'unpaid_auto_close' => 'boolean',
+        'arrears_enabled' => 'boolean',
+        'refund_return_drugs' => 'boolean',
+        'unpaid_close_hours' => 'integer',
         'registration_fee' => 'decimal:2',
         'morning_slots' => 'integer',
         'afternoon_slots' => 'integer',
@@ -28,12 +36,21 @@ class ClinicSetting extends BaseModel
         'expiry_minutes' => 'integer',
         'onsite_checkin' => 'boolean',
         'intake_fields' => 'array',
+        'schedule_shifts' => 'array',
     ];
 
     public static function defaults(): array
     {
         return [
             'registration_fee' => '10.00',
+            'doctor_price_edit' => true,
+            'cashier_item_price_edit' => true,
+            'cashier_total_edit' => true,
+            'fee_rounding' => 'ceil_yuan',
+            'unpaid_auto_close' => true,
+            'unpaid_close_hours' => 24,
+            'arrears_enabled' => false,
+            'refund_return_drugs' => true,
             'morning_slots' => 8,
             'afternoon_slots' => 12,
             'evening_slots' => 6,
@@ -50,6 +67,11 @@ class ClinicSetting extends BaseModel
             'expiry_minutes' => 15,
             'onsite_checkin' => false,
             'intake_fields' => ['name', 'gender', 'age'],
+            'schedule_shifts' => [
+                ['id' => 'am', 'name' => '上午班', 'period' => 'am', 'start' => '06:00', 'end' => '12:00'],
+                ['id' => 'pm', 'name' => '下午班', 'period' => 'pm', 'start' => '12:00', 'end' => '18:00'],
+                ['id' => 'night', 'name' => '晚上班', 'period' => 'night', 'start' => '18:00', 'end' => '23:59'],
+            ],
         ];
     }
 

@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Services\Workspace\SoleDoctorOwnershipService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -138,6 +139,7 @@ class SingleClinicSeeder extends Seeder
                 ['organization_id' => $organizationId],
                 ['edition_id' => $editionId, 'max_clinics' => 1, 'starts_at' => $now, 'expires_at' => null, 'status' => 1, 'updated_at' => $now, 'created_at' => $now]
             );
+            app(SoleDoctorOwnershipService::class)->syncClinic((int) $clinicId);
         });
     }
 }

@@ -21,6 +21,7 @@ class ClinicSettingController extends Controller
         return $this->success('诊所设置获取成功', [
             'clinic' => $this->clinicProfile($clinic),
             'registration' => $this->registration($clinicId),
+            'fee' => app(\App\Services\FeePolicyService::class)->settings($clinicId),
             'pharmacy' => $this->pharmacy($clinicId),
             'inventory' => $this->inventory($clinicId),
             'printing' => $this->printing($clinicId),
@@ -55,10 +56,10 @@ class ClinicSettingController extends Controller
             $result = $this->clinicProfile(ClinicInfo::query()->findOrFail($clinicId));
         } elseif ($section === 'registration') {
             $data = $request->validate([
-                'registration_fee' => ['required', 'numeric', 'min:0', 'max:9999.99'],
-                'morning_slots' => ['required', 'integer', 'min:1', 'max:100'],
-                'afternoon_slots' => ['required', 'integer', 'min:1', 'max:100'],
-                'evening_slots' => ['required', 'integer', 'min:1', 'max:100'],
+                'registration_fee' => ['sometimes', 'required', 'numeric', 'min:0', 'max:9999.99'],
+                'morning_slots' => ['sometimes', 'required', 'integer', 'min:1', 'max:100'],
+                'afternoon_slots' => ['sometimes', 'required', 'integer', 'min:1', 'max:100'],
+                'evening_slots' => ['sometimes', 'required', 'integer', 'min:1', 'max:100'],
                 'booking_mode' => ['sometimes', 'required', 'in:period,interval'],
                 'booking_interval' => ['sometimes', 'required', 'integer', 'in:15,30,60'],
                 'booking_enabled' => ['sometimes', 'required', 'boolean'],
@@ -69,8 +70,26 @@ class ClinicSettingController extends Controller
                 'intake_fields' => ['sometimes', 'array'],
                 'intake_fields.*' => ['in:name,gender,age,address,id_card'],
             ]);
+            if (array_key_exists('intake_fields', $data)) {
+                $data['intake_fields'] = array_values(array_unique(array_merge(
+                    ['name', 'gender', 'age'], $data['intake_fields']
+                )));
+            }
             ClinicSetting::query()->updateOrCreate(['clinic_id' => $clinicId], $data);
             $result = $this->registration($clinicId);
+        } elseif ($section === 'fee') {
+            $data = $request->validate([
+                'doctor_price_edit' => ['required', 'boolean'],
+                'cashier_item_price_edit' => ['required', 'boolean'],
+                'cashier_total_edit' => ['required', 'boolean'],
+                'unpaid_auto_close' => ['required', 'boolean'],
+                'arrears_enabled' => ['required', 'boolean'],
+                'refund_return_drugs' => ['required', 'boolean'],
+                'fee_rounding' => ['required', 'in:none,ceil_tenth,ceil_yuan,floor_tenth,floor_yuan,round_tenth,round_yuan'],
+                'unpaid_close_hours' => ['required', 'integer', 'between:1,168'],
+            ]);
+            ClinicSetting::query()->updateOrCreate(['clinic_id' => $clinicId], $data);
+            $result = app(\App\Services\FeePolicyService::class)->settings($clinicId);
         } elseif ($section === 'pharmacy') {
             $data = $request->validate([
                 'rejection_reasons' => ['required', 'array', 'min:1', 'max:8'],

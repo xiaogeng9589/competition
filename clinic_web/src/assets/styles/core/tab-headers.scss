@@ -1,0 +1,10 @@
+// 顶部标签栏保留在所属页面、卡片或弹窗的滚动区域顶部。
+// 标签内容沿用各页面的滚动容器，窄屏下仍可横向切换标签。
+.el-tabs--top > .el-tabs__header,
+.app-tab-header {
+  position: sticky;
+  top: var(--app-tab-header-offset, 0px);
+  z-index: 5;
+  flex-shrink: 0;
+  background: var(--el-bg-color);
+}

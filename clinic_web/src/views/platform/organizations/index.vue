@@ -34,8 +34,15 @@
               row.subscription?.expires_at || t('platform.permanent')
             }}</template>
           </ElTableColumn>
-          <ElTableColumn :label="t('common.operation')" width="210" fixed="right">
+          <ElTableColumn :label="t('common.operation')" width="290" fixed="right">
             <template #default="{ row }">
+              <ElButton
+                v-if="canManageCredentials"
+                type="primary"
+                link
+                @click="credentialDialog?.open(row.id)"
+                >营业执照</ElButton
+              >
               <ElButton type="primary" link @click="openSubscription(row.id)">
                 {{ t('platform.authorize') }}
               </ElButton>
@@ -84,6 +91,7 @@
       </ElTabPane>
     </ElTabs>
 
+    <ClinicCredentialDialog ref="credentialDialog" />
     <ElDialog v-model="subscriptionVisible" :title="t('platform.subscriptionTitle')" width="560px">
       <ElForm v-if="subscriptionDetail" label-width="110px">
         <ElFormItem :label="t('platform.organizationName')">
@@ -170,6 +178,13 @@
 </template>
 
 <script setup lang="ts">
+  import ClinicCredentialDialog from './components/ClinicCredentialDialog.vue'
+  import { useWorkspaceStore } from '@/store/modules/workspace'
+  const credentialDialog = ref<InstanceType<typeof ClinicCredentialDialog>>()
+  const workspace = useWorkspaceStore()
+  const canManageCredentials = computed(() =>
+    workspace.permissions.includes('PLATFORM_APPLICATION_REVIEW')
+  )
   import { useI18n } from 'vue-i18n'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import {

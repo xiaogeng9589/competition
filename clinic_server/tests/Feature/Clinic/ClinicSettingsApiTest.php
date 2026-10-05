@@ -7,7 +7,7 @@ use Laravel\Sanctum\Sanctum;
 
 uses(DatabaseTransactions::class);
 
-test('clinic manager can save expanded profile and inventory settings', function () {
+test('clinic manager can save inventory settings and legacy qualification endpoint is removed', function () {
     $membership = DB::table('user_clinics as uc')
         ->join('roles as r', 'r.id', '=', 'uc.role_id')
         ->join('users as u', 'u.id', '=', 'uc.user_id')
@@ -27,25 +27,7 @@ test('clinic manager can save expanded profile and inventory settings', function
         'X-Workspace-Id' => (string) $membership->clinic_id,
     ];
 
-    $profile = $this->withHeaders($headers)
-        ->getJson('/api/clinic-settings')
-        ->assertOk()
-        ->json('data.clinic');
-
-    $this->withHeaders($headers)
-        ->putJson('/api/clinic-settings/clinic', [
-            'name' => $profile['name'],
-            'address' => $profile['address'],
-            'phone' => $profile['phone'],
-            'short_name' => '测试简称',
-            'emergency_phone' => '13900000000',
-            'email' => 'clinic@example.com',
-            'website' => 'https://example.com',
-            'scope' => '中医门诊',
-        ])
-        ->assertOk()
-        ->assertJsonPath('data.short_name', '测试简称')
-        ->assertJsonPath('data.email', 'clinic@example.com');
+    $this->withHeaders($headers)->putJson('/api/clinic-settings/clinic', [])->assertNotFound();
 
     $this->withHeaders($headers)
         ->putJson('/api/clinic-settings/inventory', ['expiry_warning_days' => 45])
@@ -55,8 +37,7 @@ test('clinic manager can save expanded profile and inventory settings', function
     $this->withHeaders($headers)
         ->getJson('/api/clinic-settings')
         ->assertOk()
-        ->assertJsonPath('data.inventory.expiry_warning_days', 45)
-        ->assertJsonPath('data.clinic.short_name', '测试简称');
+        ->assertJsonPath('data.inventory.expiry_warning_days', 45);
 
     $this->withHeaders($headers)
         ->putJson('/api/clinic-settings/inventory', ['expiry_warning_days' => 366])

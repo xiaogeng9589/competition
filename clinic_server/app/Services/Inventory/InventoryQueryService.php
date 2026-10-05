@@ -103,26 +103,98 @@ class InventoryQueryService
     public function stocks(object $user, array $filters): array
     {
         $clinicId = $this->ledger->clinicId($user);
-        $query = DB::table('inventory_items as i')
-            ->leftJoin('inventory_balances as b', 'b.inventory_item_id', '=', 'i.id')
-            ->leftJoin('inventory_batches as batch', 'batch.id', '=', 'b.batch_id')
-            ->where('i.clinic_id', $clinicId)
-            ->whereNull('i.deleted_at')
-            ->when($filters['item_type'] ?? null, fn ($q, $type) => $q->where('i.item_type', $type))
-            ->when($filters['keyword'] ?? null, function ($q, $keyword) {
-                $q->where(fn ($inner) => $inner->where('i.name', 'like', "%{$keyword}%")->orWhere('i.item_code', 'like', "%{$keyword}%"));
-            })
-            ->groupBy('i.id', 'i.item_code', 'i.name', 'i.item_type', 'i.specification', 'i.minimum_unit', 'i.warning_quantity')
-            ->selectRaw('i.id, i.item_code, i.name, i.item_type, i.specification, i.minimum_unit, i.warning_quantity,
-                COALESCE(SUM(b.available_qty),0) as available_qty,
-                COALESCE(SUM(b.reserved_qty),0) as reserved_qty,
-                COALESCE(SUM(b.frozen_qty),0) as frozen_qty,
-                COALESCE(SUM((b.available_qty + b.frozen_qty) * batch.unit_cost),0) as stock_value,
+        $balances = DB::table('inventory_balances as b')
+            ->join('inventory_batches as batch', 'batch.id', '=', 'b.batch_id')
+            ->where('b.clinic_id', $clinicId)->where('batch.clinic_id', $clinicId)
+            ->whereNull('batch.deleted_at')
+            ->groupBy('b.inventory_item_id')
+            ->selectRaw('b.inventory_item_id,
+                SUM(b.available_qty) as available_qty, SUM(b.reserved_qty) as reserved_qty,
+                SUM(b.frozen_qty) as frozen_qty, SUM(b.available_qty + b.frozen_qty) as total_qty,
+                SUM((b.available_qty + b.frozen_qty) * batch.unit_cost) as stock_value,
+                SUM(CASE WHEN batch.quality_status = ? AND batch.is_frozen = 0
+                    AND (batch.expiry_date IS NULL OR batch.expiry_date >= ?)
+                    THEN GREATEST(b.available_qty - b.reserved_qty, 0) ELSE 0 END) as saleable_qty,
                 COUNT(batch.id) as batch_count,
-                MIN(CASE WHEN b.available_qty > 0 THEN batch.expiry_date END) as nearest_expiry_date')
-            ->orderBy('i.name');
+                MIN(CASE WHEN b.available_qty + b.frozen_qty > 0 THEN batch.expiry_date END) as nearest_expiry_date',
+                ['qualified', now()->toDateString()]);
+        $consumption = DB::table('inventory_movements')->where('clinic_id', $clinicId)
+            ->whereIn('movement_type', ['issue', 'dispense'])->where('quantity_delta', '<', 0)
+            ->where('occurred_at', '>=', now()->subDays(30))->where('occurred_at', '<=', now())
+            ->groupBy('inventory_item_id')
+            ->selectRaw('inventory_item_id, -SUM(quantity_delta) / 30 as daily_consumption');
+        $query = DB::table('inventory_items as i')
+            ->leftJoinSub($balances, 'stock', 'stock.inventory_item_id', '=', 'i.id')
+            ->leftJoinSub($consumption, 'usage', 'usage.inventory_item_id', '=', 'i.id')
+            ->leftJoin('drug_infos as d', function ($join) use ($clinicId) {
+                $join->on('d.id', '=', 'i.drug_id')->where('d.clinic_id', $clinicId)->whereNull('d.deleted_at');
+            })
+            ->leftJoin('medicines as med', function ($join) {
+                $join->on('med.id', '=', 'd.medicine_id')->whereNull('med.deleted_at');
+            })
+            ->where('i.clinic_id', $clinicId)->whereNull('i.deleted_at')
+            ->when($filters['item_type'] ?? null, fn ($q, $type) => $q->where('i.item_type', $type))
+            ->when($filters['drug_type'] ?? null, fn ($q, $type) => $q->where('d.type', $type))
+            ->when($filters['manufacturer'] ?? null, fn ($q, $value) => $q->where('i.manufacturer', $value))
+            ->when($filters['keyword'] ?? null, function ($q, $keyword) {
+                $q->where(function ($inner) use ($keyword) {
+                    foreach (['i.name', 'i.item_code', 'i.generic_name', 'med.barcode', 'med.approval_number', 'd.medicare_code'] as $field) {
+                        $inner->orWhere($field, 'like', "%{$keyword}%");
+                    }
+                });
+            })
+            ->when($filters['movement_type'] ?? null, function ($q, $type) use ($clinicId) {
+                $q->whereExists(fn ($sub) => $sub->selectRaw('1')->from('inventory_movements as m')
+                    ->whereColumn('m.inventory_item_id', 'i.id')->where('m.clinic_id', $clinicId)->where('m.movement_type', $type));
+            });
+        $warning = $filters['warning'] ?? null;
+        if ($warning === 'low_stock') {
+            $query->whereRaw('COALESCE(stock.saleable_qty, 0) <= i.warning_quantity');
+        } elseif ($warning === 'expiry') {
+            $query->where('stock.nearest_expiry_date', '<=', now()->addDays((int) config('inventory.expiry_alert_days', 90))->toDateString());
+        } elseif ($warning === 'expired') {
+            $query->where('stock.nearest_expiry_date', '<', now()->toDateString());
+        }
+        $query->selectRaw("i.id, i.drug_id, i.enabled, i.item_code, i.name, i.item_type, i.specification,
+            i.minimum_unit, i.manufacturer, i.warning_quantity, i.reference_cost,
+            CASE WHEN i.item_type = 'consumable' THEN '医疗耗材' ELSE COALESCE(d.type, '药品') END as type_label,
+            COALESCE(stock.available_qty, 0) as available_qty, COALESCE(stock.reserved_qty, 0) as reserved_qty,
+            COALESCE(stock.frozen_qty, 0) as frozen_qty, COALESCE(stock.total_qty, 0) as total_qty,
+            COALESCE(stock.saleable_qty, 0) as saleable_qty, COALESCE(stock.stock_value, 0) as stock_value,
+            COALESCE(stock.batch_count, 0) as batch_count, stock.nearest_expiry_date,
+            d.sell_price as retail_price, CASE WHEN d.allow_split_sale = 1 THEN d.split_price END as split_price,
+            d.unit as retail_unit,
+            CASE WHEN d.unit <> i.minimum_unit AND d.min_pack_qty > 1 THEN d.sell_price / d.min_pack_qty ELSE d.sell_price END as unit_retail_price,
+            COALESCE(usage.daily_consumption, 0) as daily_consumption,
+            CASE WHEN usage.daily_consumption > 0 THEN ROUND(COALESCE(stock.saleable_qty, 0) / usage.daily_consumption, 1) END as turnover_days")
+            ->selectSub(DB::table('inventory_batches as latest')->select('latest.unit_cost')
+                ->whereColumn('latest.inventory_item_id', 'i.id')->where('latest.clinic_id', $clinicId)
+                ->whereNull('latest.deleted_at')->orderByDesc('latest.id')->limit(1), 'latest_purchase_price');
 
-        return $this->paginate($query, $filters);
+        // Summary covers all filtered rows, rather than only the current page.
+        $summary = DB::query()->fromSub(clone $query, 'rows')->selectRaw('
+            SUM(CASE WHEN enabled = 1 THEN 1 ELSE 0 END) as item_count,
+            COALESCE(SUM(stock_value), 0) as stock_value,
+            COALESCE(SUM(total_qty * COALESCE(unit_retail_price, 0)), 0) as retail_value')->first();
+        $result = $this->paginate($query->orderByDesc('i.id'), $filters);
+        $result['summary'] = [
+            'item_count' => (int) $summary->item_count,
+            'stock_value' => round((float) $summary->stock_value, 2),
+            'retail_value' => round((float) $summary->retail_value, 2),
+        ];
+        $result['manufacturers'] = DB::table('inventory_items')->where('clinic_id', $clinicId)
+            ->whereNull('deleted_at')->whereNotNull('manufacturer')->where('manufacturer', '!=', '')
+            ->distinct()->orderBy('manufacturer')->pluck('manufacturer');
+
+        return $result;
+    }
+
+    public function itemDetail(object $user, int $id): array
+    {
+        $clinicId = $this->ledger->clinicId($user);
+        $item = \App\Models\Inventory\InventoryItem::where('clinic_id', $clinicId)->with('units')->findOrFail($id);
+        $drug = $item->drug_id ? \App\Models\Drug\DrugInfo::where('clinic_id', $clinicId)->with('medicine')->find($item->drug_id) : null;
+        return ['item' => $item->toArray(), 'drug' => $drug?->toArray(), 'medicine' => $drug?->medicine?->toArray()];
     }
 
     public function batchStocks(object $user, array $filters): array
@@ -132,6 +204,7 @@ class InventoryQueryService
             ->join('inventory_batches as batch', 'batch.id', '=', 'b.batch_id')
             ->join('inventory_items as i', 'i.id', '=', 'b.inventory_item_id')
             ->where('b.clinic_id', $clinicId)
+            ->when($filters['item_id'] ?? null, fn ($q, $id) => $q->where('b.inventory_item_id', $id))
             ->whereNull('batch.deleted_at')
             ->whereNull('i.deleted_at')
             ->when($filters['keyword'] ?? null, fn ($q, $keyword) => $q->where(fn ($inner) => $inner->where('i.name', 'like', "%{$keyword}%")->orWhere('batch.batch_no', 'like', "%{$keyword}%")))

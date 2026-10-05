@@ -7,9 +7,11 @@ import type {
   InventoryDocumentInput,
   InventoryDocumentType,
   InventoryItem,
+  InventoryItemDetail,
+  InventoryDetailInput,
   InventoryMovement,
   InventorySettlement,
-  InventoryStock,
+  InventoryStockPage,
   InventorySupplier,
   PageResult,
   TraceJob
@@ -30,6 +32,12 @@ export const fetchInventoryDashboard = () =>
 export const fetchInventoryItems = (params?: PageQuery & { item_type?: string }) =>
   request.get<PageResult<InventoryItem>>({ url: '/api/inventory/items', params })
 
+export const fetchInventoryItemDetail = (id: number) =>
+  request.get<InventoryItemDetail>({ url: `/api/inventory/items/${id}/detail` })
+
+export const updateInventoryItemDetail = (id: number, data: InventoryDetailInput) =>
+  request.put<InventoryItemDetail>({ url: `/api/inventory/items/${id}/detail`, data })
+
 export const createInventoryItem = (data: {
   item_type: 'consumable'
   item_code: string
@@ -43,10 +51,17 @@ export const createInventoryItem = (data: {
   units?: Array<{ unit_name: string; conversion_to_minimum: number }>
 }) => request.post<InventoryItem>({ url: '/api/inventory/items', data })
 
-export const fetchInventoryStocks = (params?: PageQuery & { item_type?: string }) =>
-  request.get<PageResult<InventoryStock>>({ url: '/api/inventory/stocks', params })
+export const fetchInventoryStocks = (
+  params?: PageQuery & {
+    item_type?: string
+    drug_type?: string
+    manufacturer?: string
+    movement_type?: string
+    warning?: string
+  }
+) => request.get<InventoryStockPage>({ url: '/api/inventory/stocks', params })
 
-export const fetchInventoryBatchStocks = (params?: PageQuery) =>
+export const fetchInventoryBatchStocks = (params?: PageQuery & { item_id?: number }) =>
   request.get<PageResult<InventoryBatchStock>>({ url: '/api/inventory/stocks/batches', params })
 
 export const fetchInventoryAlerts = (params?: PageQuery & { expiry_days?: number }) =>

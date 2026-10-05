@@ -7,7 +7,7 @@ use App\Models\BaseModel;
 class ClinicSetting extends BaseModel
 {
     protected $fillable = [
-        'clinic_id', 'registration_fee', 'morning_slots', 'afternoon_slots',
+        'clinic_id', 'registration_fee', 'consultation_fee', 'morning_slots', 'afternoon_slots',
         'evening_slots', 'rejection_reasons', 'expiry_warning_days',
         'receipt_title', 'receipt_footer', 'receipt_paper',
         'doctor_price_edit', 'cashier_item_price_edit', 'cashier_total_edit', 'unpaid_auto_close', 'arrears_enabled', 'refund_return_drugs', 'fee_rounding', 'unpaid_close_hours',
@@ -25,6 +25,7 @@ class ClinicSetting extends BaseModel
         'refund_return_drugs' => 'boolean',
         'unpaid_close_hours' => 'integer',
         'registration_fee' => 'decimal:2',
+        'consultation_fee' => 'decimal:2',
         'morning_slots' => 'integer',
         'afternoon_slots' => 'integer',
         'evening_slots' => 'integer',
@@ -43,6 +44,7 @@ class ClinicSetting extends BaseModel
     {
         return [
             'registration_fee' => '10.00',
+            'consultation_fee' => '0.00',
             'doctor_price_edit' => true,
             'cashier_item_price_edit' => true,
             'cashier_total_edit' => true,

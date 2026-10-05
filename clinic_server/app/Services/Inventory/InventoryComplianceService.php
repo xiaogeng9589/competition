@@ -89,6 +89,24 @@ class InventoryComplianceService
         }, 3);
     }
 
+    public function updateItemDetail(object $user, int $id, array $data): void
+    {
+        $clinicId = $this->ledger->clinicId($user);
+        DB::transaction(function () use ($clinicId, $id, $data) {
+            $item = InventoryItem::where('clinic_id', $clinicId)->lockForUpdate()->findOrFail($id);
+            $item->fill(collect($data)->only(['name', 'generic_name', 'specification', 'manufacturer', 'enabled', 'warning_quantity'])->all())->save();
+            if ($item->drug_id) {
+                $drug = \App\Models\Drug\DrugInfo::where('clinic_id', $clinicId)->lockForUpdate()->findOrFail($item->drug_id);
+                $values = collect($data)->only(['name', 'generic_name', 'manufacturer', 'type', 'sell_price', 'allow_split_sale', 'split_price', 'medicare_code', 'storage_condition'])->all();
+                if (array_key_exists('specification', $data)) $values['spec'] = $data['specification'] ?? '';
+                if (array_key_exists('enabled', $data)) $values['status'] = $data['enabled'] ? 1 : 0;
+                if (array_key_exists('warning_quantity', $data)) $values['warning_stock'] = $data['warning_quantity'];
+                if (isset($data['allow_split_sale']) && ! $data['allow_split_sale']) $values['split_price'] = null;
+                $drug->fill($values)->save();
+            }
+        });
+    }
+
     public function saveSupplier(object $user, array $payload, ?int $supplierId = null, ?string $idempotencyKey = null): object
     {
         $clinicId = $this->ledger->clinicId($user);

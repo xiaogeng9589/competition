@@ -79,7 +79,7 @@
         </section>
 
         <section class="table-panel">
-          <ElTabs v-model="activeTab" class="management-tabs">
+          <ElTabs v-model="activeTab" class="management-tabs app-tab-header">
             <ElTabPane v-for="tab in tabs" :key="tab" :label="tab" :name="tab" />
           </ElTabs>
 

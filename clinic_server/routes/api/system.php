@@ -40,6 +40,10 @@ Route::middleware(['auth:sanctum', 'workspace:platform'])->prefix('platform')->g
     Route::get('/subscription-events', [$management, 'events'])->middleware('permission:PLATFORM_AUDIT_VIEW');
     Route::get('/dashboard', [PlatformCommercialController::class, 'dashboard'])->middleware('permission:PLATFORM_DASHBOARD_VIEW');
     Route::get('/organizations', [PlatformOrganizationController::class, 'index'])->middleware('permission:PLATFORM_ORGANIZATIONS');
+    Route::get('/organizations/{id}/credentials', [\App\Http\Controllers\Platform\ClinicCredentialController::class, 'show'])->middleware('permission:PLATFORM_ORGANIZATIONS');
+    Route::put('/organizations/{id}/credentials', [\App\Http\Controllers\Platform\ClinicCredentialController::class, 'update'])->middleware('permission:PLATFORM_APPLICATION_REVIEW');
+    Route::post('/organizations/{id}/credentials/image', [\App\Http\Controllers\Platform\ClinicCredentialController::class, 'upload'])->middleware('permission:PLATFORM_APPLICATION_REVIEW');
+    Route::post('/organizations/{id}/credentials/review', [\App\Http\Controllers\Platform\ClinicCredentialController::class, 'review'])->middleware('permission:PLATFORM_APPLICATION_REVIEW');
     Route::get('/organizations/{id}/subscription', [PlatformOrganizationController::class, 'subscription'])->middleware('permission:PLATFORM_ORGANIZATIONS');
     Route::put('/organizations/{id}/subscription', [PlatformOrganizationController::class, 'updateSubscription'])->middleware('permission:PLATFORM_SUBSCRIPTION_EDIT');
     Route::put('/organizations/{id}/status', [PlatformOrganizationController::class, 'updateStatus'])->middleware('permission:PLATFORM_ORGANIZATION_STATUS');
@@ -158,6 +162,9 @@ Route::middleware(['auth:sanctum', 'workspace:organization', 'permission:SUPER']
 // ==================== 系统参数配置接口 ====================
 Route::middleware(['auth:sanctum', 'workspace:organization,clinic'])->prefix('clinic-settings')->group(function () {
     Route::get('/', [ClinicSettingController::class, 'show']);
+    Route::post('/photo', [ClinicSettingController::class, 'uploadPhoto']);
+    Route::get('/consultation/doctors', [ClinicSettingController::class, 'consultationFees']);
+    Route::put('/consultation/doctors/{doctorId}', [ClinicSettingController::class, 'updateConsultationFee']);
     Route::put('/{section}', [ClinicSettingController::class, 'update']);
 });
 

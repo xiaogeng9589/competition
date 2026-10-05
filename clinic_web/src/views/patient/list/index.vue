@@ -852,12 +852,7 @@
           </div>
         </section>
 
-        <section class="detail-board art-card">
-          <div class="detail-board-heading">
-            <h3>患者信息</h3>
-            <span>概览</span>
-          </div>
-
+        <section class="detail-board">
           <div class="detail-content">
             <div class="basic-section">
               <section class="info-block art-card-xs">
@@ -919,7 +914,7 @@
       class="patient-history-sidebar art-card-xs"
       aria-label="患者相关记录"
     >
-      <div class="sidebar-tabs" role="tablist" aria-label="患者记录分类">
+      <div class="sidebar-tabs app-tab-header" role="tablist" aria-label="患者记录分类">
         <button
           v-for="tab in sidebarTabs"
           :key="tab.key"

@@ -1,11 +1,13 @@
 <script setup lang="ts">
   import { defineAsyncComponent, onMounted, reactive, ref, watch } from 'vue'
   import { useRoute, useRouter } from 'vue-router'
-  import { ElMessage } from 'element-plus'
+  import { ElMessage, type UploadRequestOptions, type UploadRawFile } from 'element-plus'
+  import { Plus, Edit } from '@element-plus/icons-vue'
   import UserCenter from '@/views/system/user-center/index.vue'
   import {
     fetchClinicSettings,
-    updateClinicProfileSettings,
+    updateClinicDisplaySettings,
+    uploadClinicPhoto,
     updatePharmacySettings,
     updateInventorySettings,
     updatePrintingSettings,
@@ -17,20 +19,42 @@
 
   defineOptions({ name: 'ClinicSettings' })
 
-  const AppointmentSettings = defineAsyncComponent(() => import('@/views/system/appointment-settings/index.vue'))
+  const AppointmentSettings = defineAsyncComponent(
+    () => import('@/views/system/appointment-settings/index.vue')
+  )
   const FeeSettings = defineAsyncComponent(() => import('@/views/system/fee-settings/index.vue'))
   const ServiceItems = defineAsyncComponent(() => import('@/views/system/service-items/index.vue'))
-  const DepartmentSettings = defineAsyncComponent(() => import('@/views/clinic/department/index.vue'))
+  const DepartmentSettings = defineAsyncComponent(
+    () => import('@/views/clinic/department/index.vue')
+  )
   const RoleSettings = defineAsyncComponent(() => import('@/views/system/role/index.vue'))
   const OperationLog = defineAsyncComponent(() => import('@/views/system/log/index.vue'))
-  const CommercialSettings = defineAsyncComponent(() => import('@/views/headquarters/commercial/index.vue'))
+  const CommercialSettings = defineAsyncComponent(
+    () => import('@/views/headquarters/commercial/index.vue')
+  )
 
-  type Section = 'clinic' | 'contact' | 'serviceItems' | 'appointment' | 'registration' | 'pharmacy' | 'inventory' | 'printing' | 'department' | 'role' | 'log' | 'commercial' | 'profile'
+  type Section =
+    | 'clinic'
+    | 'serviceItems'
+    | 'appointment'
+    | 'registration'
+    | 'pharmacy'
+    | 'inventory'
+    | 'printing'
+    | 'department'
+    | 'role'
+    | 'log'
+    | 'commercial'
+    | 'profile'
   const route = useRoute()
   const router = useRouter()
   const workspace = useWorkspaceStore()
   const sectionFromRoute = (): Section => {
-    if (route.path === '/system/appointment-settings' || route.path === '/system/consultation-settings') return 'appointment'
+    if (
+      route.path === '/system/appointment-settings' ||
+      route.path === '/system/consultation-settings'
+    )
+      return 'appointment'
     if (route.path === '/system/service-items') return 'serviceItems'
     if (route.path === '/system/fee-settings') return 'registration'
     if (route.path === '/system/inventory-settings') return 'inventory'
@@ -40,7 +64,7 @@
     if (route.path === '/system/log') return 'log'
     if (route.path === '/system/commercial') return 'commercial'
     const section = route.query.section
-    return section === 'contact' || section === 'profile' ? section : 'clinic'
+    return section === 'profile' ? section : 'clinic'
   }
   const activeSection = ref<Section>(sectionFromRoute())
   const loading = ref(true)
@@ -48,38 +72,61 @@
   const canEdit = ref(false)
   const saving = ref<Section | null>(null)
   const clinic = reactive<ClinicProfileSettings>({
+    id: 0,
+    clinic_code: null,
+    medical_institution_code: null,
+    license_image: null,
+    clinic_photos: [],
+    audit_status: 0,
+    audit_user_name: null,
+    audit_time: null,
+    audit_remark: null,
     name: '',
-    short_name: null,
     address: '',
     phone: '',
     hours: null,
-    emergency_phone: null,
-    email: null,
-    website: null,
-    principal_name: null,
-    principal_phone: null,
-    scope: null,
-    description: null,
-    license: null,
-    medical_license_no: null
+    scope: null
   })
   const rejectionReasons = ref('')
   const inventory = reactive<InventorySettings>({ expiry_warning_days: 30 })
-  const printing = reactive<PrintingSettings>({ receipt_title: null, receipt_footer: '请妥善保管此凭证', receipt_paper: '80mm' })
+  const printing = reactive<PrintingSettings>({
+    receipt_title: null,
+    receipt_footer: '请妥善保管此凭证',
+    receipt_paper: '80mm'
+  })
 
-  watch(() => [route.path, route.query.section], () => { activeSection.value = sectionFromRoute() })
+  watch(
+    () => [route.path, route.query.section],
+    () => {
+      activeSection.value = sectionFromRoute()
+    }
+  )
 
   function selectSection(section: Section) {
-    const path = section === 'appointment' ? '/system/appointment-settings'
-      : section === 'serviceItems' ? '/system/service-items'
-      : section === 'registration' ? '/system/fee-settings'
-      : section === 'inventory' ? '/system/inventory-settings'
-      : section === 'printing' ? '/system/printing-settings'
-      : section === 'department' ? '/system/department-settings'
-      : section === 'role' ? '/system/role'
-      : section === 'log' ? '/system/log'
-      : section === 'commercial' ? '/system/commercial' : '/system/clinic-settings'
-    void router.push({ path, query: section === 'contact' || section === 'profile' ? { section } : {} })
+    const path =
+      section === 'appointment'
+        ? '/system/appointment-settings'
+        : section === 'serviceItems'
+          ? '/system/service-items'
+          : section === 'registration'
+            ? '/system/fee-settings'
+            : section === 'inventory'
+              ? '/system/inventory-settings'
+              : section === 'printing'
+                ? '/system/printing-settings'
+                : section === 'department'
+                  ? '/system/department-settings'
+                  : section === 'role'
+                    ? '/system/role'
+                    : section === 'log'
+                      ? '/system/log'
+                      : section === 'commercial'
+                        ? '/system/commercial'
+                        : '/system/clinic-settings'
+    void router.push({
+      path,
+      query: section === 'profile' ? { section } : {}
+    })
   }
 
   const settingsLoaded = ref(false)
@@ -104,7 +151,7 @@
   }
 
   function checkAndLoadSettings() {
-    const nativeSections: Section[] = ['clinic', 'contact', 'pharmacy', 'inventory', 'printing']
+    const nativeSections: Section[] = ['clinic', 'pharmacy', 'inventory', 'printing']
     if (nativeSections.includes(activeSection.value) && !settingsLoaded.value) {
       void loadSettings()
     }
@@ -113,32 +160,117 @@
   onMounted(checkAndLoadSettings)
   watch(() => activeSection.value, checkAndLoadSettings)
 
-  async function saveClinic() {
-    if (!clinic.name.trim() || !clinic.address.trim() || !clinic.phone.trim()) {
-      ElMessage.warning('请填写诊所名称、地址和联系电话')
-      return
+  const scopeVisible = ref(false)
+  const scopeDraft = ref<string[]>([])
+  const scopeOptions = [
+    '预防保健科',
+    '全科医疗科',
+    '内科',
+    '外科',
+    '妇产科',
+    '妇女保健科',
+    '儿科',
+    '小儿外科',
+    '儿童保健科',
+    '眼科',
+    '耳鼻咽喉科',
+    '口腔科',
+    '皮肤科',
+    '全科',
+    '医疗美容科',
+    '精神科',
+    '传染科',
+    '结核病科',
+    '地方病科',
+    '肿瘤科',
+    '急诊医学科',
+    '康复医学科',
+    '运动医学科',
+    '职业病科',
+    '临终关怀科',
+    '特种医学与军事医学科',
+    '麻醉科',
+    '疼痛科',
+    '重症医学科',
+    '医学检验科',
+    '病理科',
+    '医学影像科',
+    '中医科',
+    '中西医结合科'
+  ]
+  const scopeChoices = ref([...scopeOptions])
+  const uploadingPhoto = ref(false)
+  const openScopeEditor = () => {
+    scopeDraft.value = [
+      ...new Set(
+        (clinic.scope || '')
+          .split(/[、，,；;\n]/)
+          .map((item) => item.trim())
+          .filter(Boolean)
+      )
+    ]
+    scopeChoices.value = [
+      ...scopeOptions,
+      ...scopeDraft.value.filter((item) => !scopeOptions.includes(item))
+    ]
+    scopeVisible.value = true
+  }
+  const applyScope = () => {
+    clinic.scope = scopeDraft.value.join('、') || null
+    scopeVisible.value = false
+  }
+  const beforePhotoUpload = (file: UploadRawFile) => {
+    if (!['image/jpeg', 'image/png', 'image/bmp', 'image/x-ms-bmp'].includes(file.type)) {
+      ElMessage.warning('请上传 JPG、PNG 或 BMP 图片')
+      return false
     }
-    const section = activeSection.value
-    saving.value = section
+    if (file.size > 10 * 1024 * 1024) {
+      ElMessage.warning('图片大小不能超过 10MB')
+      return false
+    }
+    return true
+  }
+  const uploadPhoto = async (options: UploadRequestOptions) => {
+    uploadingPhoto.value = true
     try {
-      const result = await updateClinicProfileSettings({
-        name: clinic.name.trim(),
-        address: clinic.address.trim(),
-        phone: clinic.phone.trim(),
-        hours: clinic.hours?.trim() || null,
-        short_name: clinic.short_name?.trim() || null,
-        emergency_phone: clinic.emergency_phone?.trim() || null,
-        email: clinic.email?.trim() || null,
-        website: clinic.website?.trim() || null,
-        principal_name: clinic.principal_name?.trim() || null,
-        principal_phone: clinic.principal_phone?.trim() || null,
+      const data = new FormData()
+      data.append('file', options.file)
+      const result = await uploadClinicPhoto(data)
+      const photos = (clinic.clinic_photos ||= [])
+      photos.push({
+        url: result.url,
+        type: photos.some((photo) => photo.type === 'front')
+          ? photos.some((photo) => photo.type === 'interior')
+            ? 'other'
+            : 'interior'
+          : 'front'
+      })
+      options.onSuccess(result)
+    } catch (error) {
+      options.onError(error as Parameters<UploadRequestOptions['onError']>[0])
+    } finally {
+      uploadingPhoto.value = false
+    }
+  }
+  async function saveClinicDisplay() {
+    const photos = clinic.clinic_photos || []
+    if (
+      photos.length < 3 ||
+      photos.length > 6 ||
+      !photos.some((photo) => photo.type === 'front') ||
+      !photos.some((photo) => photo.type === 'interior')
+    ) {
+      return ElMessage.warning('请上传 3–6 张诊所照片，至少包含一张门面照片和一张室内照片')
+    }
+    saving.value = 'clinic'
+    try {
+      const result = await updateClinicDisplaySettings({
+        medical_institution_code: clinic.medical_institution_code?.trim() || null,
         scope: clinic.scope?.trim() || null,
-        description: clinic.description?.trim() || null
+        clinic_photos: photos.map(({ url, type }) => ({ url, type }))
       })
       Object.assign(clinic, result)
-      ElMessage.success('诊所信息已保存')
-    } catch {
-      // 请求层展示服务端错误。
+      ElMessage.success('诊所设置已保存')
     } finally {
       saving.value = null
     }
@@ -209,20 +341,13 @@
 <template>
   <div class="clinic-settings-page art-full-height">
     <div class="settings-layout">
-      <nav class="settings-nav art-card-xs" aria-label="管理设置分类">
+      <nav class="settings-nav" aria-label="管理设置分类">
         <button
           type="button"
           :class="{ active: activeSection === 'clinic' }"
           @click="selectSection('clinic')"
         >
           <ArtSvgIcon icon="ri:hospital-line" />诊所设置
-        </button>
-        <button
-          type="button"
-          :class="{ active: activeSection === 'contact' }"
-          @click="selectSection('contact')"
-        >
-          <ArtSvgIcon icon="ri:contacts-book-line" />资质设置
         </button>
         <button
           type="button"
@@ -233,7 +358,10 @@
         </button>
         <button
           type="button"
-          :class="{ active: activeSection === 'appointment' && route.path !== '/system/consultation-settings' }"
+          :class="{
+            active:
+              activeSection === 'appointment' && route.path !== '/system/consultation-settings'
+          }"
           @click="selectSection('appointment')"
         >
           <ArtSvgIcon icon="ri:calendar-check-line" />预约设置
@@ -259,16 +387,53 @@
         >
           <ArtSvgIcon icon="ri:alarm-warning-line" />库存设置
         </button>
-        <button type="button" :class="{ active: activeSection === 'printing' }" @click="selectSection('printing')">
+        <button
+          type="button"
+          :class="{ active: activeSection === 'printing' }"
+          @click="selectSection('printing')"
+        >
           <ArtSvgIcon icon="ri:printer-line" />打印设置
         </button>
         <template v-if="workspace.type === 'organization'">
           <div class="nav-divider" aria-hidden="true"></div>
-          <button v-if="workspace.permissions.includes('DEPARTMENT_MANAGE')" type="button" :class="{ active: activeSection === 'department' }" @click="selectSection('department')"><ArtSvgIcon icon="ri:building-line" />科室设置</button>
-          <button v-if="workspace.permissions.includes('EMPLOYEE_SCHEDULE')" type="button" :class="{ active: activeSection === 'appointment' && route.path === '/system/consultation-settings' }" @click="router.push('/system/consultation-settings')"><ArtSvgIcon icon="ri:calendar-schedule-line" />问诊设置</button>
-          <button v-if="workspace.permissions.includes('ROLE_LIST')" type="button" :class="{ active: activeSection === 'role' }" @click="selectSection('role')"><ArtSvgIcon icon="ri:shield-user-line" />权限设置</button>
-          <button v-if="workspace.permissions.includes('LOG_OPERATION')" type="button" :class="{ active: activeSection === 'log' }" @click="selectSection('log')"><ArtSvgIcon icon="ri:file-list-3-line" />日志设置</button>
-          <button v-if="workspace.permissions.includes('ORG_COMMERCIAL')" type="button" :class="{ active: activeSection === 'commercial' }" @click="selectSection('commercial')"><ArtSvgIcon icon="ri:vip-crown-line" />产品服务设置</button>
+          <button
+            v-if="workspace.permissions.includes('DEPARTMENT_MANAGE')"
+            type="button"
+            :class="{ active: activeSection === 'department' }"
+            @click="selectSection('department')"
+            ><ArtSvgIcon icon="ri:building-line" />科室设置</button
+          >
+          <button
+            v-if="workspace.permissions.includes('EMPLOYEE_SCHEDULE')"
+            type="button"
+            :class="{
+              active:
+                activeSection === 'appointment' && route.path === '/system/consultation-settings'
+            }"
+            @click="router.push('/system/consultation-settings')"
+            ><ArtSvgIcon icon="ri:calendar-schedule-line" />问诊设置</button
+          >
+          <button
+            v-if="workspace.permissions.includes('ROLE_LIST')"
+            type="button"
+            :class="{ active: activeSection === 'role' }"
+            @click="selectSection('role')"
+            ><ArtSvgIcon icon="ri:shield-user-line" />权限设置</button
+          >
+          <button
+            v-if="workspace.permissions.includes('LOG_OPERATION')"
+            type="button"
+            :class="{ active: activeSection === 'log' }"
+            @click="selectSection('log')"
+            ><ArtSvgIcon icon="ri:file-list-3-line" />日志设置</button
+          >
+          <button
+            v-if="workspace.permissions.includes('ORG_COMMERCIAL')"
+            type="button"
+            :class="{ active: activeSection === 'commercial' }"
+            @click="selectSection('commercial')"
+            ><ArtSvgIcon icon="ri:vip-crown-line" />产品服务设置</button
+          >
         </template>
         <div class="nav-divider" aria-hidden="true"></div>
         <button
@@ -282,7 +447,18 @@
 
       <main
         class="settings-content art-card-xs"
-        :class="{ 'profile-content': activeSection === 'profile', 'embedded-content': ['appointment', 'registration', 'serviceItems', 'department', 'role', 'log', 'commercial'].includes(activeSection) }"
+        :class="{
+          'profile-content': activeSection === 'profile',
+          'embedded-content': [
+            'appointment',
+            'registration',
+            'serviceItems',
+            'department',
+            'role',
+            'log',
+            'commercial'
+          ].includes(activeSection)
+        }"
       >
         <UserCenter v-if="activeSection === 'profile'" embedded />
         <AppointmentSettings v-else-if="activeSection === 'appointment'" />
@@ -304,109 +480,185 @@
           >
         </ElResult>
         <template v-else-if="activeSection === 'clinic'">
-          <div class="section-header">
-            <div><h3>诊所设置</h3><p>维护名称、地址、营业时间和对外介绍</p></div>
-          </div>
-          <ElForm label-position="top" class="settings-form">
-            <div class="form-grid">
-              <ElFormItem label="诊所名称" required
-                ><ElInput v-model="clinic.name" :disabled="!canEdit" maxlength="100"
-              /></ElFormItem>
-              <ElFormItem label="诊所简称"
+          <ElForm
+            label-position="left"
+            label-width="138px"
+            class="clinic-overview-form"
+            :disabled="saving === 'clinic'"
+          >
+            <section class="clinic-info-section">
+              <h3>诊所信息</h3>
+              <ElFormItem label="诊所名称"
+                ><span>{{ clinic.name || '—' }}</span></ElFormItem
+              >
+              <ElFormItem label="诊所编码"
+                ><span>{{ clinic.clinic_code || clinic.id || '—' }}</span></ElFormItem
+              >
+              <ElFormItem label="诊所地址"
+                ><span>{{ clinic.address || '—' }}</span></ElFormItem
+              >
+              <ElFormItem label="定点医疗机构代码"
                 ><ElInput
-                  v-model="clinic.short_name"
+                  v-model="clinic.medical_institution_code"
                   :disabled="!canEdit"
                   maxlength="50"
-                  placeholder="用于列表和票据显示"
+                  class="institution-code-input"
               /></ElFormItem>
-              <ElFormItem label="联系电话" required
-                ><ElInput v-model="clinic.phone" :disabled="!canEdit" maxlength="20"
-              /></ElFormItem>
-              <ElFormItem label="营业时间"
-                ><ElInput
-                  v-model="clinic.hours"
-                  :disabled="!canEdit"
-                  maxlength="100"
-                  placeholder="例如 08:00-18:00"
-              /></ElFormItem>
-              <ElFormItem label="诊所地址" required class="full-width"
-                ><ElInput v-model="clinic.address" :disabled="!canEdit" maxlength="500"
-              /></ElFormItem>
-              <ElFormItem label="诊疗范围" class="full-width"
-                ><ElInput
-                  v-model="clinic.scope"
-                  type="textarea"
-                  :rows="2"
-                  :disabled="!canEdit"
-                  maxlength="500"
-                  show-word-limit
-              /></ElFormItem>
-              <ElFormItem label="诊所简介" class="full-width"
-                ><ElInput
-                  v-model="clinic.description"
-                  type="textarea"
-                  :rows="4"
-                  :disabled="!canEdit"
-                  maxlength="2000"
-                  show-word-limit
-              /></ElFormItem>
-            </div>
-            <div v-if="canEdit" class="form-actions"
-              ><ElButton type="primary" :loading="saving === 'clinic'" @click="saveClinic"
-                >保存诊所资料</ElButton
-              ></div
+            </section>
+            <section class="clinic-info-section business-info-section">
+              <h3>经营信息</h3>
+              <ElFormItem label="执业许可科目">
+                <span>{{ clinic.scope || '未设置' }}</span>
+                <ElButton
+                  v-if="canEdit"
+                  link
+                  type="primary"
+                  :icon="Edit"
+                  class="scope-edit-button"
+                  @click="openScopeEditor"
+                  >修改</ElButton
+                >
+              </ElFormItem>
+              <ElFormItem label="营业执照" class="license-form-item">
+                <div>
+                  <ElImage
+                    v-if="clinic.license_image"
+                    :src="clinic.license_image"
+                    :preview-src-list="[clinic.license_image]"
+                    fit="contain"
+                    class="license-preview"
+                    preview-teleported
+                  />
+                  <span v-else>平台尚未录入营业执照</span>
+                  <div class="license-review">
+                    <ElTag
+                      :type="
+                        clinic.audit_status === 2
+                          ? 'success'
+                          : clinic.audit_status === 3
+                            ? 'danger'
+                            : 'warning'
+                      "
+                      >{{
+                        clinic.audit_status === 2
+                          ? '平台审核通过'
+                          : clinic.audit_status === 3
+                            ? '平台审核未通过'
+                            : '待平台审核'
+                      }}</ElTag
+                    >
+                    <span v-if="clinic.audit_user_name">{{ clinic.audit_user_name }}</span>
+                    <span v-if="clinic.audit_time">{{ clinic.audit_time }}</span>
+                  </div>
+                  <p class="license-hint">营业执照由平台管理员录入并审核。</p>
+                  <p v-if="clinic.audit_status === 3 && clinic.audit_remark" class="license-hint"
+                    >审核意见：{{ clinic.audit_remark }}</p
+                  >
+                </div>
+              </ElFormItem>
+              <ElFormItem label="诊所照片" class="clinic-photo-item">
+                <div>
+                  <div class="clinic-photo-list">
+                    <div
+                      v-for="(photo, index) in clinic.clinic_photos || []"
+                      :key="photo.url"
+                      class="clinic-photo-card"
+                    >
+                      <ElImage
+                        :src="photo.url"
+                        :preview-src-list="(clinic.clinic_photos || []).map((item) => item.url)"
+                        :initial-index="index"
+                        fit="cover"
+                        class="clinic-photo-preview"
+                        preview-teleported
+                      />
+                      <ElSelect
+                        v-if="canEdit"
+                        v-model="photo.type"
+                        size="small"
+                        :disabled="saving === 'clinic'"
+                        aria-label="诊所照片类型"
+                      >
+                        <ElOption label="门面照片" value="front" /><ElOption
+                          label="室内照片"
+                          value="interior"
+                        /><ElOption label="其他照片" value="other" />
+                      </ElSelect>
+                      <span v-else>{{
+                        photo.type === 'front'
+                          ? '门面照片'
+                          : photo.type === 'interior'
+                            ? '室内照片'
+                            : '其他照片'
+                      }}</span>
+                      <ElButton
+                        v-if="canEdit"
+                        link
+                        type="danger"
+                        :disabled="saving === 'clinic' || uploadingPhoto"
+                        @click="clinic.clinic_photos?.splice(index, 1)"
+                        >移除</ElButton
+                      >
+                    </div>
+                    <ElUpload
+                      v-if="canEdit && (clinic.clinic_photos?.length || 0) < 6"
+                      action="#"
+                      :show-file-list="false"
+                      accept=".jpg,.jpeg,.png,.bmp"
+                      :disabled="uploadingPhoto || saving === 'clinic'"
+                      :before-upload="beforePhotoUpload"
+                      :http-request="uploadPhoto"
+                      aria-label="上传诊所照片"
+                    >
+                      <div class="clinic-photo-upload"
+                        ><ElIcon :size="22"><Plus /></ElIcon
+                        ><span>{{ uploadingPhoto ? '上传中' : '上传' }}</span></div
+                      >
+                    </ElUpload>
+                  </div>
+                  <p class="license-hint"
+                    >请上传 3–6 张诊所照片，支持 jpg/jpeg/png/bmp 格式，单张不超过
+                    10MB。至少包括：</p
+                  >
+                  <ul class="photo-requirements"
+                    ><li>1 张门面照片（露出诊所全称）</li
+                    ><li>1 张室内照片</li></ul
+                  >
+                </div>
+              </ElFormItem>
+            </section>
+            <ElButton
+              v-if="canEdit"
+              type="primary"
+              :loading="saving === 'clinic'"
+              :disabled="uploadingPhoto"
+              @click="saveClinicDisplay"
+              >保存</ElButton
             >
           </ElForm>
-        </template>
-
-        <template v-else-if="activeSection === 'contact'">
-          <div class="section-header">
-            <div><h3>资质设置</h3><p>紧急联系、负责人信息和证照编号</p></div>
-          </div>
-          <ElForm label-position="top" class="settings-form">
-            <div class="form-grid">
-              <ElFormItem label="紧急联系电话"
-                ><ElInput v-model="clinic.emergency_phone" :disabled="!canEdit" maxlength="20"
-              /></ElFormItem>
-              <ElFormItem label="联系邮箱"
-                ><ElInput
-                  v-model="clinic.email"
-                  :disabled="!canEdit"
-                  maxlength="100"
-                  placeholder="name@example.com"
-              /></ElFormItem>
-              <ElFormItem label="官方网站"
-                ><ElInput
-                  v-model="clinic.website"
-                  :disabled="!canEdit"
-                  maxlength="200"
-                  placeholder="https://example.com"
-              /></ElFormItem>
-              <ElFormItem label="负责人姓名"
-                ><ElInput v-model="clinic.principal_name" :disabled="!canEdit" maxlength="50"
-              /></ElFormItem>
-              <ElFormItem label="负责人电话"
-                ><ElInput v-model="clinic.principal_phone" :disabled="!canEdit" maxlength="20"
-              /></ElFormItem>
-              <ElFormItem label="营业执照号"
-                ><ElInput v-model="clinic.license" disabled maxlength="50"
-              /></ElFormItem>
-              <ElFormItem label="医疗机构执业许可证号" class="full-width"
-                ><ElInput v-model="clinic.medical_license_no" disabled maxlength="50"
-              /></ElFormItem>
-            </div>
-            <ElAlert
-              title="证照编号由平台审核流程维护，此处仅供查看。"
-              type="info"
-              :closable="false"
-              show-icon
-            />
-            <div v-if="canEdit" class="form-actions"
-              ><ElButton type="primary" :loading="saving === 'contact'" @click="saveClinic"
-                >保存联系与资质</ElButton
-              ></div
+          <ElDialog
+            v-model="scopeVisible"
+            title="执业许可科目设置"
+            width="min(320px, 94vw)"
+            class="scope-dialog"
+            align-center
+          >
+            <ElScrollbar max-height="min(520px, 65vh)">
+              <ElCheckboxGroup
+                v-model="scopeDraft"
+                class="scope-checkbox-list"
+                aria-label="执业许可科目"
+              >
+                <ElCheckbox v-for="subject in scopeChoices" :key="subject" :value="subject">{{
+                  subject
+                }}</ElCheckbox>
+              </ElCheckboxGroup>
+            </ElScrollbar>
+            <template #footer
+              ><ElButton @click="scopeVisible = false">取消</ElButton
+              ><ElButton type="primary" @click="applyScope">确定</ElButton></template
             >
-          </ElForm>
+          </ElDialog>
         </template>
 
         <template v-else-if="activeSection === 'pharmacy'">
@@ -461,14 +713,37 @@
           </ElForm>
         </template>
         <template v-else>
-          <div class="section-header"><div><h3>打印设置</h3><p>设置收费小票的标题、页脚和纸张宽度</p></div></div>
+          <div class="section-header"
+            ><div><h3>打印设置</h3><p>设置收费小票的标题、页脚和纸张宽度</p></div></div
+          >
           <ElForm label-position="top" class="settings-form">
             <div class="form-grid">
-              <ElFormItem label="小票标题"><ElInput v-model="printing.receipt_title" :disabled="!canEdit" maxlength="80" placeholder="默认使用诊所名称" /></ElFormItem>
-              <ElFormItem label="纸张宽度"><ElSelect v-model="printing.receipt_paper" :disabled="!canEdit"><ElOption label="58 毫米" value="58mm" /><ElOption label="80 毫米" value="80mm" /></ElSelect></ElFormItem>
-              <ElFormItem label="页脚文字" class="full-width"><ElInput v-model="printing.receipt_footer" :disabled="!canEdit" maxlength="200" show-word-limit /></ElFormItem>
+              <ElFormItem label="小票标题"
+                ><ElInput
+                  v-model="printing.receipt_title"
+                  :disabled="!canEdit"
+                  maxlength="80"
+                  placeholder="默认使用诊所名称"
+              /></ElFormItem>
+              <ElFormItem label="纸张宽度"
+                ><ElSelect v-model="printing.receipt_paper" :disabled="!canEdit"
+                  ><ElOption label="58 毫米" value="58mm" /><ElOption
+                    label="80 毫米"
+                    value="80mm" /></ElSelect
+              ></ElFormItem>
+              <ElFormItem label="页脚文字" class="full-width"
+                ><ElInput
+                  v-model="printing.receipt_footer"
+                  :disabled="!canEdit"
+                  maxlength="200"
+                  show-word-limit
+              /></ElFormItem>
             </div>
-            <div v-if="canEdit" class="form-actions"><ElButton type="primary" :loading="saving === 'printing'" @click="savePrinting">保存打印设置</ElButton></div>
+            <div v-if="canEdit" class="form-actions"
+              ><ElButton type="primary" :loading="saving === 'printing'" @click="savePrinting"
+                >保存打印设置</ElButton
+              ></div
+            >
           </ElForm>
         </template>
       </main>
@@ -477,6 +752,139 @@
 </template>
 
 <style scoped lang="scss">
+  .scope-dialog :deep(.el-dialog__header) {
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+  }
+  .scope-dialog :deep(.el-dialog__footer) {
+    padding-top: 12px;
+    border-top: 1px solid var(--el-border-color-lighter);
+  }
+  .scope-checkbox-list {
+    display: flex;
+    flex-direction: column;
+    padding: 4px 4px 4px 6px;
+    :deep(.el-checkbox) {
+      margin-right: 0;
+      min-height: 30px;
+      height: auto;
+    }
+  }
+  .license-review {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+  .clinic-photo-item {
+    margin-top: 20px;
+  }
+  .clinic-photo-list {
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .clinic-photo-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    width: 110px;
+    padding: 8px;
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 6px;
+  }
+  .clinic-photo-preview {
+    width: 92px;
+    height: 76px;
+  }
+  .clinic-photo-upload {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 110px;
+    height: 94px;
+    border: 1px dashed var(--el-border-color);
+    border-radius: 6px;
+    background: var(--el-fill-color-light);
+    color: var(--el-text-color-regular);
+  }
+  .photo-requirements {
+    margin: 0;
+    padding-left: 20px;
+    font-size: 13px;
+    line-height: 22px;
+    color: var(--el-text-color-secondary);
+  }
+  .clinic-info-section {
+    padding-bottom: 16px;
+    margin-bottom: 24px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+    h3 {
+      margin: 0 0 18px;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--el-text-color-primary);
+    }
+  }
+  .clinic-overview-form :deep(.el-form-item) {
+    margin-bottom: 6px;
+    min-height: 32px;
+  }
+  .clinic-overview-form :deep(.el-form-item__label) {
+    color: var(--el-text-color-secondary);
+    font-size: 14px;
+  }
+  .institution-code-input {
+    max-width: 260px;
+  }
+  .scope-edit-button {
+    margin-left: 16px;
+  }
+  .business-info-section {
+    border-bottom: 0;
+    margin-bottom: 14px;
+  }
+  .license-form-item {
+    margin-top: 10px;
+  }
+  .license-uploader :deep(.el-upload) {
+    display: block;
+  }
+  .license-placeholder {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    width: 160px;
+    height: 112px;
+    border: 1px dashed var(--el-border-color);
+    border-radius: 6px;
+    color: var(--el-text-color-secondary);
+  }
+  .license-placeholder:hover {
+    border-color: var(--el-color-primary);
+    color: var(--el-color-primary);
+  }
+  .license-preview {
+    display: block;
+    width: 200px;
+    height: 140px;
+    object-fit: contain;
+  }
+  .license-hint {
+    margin: 14px 0 0;
+    line-height: 22px;
+    color: var(--el-text-color-secondary);
+    font-size: 13px;
+  }
+
   .clinic-settings-page {
     display: flex;
     flex-direction: column;
@@ -526,7 +934,7 @@
     gap: 6px;
     height: 100%;
     min-height: 0;
-    padding: 12px;
+    padding: 10px;
     overflow-y: auto;
     width: 100%;
   }
@@ -563,7 +971,9 @@
     background: var(--el-bg-color);
     border-radius: 6px;
   }
-  .embedded-content { padding: 0; }
+  .embedded-content {
+    padding: 0;
+  }
   .profile-content {
     padding: 12px;
   }

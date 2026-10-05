@@ -12,17 +12,19 @@
     popper-style="padding: 5px 16px;"
   >
     <template #reference>
-      <img
+      <ElAvatar
         class="size-8.5 mr-5 c-p rounded-full max-sm:w-6.5 max-sm:h-6.5 max-sm:mr-[16px]"
-        src="@imgs/user/avatar.webp"
-        alt="avatar"
-      />
+        :src="userInfo.avatar || ''"
+        >{{ (userInfo.real_name || userInfo.username || '我').slice(0, 1) }}</ElAvatar
+      >
     </template>
     <template #default>
       <div class="pt-3">
         <!-- 用户信息区域 -->
         <div class="user-info-section">
-          <img class="user-avatar" src="@imgs/user/avatar.webp" />
+          <ElAvatar class="user-avatar" :src="userInfo.avatar || ''">{{
+            (userInfo.real_name || userInfo.username || '我').slice(0, 1)
+          }}</ElAvatar>
           <div class="user-details">
             <span class="user-realname">{{ userInfo.real_name || userInfo.username }}</span>
             <span class="user-role">{{ roleLabel }}</span>
@@ -108,6 +110,7 @@
   }
 
   const roleLabel = computed(() => {
+    if (workspaceStore.role?.name) return workspaceStore.role.name
     const code = userInfo.value.role?.code
     if (!code) return '--'
     return roleCodeMap[code] || userInfo.value.role?.name || '--'

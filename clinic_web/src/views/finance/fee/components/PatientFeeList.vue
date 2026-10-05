@@ -39,7 +39,7 @@
       />
     </div>
     <!-- 标签页 -->
-    <div class="tab-bar">
+    <div class="tab-bar app-tab-header">
       <div
         v-for="tab in tabItems"
         :key="tab.key"

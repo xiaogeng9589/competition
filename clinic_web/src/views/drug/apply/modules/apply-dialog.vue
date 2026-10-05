@@ -80,7 +80,7 @@
             </ElInput>
           </div>
           <!-- 分类标签 -->
-          <div class="category-tabs">
+          <div class="category-tabs app-tab-header">
             <span
               class="cat-tag"
               :class="{ active: activeCategoryId === null }"

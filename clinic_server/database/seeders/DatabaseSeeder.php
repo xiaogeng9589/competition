@@ -28,6 +28,8 @@ class DatabaseSeeder extends Seeder
             PharmacyDemoSeeder::class,
             ServiceCatalogDemoSeeder::class,
             SoleDoctorOwnershipSeeder::class,
+            ClinicMediaDemoSeeder::class,
+            VisitHistoryDemoSeeder::class,
         ]);
     }
 }

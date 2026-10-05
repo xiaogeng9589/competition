@@ -3,7 +3,7 @@
   <div class="register-page art-full-height">
     <div class="register-workbench">
       <aside class="schedule-sidebar art-card-xs">
-        <div class="sidebar-tabs">
+        <div class="sidebar-tabs app-tab-header">
           <button
             v-for="tab in serviceTabs"
             :key="tab.value"
@@ -172,7 +172,7 @@
         </header>
 
         <section class="register-content art-table-card">
-          <div class="status-toolbar">
+          <div class="status-toolbar app-tab-header">
             <div class="status-tabs">
               <button
                 v-for="item in statusTabs"

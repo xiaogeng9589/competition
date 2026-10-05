@@ -54,6 +54,7 @@ class ClinicInfo extends BaseModel
         // 资质证照
         'license',
         'license_image',
+        'clinic_photos',
         'license_expire_date',
         'medical_license_no',
         'medical_license_image',
@@ -76,6 +77,7 @@ class ClinicInfo extends BaseModel
     ];
 
     protected $casts = [
+        'clinic_photos' => 'array',
         'organization_id' => 'integer',
         'principal_id' => 'integer',
         'clinic_type' => 'integer',

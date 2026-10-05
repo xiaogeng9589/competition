@@ -57,10 +57,40 @@ export interface InventoryItem {
   is_special: boolean | number
   trace_required: boolean | number
   enabled: boolean | number
+  drug_id?: number | null
+  units?: Array<{
+    unit_name: string
+    conversion_to_minimum: string | number
+    is_base: boolean | number
+  }>
+}
+
+export interface InventoryItemDetail {
+  item: InventoryItem
+  drug: Record<string, string | number | boolean | null> | null
+  medicine: Record<string, unknown> | null
+}
+
+export interface InventoryDetailInput {
+  name?: string
+  generic_name?: string | null
+  specification?: string | null
+  manufacturer?: string | null
+  enabled?: boolean
+  warning_quantity?: number
+  type?: string
+  sell_price?: number
+  allow_split_sale?: boolean
+  split_price?: number | null
+  medicare_code?: string | null
+  storage_condition?: string | null
 }
 
 export interface InventoryStock {
   id: number
+  drug_id: number | null
+  enabled: boolean | number
+  type_label: string
   item_code: string
   name: string
   item_type: 'drug' | 'consumable'
@@ -74,12 +104,20 @@ export interface InventoryStock {
   total_qty: string | number
   saleable_qty: string | number
   reference_cost: string | number
-  retail_price: string | number
+  latest_purchase_price: string | number | null
+  retail_price: string | number | null
+  split_price: string | number | null
+  retail_unit: string | null
   stock_value: string | number
   batch_count: number
   nearest_expiry_date: string | null
   daily_consumption: string | number
-  turnover_days: string | number
+  turnover_days: string | number | null
+}
+
+export interface InventoryStockPage extends PageResult<InventoryStock> {
+  summary: { item_count: number; stock_value: number; retail_value: number }
+  manufacturers: string[]
 }
 
 export interface InventoryBatchStock {

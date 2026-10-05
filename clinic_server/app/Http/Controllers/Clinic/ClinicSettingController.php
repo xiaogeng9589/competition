@@ -12,6 +12,39 @@ use Illuminate\Support\Facades\DB;
 
 class ClinicSettingController extends Controller
 {
+    public function uploadPhoto(Request $request): JsonResponse
+    {
+        $context = app(WorkspaceContext::class);
+        abort_unless($this->canEdit($context), 403, '仅诊所管理员可以上传诊所照片');
+        $clinicId = $this->clinicId($context);
+        $request->validate(['file' => 'required|image|mimes:jpg,jpeg,png,bmp|max:10240']);
+        $path = $request->file('file')->store("clinic-photos/{$clinicId}", 'public');
+        abort_unless($path, 500, '诊所照片上传失败');
+        return $this->success('诊所照片已上传', ['url' => '/storage/'.$path]);
+    }
+
+    public function consultationFees(): JsonResponse
+    {
+        $context = app(WorkspaceContext::class);
+        return $this->success('诊查费获取成功', [
+            ...app(\App\Services\DoctorConsultationFeeService::class)->list($this->clinicId($context)),
+            'can_edit' => $this->canEdit($context),
+        ]);
+    }
+
+    public function updateConsultationFee(Request $request, int $doctorId): JsonResponse
+    {
+        $context = app(WorkspaceContext::class);
+        abort_unless($this->canEdit($context), 403, '仅诊所管理员可以修改诊查费');
+        $data = $request->validate([
+            'price' => ['present', 'nullable', 'numeric', 'min:0', 'max:99999999.99', 'decimal:0,2'],
+            'cost' => ['required', 'numeric', 'min:0', 'max:99999999.99', 'decimal:0,2'],
+            'insurance_code' => ['nullable', 'string', 'max:64'],
+        ]);
+        app(\App\Services\DoctorConsultationFeeService::class)->save($this->clinicId($context), $doctorId, $data);
+        return $this->success('医生诊查费已保存');
+    }
+
     public function show(): JsonResponse
     {
         $context = app(WorkspaceContext::class);
@@ -37,23 +70,40 @@ class ClinicSettingController extends Controller
         }
 
         $clinicId = $this->clinicId($context);
-        if ($section === 'clinic') {
+        if ($section === 'clinic-display') {
             $data = $request->validate([
-                'name' => ['required', 'string', 'max:100'],
-                'address' => ['required', 'string', 'max:500'],
-                'phone' => ['required', 'string', 'max:20'],
-                'hours' => ['nullable', 'string', 'max:100'],
-                'short_name' => ['nullable', 'string', 'max:50'],
-                'emergency_phone' => ['nullable', 'string', 'max:20'],
-                'email' => ['nullable', 'email', 'max:100'],
-                'website' => ['nullable', 'url', 'max:200'],
-                'principal_name' => ['nullable', 'string', 'max:50'],
-                'principal_phone' => ['nullable', 'string', 'max:20'],
+                'medical_institution_code' => ['nullable', 'string', 'max:50'],
                 'scope' => ['nullable', 'string', 'max:500'],
-                'description' => ['nullable', 'string', 'max:2000'],
+                'license_image' => ['prohibited'],
+                'license' => ['prohibited'],
+                'audit_status' => ['prohibited'],
+                'clinic_photos' => ['required', 'array', 'min:3', 'max:6'],
+                'clinic_photos.*.url' => ['required', 'string', 'max:500', 'distinct'],
+                'clinic_photos.*.type' => ['required', 'in:front,interior,other'],
             ]);
-            ClinicInfo::query()->findOrFail($clinicId)->update($data);
-            $result = $this->clinicProfile(ClinicInfo::query()->findOrFail($clinicId));
+            $clinic = ClinicInfo::query()->findOrFail($clinicId);
+            $types = array_column($data['clinic_photos'], 'type');
+            if (!in_array('front', $types, true) || !in_array('interior', $types, true)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['clinic_photos' => '请至少提供一张门面照片和一张室内照片']);
+            }
+            $existingUrls = array_column($clinic->clinic_photos ?? [], 'url');
+            foreach ($data['clinic_photos'] as $photo) {
+                if (in_array($photo['url'], $existingUrls, true)) continue;
+                $prefix = "/storage/clinic-photos/{$clinicId}/";
+                $filename = str_starts_with($photo['url'], $prefix) ? substr($photo['url'], strlen($prefix)) : '';
+                if (!preg_match('/\A[a-zA-Z0-9]+\.(jpg|jpeg|png|bmp)\z/i', $filename)
+                    || !\Illuminate\Support\Facades\Storage::disk('public')->exists("clinic-photos/{$clinicId}/{$filename}")) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['clinic_photos' => '请上传本诊所的照片']);
+                }
+            }
+            $clinic->update($data);
+            $result = $this->clinicProfile($clinic->refresh());
+        } elseif ($section === 'consultation') {
+            $data = $request->validate([
+                'consultation_fee' => ['required', 'numeric', 'min:0', 'max:99999999.99', 'decimal:0,2'],
+            ]);
+            ClinicSetting::query()->updateOrCreate(['clinic_id' => $clinicId], $data);
+            $result = $data;
         } elseif ($section === 'registration') {
             $data = $request->validate([
                 'registration_fee' => ['sometimes', 'required', 'numeric', 'min:0', 'max:9999.99'],
@@ -165,7 +215,9 @@ class ClinicSettingController extends Controller
         return $clinic->only([
             'name', 'short_name', 'address', 'phone', 'hours', 'emergency_phone',
             'email', 'website', 'principal_name', 'principal_phone', 'scope',
-            'description', 'license', 'medical_license_no',
+            'description', 'license', 'medical_license_no', 'id', 'clinic_code',
+            'medical_institution_code', 'license_image',
+            'clinic_photos', 'audit_status', 'audit_user_name', 'audit_time', 'audit_remark',
         ]);
     }
 }

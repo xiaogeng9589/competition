@@ -1,169 +1,254 @@
 <template>
   <div class="inventory-page art-full-height">
-    <header class="inventory-header art-card-xs">
-      <div>
-        <h2>库存工作台</h2>
-        <p>药品与医疗耗材统一账本 · 批次余额 · 不可变流水 · FEFO</p>
-      </div>
-      <div class="header-actions">
-        <ElTag type="success" effect="plain">真实数据</ElTag>
-        <ElButton v-auth="'INVENTORY_RECEIPT'" @click="itemDialogVisible = true">
-          <ArtSvgIcon icon="ri:add-box-line" />新增耗材档案
-        </ElButton>
-        <ElButton :loading="loading" @click="refreshCurrent">
-          <ArtSvgIcon icon="ri:refresh-line" />刷新
-        </ElButton>
-      </div>
-    </header>
-
-    <ElAlert v-if="errorMessage" :title="errorMessage" type="error" show-icon class="error-alert">
-      <template #default
-        ><ElButton link type="primary" @click="refreshCurrent">重新加载</ElButton></template
-      >
-    </ElAlert>
-
-    <section class="metric-grid">
-      <article v-for="metric in metricCards" :key="metric.label" class="metric-card art-card-xs">
-        <span>{{ metric.label }}</span>
-        <strong>{{ metric.value }}</strong>
-        <small>{{ metric.hint }}</small>
-      </article>
-    </section>
-
     <ElTabs v-model="activeName" class="inventory-tabs" @tab-change="handleTabChange">
-      <ElTabPane label="总览" name="overview">
-        <div class="overview-grid">
-          <section class="panel art-card-xs">
-            <div class="panel-header">
-              <div><h3>库存余额</h3><p>按最小单位汇总，预占库存不可用于普通出库</p></div>
-              <div class="filter-row">
-                <ElInput
-                  v-model="stockKeyword"
-                  clearable
-                  placeholder="名称或编码"
-                  @keyup.enter="loadStocks"
+      <ElTabPane label="库存信息" name="overview">
+        <section class="stock-content">
+          <div class="stock-toolbar">
+            <div class="stock-filters">
+              <ElSelect
+                v-model="stockFilters.category"
+                class="category-select"
+                @change="searchStocks"
+              >
+                <ElOption label="全部" value="all" /><ElOption label="药品" value="drug" />
+                <ElOption
+                  v-for="type in ['西药', '中成药', '中药饮片', '中药颗粒']"
+                  :key="type"
+                  :label="type"
+                  :value="type"
                 />
-                <ElButton type="primary" @click="loadStocks">查询</ElButton>
-              </div>
+                <ElOption label="医疗耗材" value="consumable" />
+              </ElSelect>
+              <ElInput
+                v-model="stockFilters.keyword"
+                class="keyword-input"
+                clearable
+                placeholder="商品名 / 编码 / 条形码 / 国药准字 / 医保码"
+                @keyup.enter="searchStocks"
+              />
+              <ElSelect
+                v-model="stockFilters.manufacturer"
+                class="manufacturer-select"
+                clearable
+                filterable
+                placeholder="全部生产厂家"
+                @change="searchStocks"
+              >
+                <ElOption
+                  v-for="name in stocks.manufacturers"
+                  :key="name"
+                  :label="name"
+                  :value="name"
+                />
+              </ElSelect>
+              <ElSelect
+                v-model="stockFilters.movement_type"
+                class="reason-select"
+                clearable
+                placeholder="全部变动原因"
+                @change="searchStocks"
+              >
+                <ElOption
+                  v-for="option in movementOptions"
+                  :key="option.value"
+                  :label="option.label"
+                  :value="option.value"
+                />
+              </ElSelect>
+              <ElSelect
+                v-model="stockFilters.warning"
+                class="warning-select"
+                clearable
+                placeholder="预警信息"
+                @change="searchStocks"
+              >
+                <ElOption label="库存不足" value="low_stock" /><ElOption
+                  label="近效期"
+                  value="expiry"
+                /><ElOption label="已过期" value="expired" />
+              </ElSelect>
+              <ElButton type="primary" plain :loading="loading" @click="searchStocks"
+                >搜索</ElButton
+              >
+              <ElButton @click="resetStockFilters">重置</ElButton>
             </div>
-            <ElTable v-loading="loading" :data="stocks.list" border empty-text="暂无库存数据">
-              <ElTableColumn prop="name" label="档案" min-width="190">
-                <template #default="{ row }"
-                  ><strong>{{ row.name }}</strong
-                  ><small class="cell-sub"
-                    >{{ row.item_code }} · {{ row.specification || '无规格' }}</small
-                  ></template
+            <div class="stock-actions">
+              <ElDropdown
+                v-if="canPermission('INVENTORY_RECEIPT') || canPermission('DRUG_LIST')"
+                @command="addStockAction"
+              >
+                <ElButton type="primary">新增<ArtSvgIcon icon="ri:arrow-down-s-line" /></ElButton>
+                <template #dropdown
+                  ><ElDropdownMenu>
+                    <ElDropdownItem v-if="canPermission('DRUG_LIST')" command="drug"
+                      >药品</ElDropdownItem
+                    >
+                    <ElDropdownItem v-if="canPermission('INVENTORY_RECEIPT')" command="consumable"
+                      >医疗耗材</ElDropdownItem
+                    >
+                    <ElDropdownItem
+                      v-if="canPermission('INVENTORY_RECEIPT')"
+                      command="purchase"
+                      divided
+                      >采购入库</ElDropdownItem
+                    >
+                  </ElDropdownMenu></template
                 >
-              </ElTableColumn>
-              <ElTableColumn label="类型" width="90"
-                ><template #default="{ row }">{{
-                  row.item_type === 'drug' ? '药品' : '耗材'
-                }}</template></ElTableColumn
-              >
-              <ElTableColumn label="可用" width="100" align="right"
-                ><template #default="{ row }">{{
-                  quantity(row.available_qty)
-                }}</template></ElTableColumn
-              >
-              <ElTableColumn label="预占" width="100" align="right"
-                ><template #default="{ row }">{{
-                  quantity(row.reserved_qty)
-                }}</template></ElTableColumn
-              >
-              <ElTableColumn label="冻结" width="100" align="right"
-                ><template #default="{ row }">{{
-                  quantity(row.frozen_qty)
-                }}</template></ElTableColumn
-              >
-              <ElTableColumn label="批次" width="80" align="right" prop="batch_count" />
-              <ElTableColumn prop="nearest_expiry_date" label="最近有效期" width="125" />
-              <ElTableColumn label="状态" width="100" align="center">
-                <template #default="{ row }"
-                  ><ElTag :type="stockTag(row)">{{ stockStatus(row) }}</ElTag></template
-                >
-              </ElTableColumn>
-            </ElTable>
+              </ElDropdown>
+            </div>
+          </div>
+          <ElTable
+            v-loading="loading"
+            :data="stocks.list"
+            border
+            height="100%"
+            class="stock-table"
+            @row-click="showStock"
+            empty-text="暂无库存数据"
+          >
+            <ElTableColumn prop="item_code" label="编码" width="110" show-overflow-tooltip />
+            <ElTableColumn label="药品名" min-width="215" show-overflow-tooltip
+              ><template #default="{ row }"
+                ><ElButton link type="primary" @click.stop="showStock(row)">{{
+                  row.name
+                }}</ElButton></template
+              ></ElTableColumn
+            >
+            <ElTableColumn prop="type_label" label="类型" width="100" />
+            <ElTableColumn
+              prop="specification"
+              label="规格"
+              min-width="145"
+              show-overflow-tooltip
+            />
+            <ElTableColumn
+              prop="manufacturer"
+              label="生产厂家"
+              min-width="170"
+              show-overflow-tooltip
+            />
+            <ElTableColumn label="最近一次进价" width="130" align="right"
+              ><template #default="{ row }">{{
+                row.latest_purchase_price == null
+                  ? '--'
+                  : `¥${money(row.latest_purchase_price)}/${row.minimum_unit}`
+              }}</template></ElTableColumn
+            >
+            <ElTableColumn
+              prop="retail_price"
+              label="零售价"
+              width="105"
+              sortable
+              :sort-method="
+                (a: InventoryStock, b: InventoryStock) =>
+                  Number(a.retail_price ?? -1) - Number(b.retail_price ?? -1)
+              "
+              align="right"
+              ><template #default="{ row }">{{
+                row.retail_price == null ? '--' : `¥${money(row.retail_price)}`
+              }}</template></ElTableColumn
+            >
+            <ElTableColumn label="拆零售价" width="105" align="right"
+              ><template #default="{ row }">{{
+                row.split_price == null ? '--' : `¥${money(row.split_price)}`
+              }}</template></ElTableColumn
+            >
+            <ElTableColumn
+              prop="total_qty"
+              label="库存总量"
+              width="125"
+              sortable
+              :sort-method="
+                (a: InventoryStock, b: InventoryStock) =>
+                  Number(a.total_qty ?? -1) - Number(b.total_qty ?? -1)
+              "
+              align="right"
+              ><template #default="{ row }"
+                >{{ quantity(row.total_qty) }}{{ row.minimum_unit }}</template
+              ></ElTableColumn
+            >
+            <ElTableColumn
+              prop="saleable_qty"
+              label="可售库存"
+              width="125"
+              sortable
+              :sort-method="
+                (a: InventoryStock, b: InventoryStock) =>
+                  Number(a.saleable_qty ?? -1) - Number(b.saleable_qty ?? -1)
+              "
+              align="right"
+              ><template #default="{ row }"
+                ><span
+                  :class="{
+                    'stock-warning': Number(row.saleable_qty) <= Number(row.warning_quantity)
+                  }"
+                  >{{ quantity(row.saleable_qty) }}{{ row.minimum_unit }}</span
+                ></template
+              ></ElTableColumn
+            >
+            <ElTableColumn label="库存成本" width="120" align="right"
+              ><template #default="{ row }">¥{{ money(row.stock_value) }}</template></ElTableColumn
+            >
+            <ElTableColumn prop="nearest_expiry_date" label="最近有效期" width="145" sortable
+              ><template #default="{ row }">{{
+                row.nearest_expiry_date || '--'
+              }}</template></ElTableColumn
+            >
+            <ElTableColumn
+              prop="daily_consumption"
+              label="日均消耗"
+              width="120"
+              sortable
+              :sort-method="
+                (a: InventoryStock, b: InventoryStock) =>
+                  Number(a.daily_consumption ?? -1) - Number(b.daily_consumption ?? -1)
+              "
+              align="right"
+              ><template #default="{ row }">{{
+                quantity(row.daily_consumption)
+              }}</template></ElTableColumn
+            >
+            <ElTableColumn
+              prop="turnover_days"
+              label="周转天数"
+              width="120"
+              sortable
+              :sort-method="
+                (a: InventoryStock, b: InventoryStock) =>
+                  Number(a.turnover_days ?? -1) - Number(b.turnover_days ?? -1)
+              "
+              align="right"
+              ><template #default="{ row }">{{
+                row.turnover_days ?? '--'
+              }}</template></ElTableColumn
+            >
+          </ElTable>
+          <div class="stock-footer">
+            <div class="stock-summary"
+              ><span
+                >品种：<b>{{ stocks.summary.item_count }}</b
+                >（不包括停用）</span
+              ><span
+                >库内总成本：<b>¥{{ money(stocks.summary.stock_value) }}</b></span
+              ><span
+                >总售价：<b>¥{{ money(stocks.summary.retail_value) }}</b></span
+              ></div
+            >
             <ElPagination
               v-model:current-page="stocks.page"
               v-model:page-size="stocks.size"
               :total="stocks.total"
-              layout="total, prev, pager, next"
+              :page-sizes="[20, 50, 100]"
+              layout="total, prev, pager, next, sizes"
               @current-change="loadStocks"
+              @size-change="searchStocks"
             />
-          </section>
-
-          <aside class="panel art-card-xs alert-panel">
-            <div class="panel-header"
-              ><div><h3>风险预警</h3><p>低库存与近效期批次</p></div></div
-            >
-            <ElEmpty
-              v-if="!alerts.list.length && !loading"
-              description="当前没有库存预警"
-              :image-size="72"
-            />
-            <div
-              v-for="alert in alerts.list"
-              :key="`${alert.alert_type}-${alert.item_id}-${alert.date}`"
-              class="alert-row"
-            >
-              <span class="alert-icon" :class="alert.level"
-                ><ArtSvgIcon
-                  :icon="alert.alert_type === 'expiry' ? 'ri:time-line' : 'ri:alert-line'"
-              /></span>
-              <div
-                ><strong>{{ alert.item_name }}</strong
-                ><small
-                  >{{ alert.message
-                  }}<template v-if="alert.date"> · {{ alert.date }}</template></small
-                ></div
-              >
-              <ElTag :type="alert.level === 'critical' ? 'danger' : 'warning'" size="small">{{
-                alert.level === 'critical' ? '紧急' : '预警'
-              }}</ElTag>
-            </div>
-          </aside>
-        </div>
-
-        <section class="panel art-card-xs movement-panel">
-          <div class="panel-header"
-            ><div><h3>最近库存流水</h3><p>每次余额变化均记录变更前后数量</p></div></div
-          >
-          <ElTable :data="movements.list" empty-text="暂无库存流水">
-            <ElTableColumn prop="occurred_at" label="发生时间" width="170" />
-            <ElTableColumn label="类型" width="110"
-              ><template #default="{ row }">{{
-                movementLabel(row.movement_type)
-              }}</template></ElTableColumn
-            >
-            <ElTableColumn label="档案/批次" min-width="210"
-              ><template #default="{ row }"
-                >{{ row.item_name }} / {{ row.batch_no }}</template
-              ></ElTableColumn
-            >
-            <ElTableColumn prop="document_no" label="业务单号" width="190" />
-            <ElTableColumn label="实存变化" width="110" align="right"
-              ><template #default="{ row }"
-                ><span :class="Number(row.quantity_delta) < 0 ? 'negative' : 'positive'">{{
-                  signed(row.quantity_delta)
-                }}</span></template
-              ></ElTableColumn
-            >
-            <ElTableColumn label="预占变化" width="110" align="right"
-              ><template #default="{ row }">{{
-                signed(row.reserved_delta)
-              }}</template></ElTableColumn
-            >
-          </ElTable>
+          </div>
         </section>
       </ElTabPane>
-
       <ElTabPane v-for="tab in documentTabs" :key="tab.name" :label="tab.label" :name="tab.name">
-        <section class="panel art-card-xs">
+        <section class="tab-content">
           <div class="panel-header">
-            <div
-              ><h3>{{ tab.label }}</h3
-              ><p>{{ tab.description }}</p></div
-            >
             <div class="filter-row">
               <ElSelect
                 v-model="documentFilters[tab.type].status"
@@ -264,46 +349,16 @@
         </section>
       </ElTabPane>
 
-      <ElTabPane v-if="canPermission('INVENTORY_TRACE')" label="追溯" name="trace">
-        <section class="panel art-card-xs">
-          <div class="panel-header"
-            ><div
-              ><h3>追溯平台任务</h3
-              ><p>第一版使用“码上放心”形态的确定性假适配器，保留完整请求响应与重试记录</p></div
-            ><ElButton v-auth="'INVENTORY_TRACE'" type="primary" @click="traceDialogVisible = true"
-              >新建追溯任务</ElButton
-            ></div
-          >
-          <ElTable :data="traceJobs.list" border empty-text="暂无追溯任务">
-            <ElTableColumn prop="request_id" label="请求ID" min-width="230" />
-            <ElTableColumn prop="transaction_code" label="交易" width="130" />
-            <ElTableColumn prop="biz_no" label="业务单号" width="180" />
-            <ElTableColumn label="状态" width="100"
-              ><template #default="{ row }"
-                ><ElTag :type="traceStatusTag(row.status)">{{ row.status }}</ElTag></template
-              ></ElTableColumn
-            >
-            <ElTableColumn prop="retry_count" label="重试" width="80" />
-            <ElTableColumn prop="created_at" label="创建时间" width="170" />
-            <ElTableColumn label="操作" width="90"
-              ><template #default="{ row }"
-                ><ElButton
-                  v-if="['failed', 'timeout'].includes(row.status)"
-                  link
-                  type="primary"
-                  @click="retryTrace(row.id)"
-                  >重试</ElButton
-                ></template
-              ></ElTableColumn
-            >
-          </ElTable>
-        </section>
-      </ElTabPane>
-
       <ElTabPane v-if="canPermission('INVENTORY_SUPPLIER')" label="供应商" name="supplier">
-        <section class="panel art-card-xs">
+        <section class="tab-content">
           <div class="panel-header"
-            ><div><h3>供应商与资质</h3><p>供应商启用状态、许可证和资质有效期统一管理</p></div
+            ><div class="filter-row"
+              ><ElInput
+                v-model="supplierKeyword"
+                clearable
+                placeholder="供应商名称 / 编码"
+                @keyup.enter="searchSuppliers"
+              /><ElButton @click="searchSuppliers">搜索</ElButton></div
             ><ElButton
               v-auth="'INVENTORY_SUPPLIER'"
               type="primary"
@@ -311,7 +366,7 @@
               >新增供应商</ElButton
             ></div
           >
-          <ElTable :data="suppliers.list" border empty-text="暂无供应商">
+          <ElTable v-loading="loading" :data="suppliers.list" border empty-text="暂无供应商">
             <ElTableColumn prop="supplier_code" label="编码" width="140" />
             <ElTableColumn prop="supplier_name" label="供应商" min-width="200" />
             <ElTableColumn prop="uscc" label="统一信用代码" width="190" />
@@ -325,65 +380,22 @@
               ></ElTableColumn
             >
           </ElTable>
-        </section>
-      </ElTabPane>
-
-      <ElTabPane v-if="canPermission('INVENTORY_SETTLEMENT')" label="结算" name="settlement">
-        <section class="panel art-card-xs">
-          <div class="panel-header"
-            ><div><h3>供应商结算</h3><p>只允许选择已完成入库单，审核后由财务确认付款</p></div
-            ><ElButton v-auth="'INVENTORY_SETTLEMENT'" type="primary" @click="openSettlementDialog"
-              >新建结算</ElButton
-            ></div
-          >
-          <ElTable :data="settlements.list" border empty-text="暂无结算单">
-            <ElTableColumn prop="settlement_no" label="结算单号" width="210" />
-            <ElTableColumn prop="supplier_name" label="供应商" min-width="190" />
-            <ElTableColumn label="含税金额" width="120" align="right"
-              ><template #default="{ row }"
-                >¥{{ money(row.purchase_amount) }}</template
-              ></ElTableColumn
-            >
-            <ElTableColumn prop="invoice_no" label="发票号" width="160" />
-            <ElTableColumn label="状态" width="100"
-              ><template #default="{ row }"
-                ><ElTag :type="settlementStatusTag(row.status)">{{
-                  settlementStatusLabel(row.status)
-                }}</ElTag></template
-              ></ElTableColumn
-            >
-            <ElTableColumn prop="created_at" label="创建时间" width="170" />
-            <ElTableColumn label="操作" width="200" fixed="right"
-              ><template #default="{ row }">
-                <ElButton
-                  v-if="row.status === 1"
-                  link
-                  type="primary"
-                  @click="settlementAction(row.id, 'submit')"
-                  >提交</ElButton
-                >
-                <ElButton
-                  v-if="row.status === 2"
-                  link
-                  type="success"
-                  @click="settlementAction(row.id, 'approve')"
-                  >审核</ElButton
-                >
-                <ElButton
-                  v-if="row.status === 3"
-                  v-auth="'INVENTORY_SETTLEMENT_PAY'"
-                  link
-                  type="success"
-                  @click="settlementAction(row.id, 'pay')"
-                  >确认付款</ElButton
-                >
-              </template></ElTableColumn
-            >
-          </ElTable>
+          <ElPagination
+            v-model:current-page="suppliers.page"
+            v-model:page-size="suppliers.size"
+            :total="suppliers.total"
+            layout="total, prev, pager, next, sizes"
+            @current-change="loadSuppliers"
+            @size-change="searchSuppliers"
+          />
         </section>
       </ElTabPane>
     </ElTabs>
-
+    <ElAlert v-if="errorMessage" :title="errorMessage" type="error" show-icon class="error-alert"
+      ><template #default
+        ><ElButton link type="primary" @click="refreshCurrent">重新加载</ElButton></template
+      ></ElAlert
+    >
     <InventoryOperationDialog
       v-model:visible="operationVisible"
       :operation="operationType"
@@ -477,87 +489,36 @@
       >
     </ElDialog>
 
-    <ElDialog v-model="settlementDialogVisible" title="新建供应商结算" width="620px">
-      <ElForm label-position="top"
-        ><ElFormItem label="供应商"
-          ><ElSelect v-model="settlementForm.supplier_id" filterable @change="filterReceiptOptions"
-            ><ElOption
-              v-for="supplier in suppliers.list"
-              :key="supplier.id"
-              :label="supplier.supplier_name"
-              :value="supplier.id" /></ElSelect></ElFormItem
-        ><ElFormItem label="已完成入库单"
-          ><ElSelect v-model="settlementForm.receipt_document_ids" multiple filterable
-            ><ElOption
-              v-for="receipt in settlementReceiptOptions"
-              :key="receipt.id"
-              :label="`${receipt.document_no} / ¥${money(receipt.total_amount)}`"
-              :value="receipt.id" /></ElSelect></ElFormItem
-        ><ElFormItem label="发票号"><ElInput v-model="settlementForm.invoice_no" /></ElFormItem
-        ><ElFormItem label="发票金额"
-          ><ElInputNumber
-            v-model="settlementForm.invoice_amount"
-            :min="0"
-            :precision="2" /></ElFormItem
-      ></ElForm>
-      <template #footer
-        ><ElButton @click="settlementDialogVisible = false">取消</ElButton
-        ><ElButton type="primary" :loading="submitting" @click="saveSettlement"
-          >保存草稿</ElButton
-        ></template
-      >
-    </ElDialog>
-
-    <ElDialog v-model="traceDialogVisible" title="新建追溯假平台任务" width="600px">
-      <ElAlert
-        title="在载荷中填入 FAIL 或 TIMEOUT 可验证失败和超时重试流程；不会调用真实平台。"
-        type="info"
-        :closable="false"
-      />
-      <ElForm label-position="top" class="dialog-form"
-        ><ElFormItem label="交易代码"><ElInput v-model="traceForm.transaction_code" /></ElFormItem
-        ><ElFormItem label="业务单号"><ElInput v-model="traceForm.biz_no" /></ElFormItem
-        ><ElFormItem label="JSON 载荷"
-          ><ElInput v-model="traceForm.payload" type="textarea" :rows="7" /></ElFormItem
-      ></ElForm>
-      <template #footer
-        ><ElButton @click="traceDialogVisible = false">取消</ElButton
-        ><ElButton type="primary" :loading="submitting" @click="saveTrace">提交</ElButton></template
-      >
-    </ElDialog>
+    <InventoryDetailDrawer
+      v-model:visible="stockDetailVisible"
+      :item-id="selectedStock?.id"
+      :can-edit="canPermission('INVENTORY_RECEIPT')"
+      @saved="loadStocks"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
   import { computed, onMounted, reactive, ref } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
+  import { useRouter } from 'vue-router'
   import { useWorkspaceStore } from '@/store/modules/workspace'
   import InventoryOperationDialog from './components/InventoryOperationDialog.vue'
+  import InventoryDetailDrawer from './components/InventoryDetailDrawer.vue'
   import {
     createInventoryDocument,
     createInventoryItem,
-    createInventorySettlement,
     createInventorySupplier,
-    createTraceJob,
-    fetchInventoryAlerts,
     fetchInventoryBatchStocks,
-    fetchInventoryDashboard,
     fetchInventoryDocuments,
     fetchInventoryItems,
-    fetchInventoryMovements,
-    fetchInventorySettlements,
     fetchInventoryStocks,
     fetchInventorySuppliers,
-    fetchTraceJobs,
     inspectInventoryReceipt,
-    retryTraceJob,
-    runInventoryDocumentAction,
-    runSettlementAction
+    runInventoryDocumentAction
   } from '@/api/inventory'
   import type {
-    InventoryAlert,
     InventoryBatchStock,
-    InventoryDashboard,
     InventoryDocument,
     InventoryDocumentInput,
     InventoryDocumentStatus,
@@ -565,16 +526,15 @@
     InventoryItem,
     InventoryOperation,
     InventoryOperationPayload,
-    InventorySettlement,
     InventoryStock,
+    InventoryStockPage,
     InventorySupplier,
-    InventoryMovement,
-    PageResult,
-    TraceJob
+    PageResult
   } from './types'
 
   defineOptions({ name: 'InventoryWorkbench' })
 
+  const router = useRouter()
   const workspaceStore = useWorkspaceStore()
   const canPermission = (permission: string) => {
     return [...workspaceStore.permissions, ...workspaceStore.buttons].includes(permission)
@@ -585,16 +545,24 @@
   const loading = ref(false)
   const submitting = ref(false)
   const errorMessage = ref('')
-  const stockKeyword = ref('')
-  const dashboard = ref<InventoryDashboard | null>(null)
-  const stocks = reactive<PageResult<InventoryStock>>(emptyPage())
-  const alerts = reactive<PageResult<InventoryAlert>>(emptyPage())
-  const movements = reactive<PageResult<InventoryMovement>>(emptyPage())
+  const stockFilters = reactive({
+    category: 'all',
+    keyword: '',
+    manufacturer: '',
+    movement_type: '',
+    warning: ''
+  })
+  const stocks = reactive<InventoryStockPage>({
+    ...emptyPage<InventoryStock>(),
+    summary: { item_count: 0, stock_value: 0, retail_value: 0 },
+    manufacturers: []
+  })
+  const supplierKeyword = ref('')
+  const stockDetailVisible = ref(false)
+  const selectedStock = ref<InventoryStock | null>(null)
   const items = reactive<PageResult<InventoryItem>>(emptyPage())
   const batchStocks = reactive<PageResult<InventoryBatchStock>>(emptyPage())
   const suppliers = reactive<PageResult<InventorySupplier>>(emptyPage())
-  const settlements = reactive<PageResult<InventorySettlement>>(emptyPage())
-  const traceJobs = reactive<PageResult<TraceJob>>(emptyPage())
   const documents = reactive<Record<InventoryDocumentType, PageResult<InventoryDocument>>>({
     receipt: emptyPage(),
     issue: emptyPage(),
@@ -615,32 +583,28 @@
         label: '采购入库',
         type: 'receipt' as const,
         operation: 'purchase' as const,
-        permission: 'INVENTORY_RECEIPT',
-        description: '草稿 → 到货验收 → 完成入库'
-      },
-      {
-        name: 'outbound',
-        label: '领用出库',
-        type: 'issue' as const,
-        operation: 'outbound' as const,
-        permission: 'INVENTORY_ISSUE',
-        description: '授权库管直接完成，自动执行 FEFO'
-      },
-      {
-        name: 'damage',
-        label: '报损',
-        type: 'damage' as const,
-        operation: 'damage' as const,
-        permission: 'INVENTORY_DAMAGE',
-        description: '低风险直接完成，高风险不同人员审核'
+        permission: 'INVENTORY_RECEIPT'
       },
       {
         name: 'check',
         label: '盘点',
         type: 'count' as const,
         operation: 'check' as const,
-        permission: 'INVENTORY_COUNT',
-        description: '有差异时审核后生成调整流水'
+        permission: 'INVENTORY_COUNT'
+      },
+      {
+        name: 'outbound',
+        label: '领用',
+        type: 'issue' as const,
+        operation: 'outbound' as const,
+        permission: 'INVENTORY_ISSUE'
+      },
+      {
+        name: 'damage',
+        label: '报损',
+        type: 'damage' as const,
+        operation: 'damage' as const,
+        permission: 'INVENTORY_DAMAGE'
       }
     ].filter((tab) => canPermission(tab.permission))
   )
@@ -653,32 +617,6 @@
     { label: '已取消', value: 'cancelled' }
   ]
 
-  const metricCards = computed(() => {
-    const metrics = dashboard.value?.metrics
-    return [
-      {
-        label: '可用库存',
-        value: quantity(metrics?.available_quantity || 0),
-        hint: `预占 ${quantity(metrics?.reserved_quantity || 0)}`
-      },
-      {
-        label: '库存金额',
-        value: `¥${money(metrics?.inventory_value || 0)}`,
-        hint: '可用与冻结库存成本'
-      },
-      {
-        label: '冻结库存',
-        value: quantity(metrics?.frozen_quantity || 0),
-        hint: '待处理库存不可出库'
-      },
-      {
-        label: '风险预警',
-        value: (metrics?.low_stock_count || 0) + (metrics?.expiry_alert_count || 0),
-        hint: `低库存 ${metrics?.low_stock_count || 0} · 效期 ${metrics?.expiry_alert_count || 0}`
-      }
-    ]
-  })
-
   const operationVisible = ref(false)
   const operationType =
     ref<Extract<InventoryOperation, 'purchase' | 'outbound' | 'damage' | 'check'>>('purchase')
@@ -686,10 +624,6 @@
   const selectedDocument = ref<InventoryDocument | null>(null)
   const supplierDialogVisible = ref(false)
   const itemDialogVisible = ref(false)
-  const settlementDialogVisible = ref(false)
-  const traceDialogVisible = ref(false)
-  const completedReceipts = ref<InventoryDocument[]>([])
-  const settlementReceiptOptions = ref<InventoryDocument[]>([])
   const supplierForm = reactive({
     supplier_name: '',
     uscc: '',
@@ -709,18 +643,6 @@
     package_unit: '',
     package_conversion: 1
   })
-  const settlementForm = reactive({
-    supplier_id: undefined as number | undefined,
-    receipt_document_ids: [] as number[],
-    invoice_no: '',
-    invoice_amount: 0
-  })
-  const traceForm = reactive({
-    transaction_code: 'TRACE_UPLOAD',
-    biz_no: '',
-    payload: '{\n  "trace_code": "DEMO-TRACE-001",\n  "event": "in_stock"\n}'
-  })
-
   const assignPage = <T,>(target: PageResult<T>, source: PageResult<T>) =>
     Object.assign(target, source)
   const idempotencyKey = (prefix: string) => `${prefix}:${crypto.randomUUID()}`
@@ -731,41 +653,70 @@
       minimumFractionDigits: 2,
       maximumFractionDigits: 2
     })
-  const signed = (value: string | number) => `${Number(value) > 0 ? '+' : ''}${quantity(value)}`
   const captureError = (error: unknown) => {
     errorMessage.value = error instanceof Error ? error.message : '库存数据加载失败，请稍后重试'
   }
 
-  const loadOverview = async () => {
+  const loadStocks = async () => {
     loading.value = true
     errorMessage.value = ''
     try {
-      const [dashboardData, stockData, alertData, movementData, itemData, batchData] =
-        await Promise.all([
-          fetchInventoryDashboard(),
-          fetchInventoryStocks({
-            page: stocks.page,
-            size: stocks.size,
-            keyword: stockKeyword.value || undefined
-          }),
-          fetchInventoryAlerts({ page: 1, size: 8 }),
-          fetchInventoryMovements({ page: 1, size: 10 }),
-          fetchInventoryItems({ page: 1, size: 100 }),
-          fetchInventoryBatchStocks({ page: 1, size: 200 })
-        ])
-      dashboard.value = dashboardData
-      assignPage(stocks, stockData)
-      assignPage(alerts, alertData)
-      assignPage(movements, movementData)
-      assignPage(items, itemData)
-      assignPage(batchStocks, batchData)
+      Object.assign(
+        stocks,
+        await fetchInventoryStocks({
+          page: stocks.page,
+          size: stocks.size,
+          keyword: stockFilters.keyword.trim() || undefined,
+          item_type: ['drug', 'consumable'].includes(stockFilters.category)
+            ? stockFilters.category
+            : undefined,
+          drug_type:
+            stockFilters.category && !['all', 'drug', 'consumable'].includes(stockFilters.category)
+              ? stockFilters.category
+              : undefined,
+          manufacturer: stockFilters.manufacturer || undefined,
+          movement_type: stockFilters.movement_type || undefined,
+          warning: stockFilters.warning || undefined
+        })
+      )
     } catch (error) {
       captureError(error)
     } finally {
       loading.value = false
     }
   }
-  const loadStocks = () => loadOverview()
+  const searchStocks = () => {
+    stocks.page = 1
+    return loadStocks()
+  }
+  const resetStockFilters = () => {
+    Object.assign(stockFilters, {
+      category: 'all',
+      keyword: '',
+      manufacturer: '',
+      movement_type: '',
+      warning: ''
+    })
+    return searchStocks()
+  }
+  const movementOptions = [
+    { value: 'receipt', label: '采购入库' },
+    { value: 'issue', label: '领用' },
+    { value: 'damage', label: '报损' },
+    { value: 'count_gain', label: '盘盈' },
+    { value: 'count_loss', label: '盘亏' },
+    { value: 'dispense', label: '发药' },
+    { value: 'opening', label: '期初入库' }
+  ]
+  const addStockAction = (command: string) => {
+    if (command === 'consumable') itemDialogVisible.value = true
+    else if (command === 'drug') router.push('/drug/list')
+    else if (command === 'purchase') openOperation('purchase')
+  }
+  const showStock = (row: InventoryStock) => {
+    selectedStock.value = row
+    stockDetailVisible.value = true
+  }
   const loadDocuments = async (type: InventoryDocumentType) => {
     loading.value = true
     errorMessage.value = ''
@@ -784,23 +735,33 @@
       loading.value = false
     }
   }
-  const loadSuppliers = async () =>
-    assignPage(suppliers, await fetchInventorySuppliers({ page: 1, size: 100 }))
-  const loadSettlements = async () =>
-    assignPage(settlements, await fetchInventorySettlements({ page: 1, size: 100 }))
-  const loadTraceJobs = async () =>
-    assignPage(traceJobs, await fetchTraceJobs({ page: 1, size: 100 }))
+  const loadSuppliers = async () => {
+    assignPage(
+      suppliers,
+      await fetchInventorySuppliers({
+        page: suppliers.page,
+        size: suppliers.size,
+        keyword: supplierKeyword.value || undefined
+      })
+    )
+  }
+  const searchSuppliers = () => {
+    suppliers.page = 1
+    return refreshCurrent()
+  }
 
   const handleTabChange = async (name: string | number) => {
     const tab = documentTabs.value.find((entry) => entry.name === name)
+    loading.value = true
+    errorMessage.value = ''
     try {
       if (tab) await loadDocuments(tab.type)
       else if (name === 'supplier') await loadSuppliers()
-      else if (name === 'settlement') await Promise.all([loadSuppliers(), loadSettlements()])
-      else if (name === 'trace') await loadTraceJobs()
-      else if (name === 'overview') await loadOverview()
+      else if (name === 'overview') await loadStocks()
     } catch (error) {
       captureError(error)
+    } finally {
+      loading.value = false
     }
   }
   const refreshCurrent = () => handleTabChange(activeName.value)
@@ -810,7 +771,12 @@
   ) => {
     operationType.value = operation
     try {
-      if (!items.list.length || !batchStocks.list.length) await loadOverview()
+      const [itemData, batchData] = await Promise.all([
+        fetchInventoryItems({ page: 1, size: 100 }),
+        fetchInventoryBatchStocks({ page: 1, size: 100 })
+      ])
+      assignPage(items, itemData)
+      assignPage(batchStocks, batchData)
       if (operation === 'purchase' && !suppliers.list.length) await loadSuppliers()
       operationVisible.value = true
     } catch (error) {
@@ -865,7 +831,7 @@
       }
       operationVisible.value = false
       ElMessage.success(payload.status === 'draft' ? '草稿保存成功' : '库存流程执行成功')
-      await Promise.all([loadDocuments(type), loadOverview()])
+      await Promise.all([loadDocuments(type), loadStocks()])
     } catch (error) {
       captureError(error)
     } finally {
@@ -886,7 +852,7 @@
         )
       await runInventoryDocumentAction(type, document.id, action)
       ElMessage.success('操作成功')
-      await Promise.all([loadDocuments(type), loadOverview()])
+      await Promise.all([loadDocuments(type), loadStocks()])
     } catch (error) {
       if (error !== 'cancel') captureError(error)
     }
@@ -957,7 +923,7 @@
         package_unit: '',
         package_conversion: 1
       })
-      await loadOverview()
+      await loadStocks()
       ElMessage.success('耗材档案创建成功')
     } catch (error) {
       captureError(error)
@@ -965,121 +931,6 @@
       submitting.value = false
     }
   }
-  const openSettlementDialog = async () => {
-    try {
-      await loadSuppliers()
-      const result = await fetchInventoryDocuments('receipt', {
-        page: 1,
-        size: 100,
-        status: 'completed'
-      })
-      completedReceipts.value = result.list
-      filterReceiptOptions()
-      settlementDialogVisible.value = true
-    } catch (error) {
-      captureError(error)
-    }
-  }
-  const filterReceiptOptions = () => {
-    settlementReceiptOptions.value = completedReceipts.value.filter(
-      (receipt) => !settlementForm.supplier_id || receipt.supplier_id === settlementForm.supplier_id
-    )
-    settlementForm.receipt_document_ids = settlementForm.receipt_document_ids.filter((id) =>
-      settlementReceiptOptions.value.some((receipt) => receipt.id === id)
-    )
-  }
-  const saveSettlement = async () => {
-    if (!settlementForm.supplier_id || !settlementForm.receipt_document_ids.length)
-      return ElMessage.warning('请选择供应商和已完成入库单')
-    submitting.value = true
-    try {
-      await createInventorySettlement({
-        idempotency_key: idempotencyKey('settlement'),
-        supplier_id: settlementForm.supplier_id,
-        receipt_document_ids: settlementForm.receipt_document_ids,
-        invoice_no: settlementForm.invoice_no || undefined,
-        invoice_amount: settlementForm.invoice_amount || undefined
-      })
-      settlementDialogVisible.value = false
-      await loadSettlements()
-      ElMessage.success('结算草稿创建成功')
-    } catch (error) {
-      captureError(error)
-    } finally {
-      submitting.value = false
-    }
-  }
-  const settlementAction = async (id: number, action: 'submit' | 'approve' | 'pay') => {
-    try {
-      await runSettlementAction(
-        id,
-        action,
-        action === 'pay' ? { pay_method: 'bank_transfer' } : undefined
-      )
-      await loadSettlements()
-      ElMessage.success('结算状态更新成功')
-    } catch (error) {
-      captureError(error)
-    }
-  }
-  const saveTrace = async () => {
-    let payload: Record<string, unknown>
-    try {
-      payload = JSON.parse(traceForm.payload) as Record<string, unknown>
-    } catch {
-      return ElMessage.warning('追溯载荷必须是有效 JSON')
-    }
-    submitting.value = true
-    try {
-      await createTraceJob({
-        idempotency_key: idempotencyKey('trace'),
-        transaction_code: traceForm.transaction_code,
-        biz_no: traceForm.biz_no || undefined,
-        payload
-      })
-      traceDialogVisible.value = false
-      await loadTraceJobs()
-      ElMessage.success('追溯任务已执行')
-    } catch (error) {
-      captureError(error)
-    } finally {
-      submitting.value = false
-    }
-  }
-  const retryTrace = async (id: number) => {
-    try {
-      await retryTraceJob(id)
-      await loadTraceJobs()
-      ElMessage.success('重试完成')
-    } catch (error) {
-      captureError(error)
-    }
-  }
-
-  const stockStatus = (row: InventoryStock) =>
-    Number(row.available_qty) - Number(row.reserved_qty) <= Number(row.warning_quantity)
-      ? '库存不足'
-      : Number(row.frozen_qty) > 0
-        ? '含冻结'
-        : '正常'
-  const stockTag = (row: InventoryStock) =>
-    stockStatus(row) === '库存不足'
-      ? 'danger'
-      : stockStatus(row) === '含冻结'
-        ? 'warning'
-        : 'success'
-  const movementLabel = (type: string) =>
-    ({
-      opening: '期初',
-      receipt: '入库',
-      issue: '领用',
-      damage: '报损',
-      count_gain: '盘盈',
-      count_loss: '盘亏',
-      reserve: '预占',
-      release: '释放',
-      dispense: '发药'
-    })[type] || type
   const documentStatusLabel = (status: InventoryDocumentStatus) =>
     ({
       draft: '草稿',
@@ -1106,228 +957,216 @@
           `${item.snapshot?.name || item.inventory_item_id} × ${quantity(item.requested_qty)}`
       )
       .join('；') || '无明细'
-  const traceStatusTag = (status: TraceJob['status']) =>
-    status === 'success'
-      ? 'success'
-      : status === 'failed' || status === 'timeout'
-        ? 'danger'
-        : 'warning'
-  const settlementStatusLabel = (status: number) =>
-    ({ 0: '已作废', 1: '草稿', 2: '待审核', 3: '待付款', 4: '已驳回', 5: '已付款' })[status] ||
-    '未知'
-  const settlementStatusTag = (status: number) =>
-    status === 5
-      ? 'success'
-      : status === 2 || status === 3
-        ? 'warning'
-        : status === 4 || status === 0
-          ? 'danger'
-          : 'info'
-
-  onMounted(loadOverview)
+  onMounted(loadStocks)
 </script>
 
 <style scoped lang="scss">
   .inventory-page {
-    --panel-radius: calc(var(--custom-radius) / 2 + 4px);
-    min-height: 100%;
-    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
     background: var(--el-bg-color);
   }
-  .inventory-header,
-  .panel,
-  .metric-card {
-    border: 1px solid var(--el-border-color-lighter);
-    border-radius: var(--panel-radius);
-    background: var(--el-bg-color);
+  .inventory-tabs {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
   }
-  .inventory-header {
+  .inventory-tabs :deep(> .el-tabs__header) {
+    margin: 0;
+    padding: 0 24px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+  }
+  .inventory-tabs :deep(> .el-tabs__header .el-tabs__item) {
+    height: 50px;
+    padding: 0;
+    font-size: 14px;
+    color: var(--el-text-color-secondary);
+  }
+  .inventory-tabs :deep(> .el-tabs__header .el-tabs__item.is-active) {
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+  }
+  .inventory-tabs :deep(> .el-tabs__header .el-tabs__nav) {
+    display: flex;
+    gap: 26px;
+  }
+  .inventory-tabs :deep(> .el-tabs__header .el-tabs__nav-wrap::after) {
+    display: none;
+  }
+  .inventory-tabs :deep(> .el-tabs__header .el-tabs__active-bar) {
+    height: 3px;
+    border-radius: 2px;
+  }
+  .inventory-tabs :deep(> .el-tabs__content) {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+  .inventory-tabs :deep(.el-tab-pane) {
+    height: 100%;
+  }
+  .stock-content {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 400px;
+    padding: 20px;
+  }
+  .stock-toolbar,
+  .stock-filters,
+  .stock-actions,
+  .filter-row,
+  .panel-header,
+  .stock-footer {
     display: flex;
     align-items: center;
+    gap: 8px;
+  }
+  .stock-toolbar {
     justify-content: space-between;
-    gap: 16px;
-    padding: 16px 18px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
   }
-  h2,
-  h3,
-  p {
-    margin: 0;
+  .stock-filters {
+    flex: 1;
+    flex-wrap: wrap;
+    min-width: 0;
   }
-  .inventory-header h2 {
-    font-size: 20px;
+  .stock-actions {
+    margin-left: auto;
   }
-  .inventory-header p,
-  .panel-header p {
-    margin-top: 5px;
-    color: var(--el-text-color-secondary);
+  .stock-filters .el-button,
+  .stock-actions .el-button {
+    margin-left: 0;
+  }
+  .category-select {
+    width: 96px;
+  }
+  .keyword-input {
+    width: clamp(240px, 25vw, 480px);
+  }
+  .manufacturer-select {
+    width: 150px;
+  }
+  .reason-select {
+    width: 135px;
+  }
+  .warning-select {
+    width: 115px;
+  }
+  .stock-table {
+    flex: 1;
+    min-height: 0;
+  }
+  .stock-table :deep(.el-table__row) {
+    cursor: pointer;
+  }
+  .stock-table :deep(.el-table__cell) {
+    height: 52px;
+    padding: 8px 0;
     font-size: 13px;
   }
-  .header-actions,
-  .filter-row {
+  .stock-table :deep(th.el-table__cell) {
+    height: 42px;
+    background: var(--el-fill-color-light);
+    color: var(--el-text-color-secondary);
+    font-weight: 400;
+  }
+  .stock-table :deep(.el-button.is-link) {
+    max-width: 100%;
+    font-size: 13px;
+  }
+  .stock-table :deep(.el-button.is-link span) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .stock-warning {
+    color: var(--el-color-warning);
+  }
+  .stock-footer {
+    justify-content: space-between;
+    flex-wrap: wrap;
+    padding-top: 16px;
+  }
+  .stock-summary {
     display: flex;
-    align-items: center;
-    gap: 10px;
-  }
-  .error-alert {
-    margin-top: 12px;
-  }
-  .metric-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 12px;
-    margin: 12px 0;
-  }
-  .metric-card {
-    padding: 14px 16px;
-  }
-  .metric-card span,
-  .metric-card small {
-    display: block;
+    flex-wrap: wrap;
     color: var(--el-text-color-secondary);
     font-size: 12px;
   }
-  .metric-card strong {
-    display: block;
-    margin: 8px 0 5px;
+  .stock-summary b {
     color: var(--el-text-color-primary);
-    font-size: 24px;
+    font-weight: 400;
   }
-  .inventory-tabs {
-    min-height: 480px;
+  .stock-footer .el-pagination {
+    margin: 0;
   }
-  .inventory-tabs :deep(.el-tabs__header) {
-    margin-bottom: 12px;
-    padding: 0 10px;
-    border-radius: var(--panel-radius);
-    background: var(--el-bg-color);
-  }
-  .overview-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 330px;
-    gap: 12px;
-  }
-  .panel {
-    min-width: 0;
-    padding: 14px;
+  .tab-content {
+    padding: 20px;
   }
   .panel-header {
-    display: flex;
-    align-items: center;
     justify-content: space-between;
-    gap: 14px;
-    margin-bottom: 12px;
-  }
-  .panel-header h3 {
-    font-size: 16px;
-  }
-  .filter-row .el-input {
-    width: 220px;
+    margin-bottom: 20px;
   }
   .filter-row .el-select {
     width: 130px;
   }
-  .cell-sub {
-    display: block;
-    margin-top: 3px;
-    color: var(--el-text-color-secondary);
-  }
-  .alert-row {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 11px 0;
-    border-top: 1px solid var(--el-border-color-lighter);
-  }
-  .alert-row:first-of-type {
-    border-top: 0;
-  }
-  .alert-row > div {
-    flex: 1;
-    min-width: 0;
-  }
-  .alert-row strong,
-  .alert-row small {
-    display: block;
-  }
-  .alert-row small {
-    margin-top: 3px;
-    color: var(--el-text-color-secondary);
-    font-size: 12px;
-  }
-  .alert-icon {
-    display: inline-flex;
-    width: 30px;
-    height: 30px;
-    align-items: center;
-    justify-content: center;
-    border-radius: 8px;
-    color: var(--el-color-warning);
-    background: var(--el-color-warning-light-9);
-  }
-  .alert-icon.critical {
-    color: var(--el-color-danger);
-    background: var(--el-color-danger-light-9);
-  }
-  .movement-panel {
-    margin-top: 12px;
-  }
-  .positive {
-    color: var(--el-color-success);
-  }
-  .negative {
-    color: var(--el-color-danger);
+  .filter-row .el-input {
+    width: 260px;
   }
   .el-pagination {
     justify-content: flex-end;
-    margin-top: 12px;
-  }
-  .detail-table,
-  .dialog-form {
     margin-top: 16px;
+  }
+  .error-alert {
+    margin: 0 20px 12px;
+  }
+  .detail-table {
+    margin-top: 20px;
   }
   .form-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0 14px;
   }
-  .form-grid :deep(.el-date-editor),
-  :deep(.el-dialog .el-select) {
+  .form-grid :deep(.el-date-editor) {
     width: 100%;
   }
   .field-hint {
-    display: block;
-    margin-top: 4px;
     color: var(--el-text-color-secondary);
+    font-size: 12px;
   }
-  @media (max-width: 1100px) {
-    .metric-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+  @media (width <= 700px) {
+    .inventory-tabs :deep(> .el-tabs__header) {
+      padding: 0 12px;
     }
-    .overview-grid {
-      grid-template-columns: 1fr;
+    .inventory-tabs :deep(> .el-tabs__header .el-tabs__nav) {
+      gap: 16px;
     }
-  }
-  @media (max-width: 720px) {
-    .inventory-page {
-      padding: 8px;
+    .stock-content,
+    .tab-content {
+      padding: 12px;
     }
-    .inventory-header,
-    .panel-header,
-    .header-actions,
-    .filter-row {
-      align-items: stretch;
-      flex-direction: column;
+    .keyword-input {
+      width: 100%;
+      order: -1;
     }
-    .metric-grid,
+    .stock-toolbar {
+      gap: 12px;
+    }
+    .stock-footer .el-pagination {
+      max-width: 100%;
+      overflow-x: auto;
+    }
+    .panel-header {
+      flex-wrap: wrap;
+    }
     .form-grid {
       grid-template-columns: 1fr;
-    }
-    .filter-row .el-input,
-    .filter-row .el-select {
-      width: 100%;
-    }
-    .inventory-tabs :deep(.el-tabs__nav-wrap) {
-      overflow-x: auto;
     }
   }
 </style>

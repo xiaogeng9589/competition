@@ -6,6 +6,8 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth:sanctum', 'workspace:clinic'])->prefix('inventory')->group(function () {
     Route::get('/dashboard', [InventoryController::class, 'dashboard'])->middleware('permission:INVENTORY_OVERVIEW');
     Route::get('/items', [InventoryController::class, 'items'])->middleware('permission:INVENTORY_OVERVIEW,INVENTORY_RECEIPT,INVENTORY_ISSUE');
+    Route::get('/items/{id}/detail', [InventoryController::class, 'itemDetail'])->middleware('permission:INVENTORY_OVERVIEW');
+    Route::put('/items/{id}/detail', [InventoryController::class, 'updateItemDetail'])->middleware('permission:INVENTORY_RECEIPT');
     Route::post('/items', [InventoryController::class, 'saveItem'])->middleware('permission:INVENTORY_RECEIPT');
     Route::put('/items/{id}', [InventoryController::class, 'saveItem'])->middleware('permission:INVENTORY_RECEIPT');
     Route::get('/stocks', [InventoryController::class, 'stocks'])->middleware('permission:INVENTORY_OVERVIEW');

@@ -199,7 +199,7 @@
       </div>
 
       <aside class="register-card patient-side-panel">
-        <div class="patient-side-header">
+        <div class="patient-side-header app-tab-header">
           <div class="side-tabs">
             <button
               class="side-tab"

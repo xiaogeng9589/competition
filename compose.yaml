@@ -77,6 +77,7 @@ services:
     volumes:
       - ./clinic_server:/var/www/html
       - clinic_storage:/var/www/html/storage
+      - ./docker/php/dev.ini:/usr/local/etc/php/conf.d/zz-development.ini:ro
     depends_on:
       mysql:
         condition: service_healthy

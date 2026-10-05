@@ -54,7 +54,7 @@
 
     <div style="flex: 1; display: flex; flex-direction: column; overflow: hidden">
       <!-- 顶部胶囊状态切换 -->
-      <div class="drug-view-tabs flex-cb mb-3">
+      <div class="drug-view-tabs flex-cb mb-3 app-tab-header">
         <ArtPillTabs
           v-model="viewMode"
           :items="viewModeItems"

@@ -48,7 +48,15 @@
           <ElCheckbox v-model="regimen.processing" :disabled="readonly">加工</ElCheckbox>
         </template>
         <div class="section-actions" v-if="!readonly">
-          <ElButton v-if="kind.key !== 'service'" text class="icon-button" title="处方模板" aria-label="处方模板" @click="showTemplates = true"><ArtSvgIcon icon="ri:file-list-2-line" /></ElButton>
+          <ElButton
+            v-if="kind.key !== 'service'"
+            text
+            class="icon-button"
+            title="处方模板"
+            aria-label="处方模板"
+            @click="showTemplates = true"
+            ><ArtSvgIcon icon="ri:file-list-2-line"
+          /></ElButton>
           <ElButton
             text
             class="icon-button"
@@ -111,7 +119,10 @@
         <div v-for="item in sectionLines(kind.key)" :key="items.indexOf(item)" class="rx-line">
           <div class="line-name"
             ><strong>{{ item.name }}</strong
-            ><ElTag v-if="!item.drugId || item.stock === 0" size="small" type="warning">{{ item.drugId ? '无库存' : '未录入药品库' }}</ElTag><small>{{ item.spec }}</small></div
+            ><ElTag v-if="!item.drugId || item.stock === 0" size="small" type="warning">{{
+              item.drugId ? '无库存' : '未录入药品库'
+            }}</ElTag
+            ><small>{{ item.spec }}</small></div
           >
           <ElTooltip v-if="item.allowSplitSale" content="拆零销售"
             ><ElSwitch
@@ -351,7 +362,7 @@
     { key: 'external', label: '外治', title: '外治处方', icon: 'ri:heart-pulse-fill' },
     { key: 'service', label: '诊疗', title: '诊疗项目', icon: 'ri:hand-heart-fill' }
   ]
-  const shown = ref<PrescriptionKind[]>(['western', 'herbal', 'service'])
+  const shown = ref<PrescriptionKind[]>(['western'])
   const visibleKinds = computed(() =>
     kinds.filter(
       (k) =>
@@ -398,7 +409,7 @@
   }
   async function handleMenu(command: string) {
     if (command === 'restore') {
-      shown.value = ['western', 'herbal', 'service']
+      shown.value = ['western']
       return
     }
     try {
@@ -631,24 +642,47 @@
 </script>
 
 <style scoped lang="scss">
-  :deep(.tcm-prescription-section) { padding: 12px; border-bottom: 1px solid var(--el-border-color-lighter); }
-  :deep(.tcm-formula-header) { display: flex; gap: 12px; margin-bottom: 8px; font-weight: 600; }
-  :deep(.tcm-herb-list) { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
-  :deep(.herb-main) { display: flex; align-items: center; gap: 8px; }
-  :deep(.herb-effect), :deep(.herb-count) { font-size: 12px; color: var(--el-text-color-secondary); }
-  :deep(.tcm-meta) { margin-top: 10px; font-size: 13px; }
+  :deep(.tcm-prescription-section) {
+    padding: 12px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+  }
+  :deep(.tcm-formula-header) {
+    display: flex;
+    gap: 12px;
+    margin-bottom: 8px;
+    font-weight: 600;
+  }
+  :deep(.tcm-herb-list) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 8px;
+  }
+  :deep(.herb-main) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  :deep(.herb-effect),
+  :deep(.herb-count) {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+  :deep(.tcm-meta) {
+    margin-top: 10px;
+    font-size: 13px;
+  }
   .rx-editor {
     flex-shrink: 0;
     min-width: 0;
   }
   .rx-toolbar {
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 44px;
+    min-height: 50px;
     padding: 6px 12px;
     background: var(--el-bg-color);
-    border-radius: 8px 8px 0 0;
   }
   .rx-toolbar strong {
     font-size: 14px;
@@ -757,6 +791,11 @@
     min-height: 39px;
     border-radius: 0 0 8px 8px;
     overflow: hidden;
+
+    &.active {
+      box-shadow: inset 0 0 0 1px var(--el-color-primary);
+      background: var(--el-color-primary-light-9);
+    }
   }
   .search-leading {
     display: flex;
@@ -772,10 +811,6 @@
     box-shadow: none;
     background: transparent;
     min-height: 39px;
-  }
-  .rx-search.active :deep(.el-input__wrapper) {
-    box-shadow: inset 0 0 0 1px var(--el-color-primary);
-    background: var(--el-color-primary-light-9);
   }
   .rx-lines {
     display: flex;

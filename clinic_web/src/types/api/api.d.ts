@@ -144,6 +144,17 @@ declare namespace Api {
       phone?: string
       /** 头像地址（可选） */
       avatar?: string
+      gender?: number
+      status?: number
+      created_at?: string
+      last_login_time?: string
+      departments?: Array<{
+        id: number
+        name: string
+        description?: string
+        is_primary: boolean
+        leader_name?: string
+      }>
       /** 是否超级管理员 */
       is_super_admin?: boolean
       /** 是否诊所管理员 */
@@ -154,6 +165,11 @@ declare namespace Api {
       clinic?: {
         id: number
         name: string
+        clinic_code?: string
+        address?: string
+        phone?: string
+        hours?: string
+        scope?: string
       }
       /** 可切换诊所列表 */
       clinics?: Array<{

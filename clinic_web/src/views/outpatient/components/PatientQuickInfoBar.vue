@@ -444,8 +444,8 @@
     }
 
     .readonly-phone {
-      flex: 1 1 136px;
-      min-width: 136px;
+      flex: 1 1 120px;
+      min-width: 120px;
       color: var(--el-text-color-secondary);
     }
   }

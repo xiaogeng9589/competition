@@ -229,7 +229,7 @@
             <template #prefix><ArtSvgIcon icon="ri:search-line" /></template>
           </ElInput>
         </div>
-        <div class="queue-tabs">
+        <div class="queue-tabs app-tab-header">
           <button
             type="button"
             class="tab-arrow"

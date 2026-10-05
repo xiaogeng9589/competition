@@ -292,12 +292,6 @@ class UserController extends Controller
             return $this->unauthorized('未登录');
         }
 
-        $user->load(['role', 'deptRelations.department']);
-
-        // 获取用户主科室（优先 is_primary=1，否则取第一个）
-        $primaryDept = $user->deptRelations
-            ->sortByDesc('is_primary')
-            ->first();
         $context = $request->attributes->get('workspace_context');
         $workspaceData = app(WorkspaceService::class)->snapshot(
             $user,
@@ -311,10 +305,10 @@ class UserController extends Controller
             'phone' => $user->phone,
             'gender' => $user->gender,
             'status' => $user->status,
-            'department' => $primaryDept?->department,
             'is_super_admin' => $user->isSuperAdmin(),
             'last_login_time' => $user->last_login_time?->toDateTimeString(),
             ...$workspaceData,
+            ...app(\App\Services\System\PersonalProfileService::class)->details($user, $workspaceData['clinic_id']),
         ]);
     }
 
@@ -356,7 +350,7 @@ class UserController extends Controller
             return $this->error('没有需要更新的数据');
         }
 
-        $user->update($updateData);
+        app(\App\Services\System\PersonalProfileService::class)->update($user, $updateData);
         $user->load(['role', 'clinic']);
 
         return $this->success('用户信息更新成功', $user->toArray());

@@ -1,23 +1,33 @@
 import request from '@/utils/http'
 
+export interface ClinicPhoto {
+  url: string
+  type: 'front' | 'interior' | 'other'
+}
+
 export interface ClinicProfileSettings {
+  id: number
+  clinic_code: string | null
+  medical_institution_code: string | null
+  license_image: string | null
+  clinic_photos: ClinicPhoto[] | null
+  audit_status: number
+  audit_user_name: string | null
+  audit_time: string | null
+  audit_remark: string | null
   name: string
   address: string
   phone: string
   hours: string | null
-  short_name: string | null
-  emergency_phone: string | null
-  email: string | null
-  website: string | null
-  principal_name: string | null
-  principal_phone: string | null
   scope: string | null
-  description: string | null
-  license: string | null
-  medical_license_no: string | null
 }
 
-export type ClinicProfileUpdate = Omit<ClinicProfileSettings, 'license' | 'medical_license_no'>
+export const updateClinicDisplaySettings = (
+  data: Pick<ClinicProfileSettings, 'medical_institution_code' | 'scope' | 'clinic_photos'>
+) => request.put<ClinicProfileSettings>({ url: '/api/clinic-settings/clinic-display', data })
+
+export const uploadClinicPhoto = (data: FormData) =>
+  request.post<{ url: string }>({ url: '/api/clinic-settings/photo', data })
 
 export interface RegistrationSettings {
   registration_fee: number
@@ -84,9 +94,6 @@ export interface ClinicSettings {
 
 export const fetchClinicSettings = () =>
   request.get<ClinicSettings>({ url: '/api/clinic-settings' })
-
-export const updateClinicProfileSettings = (data: ClinicProfileUpdate) =>
-  request.put<ClinicProfileSettings>({ url: '/api/clinic-settings/clinic', data })
 
 export const updateRegistrationSettings = (data: RegistrationSettings | AppointmentOptions) =>
   request.put<AppointmentSettings>({ url: '/api/clinic-settings/registration', data })

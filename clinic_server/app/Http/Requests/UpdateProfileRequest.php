@@ -27,6 +27,7 @@ class UpdateProfileRequest extends FormRequest
             'phone' => 'nullable|string|max:20|unique:users,phone,' . $userId,
             'gender' => 'nullable|integer|in:0,1,2',
             'avatar' => 'nullable|string|max:255',
+            'avatar_file' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ];
     }
 

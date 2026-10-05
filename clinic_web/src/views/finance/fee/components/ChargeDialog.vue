@@ -9,7 +9,7 @@
     @open="onOpen"
   >
     <!-- 支付方式标签页 + 优惠 -->
-    <div class="pay-tabs">
+    <div class="pay-tabs app-tab-header">
       <div :class="['pay-tab', { active: payMode === 'single' }]" @click="switchMode('single')"
         >单种支付</div
       >

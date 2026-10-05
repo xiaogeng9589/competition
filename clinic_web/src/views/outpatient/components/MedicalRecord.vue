@@ -123,19 +123,16 @@
           </div>
 
           <label>手机号<span class="required">*</span></label>
-          <ElInput v-model="addPatientForm.phone"
-            placeholder="请输入手机号"
-            maxlength="11"
-          />
+          <ElInput v-model="addPatientForm.phone" placeholder="请输入手机号" maxlength="11" />
 
           <label>身份证号</label>
           <div class="inline-field span-4">
-              <ElOption
-                v-for="item in certTypeOptions"
-                :key="item.value"
-                :label="item.label"
-                :value="item.value"
-              />
+            <ElOption
+              v-for="item in certTypeOptions"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value"
+            />
             <ElInput v-model="addPatientForm.idCard" placeholder="请输入证件号" />
           </div>
 
@@ -242,62 +239,15 @@
         <div class="card-header">
           <span class="card-title">{{ $t('menus.outpatient.medicalRecord.title') }}</span>
           <div class="header-actions">
-            <ElPopover placement="bottom-end" :width="400" trigger="click">
-              <template #reference>
-                <ArtIconButton icon="ri:settings-line" class="medical-settings-btn" />
-              </template>
-
-              <div class="medical-record-settings-popover">
-                <!-- 病历设置标题 -->
-                <div class="popover-header">
-                  <span class="header-title">{{ $t('menus.outpatient.medicalRecord.title') }}</span>
-                </div>
-
-                <!-- 选择格式 -->
-                <div class="popover-section">
-                  <div class="section-label">{{
-                    $t('menus.outpatient.medicalRecord.selectFormat')
-                  }}</div>
-                  <div class="template-options">
-                    <ElRadioGroup v-model="currentTemplate" @change="handleTemplateChange">
-                      <ElRadio label="western">{{
-                        $t('menus.outpatient.medicalRecord.westernFormat')
-                      }}</ElRadio>
-                      <ElRadio label="chinese">{{
-                        $t('menus.outpatient.medicalRecord.chineseFormat')
-                      }}</ElRadio>
-                    </ElRadioGroup>
-                  </div>
-                </div>
-
-                <ElDivider style="margin: 12px 0" />
-
-                <!-- 选择字段 -->
-                <div class="popover-section">
-                  <div class="section-label">{{
-                    $t('menus.outpatient.medicalRecord.selectFields')
-                  }}</div>
-                  <div class="field-checkboxes-all">
-                    <ElCheckbox
-                      v-for="field in availableFields"
-                      :key="field.key"
-                      v-model="field.enabled"
-                      :label="field.label"
-                      :disabled="field.required"
-                    />
-                  </div>
-                </div>
-
-                <ElDivider style="margin: 12px 0" />
-
-                <!-- 底部按钮 -->
-                <div class="popover-footer">
-                  <ElButton size="small" @click="restoreDefault">
-                    {{ $t('menus.outpatient.medicalRecord.restoreDefault') }}
-                  </ElButton>
-                </div>
-              </div>
-            </ElPopover>
+            <ArtPillTabs
+              :model-value="currentTemplate"
+              :items="[
+                { label: '西医', value: 'western', disabled: isReadOnly || submittingVisit },
+                { label: '中医', value: 'chinese', disabled: isReadOnly || submittingVisit }
+              ]"
+              size="small"
+              @change="handleTemplateChange"
+            />
           </div>
         </div>
         <div class="card-content">
@@ -598,7 +548,6 @@
               </div>
             </div>
           </div>
-
         </template>
       </PrescriptionEditor>
 
@@ -624,7 +573,6 @@
               </div>
             </div>
           </div>
-
         </div>
       </div>
     </div>
@@ -638,7 +586,17 @@
         </div>
         <div class="amount-detail">
           <span class="label">{{ $t('menus.outpatient.fees.prescriptionFee') }}:</span>
-          <ElInputNumber v-if="doctorPriceEdit && !isReadOnly && prescriptionList.length" v-model="prescriptionAmountOverride" :min="0" :max="99999999" :precision="2" :controls="false" :placeholder="prescriptionFee.toFixed(2)" aria-label="处方金额" style="width: 110px" />
+          <ElInputNumber
+            v-if="doctorPriceEdit && !isReadOnly && prescriptionList.length"
+            v-model="prescriptionAmountOverride"
+            :min="0"
+            :max="99999999"
+            :precision="2"
+            :controls="false"
+            :placeholder="prescriptionFee.toFixed(2)"
+            aria-label="处方金额"
+            style="width: 110px"
+          />
           <span v-else class="value">¥{{ prescriptionFee.toFixed(2) }}</span>
         </div>
         <div v-if="prescriptionServices.length" class="amount-detail">
@@ -681,7 +639,6 @@
       <div
         v-show="activeQuickTermField"
         class="quick-terms-floating-panel"
-        :class="{ 'tcm-terms-panel': activeQuickTermField === TCM_INSPECTION_FIELD_KEY }"
         :style="{
           top: quickTermPanelPosition.top + 'px',
           left: quickTermPanelPosition.left + 'px',
@@ -787,10 +744,7 @@
   import { ElMessage, ElMessageBox } from 'element-plus'
   import { Warning, Postcard } from '@element-plus/icons-vue'
   import { fetchScanHealthCard } from '@/api/health-card'
-  import {
-    fetchAddDiagnosis,
-    fetchAddPrescription
-  } from '@/api/medical'
+  import { fetchAddDiagnosis, fetchAddPrescription } from '@/api/medical'
   import {
     fetchAddVisitRecord,
     fetchUpdateVisitRecord,
@@ -810,11 +764,11 @@
   import { useWorkspaceStore } from '@/store/modules/workspace'
   import { medicalQuickTerms, type QuickTermGroup } from '../config/medicalQuickTerms'
   import { useI18n } from 'vue-i18n'
-  import { useDebounceFn } from '@vueuse/core'
   import { regionData, codeToText } from 'element-china-area-data'
   import OutpatientDropdownArrow from './OutpatientDropdownArrow.vue'
   import PatientHeaderBar from './PatientHeaderBar.vue'
   import PrescriptionEditor from './PrescriptionEditor.vue'
+  import ArtPillTabs from '@/components/core/forms/art-pill-tabs/index.vue'
   import type { PrescriptionLine, PrescriptionService, HerbalRegimen } from './prescriptionTypes'
   import { prescriptionKind } from './prescriptionTypes'
   import { fetchAddFee } from '@/api/finance'
@@ -860,7 +814,6 @@
   const toTextOptions = (items: string[]): AddPatientSelectOption[] =>
     items.map((item) => ({ label: item, value: item }))
 
-  const phonePrefixOptions = toTextOptions(['+86', '+852', '+853', '+886'])
   const certTypeOptions = toTextOptions([
     '身份证',
     '护照',
@@ -873,19 +826,7 @@
     '医保电子凭证',
     '其他'
   ])
-  const patientSourceOptions = toTextOptions([
-    '门诊到店',
-    '快速接诊',
-    '预约到诊',
-    '线上咨询',
-    '老患者复诊',
-    '患者转介绍',
-    '医生转诊',
-    '社区义诊',
-    '企业体检',
-    '广告投放',
-    '其他'
-  ])
+
   const ethnicityOptions = toTextOptions([
     '汉族',
     '蒙古族',
@@ -946,65 +887,7 @@
     '其他'
   ])
   const maritalStatusOptions = toTextOptions(['未婚', '已婚', '离异', '丧偶', '再婚', '未说明'])
-  const nationalityOptions = toTextOptions([
-    '中国',
-    '美国',
-    '加拿大',
-    '英国',
-    '法国',
-    '德国',
-    '日本',
-    '韩国',
-    '新加坡',
-    '澳大利亚',
-    '新西兰',
-    '泰国',
-    '马来西亚',
-    '越南',
-    '印度尼西亚',
-    '菲律宾',
-    '印度',
-    '俄罗斯',
-    '其他'
-  ])
-  const patientCategoryOptions = toTextOptions([
-    '普通患者',
-    '儿童',
-    '老年人',
-    '孕产妇',
-    '慢病患者',
-    '高血压患者',
-    '糖尿病患者',
-    '心脑血管病患者',
-    '过敏体质',
-    '术后随访',
-    '体检客户',
-    '会员患者',
-    '重点随访',
-    '医保患者',
-    '自费患者',
-    '其他'
-  ])
-  const occupationOptions = toTextOptions([
-    '婴幼儿',
-    '学龄前儿童',
-    '学生',
-    '职员',
-    '工人',
-    '农民',
-    '个体经营者',
-    '企业管理人员',
-    '专业技术人员',
-    '医务人员',
-    '教师',
-    '公务员',
-    '服务业人员',
-    '自由职业',
-    '家政服务',
-    '无业',
-    '退休',
-    '其他'
-  ])
+
   const quickDoctorOptions = computed(() => {
     if (doctorList.value.length > 0) return doctorList.value
     const currentUser = userStore.info as any
@@ -1459,8 +1342,7 @@
       if (Number.isNaN(birth.getTime())) return undefined
       const today = new Date()
       const months =
-        (today.getFullYear() - birth.getFullYear()) * 12 +
-        (today.getMonth() - birth.getMonth())
+        (today.getFullYear() - birth.getFullYear()) * 12 + (today.getMonth() - birth.getMonth())
       return months >= 0 && months < 12 ? months : 0
     },
     set: (month) => {
@@ -2577,16 +2459,9 @@
     if (isReadOnly.value) return
     event.stopPropagation() // 阻止事件冒泡
 
-    // 获取实际的textarea元素或其父容器
-    let target = event.target as HTMLElement
-
-    // 如果点击的是容器,找到textarea
-    if (target.tagName !== 'TEXTAREA') {
-      const textarea = target.querySelector('textarea')
-      if (textarea) {
-        target = textarea
-      }
-    }
+    // 词条面板统一跟随整行输入区域，避免望闻问切右侧按钮挤窄弹窗。
+    const eventTarget = event.target as HTMLElement
+    const target = eventTarget.closest<HTMLElement>('.row-content') || eventTarget
 
     const rect = target.getBoundingClientRect()
 
@@ -2856,24 +2731,6 @@
     }
   }
 
-  // 恢复默认
-  const restoreDefault = () => {
-    currentTemplate.value = 'western'
-    const defaultWestern = [
-      'chiefComplaint',
-      'presentIllness',
-      'pastHistory',
-      'allergyHistory',
-      'physicalExamination',
-      'diagnosis'
-    ]
-    for (const key of Object.keys(fieldEnabledState.value)) {
-      fieldEnabledState.value[key] = defaultWestern.includes(key)
-    }
-    saveSettingsToLocal()
-    ElMessage.success(t('menus.outpatient.medicalRecord.restoredDefault'))
-  }
-
   // 保存设置到本地存储
   const saveSettingsToLocal = () => {
     const settings = {
@@ -2923,9 +2780,18 @@
   // 处方列表
   const prescriptionList = ref<PrescriptionLine[]>([])
   const prescriptionServices = ref<PrescriptionService[]>([])
-  const defaultHerbalRegimen = (): HerbalRegimen => ({ doses: 1, form: '饮片', processing: false, usage: '煎服', frequency: '1日3次', volume: 150 })
+  const defaultHerbalRegimen = (): HerbalRegimen => ({
+    doses: 1,
+    form: '饮片',
+    processing: false,
+    usage: '煎服',
+    frequency: '1日3次',
+    volume: 150
+  })
   const herbalRegimen = ref<HerbalRegimen>(defaultHerbalRegimen())
-  const serviceFee = computed(() => prescriptionServices.value.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0))
+  const serviceFee = computed(() =>
+    prescriptionServices.value.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0)
+  )
 
   // 编辑器快照用于恢复布局与草稿；正式处方和收费仍通过各自接口提交。
   const getPrescriptionEditorState = () => ({
@@ -2977,10 +2843,18 @@
   const doctorPriceEdit = ref(false)
   const prescriptionAmountOverride = ref<number>()
   onMounted(async () => {
-    try { doctorPriceEdit.value = (await fetchClinicSettings()).fee.doctor_price_edit }
-    catch { doctorPriceEdit.value = false }
+    try {
+      doctorPriceEdit.value = (await fetchClinicSettings()).fee.doctor_price_edit
+    } catch {
+      doctorPriceEdit.value = false
+    }
   })
-  watch(() => props.patient, () => { prescriptionAmountOverride.value = undefined })
+  watch(
+    () => props.patient,
+    () => {
+      prescriptionAmountOverride.value = undefined
+    }
+  )
   // ========== 费用计算 ==========
   // 挂号费
   const registerFee = computed(() => {
@@ -3000,7 +2874,11 @@
 
   // 总金额
   const totalAmount = computed(() => {
-    return registerFee.value + (prescriptionAmountOverride.value ?? prescriptionFee.value) + serviceFee.value
+    return (
+      registerFee.value +
+      (prescriptionAmountOverride.value ?? prescriptionFee.value) +
+      serviceFee.value
+    )
   })
 
   // 监听患者变化，重置就诊记录ID
@@ -3342,7 +3220,6 @@
       )
     if (peList.length > 0)
       medicalRecordHtml += `<div class="record-line"><strong>查体：</strong>${peList.join('  ')}</div>`
-
 
     if (medicalRecord.value.diagnosis)
       medicalRecordHtml += `<div class="record-line"><strong>初步诊断：</strong>${medicalRecord.value.diagnosis}</div>`
@@ -3852,7 +3729,7 @@
           advice_follow_up_date: null,
           advice_precautions: getAdviceText() || null,
           template_type: currentTemplate.value,
-        prescription_editor: getPrescriptionEditorState()
+          prescription_editor: getPrescriptionEditorState()
         }
 
         const visitResponse = (await fetchAddVisitRecord(visitData)) as any
@@ -3879,11 +3756,15 @@
       }
 
       if (prescriptionServices.value.length) {
-        planParts.push(`诊疗项目：${prescriptionServices.value.map(item => `${item.name} ×${item.quantity}次`).join('；')}`)
+        planParts.push(
+          `诊疗项目：${prescriptionServices.value.map((item) => `${item.name} ×${item.quantity}次`).join('；')}`
+        )
       }
-      if (prescriptionList.value.some(item => prescriptionKind(item) === 'herbal')) {
+      if (prescriptionList.value.some((item) => prescriptionKind(item) === 'herbal')) {
         const regimen = herbalRegimen.value
-        planParts.push(`中药用法：${regimen.form}，${regimen.processing ? '加工，' : ''}共${regimen.doses}剂，${regimen.usage}，1日1剂，${regimen.frequency}，每次${regimen.volume}ml`)
+        planParts.push(
+          `中药用法：${regimen.form}，${regimen.processing ? '加工，' : ''}共${regimen.doses}剂，${regimen.usage}，1日1剂，${regimen.frequency}，每次${regimen.volume}ml`
+        )
       }
 
       // 中药处方结构化信息
@@ -3949,7 +3830,7 @@
           advice_follow_up_date: null,
           advice_precautions: getAdviceText() || null,
           template_type: currentTemplate.value,
-        prescription_editor: getPrescriptionEditorState()
+          prescription_editor: getPrescriptionEditorState()
         }
         await fetchUpdateVisitRecord(visitId, supplementData)
       } catch (error) {
@@ -3965,8 +3846,12 @@
             spec: item.spec || '',
             dosage: parseFloat(item.dosage || '0') || 0,
             unit: item.isSplitSale ? item.minPackUnit : item.unit || '盒',
-            frequency: prescriptionKind(item) === 'herbal' ? herbalRegimen.value.frequency : item.frequency || '每日一次',
-            course: prescriptionKind(item) === 'herbal' ? herbalRegimen.value.doses : item.days || 3,
+            frequency:
+              prescriptionKind(item) === 'herbal'
+                ? herbalRegimen.value.frequency
+                : item.frequency || '每日一次',
+            course:
+              prescriptionKind(item) === 'herbal' ? herbalRegimen.value.doses : item.days || 3,
             quantity: item.quantity || 1,
             is_split_sale: item.isSplitSale || false
           }))
@@ -3976,7 +3861,9 @@
             await fetchAddPrescription({
               visit_id: visitId,
               drug_items: drugItems,
-              ...(doctorPriceEdit.value && prescriptionAmountOverride.value !== undefined ? { amount: prescriptionAmountOverride.value } : {})
+              ...(doctorPriceEdit.value && prescriptionAmountOverride.value !== undefined
+                ? { amount: prescriptionAmountOverride.value }
+                : {})
             })
           } catch (error: any) {
             console.error('提交处方失败:', error)
@@ -3992,13 +3879,22 @@
       // 已成功录入的诊疗费用保留 ID，重试完成就诊时不重复录入。
       for (const item of prescriptionServices.value) {
         if (item.feeId) continue
-        const fee = await fetchAddFee({ patient_id: getPatientId(activePatient), visit_id: visitId, service_item_id: item.id, type: item.type, amount: Number(item.price) * item.quantity }) as { id: number }
+        const fee = (await fetchAddFee({
+          patient_id: getPatientId(activePatient),
+          visit_id: visitId,
+          service_item_id: item.id,
+          type: item.type,
+          amount: Number(item.price) * item.quantity
+        })) as { id: number }
         item.feeId = fee.id
         const registerId = activePatient.registerId || activePatient.register_id
         if (registerId) {
           const key = `medical_record_draft_${registerId}`
           const draft = JSON.parse(localStorage.getItem(key) || '{}')
-          localStorage.setItem(key, JSON.stringify({ ...draft, prescriptionServices: prescriptionServices.value }))
+          localStorage.setItem(
+            key,
+            JSON.stringify({ ...draft, prescriptionServices: prescriptionServices.value })
+          )
         }
       }
 
@@ -4269,26 +4165,24 @@
         flex-shrink: 0;
 
         .card-header {
-          padding: 16px 20px;
+          box-sizing: border-box;
+          min-height: 50px;
+          padding: 6px 12px;
+          border-top-left-radius: inherit;
+          border-top-right-radius: inherit;
           border-bottom: 1px solid var(--el-border-color);
           display: flex;
           justify-content: space-between;
           align-items: center;
 
           .card-title {
-            font-size: 16px;
+            font-size: 14px;
             font-weight: 600;
           }
 
           .header-actions {
             display: flex;
             gap: 8px;
-
-            .medical-settings-btn {
-              .art-svg-icon {
-                font-size: 18px;
-              }
-            }
           }
         }
 
@@ -4905,10 +4799,8 @@
                 width: 200px;
               }
             }
-
           }
         }
-
       }
     }
 
@@ -4986,7 +4878,7 @@
       .prescription-card,
       .advice-card {
         .card-header {
-          padding: 12px;
+          padding: 6px 12px;
         }
 
         .card-content {
@@ -5054,7 +4946,6 @@
             }
           }
         }
-
       }
     }
 
@@ -5082,65 +4973,6 @@
         width: 100%;
         justify-content: center;
       }
-    }
-  }
-
-  // 病历设置 Popover 样式
-  .medical-record-settings-popover {
-    .popover-header {
-      padding-bottom: 12px;
-      border-bottom: 1px solid var(--el-border-color-lighter);
-      margin-bottom: 12px;
-
-      .header-title {
-        font-size: 14px;
-        font-weight: 600;
-        color: var(--el-text-color-primary);
-      }
-    }
-
-    .popover-section {
-      .section-label {
-        font-size: 12px;
-        font-weight: 500;
-        color: var(--el-text-color-secondary);
-        margin-bottom: 8px;
-      }
-
-      .template-options {
-        :deep(.el-radio-group) {
-          display: flex;
-          gap: 12px;
-
-          .el-radio {
-            margin-right: 0;
-
-            .el-radio__label {
-              font-size: 13px;
-            }
-          }
-        }
-      }
-
-      .field-checkboxes-all {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 8px 12px;
-
-        :deep(.el-checkbox) {
-          margin-right: 0;
-
-          .el-checkbox__label {
-            font-size: 12px;
-          }
-        }
-      }
-    }
-
-    .popover-footer {
-      display: flex;
-      justify-content: center;
-      padding-top: 8px;
     }
   }
 
@@ -5264,14 +5096,6 @@
     border-radius: 12px;
     box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
     overflow-y: auto;
-
-    &.tcm-terms-panel {
-      width: min(100%, calc(100vw - 32px));
-
-      .quick-terms-content {
-        padding: 10px 14px;
-      }
-    }
 
     .quick-terms-content {
       padding: 10px 14px;

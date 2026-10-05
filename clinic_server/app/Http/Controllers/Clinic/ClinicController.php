@@ -90,6 +90,11 @@ class ClinicController extends Controller
 
         // 获取验证后的数据（只包含前端传入的字段）
         $validated = $request->validated();
+        foreach (['license', 'license_image', 'license_expire_date'] as $field) {
+            if (array_key_exists($field, $validated) && $validated[$field] !== $clinic->getRawOriginal($field)) {
+                throw \Illuminate\Validation\ValidationException::withMessages([$field => '营业执照由平台管理员录入并审核，门店不可修改']);
+            }
+        }
 
         // 过滤掉值为 null 的字段（除非是 principal_id，它可以被设置为 null）
         $updateData = [];

@@ -46,6 +46,13 @@ export function fetchUpdateProfile(data: { real_name?: string; phone?: string; g
   })
 }
 
+export function fetchUpdateAvatar(file: File) {
+  const data = new FormData()
+  data.append('_method', 'PUT')
+  data.append('avatar_file', file)
+  return request.post({ url: '/api/user/profile', data })
+}
+
 /**
  * 修改密码
  */

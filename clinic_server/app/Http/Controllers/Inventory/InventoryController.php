@@ -14,6 +14,7 @@ use App\Http\Requests\Inventory\SaveInventoryItemRequest;
 use App\Http\Requests\Inventory\SaveSupplierRequest;
 use App\Http\Requests\Inventory\StoreInventoryDocumentRequest;
 use App\Http\Requests\Inventory\SubmitTraceRequest;
+use App\Http\Requests\Inventory\UpdateInventoryDetailRequest;
 use App\Models\Patient\PrescriptionOrder;
 use App\Services\Inventory\InventoryComplianceService;
 use App\Services\Inventory\InventoryQueryService;
@@ -49,14 +50,25 @@ class InventoryController extends Controller
         return $this->success($id ? '库存档案更新成功' : '库存档案创建成功', $item->toArray());
     }
 
+    public function itemDetail(Request $request, int $id): JsonResponse
+    {
+        return $this->success('库存详情获取成功', $this->queries->itemDetail($request->user(), $id));
+    }
+
+    public function updateItemDetail(UpdateInventoryDetailRequest $request, int $id): JsonResponse
+    {
+        $this->compliance->updateItemDetail($request->user(), $id, $request->validated());
+        return $this->success('库存详情保存成功', $this->queries->itemDetail($request->user(), $id));
+    }
+
     public function stocks(Request $request): JsonResponse
     {
-        return $this->success('库存余额获取成功', $this->queries->stocks($request->user(), $request->only(['page', 'size', 'keyword', 'item_type'])));
+        return $this->success('库存余额获取成功', $this->queries->stocks($request->user(), $request->only(['page', 'size', 'keyword', 'item_type', 'drug_type', 'manufacturer', 'movement_type', 'warning'])));
     }
 
     public function batchStocks(Request $request): JsonResponse
     {
-        return $this->success('库存批次余额获取成功', $this->queries->batchStocks($request->user(), $request->only(['page', 'size', 'keyword'])));
+        return $this->success('库存批次余额获取成功', $this->queries->batchStocks($request->user(), $request->only(['page', 'size', 'keyword', 'item_id'])));
     }
 
     public function alerts(Request $request): JsonResponse

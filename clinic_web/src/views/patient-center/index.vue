@@ -593,7 +593,7 @@
             </template>
 
             <!-- 成员标签行 -->
-            <div class="family-tabs">
+            <div class="family-tabs app-tab-header">
               <div
                 v-for="m in familyMembers"
                 :key="m.id"

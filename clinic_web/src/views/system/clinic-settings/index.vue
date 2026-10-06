@@ -64,7 +64,7 @@
     if (route.path === '/system/log') return 'log'
     if (route.path === '/system/commercial') return 'commercial'
     const section = route.query.section
-    return section === 'profile' ? section : 'clinic'
+    return section === 'profile' || section === 'pharmacy' ? section : 'clinic'
   }
   const activeSection = ref<Section>(sectionFromRoute())
   const loading = ref(true)
@@ -98,6 +98,7 @@
   watch(
     () => [route.path, route.query.section],
     () => {
+      if (route.meta.pageKey !== 'clinic-settings') return
       activeSection.value = sectionFromRoute()
     }
   )
@@ -125,7 +126,7 @@
                         : '/system/clinic-settings'
     void router.push({
       path,
-      query: section === 'profile' ? { section } : {}
+      query: section === 'profile' || section === 'pharmacy' ? { section } : {}
     })
   }
 

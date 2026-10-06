@@ -5,10 +5,10 @@ export const notificationRoutes: AppRouteRecord = {
   name: 'Notification',
   component: '/index/index',
   meta: {
-    workspaceTypes: ['clinic'],
+    workspaceTypes: ['platform'],
     title: 'menus.notification.title',
     icon: 'ri:notification-3-line',
-    permission: 'MESSAGE_MANAGE'
+    permission: 'PLATFORM_NOTIFICATION_MANAGE'
   },
   children: [
     {
@@ -17,8 +17,9 @@ export const notificationRoutes: AppRouteRecord = {
       component: '/system/notification',
       meta: {
         title: 'menus.notification.push',
+        workspaceTypes: ['platform'],
         keepAlive: false,
-        permission: 'MESSAGE_MANAGE'
+        permission: 'PLATFORM_NOTIFICATION_MANAGE'
       }
     }
   ]

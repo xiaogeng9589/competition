@@ -78,7 +78,7 @@ class User extends Authenticatable
     public function clinics(): BelongsToMany
     {
         return $this->belongsToMany(ClinicInfo::class, 'user_clinics', 'user_id', 'clinic_id')
-            ->withPivot(['role_id', 'is_primary', 'status'])
+            ->withPivot(['role_id', 'department_id', 'is_primary', 'status'])
             ->withTimestamps()
             ->wherePivotNull('deleted_at')
             ->wherePivot('status', 1);

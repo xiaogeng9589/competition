@@ -49,7 +49,7 @@ export function fetchExportLogs(params?: any) {
 // 发送通知（管理员）
 export function fetchSendNotification(data: any) {
   return request.post({
-    url: '/api/notifications/send',
+    url: '/api/platform/notifications/send',
     data
   })
 }

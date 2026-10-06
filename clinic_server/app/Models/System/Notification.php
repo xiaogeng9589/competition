@@ -9,7 +9,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class Notification extends BaseModel
 {
-    use \App\Models\Concerns\BelongsToClinic;
     use HasFactory;
 
     protected $fillable = [
@@ -18,11 +17,15 @@ class Notification extends BaseModel
         'title',
         'content',
         'level',
+        'target_type',
+        'target_label',
+        'recipient_count',
     ];
 
     protected $casts = [
         'sender_id' => 'integer',
         'clinic_id' => 'integer',
+        'recipient_count' => 'integer',
     ];
 
     /**

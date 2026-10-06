@@ -49,6 +49,10 @@ export interface RouteMeta extends Record<string | number | symbol, unknown> {
   isIframe?: boolean
   /** 是否缓存 */
   keepAlive?: boolean
+  /** 多个路由复用同一个页面实例时的标识 */
+  pageKey?: string
+  /** 页面内部切换内容时禁用整页动画 */
+  disableTransition?: boolean
   /** 操作权限 */
   authList?: Array<{
     id?: number

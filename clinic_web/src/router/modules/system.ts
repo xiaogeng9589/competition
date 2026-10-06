@@ -1,5 +1,11 @@
 import { AppRouteRecord } from '@/types/router'
 
+const settingsPageMeta = {
+  pageKey: 'clinic-settings',
+  keepAlive: true,
+  disableTransition: true
+}
+
 export const systemRoutes: AppRouteRecord = {
   path: '/system',
   name: 'System',
@@ -15,8 +21,8 @@ export const systemRoutes: AppRouteRecord = {
       name: 'ClinicSettings',
       component: '/system/clinic-settings',
       meta: {
+        ...settingsPageMeta,
         title: 'menus.system.clinicSettings',
-        keepAlive: true,
         workspaceTypes: ['organization', 'clinic']
       }
     },
@@ -25,8 +31,8 @@ export const systemRoutes: AppRouteRecord = {
       name: 'AppointmentSettings',
       component: '/system/clinic-settings',
       meta: {
+        ...settingsPageMeta,
         title: 'menus.system.appointmentSettings',
-        keepAlive: true,
         workspaceTypes: ['organization', 'clinic']
       }
     },
@@ -35,6 +41,7 @@ export const systemRoutes: AppRouteRecord = {
       name: 'ConsultationSettings',
       component: '/system/clinic-settings',
       meta: {
+        ...settingsPageMeta,
         title: 'menus.system.consultationSettings',
         permission: 'EMPLOYEE_SCHEDULE',
         workspaceTypes: ['organization']
@@ -44,25 +51,38 @@ export const systemRoutes: AppRouteRecord = {
       path: '/system/fee-settings',
       name: 'FeeSettings',
       component: '/system/clinic-settings',
-      meta: { title: 'menus.system.feeSettings', workspaceTypes: ['organization', 'clinic'] }
+      meta: {
+        ...settingsPageMeta,
+        title: 'menus.system.feeSettings',
+        workspaceTypes: ['organization', 'clinic']
+      }
     },
     {
       path: '/system/inventory-settings',
       name: 'InventorySettings',
       component: '/system/clinic-settings',
-      meta: { title: 'menus.system.inventorySettings', workspaceTypes: ['organization', 'clinic'] }
+      meta: {
+        ...settingsPageMeta,
+        title: 'menus.system.inventorySettings',
+        workspaceTypes: ['organization', 'clinic']
+      }
     },
     {
       path: '/system/printing-settings',
       name: 'PrintingSettings',
       component: '/system/clinic-settings',
-      meta: { title: 'menus.system.printingSettings', workspaceTypes: ['organization', 'clinic'] }
+      meta: {
+        ...settingsPageMeta,
+        title: 'menus.system.printingSettings',
+        workspaceTypes: ['organization', 'clinic']
+      }
     },
     {
       path: '/system/service-items',
       name: 'ClinicServiceItems',
       component: '/system/clinic-settings',
       meta: {
+        ...settingsPageMeta,
         title: 'menus.system.serviceItems',
         workspaceTypes: ['organization', 'clinic']
       }
@@ -72,6 +92,7 @@ export const systemRoutes: AppRouteRecord = {
       name: 'DepartmentSettings',
       component: '/system/clinic-settings',
       meta: {
+        ...settingsPageMeta,
         title: 'menus.system.departmentSettings',
         permission: 'DEPARTMENT_MANAGE',
         workspaceTypes: ['organization']
@@ -104,8 +125,8 @@ export const systemRoutes: AppRouteRecord = {
       name: 'Role',
       component: '/system/clinic-settings',
       meta: {
+        ...settingsPageMeta,
         title: 'menus.system.dataPermissions',
-        keepAlive: true,
         permission: 'ROLE_LIST',
         workspaceTypes: ['organization']
       }
@@ -140,8 +161,8 @@ export const systemRoutes: AppRouteRecord = {
       name: 'OperationLog',
       component: '/system/clinic-settings',
       meta: {
+        ...settingsPageMeta,
         title: 'menus.system.log',
-        keepAlive: true,
         permission: 'LOG_OPERATION',
         workspaceTypes: ['organization']
       }
@@ -151,6 +172,7 @@ export const systemRoutes: AppRouteRecord = {
       name: 'ManagementCommercial',
       component: '/system/clinic-settings',
       meta: {
+        ...settingsPageMeta,
         title: 'menus.system.commercial',
         permission: 'ORG_COMMERCIAL',
         workspaceTypes: ['organization']

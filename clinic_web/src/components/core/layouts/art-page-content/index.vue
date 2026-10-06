@@ -26,7 +26,7 @@
             <component
               class="art-page-view"
               :is="Component"
-              :key="`${workspaceKey}:${route.path}`"
+              :key="`${workspaceKey}:${route.meta.pageKey || route.path}`"
               :style="contentStyle"
               v-if="route.meta.keepAlive"
             />
@@ -38,7 +38,7 @@
           <component
             class="art-page-view"
             :is="Component"
-            :key="`${workspaceKey}:${route.path}`"
+            :key="`${workspaceKey}:${route.meta.pageKey || route.path}`"
             :style="contentStyle"
             v-if="!route.meta.keepAlive"
           />
@@ -88,6 +88,7 @@
 
   // 切换动画名称：首次加载、从全屏返回时不使用动画
   const actualTransition = computed(() => {
+    if (route.meta.disableTransition) return ''
     if (isFirstLoad.value) return ''
     if (prevIsFullPage.value && !isFullPage.value) return ''
     return pageTransition.value

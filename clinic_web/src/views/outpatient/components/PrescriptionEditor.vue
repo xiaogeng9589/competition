@@ -360,7 +360,7 @@
     { key: 'infusion', label: '输注', title: '输注处方', icon: 'ri:syringe-fill' },
     { key: 'herbal', label: '中药', title: '中药处方', icon: 'ri:leaf-fill' },
     { key: 'external', label: '外治', title: '外治处方', icon: 'ri:heart-pulse-fill' },
-    { key: 'service', label: '诊疗', title: '诊疗项目', icon: 'ri:hand-heart-fill' }
+    { key: 'service', label: '项目', title: '诊疗项目', icon: 'ri:hand-heart-fill' }
   ]
   const shown = ref<PrescriptionKind[]>(['western'])
   const visibleKinds = computed(() =>

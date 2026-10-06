@@ -53,6 +53,11 @@ export default ({ mode }: { mode: string }) => {
           target: apiProxyTarget,
           changeOrigin: true
         },
+        '/app': {
+          target: apiProxyTarget,
+          changeOrigin: true,
+          ws: true
+        },
         '/storage': {
           target: apiProxyTarget,
           changeOrigin: true

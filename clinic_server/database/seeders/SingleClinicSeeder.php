@@ -29,7 +29,7 @@ class SingleClinicSeeder extends Seeder
             if (! $clinicId) {
                 $clinicId = DB::table('clinic_infos')->insertGetId([
                     'organization_id' => $organizationId,
-                    'name' => env('CLINIC_NAME', '青禾社区诊所'),
+                    'name' => env('CLINIC_NAME', '初始测试诊所'),
                     'address' => '青禾路88号（演示地址）',
                     'phone' => '021-00000000',
                     'clinic_code' => 'DEFAULT-001',
@@ -40,7 +40,7 @@ class SingleClinicSeeder extends Seeder
             }
             DB::table('clinic_infos')->where('id', $clinicId)->where('name', '测试诊所')
                 ->update([
-                    'name' => env('CLINIC_NAME', '青禾社区诊所'),
+                    'name' => env('CLINIC_NAME', '初始测试诊所'),
                     'address' => '青禾路88号（演示地址）',
                     'phone' => '021-00000000',
                     'updated_at' => $now,

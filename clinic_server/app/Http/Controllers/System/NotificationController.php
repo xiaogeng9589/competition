@@ -4,69 +4,31 @@ namespace App\Http\Controllers\System;
 
 use App\Http\Controllers\Controller;
 use App\Models\System\Notification;
-use App\Models\System\User;
 use App\Models\System\UserNotification;
-use App\Jobs\SendNotificationJob;
 use App\Http\Requests\SendNotificationRequest;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 
 class NotificationController extends Controller
 {
-    /**
-     * 发送通知（管理员权限）
-     */
-    public function send(SendNotificationRequest $request): JsonResponse
+    public function send(SendNotificationRequest $request, \App\Services\NotificationDeliveryService $service): JsonResponse
     {
-        $user = $request->user('sanctum');
+        $notification = $service->send($request->validated(), $request->user('sanctum')->id);
+        return $this->success('通知已发送', ['id' => $notification->id, 'recipient_count' => $notification->recipient_count]);
+    }
 
-        // 权限检查：超级管理员和诊所管理员
-        if (!$user->isSuperAdmin() && !$user->isClinicAdmin()) {
-            return $this->error('无权限发送通知', [], 403);
-        }
+    public function targets(Request $request, \App\Services\NotificationDeliveryService $service): JsonResponse
+    {
+        abort_unless($request->user('sanctum')->isSuperAdmin(), 403, '仅超级管理员可管理通知');
+        return $this->success('获取接收选项成功', $service->options());
+    }
 
-        $validated = $request->validated();
-
-        // 非超级管理员只能给自己诊所发送
-        if (!$user->isSuperAdmin()) {
-            if (empty($user->clinic_id)) {
-                return $this->error('诊所管理员未绑定诊所，无法发送通知', [], 403);
-            }
-
-            $validated['clinic_id'] = $user->clinic_id;
-
-            // 诊所管理员若按指定员工发送，需限制为本诊所员工
-            if (!empty($validated['user_ids']) && is_array($validated['user_ids'])) {
-                $allowedUserIds = User::where('clinic_id', $user->clinic_id)
-                    ->whereIn('id', $validated['user_ids'])
-                    ->pluck('id')
-                    ->toArray();
-
-                if (empty($allowedUserIds)) {
-                    return $this->error('指定员工不在当前诊所范围内', [], 403);
-                }
-
-                $validated['user_ids'] = $allowedUserIds;
-            }
-
-            // 诊所管理员禁止按超级管理员角色推送
-            if (!empty($validated['roles']) && in_array('SUPER', $validated['roles'], true)) {
-                return $this->error('无权限向超级管理员角色发送通知', [], 403);
-            }
-        }
-
-        SendNotificationJob::dispatch(
-            $validated['clinic_id'] ?? null,
-            $validated['user_ids'] ?? null,
-            $validated['roles'] ?? null,
-            $validated['send_to_all'] ?? false,
-            $validated['title'],
-            $validated['content'],
-            $validated['level'],
-            $user->id
-        );
-
-        return $this->success('通知已加入发送队列');
+    public function history(Request $request): JsonResponse
+    {
+        abort_unless($request->user('sanctum')->isSuperAdmin(), 403, '仅超级管理员可管理通知');
+        $request->validate(['page' => 'nullable|integer|min:1', 'size' => 'nullable|integer|min:1|max:100']);
+        $query = Notification::with('sender:id,real_name')->withCount('userNotifications')->orderByDesc('id');
+        return $this->paginateData($query->paginate($request->input('size', 10)), '获取发送记录成功');
     }
 
     /**
@@ -77,6 +39,7 @@ class NotificationController extends Controller
         $user = $request->user('sanctum');
 
         $query = UserNotification::where('user_id', $user->id)
+            ->whereHas('notification')
             ->with(['notification.sender:id,real_name,avatar'])
             ->orderBy('id', 'desc');
 
@@ -140,7 +103,7 @@ class NotificationController extends Controller
         $userNotification = UserNotification::where('user_id', $user->id)->find($id);
 
         if (!$userNotification) {
-            return $this->error('通知不存在', [], 404);
+            return $this->error('通知不存在', [], 404, 404);
         }
 
         $userNotification->update(['is_read' => !$userNotification->is_read]);
@@ -175,7 +138,7 @@ class NotificationController extends Controller
         $userNotification = UserNotification::where('user_id', $user->id)->find($id);
 
         if (!$userNotification) {
-            return $this->error('通知不存在', [], 404);
+            return $this->error('通知不存在', [], 404, 404);
         }
 
         $userNotification->delete();

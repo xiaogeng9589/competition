@@ -147,7 +147,9 @@
   const isVertical = computed(() => width.value < 1024)
 
   // 左栏与预约工作台统一，窄屏时切换为整行布局
-  const leftPanelWidth = computed(() => (isVertical.value ? '100%' : 'var(--art-business-sidebar-width)'))
+  const leftPanelWidth = computed(() =>
+    isVertical.value ? '100%' : 'var(--art-business-sidebar-width)'
+  )
   const sidePanelWidth = computed(() => (isVertical.value ? '100%' : 'clamp(280px, 18vw, 320px)'))
 
   // 容器方向
@@ -372,7 +374,7 @@
       padding: 0;
 
       // 水平布局（桌面）
-      &[direction='horizontal'] {
+      &:not(.is-vertical) {
         .aside-left,
         .aside-right {
           flex-shrink: 0;
@@ -426,7 +428,7 @@
       }
 
       // 垂直布局（平板/手机）
-      &[direction='vertical'] {
+      &.is-vertical {
         overflow-y: auto;
 
         .aside-left {
@@ -513,7 +515,7 @@
         gap: 0;
         padding: 0;
 
-        &[direction='vertical'] {
+        &.is-vertical {
           .aside-left {
             padding: 0 8px;
           }
@@ -532,7 +534,7 @@
           }
         }
 
-        &[direction='horizontal'] {
+        &:not(.is-vertical) {
           .main-content {
             padding: 0 !important;
             margin: 0;

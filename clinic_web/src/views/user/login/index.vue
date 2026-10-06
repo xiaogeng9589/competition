@@ -107,7 +107,6 @@
                 {{ $t('login.btnText') }}
               </ElButton>
             </div>
-
           </ElForm>
         </div>
       </div>
@@ -123,6 +122,8 @@
   import { fetchLogin } from '@/api/user'
   import { ElNotification, type FormInstance, type FormRules } from 'element-plus'
   import { useSettingStore } from '@/store/modules/setting'
+  import { useMenuStore } from '@/store/modules/menu'
+  import { RoutePermissionValidator } from '@/router/core'
 
   defineOptions({ name: 'Login' })
 
@@ -136,7 +137,7 @@
     formKey.value++
   })
 
-  const dragVerify = ref()
+  const dragVerify = ref<{ reset: () => void } | null>(null)
 
   const userStore = useUserStore()
   const router = useRouter()
@@ -153,7 +154,8 @@
     label: string
   }
 
-  const showDevQuickLogin = import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_ACCOUNTS === 'true'
+  const showDevQuickLogin =
+    import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_ACCOUNTS === 'true'
   const selectedDevAccount = ref('')
   const devAccounts = computed<DevAccount[]>(() => {
     if (!showDevQuickLogin) return []
@@ -192,7 +194,7 @@
 
   // 登录
   const handleSubmit = async () => {
-    if (!formRef.value) return
+    if (!formRef.value || loading.value) return
 
     try {
       // 表单验证
@@ -237,7 +239,15 @@
         !/^\/(?:user\/login|login|exception\/)/.test(redirect)
           ? redirect
           : '/'
-      await router.replace(target)
+      // 先注册当前角色的动态菜单，再判断回跳地址的权限。
+      await router.replace('/')
+      const targetPath = target.split(/[?#]/)[0]
+      if (
+        target !== '/' &&
+        RoutePermissionValidator.hasPermission(targetPath, useMenuStore().menuList)
+      ) {
+        await router.replace(target)
+      }
     } catch (error) {
       // 处理 HttpError
       if (error instanceof HttpError) {
@@ -255,7 +265,7 @@
 
   // 重置拖拽验证
   const resetDragVerify = () => {
-    dragVerify.value.reset()
+    dragVerify.value?.reset()
   }
 
   // 登录成功提示

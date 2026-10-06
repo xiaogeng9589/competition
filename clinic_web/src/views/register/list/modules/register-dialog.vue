@@ -1,8 +1,8 @@
 <template>
   <ElDialog
     v-model="dialogVisible"
-    :title="dialogType === 'view' ? '就诊详情' : '挂号 / 预约'"
-    width="1200px"
+    :title="dialogType === 'view' ? '就诊详情' : serviceLabel"
+    width="1040px"
     align-center
     :close-on-click-modal="dialogType === 'view'"
     class="register-unified-dialog"
@@ -10,7 +10,14 @@
     <div class="register-dialog-layout">
       <div class="register-card register-form-card">
         <div class="register-card-toolbar">
-          <span class="register-card-title">{{ dialogType === 'view' ? '就诊详情' : '挂号 / 预约' }}</span>
+          <span v-if="dialogType === 'view'" class="register-card-title">就诊详情</span>
+          <ArtPillTabs
+            v-else
+            v-model="serviceMode"
+            class="registration-mode-tabs"
+            :items="serviceTabs"
+            aria-label="挂号或预约"
+          />
           <div class="toolbar-right">
             <ElButton v-if="dialogType !== 'view'" class="read-card-btn" round disabled>读卡</ElButton>
             <ElButton class="close-btn" circle text @click="dialogVisible = false">
@@ -25,7 +32,7 @@
           :model="formData"
           :rules="rules"
           :validate-on-rule-change="false"
-          label-width="96px"
+          label-width="auto"
           :disabled="dialogType === 'view'"
         >
           <ElFormItem class="patient-selector-item" prop="patient_id">
@@ -56,7 +63,11 @@
           <ElRow :gutter="12">
             <ElCol :span="24">
               <ElFormItem label="医生" prop="doctor_id">
+                <span v-if="doctorSelectDisabled || doctorList.length === 1" class="form-summary-text">
+                  {{ selectedDoctorName || '正在加载医生…' }}
+                </span>
                 <ElSelect
+                  v-else
                   v-model="formData.doctor_id"
                   placeholder="请选择或搜索医生（姓名/拼音/手机号/工号）"
                   filterable
@@ -76,123 +87,75 @@
             </ElCol>
           </ElRow>
 
-          <ElRow :gutter="12">
-            <ElCol :span="12">
-              <ElFormItem label="费用" prop="fee">
-                <ElInputNumber
-                  v-model="formData.fee"
-                  :min="0"
-                  :precision="2"
-                  :step="1"
-                  style="width: 100%"
-                />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="就诊类型" prop="visit_kind">
-                <ElSelect v-model="formData.visit_kind" style="width: 100%">
-                  <ElOption label="初诊" value="初诊" />
-                  <ElOption label="复诊" value="复诊" />
-                </ElSelect>
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
-
-          <ElFormItem label="时间" prop="time_period" class="time-row-item">
-            <div class="time-row">
-              <ElDatePicker
-                v-model="formData.visit_date"
-                type="date"
-                value-format="YYYY-MM-DD"
-                format="MM-DD"
-                :disabled-date="(date: Date) => date < new Date(new Date().setHours(0, 0, 0, 0))"
-                @change="handleVisitDateChange"
-                class="time-row-date"
-                placeholder="日期"
-              />
-              <ElSelect
-                v-model="formData.time_period"
-                placeholder="时段"
-                :disabled="!slotOptions.length"
-                @change="handleTimePeriodChange"
-                class="time-row-period"
-                :loading="slotsLoading"
-              >
-                <ElOption
-                  v-for="slot in slotOptions"
-                  :key="slot.period"
-                  :value="slot.period"
-                  :label="slot.label"
-                  :disabled="slot.remaining <= 0"
-                >
-                  <span>{{ slot.label }}</span>
-                  <span :style="{ color: slot.remaining <= 0 ? '#F56C6C' : '#67C23A', fontSize: '12px', marginLeft: '8px' }">
-                    {{ slot.remaining <= 0 ? '满' : `余${slot.remaining}` }}
-                  </span>
-                </ElOption>
-              </ElSelect>
-              <ElTimePicker
-                v-model="formData.visit_time"
-                format="HH:mm"
-                value-format="HH:mm"
-                :disabled="!formData.time_period"
-                :disabled-hours="disabledHours"
-                :disabled-minutes="disabledMinutes"
-                placeholder="时间"
-                class="time-row-time"
-              />
-              <span class="time-row-range" v-if="currentSlotRange">{{ currentSlotRange }}</span>
-              <span class="time-row-hint" v-if="slotsEmptyReason && !slotsLoading">{{ slotsEmptyReason }}</span>
-            </div>
-          </ElFormItem>
-
-          <ElRow :gutter="12">
-            <ElCol :span="12">
-              <ElFormItem label="推荐" prop="recommend_source">
-                <ElSelect v-model="formData.recommend_source" placeholder="请选择推荐来源" style="width: 100%">
-                  <ElOption label="无" value="" />
-                  <ElOption label="医生推荐" value="doctor" />
-                  <ElOption label="视频号" value="video" />
-                  <ElOption label="线下活动" value="offline_activity" />
-                  <ElOption label="到店" value="walk_in" />
-                </ElSelect>
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12" v-if="formData.recommend_source === 'doctor'">
-              <ElFormItem label="推荐人" prop="recommend_doctor_id">
-                <ElSelect
-                  v-model="formData.recommend_doctor_id"
-                  placeholder="选择推荐医生"
-                  filterable
-                  clearable
-                  style="width: 100%"
-                >
-                  <ElOption
-                    v-for="item in doctorList"
-                    :key="item.id"
-                    :label="item.real_name"
-                    :value="item.id"
-                  />
-                </ElSelect>
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
-
-          <ElFormItem label="备注" prop="remark">
-            <ElInput v-model="formData.remark" placeholder="选填" />
-          </ElFormItem>
-
-          <ElFormItem label="预诊" prop="pre_diagnosis">
-            <ElInput
-              :model-value="preDiagnosisSummary"
-              readonly
-              placeholder="点击填写预诊"
-              @click="openPreDiagnosisDialog"
+          <ElFormItem label="日期" prop="visit_date">
+            <ElDatePicker
+              v-model="formData.visit_date"
+              type="date"
+              value-format="YYYY-MM-DD"
+              format="MM-DD"
+              :clearable="false"
+              :disabled-date="(date: Date) => date < new Date(new Date().setHours(0, 0, 0, 0))"
+              @change="handleVisitDateChange"
+              class="visit-date-input"
+              :placeholder="serviceMode === 'appointment' ? '选择预约日期' : '选择就诊日期'"
             />
           </ElFormItem>
 
+          <ElFormItem :label="bookingMode === 'period' ? '班次' : '时间'" prop="time_period">
+            <ElSelect
+              v-model="selectedBookingSlot"
+              :placeholder="bookingMode === 'period' ? '选择班次' : '选择预约时间'"
+              :disabled="!bookingSlotOptions.length"
+              :loading="slotsLoading"
+              style="width: 100%"
+            >
+              <ElOption
+                v-for="slot in bookingSlotOptions"
+                :key="slot.key"
+                :value="slot.key"
+                :label="slot.label"
+                :disabled="slot.remaining <= 0"
+              >
+                <span>{{ slot.label }}</span>
+                <span class="slot-remaining">{{ slot.remaining > 0 ? `余${slot.remaining}` : '已满' }}</span>
+              </ElOption>
+            </ElSelect>
+            <span v-if="slotsEmptyReason && !slotsLoading" class="slots-hint">{{ slotsEmptyReason }}</span>
+          </ElFormItem>
+
+          <div class="registration-summary">
+            <span>挂号费 <strong>¥{{ Number(formData.fee).toFixed(2) }}</strong></span>
+            <span>{{ formData.visit_kind }}</span>
+          </div>
+          <ElAlert v-if="serviceMode === 'appointment' && settingsReady && !bookingEnabled" title="诊所暂未开放预约" type="info" :closable="false" />
+          <ElCollapse v-model="expandedDetails" class="registration-details">
+            <ElCollapseItem title="更多信息" name="details">
+              <ElRow :gutter="12">
+                <ElCol :span="12">
+                  <ElFormItem label="费用" prop="fee">
+                    <ElInputNumber v-model="formData.fee" :min="0" :precision="2" :step="1" :controls="false" style="width: 100%" />
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="类型" prop="visit_kind">
+                    <ElSelect v-model="formData.visit_kind" style="width: 100%">
+                      <ElOption label="初诊" value="初诊" />
+                      <ElOption label="复诊" value="复诊" />
+                    </ElSelect>
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+              <ElFormItem label="备注" prop="remark">
+                <ElInput v-model="formData.remark" placeholder="选填" />
+              </ElFormItem>
+              <ElFormItem label="预诊" prop="pre_diagnosis">
+                <ElInput :model-value="preDiagnosisSummary" readonly placeholder="点击填写预诊" @click="openPreDiagnosisDialog" />
+              </ElFormItem>
+            </ElCollapseItem>
+          </ElCollapse>
+
           <div class="form-actions" v-if="dialogType !== 'view'">
-            <ElButton type="primary" class="confirm-btn" :loading="submitting" :disabled="submitting" @click="handleSubmit">确定</ElButton>
+            <ElButton type="primary" class="confirm-btn" :loading="submitting" :disabled="submitting || !settingsReady || slotsLoading || historyLoading || (serviceMode === 'appointment' && !bookingEnabled)" @click="handleSubmit">{{ serviceMode === 'appointment' ? '确认预约' : '确认挂号' }}</ElButton>
             <ElButton class="cancel-btn" :disabled="submitting" @click="dialogVisible = false">取消</ElButton>
           </div>
         </ElForm>
@@ -405,19 +368,23 @@
   import { fetchClinicSettings } from '@/api/clinic-settings'
   import { useUserStore } from '@/store/modules/user'
   import { useWorkspaceStore } from '@/store/modules/workspace'
+  import ArtPillTabs from '@/components/core/forms/art-pill-tabs/index.vue'
+
+  type ServiceMode = 'register' | 'appointment'
 
   interface Props {
     visible: boolean
     type: string
     registerData?: Record<string, any>
+    defaultServiceMode?: ServiceMode
+    defaultVisitDate?: string
   }
 
   interface Emits {
     (e: 'update:visible', value: boolean): void
-    (e: 'submit'): void
+    (e: 'submit', data: { register_type: ServiceMode; visit_date: string }): void
   }
 
-  type ServiceMode = 'register'  // 统一为挂号
   type PatientPanelMode = 'view' | 'create' | 'edit'
   type SideActiveTab = 'profile' | 'history'
   type PatientOption = {
@@ -462,6 +429,18 @@
   })
   const dialogType = computed(() => props.type)
   const serviceMode = ref<ServiceMode>('register')
+  const serviceLabel = computed(() => serviceMode.value === 'appointment' ? '预约' : '挂号')
+  const serviceTabs = computed(() => [
+    { label: '挂号', value: 'register', disabled: submitting.value },
+    { label: '预约', value: 'appointment', disabled: submitting.value }
+  ])
+  const bookingEnabled = ref(true)
+  const bookingMode = ref<'period' | 'interval'>('period')
+  const bookingInterval = ref(30)
+  const settingsReady = ref(false)
+  const expandedDetails = ref<string[]>([])
+  const selectedDoctorName = computed(() => doctorList.value.find((doctor) => doctor.id === formData.doctor_id)?.real_name
+    || (props.registerData as any)?.doctor?.real_name)
   let defaultRegistrationFee = 10
 
   const isAdmin = computed(() => {
@@ -545,8 +524,6 @@
     visit_date: '',
     time_period: '' as string,
     visit_time: '' as string,
-    recommend_source: '',
-    recommend_doctor_id: undefined as number | undefined,
     remark: '',
     pre_diagnosis: ''
   })
@@ -598,8 +575,8 @@
       doctor_id: [{ required: true, message: '请选择医生', trigger: 'change' }],
       fee: [{ required: true, message: '请填写费用', trigger: 'blur' }],
       visit_kind: [{ required: true, message: '请选择就诊类型', trigger: 'change' }],
-      time_period: [{ required: true, message: '请选择时段', trigger: 'submit' }],
-      visit_time: [{ required: true, message: '请选择就诊时间', trigger: 'submit' }]
+      visit_date: [{ required: true, message: '请选择就诊日期', trigger: 'change' }],
+      time_period: [{ required: true, message: bookingMode.value === 'period' ? '请选择班次' : '请选择预约时间', trigger: 'submit' }]
     }
 
     return baseRules
@@ -653,18 +630,25 @@
   const loadVisitHistory = async () => {
     if (!formData.patient_id) {
       visitHistoryList.value = []
+      historyLoading.value = false
       return
     }
 
+    const patientId = formData.patient_id
     historyLoading.value = true
     try {
-      const res: any = await fetchGetPatientVisitRecords(formData.patient_id, { scope: 'current' })
+      const res: any = await fetchGetPatientVisitRecords(patientId, { scope: 'current' })
+      if (patientId !== formData.patient_id) return
       visitHistoryList.value = res?.list || res || []
+      if (dialogType.value !== 'view') {
+        formData.visit_kind = visitHistoryList.value.length ? '复诊' : '初诊'
+      }
     } catch (error) {
+      if (patientId !== formData.patient_id) return
       console.error('加载就诊历史失败:', error)
       visitHistoryList.value = []
     } finally {
-      historyLoading.value = false
+      if (patientId === formData.patient_id) historyLoading.value = false
     }
   }
 
@@ -860,11 +844,14 @@
   }
 
   const slotsEmptyReason = ref('')
+  let slotsRequestSeq = 0
 
   const loadAvailableSlots = async () => {
+    const seq = ++slotsRequestSeq
     if (!formData.doctor_id || !formData.visit_date) {
       slotOptions.value = []
       slotsEmptyReason.value = ''
+      slotsLoading.value = false
       return
     }
     slotsLoading.value = true
@@ -874,6 +861,7 @@
         doctor_id: formData.doctor_id,
         visit_date: formData.visit_date
       })
+      if (seq !== slotsRequestSeq) return
       if (res?.scheduled) {
         slotOptions.value = res.slots || []
         if (!slotOptions.value.length) {
@@ -887,15 +875,17 @@
         ElMessage.warning('该医生当天未排班，请选择其他日期或医生')
       }
       // 如果当前选中的时段不在可选列表中，清空
-      if (formData.time_period && !slotOptions.value.find(s => s.period === formData.time_period && s.remaining > 0)) {
+      if (dialogType.value !== 'view' && formData.time_period && !slotOptions.value.find(s => s.period === formData.time_period && s.remaining > 0)) {
         formData.time_period = ''
+        formData.visit_time = ''
       }
     } catch (error) {
+      if (seq !== slotsRequestSeq) return
       console.error('加载号源失败:', error)
       slotOptions.value = []
       slotsEmptyReason.value = '号源加载失败，请重试'
     } finally {
-      slotsLoading.value = false
+      if (seq === slotsRequestSeq) slotsLoading.value = false
     }
   }
 
@@ -907,57 +897,35 @@
     loadAvailableSlots()
   }
 
-  const handleTimePeriodChange = () => {
-    formData.visit_time = ''
-  }
-
-  const currentSlotRange = computed(() => {
-    if (!formData.time_period) return ''
-    const slot = slotOptions.value.find(s => s.period === formData.time_period)
-    return slot ? slot.time_range : ''
+  const bookingSlotOptions = computed(() => {
+    return slotOptions.value.flatMap((slot) => {
+      if (bookingMode.value === 'period') {
+        return [{ key: slot.period, period: slot.period, time: '', label: `${slot.label} ${slot.time_range}`, remaining: slot.remaining }]
+      }
+      const [start, end] = slot.time_range.split('-').map((value) => {
+        const [hour, minute] = value.trim().split(':').map(Number)
+        return hour * 60 + minute
+      })
+      if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return []
+      const options = []
+      for (let minute = start; minute < end; minute += bookingInterval.value) {
+        const time = `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
+        options.push({ key: `${slot.period}:${time}`, period: slot.period, time, label: `${slot.label} ${time}`, remaining: slot.remaining })
+      }
+      return options
+    })
   })
 
-  /** 解析当前选中时段的起止小时和分钟 */
-  const currentSlotTimeRange = computed(() => {
-    if (!formData.time_period) return null
-    const slot = slotOptions.value.find(s => s.period === formData.time_period)
-    if (!slot?.time_range) return null
-    // time_range 格式: "08:00-12:00"
-    const [startStr, endStr] = slot.time_range.split('-')
-    if (!startStr || !endStr) return null
-    const [startH, startM] = startStr.split(':').map(Number)
-    const [endH, endM] = endStr.split(':').map(Number)
-    return { startH, startM, endH, endM }
+  const selectedBookingSlot = computed({
+    get: () => formData.time_period
+      ? bookingMode.value === 'period' ? formData.time_period : `${formData.time_period}:${formData.visit_time}`
+      : '',
+    set: (key: string) => {
+      const slot = bookingSlotOptions.value.find((item) => item.key === key)
+      formData.time_period = slot?.period || ''
+      formData.visit_time = slot?.time || ''
+    }
   })
-
-  /** 禁用不在当前时段范围内的小时 */
-  const disabledHours = () => {
-    const range = currentSlotTimeRange.value
-    if (!range) return []
-    const disabled: number[] = []
-    for (let h = 0; h < 24; h++) {
-      if (h < range.startH || h > range.endH) {
-        disabled.push(h)
-      }
-    }
-    return disabled
-  }
-
-  /** 禁用边界小时中超出范围的分钟 */
-  const disabledMinutes = (hour: number) => {
-    const range = currentSlotTimeRange.value
-    if (!range) return []
-    const disabled: number[] = []
-    for (let m = 0; m < 60; m++) {
-      if (hour === range.startH && m < range.startM) {
-        disabled.push(m)
-      }
-      if (hour === range.endH && m > range.endM) {
-        disabled.push(m)
-      }
-    }
-    return disabled
-  }
 
   const handlePatientSearch = (keyword: string) => {
     if (patientSearchTimer) {
@@ -1046,9 +1014,13 @@
   }
 
   const applyCurrentDoctorDefault = () => {
-    if (!isAdmin.value && currentUserId.value && !formData.doctor_id && !formData.dept_id) {
-      formData.doctor_id = currentUserId.value
-      formData.dept_id = doctorDeptMap.value[currentUserId.value]?.[0]
+    if (!formData.doctor_id) {
+      const doctorId = doctorList.value.length === 1 ? doctorList.value[0].id
+        : doctorSelectDisabled.value ? currentUserId.value : undefined
+      if (doctorId) {
+        formData.doctor_id = doctorId
+        formData.dept_id = doctorDeptMap.value[doctorId]?.[0]
+      }
     }
   }
 
@@ -1056,9 +1028,13 @@
     const isView = props.type === 'view' && props.registerData
     patientPanelMode.value = 'view'
     doctorSearchKeyword.value = ''
+    expandedDetails.value = []
+    settingsReady.value = false
+    serviceMode.value = isView
+      ? props.registerData?.register_type === 'appointment' ? 'appointment' : 'register'
+      : props.defaultServiceMode || 'register'
 
     if (isView) {
-      serviceMode.value = 'register'
       Object.assign(formData, {
         patient_id: props.registerData?.patient_id,
         dept_id: props.registerData?.dept_id,
@@ -1066,8 +1042,8 @@
         visit_kind: props.registerData?.visit_kind || '初诊',
         fee: Number(props.registerData?.fee ?? defaultRegistrationFee),
         visit_date: props.registerData?.visit_date || '',
-        recommend_source: props.registerData?.recommend_source || '',
-        recommend_doctor_id: props.registerData?.recommend_doctor_id,
+        time_period: props.registerData?.time_period || '',
+        visit_time: props.registerData?.visit_time || '',
         remark: props.registerData?.remark || '',
         pre_diagnosis: props.registerData?.pre_diagnosis || ''
       })
@@ -1075,18 +1051,15 @@
       return
     }
 
-    serviceMode.value = 'register'
     Object.assign(formData, {
       patient_id: undefined,
       dept_id: undefined,
       doctor_id: undefined,
       visit_kind: '初诊',
       fee: defaultRegistrationFee,
-      visit_date: getTodayDate(),
+      visit_date: props.defaultVisitDate && props.defaultVisitDate >= getTodayDate() ? props.defaultVisitDate : getTodayDate(),
       time_period: '',
       visit_time: '',
-      recommend_source: '',
-      recommend_doctor_id: undefined,
       remark: '',
       pre_diagnosis: ''
     })
@@ -1095,6 +1068,18 @@
 
     resetPatientProfileForm(null)
   }
+
+  watch(
+    () => serviceMode.value,
+    () => {
+      // 切换板块时保留患者、医生和日期，重新选择该板块的号源。
+      if (dialogType.value !== 'view') {
+        formData.time_period = ''
+        formData.visit_time = ''
+        nextTick(() => formRef.value?.clearValidate())
+      }
+    }
+  )
 
   watch(
     () => formData.patient_id,
@@ -1125,7 +1110,10 @@
       }
       doctorSearchKeyword.value = ''
       // 医生变更时重新加载号源
-      formData.time_period = ''
+      if (dialogType.value !== 'view') {
+        formData.time_period = ''
+        formData.visit_time = ''
+      }
       formRef.value?.clearValidate('time_period')
       loadAvailableSlots()
     }
@@ -1142,18 +1130,23 @@
         const [, , settings] = await Promise.all([
           loadPatients(),
           loadDepartments(),
-          fetchClinicSettings().catch(() => null)
+          fetchClinicSettings()
         ])
         if (seq !== dialogOpenSeq) return
         if (settings) {
+          bookingEnabled.value = settings.registration.booking_enabled
+          bookingMode.value = settings.registration.booking_mode
+          bookingInterval.value = Number(settings.registration.booking_interval)
           defaultRegistrationFee = Number(settings.registration.registration_fee)
           if (props.type !== 'view') formData.fee = defaultRegistrationFee
+          settingsReady.value = true
         }
         await loadAllDoctors()
         if (seq !== dialogOpenSeq) return
         applyCurrentDoctorDefault()
       } catch (error) {
         console.error('加载初始化数据失败:', error)
+        ElMessage.error('挂号设置加载失败，请关闭弹窗后重试')
       }
       nextTick(() => formRef.value?.clearValidate())
     },
@@ -1162,16 +1155,17 @@
 
   const handleSubmit = async () => {
     if (!formRef.value) return
+    if (serviceMode.value === 'appointment' && !bookingEnabled.value) return
 
     await formRef.value.validate(async (valid) => {
       if (!valid) return
 
-      // 手动校验 visit_time（因为它和 time_period 共用一个 FormItem）
+      // 具体时间仅在按间隔预约时必选；按班次模式不要求手填时间。
       if (!formData.time_period) {
         ElMessage.warning('请选择时段')
         return
       }
-      if (!formData.visit_time) {
+      if (bookingMode.value === 'interval' && !formData.visit_time) {
         ElMessage.warning('请选择就诊时间')
         return
       }
@@ -1189,22 +1183,20 @@
           dept_id: formData.dept_id || getDoctorDefaultDeptId(doctorId),
           doctor_id: doctorId,
           type: '普通',
-          register_type: 'register',
+          register_type: serviceMode.value,
           visit_kind: formData.visit_kind,
           fee: formData.fee,
           visit_date: formData.visit_date,
           time_period: formData.time_period,
-          visit_time: formData.visit_time,
-          recommend_source: formData.recommend_source,
-          recommend_doctor_id: formData.recommend_doctor_id,
+          visit_time: formData.visit_time || null,
           remark: formData.remark,
           pre_diagnosis: formData.pre_diagnosis
         }
         await fetchAddRegister(submitData)
-        ElMessage.success('挂号成功')
+        ElMessage.success(`${serviceLabel.value}成功`)
 
         dialogVisible.value = false
-        emit('submit')
+        emit('submit', { register_type: serviceMode.value, visit_date: formData.visit_date })
       } catch (error) {
         console.error('提交失败:', error)
       } finally {
@@ -1217,7 +1209,7 @@
 <style scoped>
   .register-dialog-layout {
     display: grid;
-    grid-template-columns: minmax(0, 1.08fr) minmax(360px, 0.92fr);
+    grid-template-columns: minmax(0, 540px) minmax(0, 1fr);
     gap: 8px;
     min-height: 0;
     max-height: calc(100vh - 110px);
@@ -1225,6 +1217,7 @@
   }
 
   .register-card {
+    min-width: 0;
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
@@ -1236,7 +1229,7 @@
   }
 
   .register-form-card {
-    padding: 24px 24px 18px;
+    padding: 18px 18px 18px;
   }
 
   .register-card-toolbar {
@@ -1286,38 +1279,43 @@
     padding-top: 22px;
   }
 
-  .time-row {
+  .visit-date-input {
+    width: 140px;
+  }
+
+  .form-summary-text,
+  .registration-summary {
+    color: var(--el-text-color-regular);
+  }
+
+  .registration-summary {
     display: flex;
     align-items: center;
-    gap: 8px;
-    width: 100%;
+    gap: 20px;
+    padding: 4px 0 12px;
   }
 
-  .time-row-date {
-    width: 120px !important;
-    flex-shrink: 0;
-  }
-
-  .time-row-period {
-    width: 100px;
-    flex-shrink: 0;
-  }
-
-  .time-row-time {
-    width: 100px !important;
-    flex-shrink: 0;
-  }
-
-  .time-row-range {
-    color: #909399;
-    font-size: 13px;
-    white-space: nowrap;
-  }
-
-  .time-row-hint {
-    color: #E6A23C;
+  .slot-remaining {
+    float: right;
+    margin-left: 16px;
+    color: var(--el-text-color-secondary);
     font-size: 12px;
-    white-space: nowrap;
+  }
+
+  .slots-hint {
+    color: var(--el-color-warning);
+    font-size: 12px;
+    line-height: 20px;
+  }
+
+  .registration-details {
+    --el-collapse-border-color: var(--el-border-color-light);
+    --el-collapse-header-bg-color: transparent;
+    --el-collapse-content-bg-color: transparent;
+  }
+
+  .registration-details :deep(.el-collapse-item__content) {
+    padding-bottom: 0;
   }
 
   .confirm-btn,
@@ -1540,6 +1538,7 @@
     display: flex;
     flex-direction: column;
     max-height: calc(100vh - 32px);
+    max-width: calc(100vw - 32px);
     background: transparent;
     box-shadow: none;
   }
@@ -1555,5 +1554,16 @@
     min-height: 0;
     padding: 0;
     overflow: hidden;
+  }
+
+  @media (max-width: 900px) {
+    .register-dialog-layout {
+      grid-template-columns: minmax(0, 1fr);
+      overflow-y: auto;
+    }
+
+    .register-card {
+      overflow: visible;
+    }
   }
 </style>

@@ -224,7 +224,11 @@ function handleLoginStatus(
   next: NavigationGuardNext
 ): boolean {
   // 已登录或访问登录页或静态路由，直接放行
-  if (userStore.isLogin || to.path === RoutesAlias.Login || isStaticRoute(to.path)) {
+  if (
+    userStore.isLogin ||
+    to.path === RoutesAlias.Login ||
+    (to.path !== '/' && isStaticRoute(to.path))
+  ) {
     return true
   }
 
@@ -408,6 +412,9 @@ async function handleDynamicRoutes(
     // 9. 验证目标路径权限
     const { homePath } = useCommon()
 
+    // 菜单已注册，后续跳转均可正常进入守卫（包括切换账号）。
+    routeInitInProgress = false
+
     // 切换账号后，统一重定向到首页，避免停留在上一个账号页面
     if (switchedUser) {
       closeLoading()
@@ -423,9 +430,6 @@ async function handleDynamicRoutes(
       menuList,
       homePath.value || '/'
     )
-
-    // 初始化成功，重置进行中标记
-    routeInitInProgress = false
 
     // 10. 重新导航到目标路由
     if (!hasPermission) {

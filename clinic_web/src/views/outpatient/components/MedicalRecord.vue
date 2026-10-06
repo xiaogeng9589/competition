@@ -2322,7 +2322,7 @@
     physicalExamPanelPosition.value = {
       top: rect.bottom + 4,
       left: rect.left,
-      width: Math.min(Math.max(rect.width * 0.72, 560), 760)
+      width: Math.min(rect.width, window.innerWidth - 32)
     }
   }
 
@@ -2343,7 +2343,7 @@
       }
     }
 
-    physicalExamFieldElement.value = target
+    physicalExamFieldElement.value = (target.closest('.row-content') as HTMLElement) || target
     physicalExamPanelVisible.value = true
     activeQuickTermField.value = null
     activeFieldElement.value = null
@@ -4135,6 +4135,7 @@
 
     .medical-cards-wrapper {
       flex: 1;
+      min-height: 0;
       display: flex;
       flex-direction: column;
       gap: 16px;
@@ -4805,7 +4806,13 @@
     }
 
     .bottom-actions {
+      position: sticky;
+      bottom: 0;
+      z-index: 30;
+      margin-top: auto;
       background: var(--el-bg-color);
+      border-top: 1px solid var(--el-border-color-lighter);
+      box-shadow: 0 -6px 18px rgb(0 0 0 / 6%);
       border-radius: 8px;
       padding: 16px 20px;
       display: flex;
@@ -5185,8 +5192,7 @@
     position: fixed;
     z-index: 9999;
     overflow: hidden;
-    min-width: 560px;
-    max-width: min(760px, calc(100vw - 32px));
+    max-width: calc(100vw - 32px);
     background: var(--el-fill-color-light);
     border: 1px solid var(--el-border-color);
     border-radius: 12px;
@@ -5268,8 +5274,6 @@
     }
 
     @media (max-width: 900px) {
-      min-width: calc(100vw - 32px);
-
       .pe-term-tabs {
         gap: 12px;
         overflow-x: auto;

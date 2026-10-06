@@ -21,12 +21,12 @@ class NotificationSent implements ShouldBroadcastNow
     /**
      * Create a new event instance.
      */
-    public function __construct(Notification $notification, int $userId, int $userNotificationId)
+    public function __construct(Notification $notification, int $userId, int $userNotificationId, ?int $clinicId = null)
     {
         $this->notification = $notification->load('sender');
         $this->userId = $userId;
         $this->userNotificationId = $userNotificationId;
-        $this->clinicId = (int) $notification->clinic_id;
+        $this->clinicId = $clinicId ?? (int) $notification->clinic_id;
     }
 
     /**

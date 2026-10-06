@@ -217,7 +217,6 @@ Route::middleware(['auth:sanctum'])->group(function () {
 // ==================== 通知管理接口 ====================
 Route::middleware(['auth:sanctum'])->group(function () {
     Route::prefix('notifications')->middleware('workspace:clinic')->group(function () {
-        Route::post('/send', [NotificationController::class, 'send']);
         Route::get('/', [NotificationController::class, 'index']);
         Route::get('/unread-count', [NotificationController::class, 'unreadCount']);
         Route::put('/{id}/read', [NotificationController::class, 'markAsRead']);
@@ -225,3 +224,11 @@ Route::middleware(['auth:sanctum'])->group(function () {
         Route::delete('/{id}', [NotificationController::class, 'destroy']);
     });
 });
+
+// 通知发布与发送记录仅允许平台超级管理员使用。
+Route::middleware(['auth:sanctum', 'workspace:platform', 'permission:PLATFORM_NOTIFICATION_MANAGE'])
+    ->prefix('platform/notifications')->group(function () {
+        Route::post('/send', [NotificationController::class, 'send']);
+        Route::get('/targets', [NotificationController::class, 'targets']);
+        Route::get('/history', [NotificationController::class, 'history']);
+    });

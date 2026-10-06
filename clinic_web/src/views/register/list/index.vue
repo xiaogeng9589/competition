@@ -351,6 +351,8 @@
       v-model:visible="dialogVisible"
       :type="dialogType"
       :register-data="currentData"
+      :default-service-mode="serviceType"
+      :default-visit-date="selectedDate"
       @submit="handleDialogSubmit"
     />
   </div>
@@ -655,10 +657,13 @@
       refreshData()
     })
   }
-  const handleDialogSubmit = () => {
+  const handleDialogSubmit = (record: { register_type: ServiceType; visit_date: string }) => {
     dialogVisible.value = false
     currentData.value = {}
-    refreshData()
+    serviceType.value = record.register_type
+    selectedDate.value = record.visit_date
+    calendarCursor.value = new Date(`${record.visit_date}T00:00:00`)
+    applyFilters()
   }
   const exportCurrentPage = () => {
     if (!data.value.length) {

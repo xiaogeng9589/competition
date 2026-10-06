@@ -168,7 +168,7 @@
       align-items: center;
       gap: 4px;
       padding: 4px;
-      background: var(--art-gray-200);
+      background: transparent;
       border-radius: 999px;
       transition:
         background 0.2s,
@@ -212,7 +212,6 @@
 
       &:hover:not(.is-active):not(.is-disabled) {
         color: var(--art-gray-900);
-        background: rgba(0, 0, 0, 0.03);
       }
 
       &.is-active {
@@ -293,10 +292,6 @@
 
   /* 暗色模式适配 */
   :global(.dark) .art-pill-tabs {
-    .pill-track {
-      background: var(--art-gray-200);
-    }
-
     .pill-indicator {
       background: var(--art-gray-400);
       box-shadow:
@@ -306,10 +301,6 @@
 
     .pill-item {
       color: var(--art-gray-700);
-
-      &:hover:not(.is-active):not(.is-disabled) {
-        background: rgba(255, 255, 255, 0.04);
-      }
 
       &.is-active {
         color: #fff;

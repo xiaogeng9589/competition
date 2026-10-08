@@ -74,7 +74,31 @@ export interface PharmacySettings {
 
 export interface InventorySettings {
   expiry_warning_days: number
+  stock_warning_enabled: boolean
+  stock_warning_mode: 'quantity' | 'turnover'
+  stock_warning_include_disabled: boolean
+  expiry_warning_enabled: boolean
+  expiry_warning_include_disabled: boolean
+  split_sale_enabled: boolean
+  thresholds: {
+    western: number
+    herbal: number
+    granule: number
+    product: number
+    consumable: number
+  }
 }
+
+export const defaultInventorySettings = (): InventorySettings => ({
+  expiry_warning_days: 30,
+  stock_warning_enabled: true,
+  stock_warning_mode: 'quantity',
+  stock_warning_include_disabled: false,
+  expiry_warning_enabled: true,
+  expiry_warning_include_disabled: false,
+  split_sale_enabled: true,
+  thresholds: { western: 3, herbal: 200, granule: 100, product: 5, consumable: 5 }
+})
 
 export interface PrintingSettings {
   receipt_title: string | null

@@ -1,7 +1,12 @@
 <template>
   <div class="service-page">
     <div class="catalog-header app-tab-header">
-      <div class="category-tabs" role="tablist" aria-label="诊疗项目分类">
+      <ElScrollbar
+        class="category-tabs app-scrollbar"
+        role="tablist"
+        aria-label="诊疗项目分类"
+        view-style="display: flex"
+      >
         <button
           v-for="category in categories"
           :key="category"
@@ -12,7 +17,7 @@
           @click="selectCategory(category)"
           >{{ category }}</button
         >
-      </div>
+      </ElScrollbar>
       <ElButton
         v-if="canEdit && activeCategory !== '诊查费'"
         type="primary"
@@ -112,79 +117,80 @@
       width="min(620px, 94vw)"
       destroy-on-close
     >
-      <ElForm label-width="100px" :model="form">
-        <ElFormItem label="分类" required>
-          <ElSelect v-model="form.category" style="width: 100%" @change="onFormCategoryChange">
-            <ElOption
-              v-for="category in categories.filter((category) => category !== '诊查费')"
-              :key="category"
-              :label="category"
-              :value="category"
-            />
-          </ElSelect>
-        </ElFormItem>
-        <ElFormItem :label="form.category === '套餐' ? '套餐名称' : '项目名称'" required
-          ><ElInput v-model="form.name" maxlength="80" show-word-limit
-        /></ElFormItem>
-        <ElFormItem v-if="form.category !== '套餐'" label="收费类别" required>
-          <ElSelect v-model="form.type" style="width: 100%"
-            ><ElOption label="诊疗费" value="诊疗费" /><ElOption
-              label="检查费"
-              value="检查费" /><ElOption label="护理费" value="护理费"
-          /></ElSelect>
-        </ElFormItem>
-        <ElFormItem :label="form.category === '套餐' ? '售价' : '参考价格'" required
-          ><ElInputNumber
-            v-model="form.price"
-            :min="0"
-            :max="99999999.99"
-            :precision="2"
-            style="width: 100%"
-        /></ElFormItem>
-        <ElFormItem v-if="form.category !== '套餐'" label="预计时长" required
-          ><ElInputNumber v-model="form.duration_minutes" :min="5" :max="480" :step="5" /><span
-            class="unit"
-            >分钟</span
-          ></ElFormItem
-        >
-        <ElFormItem v-else label="包含内容" required>
-          <div class="package-editor">
-            <div v-for="(part, index) in form.package_items" :key="index" class="package-part">
-              <ElSelect
-                v-model="part.service_item_id"
-                filterable
-                placeholder="选择项目"
-                class="part-select"
-              >
-                <ElOption
-                  v-for="item in packageChoices"
-                  :key="item.id"
-                  :label="item.name"
-                  :value="item.id"
-                  :disabled="
-                    form.package_items.some(
-                      (other, otherIndex) =>
-                        otherIndex !== index && other.service_item_id === item.id
-                    )
-                  "
-                />
-              </ElSelect>
-              <ElInputNumber v-model="part.quantity" :min="1" :max="99" class="part-quantity" />
-              <ElButton type="danger" link @click="form.package_items.splice(index, 1)"
-                >移除</ElButton
+      <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+        ><ElForm label-width="100px" :model="form">
+          <ElFormItem label="分类" required>
+            <ElSelect v-model="form.category" style="width: 100%" @change="onFormCategoryChange">
+              <ElOption
+                v-for="category in categories.filter((category) => category !== '诊查费')"
+                :key="category"
+                :label="category"
+                :value="category"
+              />
+            </ElSelect>
+          </ElFormItem>
+          <ElFormItem :label="form.category === '套餐' ? '套餐名称' : '项目名称'" required
+            ><ElInput v-model="form.name" maxlength="80" show-word-limit
+          /></ElFormItem>
+          <ElFormItem v-if="form.category !== '套餐'" label="收费类别" required>
+            <ElSelect v-model="form.type" style="width: 100%"
+              ><ElOption label="诊疗费" value="诊疗费" /><ElOption
+                label="检查费"
+                value="检查费" /><ElOption label="护理费" value="护理费"
+            /></ElSelect>
+          </ElFormItem>
+          <ElFormItem :label="form.category === '套餐' ? '售价' : '参考价格'" required
+            ><ElInputNumber
+              v-model="form.price"
+              :min="0"
+              :max="99999999.99"
+              :precision="2"
+              style="width: 100%"
+          /></ElFormItem>
+          <ElFormItem v-if="form.category !== '套餐'" label="预计时长" required
+            ><ElInputNumber v-model="form.duration_minutes" :min="5" :max="480" :step="5" /><span
+              class="unit"
+              >分钟</span
+            ></ElFormItem
+          >
+          <ElFormItem v-else label="包含内容" required>
+            <div class="package-editor">
+              <div v-for="(part, index) in form.package_items" :key="index" class="package-part">
+                <ElSelect
+                  v-model="part.service_item_id"
+                  filterable
+                  placeholder="选择项目"
+                  class="part-select"
+                >
+                  <ElOption
+                    v-for="item in packageChoices"
+                    :key="item.id"
+                    :label="item.name"
+                    :value="item.id"
+                    :disabled="
+                      form.package_items.some(
+                        (other, otherIndex) =>
+                          otherIndex !== index && other.service_item_id === item.id
+                      )
+                    "
+                  />
+                </ElSelect>
+                <ElInputNumber v-model="part.quantity" :min="1" :max="99" class="part-quantity" />
+                <ElButton type="danger" link @click="form.package_items.splice(index, 1)"
+                  >移除</ElButton
+                >
+              </div>
+              <ElButton
+                :disabled="form.package_items.length >= packageChoices.length"
+                @click="form.package_items.push({ service_item_id: 0, quantity: 1 })"
+                >添加项目</ElButton
               >
             </div>
-            <ElButton
-              :disabled="form.package_items.length >= packageChoices.length"
-              @click="form.package_items.push({ service_item_id: 0, quantity: 1 })"
-              >添加项目</ElButton
-            >
-          </div>
-        </ElFormItem>
-        <ElFormItem label="状态"
-          ><ElSwitch v-model="form.enabled" active-text="在用" inactive-text="停用"
-        /></ElFormItem>
-      </ElForm>
+          </ElFormItem>
+          <ElFormItem label="状态"
+            ><ElSwitch v-model="form.enabled" active-text="在用" inactive-text="停用"
+          /></ElFormItem> </ElForm
+      ></ElScrollbar>
       <template #footer
         ><ElButton @click="visible = false">取消</ElButton
         ><ElButton type="primary" :loading="saving" @click="save">保存</ElButton></template
@@ -382,7 +388,7 @@
     align-items: stretch;
     gap: 24px;
     min-width: 0;
-    overflow-x: auto;
+    overflow: hidden;
   }
   .category-tabs button {
     position: relative;

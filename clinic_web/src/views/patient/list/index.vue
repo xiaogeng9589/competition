@@ -1,11 +1,114 @@
 <!-- 患者档案工作台 -->
 <script setup lang="ts">
-  import { computed, onMounted, ref, watch } from 'vue'
-  import { fetchGetPatientList, fetchGetPatientVisitRecords } from '@/api/patient'
+  import { computed, onMounted, onActivated, ref, watch } from 'vue'
+  import {
+    fetchGetPatientList,
+    fetchGetPatientVisitRecords,
+    fetchUpdatePatient,
+    fetchGetPatientDetail
+  } from '@/api/patient'
+  import { ElMessage, ElMessageBox } from 'element-plus'
+  import { useWorkspaceStore } from '@/store/modules/workspace'
   import { fetchGetPatientFeeHistory } from '@/api/finance'
   import PatientDialog from './modules/patient-dialog.vue'
+  import PatientProfileDetails from './modules/patient-profile-details.vue'
+  import PatientFollowUps from './modules/patient-follow-ups.vue'
 
   defineOptions({ name: 'PatientList' })
+
+  interface FamilyMember {
+    patient_id: number
+    relationship: string
+    name: string
+    phone?: string
+  }
+  const workspace = useWorkspaceStore()
+  const canEditFamily = computed(() =>
+    [...workspace.permissions, ...workspace.buttons].includes('PATIENT_EDIT')
+  )
+  const familyDialogVisible = ref(false)
+  const familySaving = ref(false)
+  const familySearchLoading = ref(false)
+  const familyOptions = ref<RawPatient[]>([])
+  const familyForm = ref<{ patientId?: number; relationship: string }>({ relationship: '配偶' })
+  const relationshipOptions = ['父亲', '母亲', '配偶', '儿子', '女儿', '兄弟', '姐妹', '其他']
+  let familySearchId = 0
+  let familyOwnerId: number | undefined
+
+  async function searchFamilyPatients(keyword = '') {
+    const requestId = ++familySearchId
+    familySearchLoading.value = true
+    try {
+      const result = await fetchGetPatientList({
+        ...(/^\d+$/.test(keyword) ? { phone: keyword } : { name: keyword }),
+        size: 30
+      })
+      if (requestId !== familySearchId) return
+      const linked = selectedPatient.value?.family_members || []
+      familyOptions.value = (result.list || []).filter(
+        (p) => p.id !== familyOwnerId && !linked.some((m) => m.patient_id === p.id)
+      ) as RawPatient[]
+    } catch {
+      if (requestId === familySearchId) familyOptions.value = []
+    } finally {
+      if (requestId === familySearchId) familySearchLoading.value = false
+    }
+  }
+  function openFamilyDialog() {
+    familyOwnerId = selectedPatient.value?.id
+    familyForm.value = { relationship: '配偶' }
+    familyOptions.value = []
+    familyDialogVisible.value = true
+    searchFamilyPatients()
+  }
+  async function saveFamilyMembers(patient: PatientView, members: FamilyMember[]) {
+    if (familySaving.value) return
+    familySaving.value = true
+    try {
+      const result = (await fetchUpdatePatient(patient.id, {
+        family_members: members.map(({ patient_id, relationship }) => ({
+          patient_id,
+          relationship
+        }))
+      })) as { patient: RawPatient }
+      patient.family_members = result.patient.family_members || []
+      familyDialogVisible.value = false
+      ElMessage.success('家庭成员已更新')
+    } catch {
+      // HTTP 层展示错误，保留弹窗与原有成员以便重试。
+    } finally {
+      familySaving.value = false
+    }
+  }
+  async function addFamilyMember() {
+    const patient = patients.value.find((p) => p.id === familyOwnerId)
+    const member = familyOptions.value.find((p) => p.id === familyForm.value.patientId)
+    if (!patient || !member) return void ElMessage.warning('请选择家庭成员')
+    await saveFamilyMembers(patient, [
+      ...(patient.family_members || []),
+      {
+        patient_id: member.id,
+        name: member.name,
+        phone: member.phone,
+        relationship: familyForm.value.relationship
+      }
+    ])
+  }
+  async function removeFamilyMember(member: FamilyMember) {
+    const patient = selectedPatient.value
+    if (!patient || familySaving.value) return
+    try {
+      await ElMessageBox.confirm(`解除与“${member.name}”的家庭关联？`, '解除关联', {
+        type: 'warning'
+      })
+    } catch {
+      return
+    }
+    await saveFamilyMembers(
+      patient,
+      (patient.family_members || []).filter((m) => m.patient_id !== member.patient_id)
+    )
+  }
 
   type ViewType = 'add' | 'edit' | 'view'
   type GenderValue = string | number | undefined
@@ -55,6 +158,8 @@
 
   type RawPatient = Omit<Api.Patient.PatientItem, 'gender'> & {
     gender?: GenderValue
+    health_tags?: string[]
+    family_members?: FamilyMember[]
     birth_date?: string
     allergy_history?: string
     past_history?: string
@@ -300,7 +405,9 @@
     activeSidebarTab.value === 'history' ? visitHistoryError.value : sidebarError.value
   )
   const activeSidebarCount = computed(() =>
-    activeSidebarTab.value === 'history' ? visitHistoryRecords.value.length : sidebarRecords.value.length
+    activeSidebarTab.value === 'history'
+      ? visitHistoryRecords.value.length
+      : sidebarRecords.value.length
   )
 
   const profileMetrics = computed<PatientMetric[]>(() => {
@@ -336,51 +443,53 @@
     ]
   })
 
-  const basicRows = computed(() => {
-    const patient = selectedPatient.value
-    if (!patient) return []
-    return [
-      ['姓名', patient.name || '-'],
-      ['性别', formatGender(patient.gender)],
-      ['年龄', formatAge(patient.age)],
-      ['出生日期', patient.birth_date || inferBirthDate(patient.id_card) || '-'],
-      ['手机号', maskPhone(patient.phone)],
-      ['身份证号', maskIdCard(patient.id_card)],
-      ['会员等级', formatMemberLabel(patient)],
-      ['会员有效期', patient.validUntil],
-      ['职业', patient.occupation],
-      ['婚姻状况', patient.maritalStatus],
-      ['过敏史', patient.allergy_history],
-      ['血型', patient.bloodType]
-    ]
-  })
-
-  const baseInfoRows = computed(() => basicRows.value.slice(0, 6))
   const memberInfoRows = computed(() => {
     const patient = selectedPatient.value
     if (!patient) return []
     return [
-      ['会员等级', formatMemberLabel(patient)],
-      ['会员有效期', patient.validUntil]
+      { label: '会员等级', value: formatMemberLabel(patient) },
+      { label: '会员有效期', value: patient.validUntil }
     ]
   })
   const healthInfoRows = computed(() => {
     const patient = selectedPatient.value
     if (!patient) return []
     return [
-      ['过敏史', patient.allergy_history],
-      ['备注', patient.note]
+      { label: '既往史', value: patient.past_history || '未记录' },
+      {
+        label: '过敏史',
+        value: patient.allergy_history || '未记录',
+        alert: patient.tags.includes('过敏史')
+      }
     ]
   })
+
+  const profileInfoRows = computed(() => {
+    const patient = selectedPatient.value
+    if (!patient) return []
+    return [
+      { label: '出生日期', value: patient.birth_date || '未记录' },
+      { label: '建档日期', value: patient.registeredAt },
+      { label: '证件号码', value: patient.id_card || '未记录' },
+      { label: '档案号', value: String(patient.id) },
+      ...memberInfoRows.value,
+      { label: '家庭住址', value: patient.address || '未记录', wide: true },
+      ...healthInfoRows.value.map((row) => ({ ...row, wide: true }))
+    ].map((row) => ({ wide: false, alert: false, ...row }))
+  })
+
+  function editSelectedPatient() {
+    if (!selectedPatient.value) return
+    currentData.value = { ...selectedPatient.value }
+    dialogType.value = 'edit'
+    dialogVisible.value = true
+  }
 
   onMounted(() => {
     resetPatientList()
   })
 
-  watch(
-    () => [selectedPatient.value?.id, activeSidebarTab.value],
-    loadSidebarContent
-  )
+  watch(() => [selectedPatient.value?.id, activeSidebarTab.value], loadSidebarContent)
 
   function loadSidebarContent() {
     if (activeSidebarTab.value === 'history') {
@@ -409,7 +518,9 @@
 
     try {
       if (tab === 'charge') {
-        const res = (await fetchGetPatientFeeHistory(patient.id)) as { list?: Record<string, any>[] }
+        const res = (await fetchGetPatientFeeHistory(patient.id)) as {
+          list?: Record<string, any>[]
+        }
         if (requestId === sidebarRequestId) {
           sidebarRecords.value = (res.list || []).map((item, index) => ({
             id: item.id || `charge-${index}`,
@@ -549,10 +660,27 @@
         `M${createdDate.replaceAll('-', '').slice(0, 6)}${String(raw.id).padStart(3, '0')}`,
       registeredAt: createdDate,
       doctor: raw.doctor || profile.doctor,
-      allergy_history: raw.allergy_history || profile.allergy_history,
-      past_history: raw.past_history || profile.note
+      tags: raw.health_tags || [],
+      allergy_history: raw.allergy_history || '',
+      past_history: raw.past_history || ''
     }
   }
+
+  async function refreshSelectedHealth() {
+    const patient = selectedPatient.value
+    if (!patient || usingMockData.value) return
+    try {
+      const result = (await fetchGetPatientDetail(patient.id)) as { patient: RawPatient }
+      if (selectedPatient.value?.id !== patient.id) return
+      patient.past_history = result.patient.past_history || ''
+      patient.allergy_history = result.patient.allergy_history || ''
+      patient.tags = result.patient.health_tags || []
+    } catch {
+      /* HTTP 层负责展示读取失败。 */
+    }
+  }
+  watch(() => selectedPatient.value?.id, refreshSelectedHealth)
+  onActivated(refreshSelectedHealth)
 
   function selectPatient(patient: PatientView) {
     activePatientId.value = patient.id
@@ -593,7 +721,9 @@
       }
       const records = Array.isArray(res?.list) ? res.list : Array.isArray(res) ? res : []
       if (requestId === visitHistoryRequestId) {
-        visitHistoryRecords.value = records.map((record, index) => normalizeVisitHistory(record, index))
+        visitHistoryRecords.value = records.map((record, index) =>
+          normalizeVisitHistory(record, index)
+        )
       }
     } catch {
       if (requestId === visitHistoryRequestId) {
@@ -712,11 +842,6 @@
     return phone.replace(/^(\d{3})\d{4}(\d+)/, '$1****$2')
   }
 
-  function maskIdCard(idCard?: string) {
-    if (!idCard) return '-'
-    return idCard.replace(/^(.{3}).+(.{4})$/, '$1******$2')
-  }
-
   function inferBirthDate(idCard?: string) {
     if (!idCard || idCard.length < 14) return ''
     const value = idCard.slice(6, 14)
@@ -757,149 +882,152 @@
         </div>
       </div>
 
-      <div
-        v-infinite-scroll="loadMorePatients"
+      <ElScrollbar
         v-loading="loading && visiblePatients.length === 0"
-        class="patient-items"
-        :infinite-scroll-disabled="loading || patientFinished"
-        :infinite-scroll-distance="24"
+        class="patient-items app-scrollbar"
+        view-style="display: block"
       >
-        <ElEmpty
-          v-if="visiblePatients.length === 0 && !loading"
-          description="暂无患者数据"
-          :image-size="60"
-        />
-
         <div
-          v-for="patient in visiblePatients"
-          :key="patient.id"
-          :class="['patient-card', { active: patient.id === selectedPatient?.id }]"
-          @click="selectPatient(patient)"
+          v-infinite-scroll="loadMorePatients"
+          :infinite-scroll-disabled="loading || patientFinished"
+          :infinite-scroll-distance="24"
         >
-          <div class="patient-icon" :class="{ 'is-female': isFemaleGender(patient.gender) }">
-            <ArtSvgIcon icon="ri:user-3-line" />
+          <ElEmpty
+            v-if="visiblePatients.length === 0 && !loading"
+            description="暂无患者数据"
+            :image-size="60"
+          />
+
+          <div
+            v-for="patient in visiblePatients"
+            :key="patient.id"
+            :class="['patient-card', { active: patient.id === selectedPatient?.id }]"
+            @click="selectPatient(patient)"
+          >
+            <div class="patient-icon" :class="{ 'is-female': isFemaleGender(patient.gender) }">
+              <ArtSvgIcon icon="ri:user-3-line" />
+            </div>
+            <div class="card-main">
+              <span class="patient-name">{{ patient.name }}</span>
+              <span class="patient-subline">
+                <span>{{ formatGender(patient.gender) }}</span>
+                <span>{{ formatAge(patient.age) }}</span>
+                <span class="patient-phone">{{ maskPhone(patient.phone) }}</span>
+              </span>
+            </div>
           </div>
-          <div class="card-main">
-            <span class="patient-name">{{ patient.name }}</span>
-            <span class="patient-subline">
-              <span>{{ formatGender(patient.gender) }}</span>
-              <span>{{ formatAge(patient.age) }}</span>
-              <span class="patient-phone">{{ maskPhone(patient.phone) }}</span>
+
+          <div v-if="visiblePatients.length > 0" class="list-footer">
+            <span v-if="loading">加载中...</span>
+            <span v-else-if="patientFinished">
+              {{ usingMockData ? '演示数据已全部加载' : '没有更多了' }}
             </span>
           </div>
         </div>
-
-        <div v-if="visiblePatients.length > 0" class="list-footer">
-          <span v-if="loading">加载中...</span>
-          <span v-else-if="patientFinished">
-            {{ usingMockData ? '演示数据已全部加载' : '没有更多了' }}
-          </span>
-        </div>
-      </div>
+      </ElScrollbar>
     </aside>
 
     <main class="patient-main" v-if="selectedPatient">
-      <div class="content-scroll-frame">
-        <section class="profile-card">
+      <ElScrollbar
+        class="patient-profile-scroll app-scrollbar"
+        view-class="patient-profile-sections"
+      >
+        <section class="profile-card art-card-sm" aria-label="患者详细信息">
           <div class="profile-top">
             <div class="profile-summary">
-              <span class="patient-icon large">
-                <ArtSvgIcon icon="ri:user-3-line" />
-              </span>
-              <div class="profile-content">
-                <div class="profile-title">
-                  <h2>{{ selectedPatient.name }}</h2>
-                </div>
-
-                <div class="profile-meta">
-                  <span>{{ formatGender(selectedPatient.gender) }}</span>
-                  <span>{{ formatAge(selectedPatient.age) }}</span>
-                  <span>{{ maskPhone(selectedPatient.phone) }}</span>
-                </div>
-                <div class="profile-created">建档于 {{ selectedPatient.registeredAt }}</div>
-              </div>
+              <h2>{{ selectedPatient.name }}</h2>
+              <ElTag size="small" effect="plain">{{ formatMemberLabel(selectedPatient) }}</ElTag>
+              <span>{{ formatGender(selectedPatient.gender) }}</span>
+              <span>{{ formatAge(selectedPatient.age) }}</span>
+              <span>{{ selectedPatient.phone || '未记录手机号' }}</span>
             </div>
-
-            <div class="profile-actions" aria-label="患者快捷操作">
-              <ElButton type="primary">
-                <ArtSvgIcon icon="ri:first-aid-kit-line" />
-                新建就诊
-              </ElButton>
-              <ElButton plain>
-                <ArtSvgIcon icon="ri:calendar-check-line" />
-                预约管理
-              </ElButton>
-              <ElButton plain>
-                <ArtSvgIcon icon="ri:send-plane-line" />
-                发送随访
-              </ElButton>
-            </div>
+            <ElButton
+              v-if="canEditFamily && !usingMockData"
+              size="small"
+              @click="editSelectedPatient"
+            >
+              <ArtSvgIcon icon="ri:edit-line" /> 修改
+            </ElButton>
           </div>
-
-          <div class="metric-strip art-card-xs">
+          <div class="metric-strip">
             <div v-for="metric in profileMetrics" :key="metric.label" class="metric-item">
-              <span class="metric-icon" :class="metric.tone">
-                <ArtSvgIcon :icon="metric.icon" />
-              </span>
-              <span class="metric-body">
-                <span class="metric-label">{{ metric.label }}</span>
-                <span class="metric-value">
-                  {{ metric.value }}
-                  <span v-if="metric.unit" class="metric-unit">{{ metric.unit }}</span>
-                </span>
-              </span>
+              <span class="metric-label">{{ metric.label }}</span>
+              <span class="metric-value">{{ metric.value }}{{ metric.unit || '' }}</span>
             </div>
           </div>
-        </section>
-
-        <section class="detail-board">
-          <div class="detail-content">
-            <div class="basic-section">
-              <section class="info-block art-card-xs">
-                <h3>
-                  <ArtSvgIcon icon="ri:heart-pulse-line" />
-                  健康信息
-                </h3>
-                <dl class="info-grid health-grid">
-                  <div v-for="row in healthInfoRows" :key="row[0]" class="info-field">
-                    <dt>{{ row[0] }}</dt>
-                    <dd :class="{ danger: row[0] === '过敏史' && row[1] !== '无' }">{{
-                      row[1]
-                    }}</dd>
-                  </div>
-                </dl>
-              </section>
-
-              <section class="info-block art-card-xs">
-                <h3>
-                  <ArtSvgIcon icon="ri:user-search-line" />
-                  基础信息
-                </h3>
-                <dl class="info-grid">
-                  <div v-for="row in baseInfoRows" :key="row[0]" class="info-field">
-                    <dt>{{ row[0] }}</dt>
-                    <dd>{{ row[1] }}</dd>
-                  </div>
-                </dl>
-              </section>
-
-              <section class="info-block art-card-xs">
-                <h3>
-                  <ArtSvgIcon icon="ri:settings-3-line" />
-                  会员信息
-                </h3>
-                <dl class="info-grid member-grid">
-                  <div v-for="row in memberInfoRows" :key="row[0]" class="info-field">
-                    <dt>{{ row[0] }}</dt>
-                    <dd>{{ row[1] }}</dd>
-                  </div>
-                </dl>
-              </section>
-            </div>
+          <div class="profile-health-tags">
+            <span class="metric-label">患者标签</span>
+            <ElTag
+              v-for="tag in selectedPatient.tags"
+              :key="tag"
+              size="small"
+              :type="tag === '过敏史' ? 'danger' : 'warning'"
+              effect="light"
+              >{{ tag }}</ElTag
+            >
+            <span v-if="!selectedPatient.tags.length" class="metric-label">暂无标签</span>
           </div>
+          <dl class="profile-info-grid">
+            <div
+              v-for="row in profileInfoRows"
+              :key="row.label"
+              :class="['profile-info-field', { wide: row.wide }]"
+            >
+              <dt>{{ row.label }}</dt>
+              <dd :class="{ alert: row.alert }">{{ row.value }}</dd>
+            </div>
+          </dl>
         </section>
-      </div>
-
+        <PatientProfileDetails
+          :family-members="selectedPatient.family_members || []"
+          :can-edit-family="canEditFamily && !usingMockData"
+          :saving="familySaving"
+          @add-member="openFamilyDialog"
+          @remove-member="removeFamilyMember"
+        />
+      </ElScrollbar>
+      <ElDialog
+        v-model="familyDialogVisible"
+        title="添加家庭成员"
+        width="460px"
+        :close-on-click-modal="!familySaving"
+        :close-on-press-escape="!familySaving"
+        :show-close="!familySaving"
+        @closed="familySearchId++"
+      >
+        <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+          ><ElForm label-position="top">
+            <ElFormItem label="选择患者"
+              ><ElSelect
+                v-model="familyForm.patientId"
+                filterable
+                remote
+                :remote-method="searchFamilyPatients"
+                :loading="familySearchLoading"
+                placeholder="搜索姓名或手机号"
+                style="width: 100%"
+                ><ElOption
+                  v-for="option in familyOptions"
+                  :key="option.id"
+                  :value="option.id"
+                  :label="`${option.name} · ${maskPhone(option.phone)}`" /></ElSelect
+            ></ElFormItem>
+            <ElFormItem label="与当前患者的关系"
+              ><ElSelect v-model="familyForm.relationship" style="width: 100%"
+                ><ElOption
+                  v-for="relationship in relationshipOptions"
+                  :key="relationship"
+                  :value="relationship"
+                  :label="relationship" /></ElSelect
+            ></ElFormItem> </ElForm
+        ></ElScrollbar>
+        <template #footer
+          ><ElButton :disabled="familySaving" @click="familyDialogVisible = false">取消</ElButton
+          ><ElButton type="primary" :loading="familySaving" @click="addFamilyMember"
+            >确认添加</ElButton
+          ></template
+        >
+      </ElDialog>
       <PatientDialog
         v-model:visible="dialogVisible"
         :type="dialogType"
@@ -910,7 +1038,6 @@
 
     <aside
       v-if="selectedPatient"
-      v-loading="activeSidebarLoading"
       class="patient-history-sidebar art-card-xs"
       aria-label="患者相关记录"
     >
@@ -927,7 +1054,19 @@
           {{ tab.label }}
         </button>
       </div>
-      <div class="history-sidebar-list">
+      <PatientFollowUps
+        v-if="activeSidebarTab === 'follow'"
+        :patient-id="selectedPatient.id"
+        :patient-name="selectedPatient.name"
+        :can-edit="canEditFamily"
+        :demo="usingMockData"
+      />
+      <ElScrollbar
+        v-else
+        v-loading="activeSidebarLoading"
+        class="history-sidebar-list app-scrollbar"
+        view-class="history-sidebar-content"
+      >
         <article
           v-for="record in activeSidebarTab === 'history' ? visitHistoryRecords : []"
           :key="record.id"
@@ -957,7 +1096,8 @@
           </div>
           <div class="history-diagnosis">{{ record.title }}</div>
           <div v-for="detail in record.details" :key="detail.label" class="history-detail">
-            <span>{{ detail.label }}</span>{{ detail.value }}
+            <span>{{ detail.label }}</span
+            >{{ detail.value }}
           </div>
         </article>
         <div v-if="!activeSidebarLoading && activeSidebarError" class="history-feedback">
@@ -969,7 +1109,7 @@
           :description="`暂无${activeSidebarLabel}`"
           :image-size="60"
         />
-      </div>
+      </ElScrollbar>
     </aside>
   </div>
 </template>
@@ -980,10 +1120,12 @@
   .patient-workbench {
     --patient-female-color: #db2777;
     --patient-purple-color: #7c3aed;
-    --patient-sidebar-width: clamp(260px, 18vw, 300px);
+    --patient-sidebar-width: clamp(320px, 23vw, 380px);
 
     display: grid;
-    grid-template-columns: var(--art-business-sidebar-width) minmax(0, 1fr) var(--patient-sidebar-width);
+    grid-template-columns: var(--art-business-sidebar-width) minmax(0, 1fr) var(
+        --patient-sidebar-width
+      );
     gap: clamp(14px, 1.2vw, 20px);
     height: calc(100vh - var(--app-navigation-size, 60px) - 32px);
     min-height: 560px;
@@ -1022,8 +1164,6 @@
     min-height: 0;
     padding: 0;
     overflow: hidden;
-    border: 1px solid var(--art-card-border) !important;
-    box-shadow: none !important;
   }
 
   .history-sidebar-heading {
@@ -1048,9 +1188,9 @@
   }
 
   .sidebar-tabs {
-    display: flex;
+    display: grid;
     flex: 0 0 auto;
-    flex-wrap: wrap;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 2px;
     padding: 8px 10px 0;
     border-bottom: 1px solid var(--el-border-color-lighter);
@@ -1080,16 +1220,19 @@
   }
 
   .history-sidebar-list {
-    display: flex;
     flex: 1;
+    min-height: 0;
+  }
+
+  .history-sidebar-list :deep(.history-sidebar-content) {
+    display: flex;
     flex-direction: column;
     gap: 10px;
-    min-height: 0;
     padding: 14px;
-    overflow-y: auto;
+  }
+
+  :deep(.history-sidebar-list .el-scrollbar__wrap) {
     overscroll-behavior: contain;
-    scrollbar-color: rgb(100 116 139 / 28%) transparent;
-    scrollbar-width: thin;
   }
 
   .history-feedback {
@@ -1141,27 +1284,8 @@
     flex: 1;
     min-height: 0;
     padding: 6px clamp(10px, 1vw, 14px) 0;
-    overflow-y: auto;
+    overflow: hidden;
     overscroll-behavior: contain;
-    scrollbar-color: rgb(100 116 139 / 28%) transparent;
-    scrollbar-width: thin;
-
-    &::-webkit-scrollbar {
-      width: 6px;
-    }
-
-    &::-webkit-scrollbar-track {
-      background: transparent;
-    }
-
-    &::-webkit-scrollbar-thumb {
-      background-color: rgb(100 116 139 / 24%);
-      border-radius: 999px;
-
-      &:hover {
-        background-color: rgb(100 116 139 / 38%);
-      }
-    }
   }
 
   .patient-icon {
@@ -1316,28 +1440,17 @@
     min-height: 0;
     padding: 0;
     overflow: hidden;
-    scrollbar-color: rgb(100 116 139 / 28%) transparent;
-    scrollbar-width: thin;
-
-    &::-webkit-scrollbar {
-      width: 6px;
-    }
-
-    &::-webkit-scrollbar-track {
-      background: transparent;
-    }
-
-    &::-webkit-scrollbar-thumb {
-      background-color: rgb(100 116 139 / 24%);
-      border-radius: 999px;
-    }
   }
 
   .profile-card {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
+    display: grid;
+    grid-template-columns: minmax(180px, 1fr) minmax(0, 2.4fr);
+    gap: 24px;
+    align-items: center;
+    flex-shrink: 0;
     padding: 16px 20px;
+    overflow: hidden;
+    background: var(--el-bg-color);
   }
 
   .profile-top {
@@ -1353,6 +1466,12 @@
     gap: 16px;
     align-items: center;
     min-width: 0;
+
+    .patient-icon.large {
+      width: 56px;
+      height: 56px;
+      font-size: 30px;
+    }
   }
 
   .profile-title {
@@ -1364,7 +1483,7 @@
 
     h2 {
       margin: 0;
-      font-size: 26px;
+      font-size: 22px;
       font-weight: 800;
       color: var(--el-text-color-primary);
       letter-spacing: 0;
@@ -1376,12 +1495,19 @@
     color: var(--el-text-color-secondary);
   }
 
+  .profile-health-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
   .profile-meta {
     display: flex;
     flex-wrap: wrap;
-    gap: 6px 16px;
+    gap: 6px 12px;
     margin-bottom: 4px;
-    font-size: 14px;
+    font-size: 12px;
     color: var(--el-text-color-regular);
 
     span + span {
@@ -1391,7 +1517,7 @@
     span + span::before {
       position: absolute;
       top: 3px;
-      left: -10px;
+      left: -8px;
       width: 1px;
       height: 14px;
       content: '';
@@ -1402,50 +1528,27 @@
   .metric-strip {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
     align-items: center;
     min-width: 0;
     width: 100%;
     min-height: 76px;
-    padding: 10px 8px;
-  }
-
-  .profile-actions {
-    display: flex;
-    flex: 0 0 auto;
-    flex-wrap: wrap;
-    gap: 8px;
-    align-items: center;
-    justify-content: flex-end;
-
-    .el-button {
-      min-width: 0;
-      height: 34px;
-      padding: 0 12px;
-      margin-left: 0;
-      font-weight: 600;
-      border-radius: 8px;
-    }
-
-    :deep(.art-svg-icon) {
-      margin-right: 4px;
-      font-size: 16px;
-    }
+    padding: 0;
+    background: transparent;
   }
 
   .metric-item {
     display: flex;
-    gap: 10px;
+    gap: 6px;
     align-items: center;
     min-width: 0;
-    padding: 0 18px;
-
-    & + & {
-      border-left: 1px solid var(--el-border-color-lighter);
-    }
+    padding: 12px;
+    background: var(--el-fill-color-light);
+    border-radius: 8px;
   }
 
   .metric-icon {
-    display: inline-flex;
+    display: none;
     flex: 0 0 auto;
     align-items: center;
     justify-content: center;
@@ -1487,13 +1590,11 @@
   }
 
   .metric-value {
-    overflow: hidden;
-    font-size: 18px;
-    font-weight: 800;
-    line-height: 1.2;
+    font-size: clamp(13px, 1vw, 16px);
+    font-weight: 700;
+    line-height: 1.4;
     color: var(--el-text-color-primary);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   .metric-unit {
@@ -1540,7 +1641,7 @@
     align-items: start;
     min-height: 0;
     padding: 12px;
-    overflow-y: auto;
+    overflow: hidden;
   }
 
   .history-card {
@@ -1599,100 +1700,19 @@
     }
   }
 
-  .basic-section {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    min-width: 0;
-  }
-
-  .info-block {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    padding: 16px 18px;
-    border-radius: 8px;
-
-    h3 {
-      display: flex;
-      gap: 8px;
-      align-items: center;
-      margin: 0 0 14px;
-      font-size: 15px;
-      font-weight: 800;
-      color: var(--el-text-color-primary);
-      letter-spacing: 0;
-
-      :deep(.art-svg-icon) {
-        font-size: 17px;
-        color: var(--el-color-primary);
-      }
-    }
-  }
-
-  .info-grid {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 14px 18px;
-    margin: 0;
-
-    .info-field {
-      min-width: 0;
-    }
-
-    dt {
-      margin: 0;
-      font-size: 12px;
-      line-height: 1.4;
-      color: var(--el-text-color-secondary);
-    }
-
-    dd {
-      margin: 5px 0 0;
-      font-size: 14px;
-      line-height: 1.5;
-      color: var(--el-text-color-primary);
-      overflow-wrap: anywhere;
-    }
-
-    .danger {
-      font-weight: 700;
-      color: var(--el-color-warning);
-    }
-  }
-
-  .health-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .member-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   @media (width <= 1400px) {
     .patient-workbench {
-      --patient-sidebar-width: 260px;
+      --patient-sidebar-width: 320px;
     }
 
     .profile-top {
       flex-wrap: wrap;
-    }
-
-    .profile-actions {
-      justify-content: flex-start;
-    }
-
-    .metric-item {
-      padding: 0 14px;
     }
   }
 
   @media (width <= 1180px) {
     .patient-workbench {
       grid-template-columns: 1fr;
-    }
-
-    .patient-workbench {
       height: auto;
       overflow: visible;
     }
@@ -1708,15 +1728,6 @@
 
     .patient-main {
       min-height: 720px;
-    }
-
-    .metric-strip {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 18px 0;
-    }
-
-    .metric-item:nth-child(3) {
-      border-left: 0;
     }
   }
 
@@ -1761,21 +1772,116 @@
       font-size: 28px;
     }
 
+    .profile-card {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 16px;
+      padding: 16px;
+    }
+
     .metric-strip {
-      grid-template-columns: 1fr;
-    }
-
-    .metric-item {
-      padding: 0;
-      border-left: 0 !important;
-    }
-
-    .info-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
+  }
+  .patient-profile-scroll {
+    flex: 1;
+    min-height: 0;
+  }
+  :deep(.patient-profile-sections) {
+    display: block;
+    padding-right: 10px;
+    padding-bottom: 16px;
 
-    .health-grid {
-      grid-template-columns: 1fr;
+    > * + * {
+      margin-top: 16px;
+    }
+  }
+  .profile-card {
+    display: block;
+    padding: 20px;
+  }
+  .profile-top {
+    gap: 12px;
+    align-items: flex-start;
+  }
+  .profile-summary {
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    font-size: 14px;
+  }
+  .profile-summary h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  .metric-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 24px;
+    min-height: 0;
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px dashed var(--el-border-color-lighter);
+  }
+  .metric-item {
+    padding: 0;
+    gap: 8px;
+    background: transparent;
+  }
+  .metric-value {
+    font-size: 13px;
+    font-weight: 500;
+  }
+  .profile-health-tags {
+    align-items: center;
+    margin: 12px 0 16px;
+  }
+  .profile-info-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 24px;
+    margin: 0;
+    padding-top: 18px;
+    border-top: 1px dashed var(--el-border-color-lighter);
+  }
+  .profile-info-field {
+    display: grid;
+    grid-template-columns: 72px minmax(0, 1fr);
+    gap: 8px;
+    font-size: 13px;
+    line-height: 1.6;
+    min-width: 0;
+  }
+  .profile-info-field.wide {
+    grid-column: 1 / -1;
+  }
+  .profile-info-field dt {
+    color: var(--el-text-color-secondary);
+  }
+  .profile-info-field dd {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    color: var(--el-text-color-primary);
+  }
+  .profile-info-field dd.alert {
+    color: var(--el-color-danger);
+  }
+  @media (width <= 1400px) {
+    .profile-info-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @media (width <= 1180px) {
+    .patient-main {
+      height: 1000px;
+    }
+  }
+  @media (width <= 720px) {
+    .profile-card {
+      padding: 16px;
+    }
+    .profile-info-grid {
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>

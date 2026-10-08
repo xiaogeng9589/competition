@@ -58,11 +58,6 @@
       }
     }
   }
-
-  // 去除滚动条
-  .el-drawer__body::-webkit-scrollbar {
-    width: 0 !important;
-  }
 }
 
 .dark {

@@ -6,68 +6,70 @@
     :close-on-click-modal="!busy"
     :show-close="!busy"
   >
-    <div v-loading="loading">
-      <ElAlert v-if="loadError" title="营业执照加载失败" type="error" :closable="false"
-        ><ElButton link type="primary" @click="load">重试</ElButton></ElAlert
-      >
-      <ElForm v-else-if="detail" label-width="100px" :disabled="busy">
-        <ElFormItem label="诊所">{{ detail.name }}</ElFormItem>
-        <ElFormItem label="审核状态"
-          ><ElTag
-            :type="
-              detail.audit_status === 2
-                ? 'success'
-                : detail.audit_status === 3
-                  ? 'danger'
-                  : 'warning'
-            "
-            >{{
-              detail.audit_status === 2
-                ? '审核通过'
-                : detail.audit_status === 3
-                  ? '审核未通过'
-                  : '待审核'
-            }}</ElTag
-          ></ElFormItem
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+      ><div v-loading="loading">
+        <ElAlert v-if="loadError" title="营业执照加载失败" type="error" :closable="false"
+          ><ElButton link type="primary" @click="load">重试</ElButton></ElAlert
         >
-        <ElFormItem label="营业执照号" required
-          ><ElInput v-model="form.license" maxlength="50"
-        /></ElFormItem>
-        <ElFormItem label="营业执照" required>
-          <div>
-            <ElUpload
-              action="#"
-              :show-file-list="false"
-              accept=".jpg,.jpeg,.png,.bmp"
-              :before-upload="beforeUpload"
-              :http-request="upload"
-              :disabled="busy"
-            >
-              <img
-                v-if="form.license_image"
-                :src="form.license_image"
-                class="credential-image"
-                alt="营业执照"
-              />
-              <ElButton v-else>上传营业执照</ElButton>
-            </ElUpload>
-            <p class="upload-hint">点击上传或更换，支持 JPG、PNG、BMP，单张不超过 10MB。</p>
-          </div>
-        </ElFormItem>
-        <ElFormItem label="审核意见"
-          ><ElInput
-            v-model="remark"
-            type="textarea"
-            :rows="2"
-            maxlength="500"
-            placeholder="驳回时必填"
-        /></ElFormItem>
-        <ElFormItem v-if="detail.audit_user_name" label="审核人"
-          >{{ detail.audit_user_name }} {{ detail.audit_time }}</ElFormItem
-        >
-        <p v-if="changed" class="upload-hint">保存新资料后才能审核。</p>
-      </ElForm>
-    </div>
+        <ElForm v-else-if="detail" label-width="100px" :disabled="busy">
+          <ElFormItem label="诊所">{{ detail.name }}</ElFormItem>
+          <ElFormItem label="审核状态"
+            ><ElTag
+              :type="
+                detail.audit_status === 2
+                  ? 'success'
+                  : detail.audit_status === 3
+                    ? 'danger'
+                    : 'warning'
+              "
+              >{{
+                detail.audit_status === 2
+                  ? '审核通过'
+                  : detail.audit_status === 3
+                    ? '审核未通过'
+                    : '待审核'
+              }}</ElTag
+            ></ElFormItem
+          >
+          <ElFormItem label="营业执照号" required
+            ><ElInput v-model="form.license" maxlength="50"
+          /></ElFormItem>
+          <ElFormItem label="营业执照" required>
+            <div>
+              <ElUpload
+                action="#"
+                :show-file-list="false"
+                accept=".jpg,.jpeg,.png,.bmp"
+                :before-upload="beforeUpload"
+                :http-request="upload"
+                :disabled="busy"
+              >
+                <img
+                  v-if="form.license_image"
+                  :src="form.license_image"
+                  class="credential-image"
+                  alt="营业执照"
+                />
+                <ElButton v-else>上传营业执照</ElButton>
+              </ElUpload>
+              <p class="upload-hint">点击上传或更换，支持 JPG、PNG、BMP，单张不超过 10MB。</p>
+            </div>
+          </ElFormItem>
+          <ElFormItem label="审核意见"
+            ><ElInput
+              v-model="remark"
+              type="textarea"
+              :rows="2"
+              maxlength="500"
+              placeholder="驳回时必填"
+          /></ElFormItem>
+          <ElFormItem v-if="detail.audit_user_name" label="审核人"
+            >{{ detail.audit_user_name }} {{ detail.audit_time }}</ElFormItem
+          >
+          <p v-if="changed" class="upload-hint">保存新资料后才能审核。</p>
+        </ElForm>
+      </div></ElScrollbar
+    >
     <template #footer>
       <ElButton :disabled="busy" @click="visible = false">关闭</ElButton>
       <ElButton :disabled="busy || !detail" @click="save">保存资料</ElButton>

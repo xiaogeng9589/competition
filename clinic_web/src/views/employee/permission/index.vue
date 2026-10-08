@@ -104,54 +104,56 @@
 
     <!-- 权限详情弹窗 -->
     <ElDialog v-model="permDialogVisible" title="员工权限详情" width="600px" align-center>
-      <div v-if="currentEmployee">
-        <ElDescriptions :column="2" border>
-          <ElDescriptionsItem label="员工姓名">{{
-            currentEmployee.real_name || currentEmployee.username
-          }}</ElDescriptionsItem>
-          <ElDescriptionsItem label="当前角色">
-            <ElTag type="warning">{{ currentEmployee.role?.name || '无' }}</ElTag>
-          </ElDescriptionsItem>
-        </ElDescriptions>
-        <ElDivider content-position="left">权限列表</ElDivider>
-        <div class="permission-list">
-          <ElTag
-            v-for="code in currentEmployee.permissionCodes || []"
-            :key="code"
-            size="default"
-            class="mr-2 mb-2"
-          >
-            {{ getPermissionName(code) }}
-          </ElTag>
-          <ElEmpty
-            v-if="!currentEmployee.permissionCodes?.length"
-            description="该员工暂无权限"
-            :image-size="80"
-          />
-        </div>
-      </div>
+      <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+        ><div v-if="currentEmployee">
+          <ElDescriptions :column="2" border>
+            <ElDescriptionsItem label="员工姓名">{{
+              currentEmployee.real_name || currentEmployee.username
+            }}</ElDescriptionsItem>
+            <ElDescriptionsItem label="当前角色">
+              <ElTag type="warning">{{ currentEmployee.role?.name || '无' }}</ElTag>
+            </ElDescriptionsItem>
+          </ElDescriptions>
+          <ElDivider content-position="left">权限列表</ElDivider>
+          <div class="permission-list">
+            <ElTag
+              v-for="code in currentEmployee.permissionCodes || []"
+              :key="code"
+              size="default"
+              class="mr-2 mb-2"
+            >
+              {{ getPermissionName(code) }}
+            </ElTag>
+            <ElEmpty
+              v-if="!currentEmployee.permissionCodes?.length"
+              description="该员工暂无权限"
+              :image-size="80"
+            />
+          </div> </div
+      ></ElScrollbar>
     </ElDialog>
 
     <!-- 修改角色弹窗 -->
     <ElDialog v-model="roleDialogVisible" title="修改员工角色" width="450px" align-center>
-      <ElForm label-width="80px">
-        <ElFormItem label="员工">
-          <span>{{ currentEmployee?.real_name || currentEmployee?.username }}</span>
-        </ElFormItem>
-        <ElFormItem label="当前角色">
-          <ElTag type="info">{{ currentEmployee?.role?.name || '无' }}</ElTag>
-        </ElFormItem>
-        <ElFormItem label="新角色">
-          <ElSelect v-model="newRoleId" placeholder="选择角色" style="width: 100%">
-            <ElOption
-              v-for="role in roleOptions"
-              :key="role.id"
-              :label="role.name"
-              :value="role.id"
-            />
-          </ElSelect>
-        </ElFormItem>
-      </ElForm>
+      <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+        ><ElForm label-width="80px">
+          <ElFormItem label="员工">
+            <span>{{ currentEmployee?.real_name || currentEmployee?.username }}</span>
+          </ElFormItem>
+          <ElFormItem label="当前角色">
+            <ElTag type="info">{{ currentEmployee?.role?.name || '无' }}</ElTag>
+          </ElFormItem>
+          <ElFormItem label="新角色">
+            <ElSelect v-model="newRoleId" placeholder="选择角色" style="width: 100%">
+              <ElOption
+                v-for="role in roleOptions"
+                :key="role.id"
+                :label="role.name"
+                :value="role.id"
+              />
+            </ElSelect>
+          </ElFormItem> </ElForm
+      ></ElScrollbar>
       <template #footer>
         <ElButton @click="roleDialogVisible = false">取消</ElButton>
         <ElButton type="primary" :loading="saving" @click="saveRole">保存</ElButton>

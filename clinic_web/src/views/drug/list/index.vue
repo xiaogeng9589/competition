@@ -17,7 +17,7 @@
         </div>
       </div>
 
-      <div class="sidebar-content">
+      <ElScrollbar class="sidebar-content app-scrollbar" view-style="display: block">
         <ElTree
           ref="treeRef"
           :data="categoryTreeData"
@@ -49,7 +49,7 @@
             </ElTooltip>
           </template>
         </ElTree>
-      </div>
+      </ElScrollbar>
     </div>
 
     <div style="flex: 1; display: flex; flex-direction: column; overflow: hidden">
@@ -556,7 +556,7 @@
 
       .sidebar-content {
         flex: 1;
-        overflow: auto;
+        overflow: hidden;
         padding: 12px;
 
         /* 自定义 Element Plus 树形控件样式 */

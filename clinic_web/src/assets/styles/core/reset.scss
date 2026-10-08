@@ -1,50 +1,38 @@
 @charset "UTF-8";
 
-/*滚动条*/
-/*滚动条整体部分,必须要设置*/
-* {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(100, 116, 139, 0.28) transparent;
+// 自定义业务滚动区域由 ElScrollbar 接管；尺寸留在外层，排列留在 view。
+.app-scrollbar.el-scrollbar {
+  display: block !important;
+  height: auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
-::-webkit-scrollbar {
-  width: 6px !important;
-  height: 6px !important;
+.app-scrollbar > .el-scrollbar__wrap,
+.app-scrollbar > .el-scrollbar__wrap > .el-scrollbar__view {
+  flex-direction: inherit;
+  flex-wrap: inherit;
+  gap: inherit;
+  grid-template-columns: inherit;
+  grid-template-rows: inherit;
+  align-items: inherit;
+  align-content: inherit;
+  justify-content: inherit;
 }
 
-/*滚动条的轨道*/
-::-webkit-scrollbar-track {
-  background-color: transparent;
+.app-scrollbar > .el-scrollbar__wrap {
+  overscroll-behavior: contain;
 }
 
-/*滚动条的滑块按钮*/
-::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background-color: rgba(100, 116, 139, 0.24) !important;
-  transition: all 0.2s;
-  -webkit-transition: all 0.2s;
+.app-scrollbar > .el-scrollbar__wrap > .el-scrollbar__view {
+  min-height: 100%;
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(100, 116, 139, 0.38) !important;
+.app-dialog-scroll.el-scrollbar {
+  height: auto;
 }
 
-/*滚动条的上下两端的按钮*/
-::-webkit-scrollbar-button {
-  height: 0px;
-  width: 0;
-}
-
-.dark {
-  * {
-    scrollbar-color: rgba(148, 163, 184, 0.32) transparent;
-  }
-
-  ::-webkit-scrollbar-track {
-    background-color: transparent;
-  }
-
-  ::-webkit-scrollbar-thumb {
-    background-color: rgba(148, 163, 184, 0.28) !important;
-  }
+.el-drawer__body {
+  overflow: hidden;
 }

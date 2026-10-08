@@ -65,7 +65,11 @@
             </ElButton>
           </div>
 
-          <div class="doctor-list" v-loading="doctorLoading">
+          <ElScrollbar
+            class="doctor-list app-scrollbar"
+            v-loading="doctorLoading"
+            view-style="display: block"
+          >
             <button
               type="button"
               class="doctor-item"
@@ -103,7 +107,7 @@
               :description="t('registerWorkbench.noDoctors')"
               :image-size="48"
             />
-          </div>
+          </ElScrollbar>
         </section>
 
         <section class="quick-tools">
@@ -173,7 +177,7 @@
 
         <section class="register-content art-table-card">
           <div class="status-toolbar app-tab-header">
-            <div class="status-tabs">
+            <ElScrollbar class="status-tabs app-scrollbar" view-style="display: flex">
               <button
                 v-for="item in statusTabs"
                 :key="String(item.value)"
@@ -183,7 +187,7 @@
               >
                 {{ item.label }}<span>{{ item.count }}</span>
               </button>
-            </div>
+            </ElScrollbar>
             <ElSelect
               v-model="selectedDepartmentId"
               clearable
@@ -197,13 +201,14 @@
                 :value="department.id"
               />
             </ElSelect>
-            <ElButton v-auth="'REGISTER_CREATE'" type="primary" @click="showDialog('add')">
-              <ArtSvgIcon icon="ri:add-line" />
-              {{ t('registerWorkbench.newRegistration') }}
-            </ElButton>
           </div>
 
-          <div v-if="viewMode === 'list'" class="patient-list-view" v-loading="loading">
+          <ElScrollbar
+            v-if="viewMode === 'list'"
+            class="patient-list-view app-scrollbar"
+            v-loading="loading"
+            view-style="display: flex"
+          >
             <div class="registration-list-header">
               <span>{{ t('registerWorkbench.patient') }}</span>
               <div class="registration-visit-info">
@@ -275,9 +280,14 @@
               v-if="!loading && !registerRows.length"
               :description="t('registerWorkbench.noRecords')"
             />
-          </div>
+          </ElScrollbar>
 
-          <div v-else class="queue-board" v-loading="loading">
+          <ElScrollbar
+            v-else
+            class="queue-board app-scrollbar"
+            v-loading="loading"
+            view-style="display: grid"
+          >
             <article v-for="row in registerRows" :key="row.id" class="queue-card">
               <div class="queue-card-head">
                 <span class="queue-number">{{ row.queue_no || '--' }}</span>
@@ -325,7 +335,7 @@
               v-if="!loading && !registerRows.length"
               :description="t('registerWorkbench.noRecords')"
             />
-          </div>
+          </ElScrollbar>
 
           <footer class="content-footer">
             <ElPagination
@@ -353,6 +363,8 @@
       :register-data="currentData"
       :default-service-mode="serviceType"
       :default-visit-date="selectedDate"
+      :default-doctor-id="selectedDoctorId"
+      :available-doctors="doctors"
       @submit="handleDialogSubmit"
     />
   </div>
@@ -375,7 +387,7 @@
   type ViewMode = 'list' | 'board'
   type StatusValue = number | undefined
   type Department = { id: number; name: string }
-  type Doctor = { id: number; real_name: string; departmentName?: string }
+  type Doctor = { id: number; real_name: string; departmentName?: string; departmentId?: number }
   type CalendarDay = {
     date: string
     day: number
@@ -465,7 +477,15 @@
       value: 2,
       count: statusCounts.value[2] || 0
     },
-    { label: t('registerWorkbench.status.followUp'), value: 5, count: statusCounts.value[5] || 0 },
+    ...(statusCounts.value[5] || selectedStatus.value === 5
+      ? [
+          {
+            label: t('registerWorkbench.status.followUp'),
+            value: 5,
+            count: statusCounts.value[5] || 0
+          }
+        ]
+      : []),
     { label: t('registerWorkbench.status.completed'), value: 3, count: statusCounts.value[3] || 0 },
     { label: t('registerWorkbench.status.cancelled'), value: 4, count: statusCounts.value[4] || 0 }
   ])
@@ -572,7 +592,11 @@
             const response = await fetchGetDepartmentDoctors(department.id)
             ;((response as any).list || []).forEach((doctor: Doctor) => {
               if (!doctorMap.has(doctor.id)) {
-                doctorMap.set(doctor.id, { ...doctor, departmentName: department.name })
+                doctorMap.set(doctor.id, {
+                  ...doctor,
+                  departmentName: department.name,
+                  departmentId: department.id
+                })
               }
             })
           } catch {
@@ -877,10 +901,7 @@
     flex: 1;
     min-height: 120px;
     padding: 8px 12px;
-    overflow-y: auto;
-    scrollbar-color: color-mix(in srgb, var(--el-text-color-placeholder) 35%, transparent)
-      transparent;
-    scrollbar-width: thin;
+    overflow: hidden;
   }
 
   .doctor-item {
@@ -1062,7 +1083,7 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    min-width: 190px;
+    min-width: 120px;
     color: var(--el-text-color-primary);
     cursor: pointer;
     background: transparent;
@@ -1213,7 +1234,7 @@
     display: flex;
     flex: 1;
     min-width: 0;
-    overflow-x: auto;
+    overflow: hidden;
   }
 
   .status-tabs button {
@@ -1248,10 +1269,7 @@
     flex: 1;
     flex-direction: column;
     min-height: 0;
-    overflow: auto;
-    scrollbar-color: color-mix(in srgb, var(--el-text-color-placeholder) 35%, transparent)
-      transparent;
-    scrollbar-width: thin;
+    overflow: hidden;
   }
 
   .registration-list-header,
@@ -1417,7 +1435,7 @@
     align-content: start;
     min-height: 0;
     padding: 14px;
-    overflow-y: auto;
+    overflow: hidden;
     background: var(--el-fill-color-extra-light);
   }
 

@@ -70,10 +70,10 @@ return [
     'baichuan' => [
         'api_key' => env('BAICHUAN_API_KEY'),
         'base_url' => env('BAICHUAN_BASE_URL', 'https://api.baichuan-ai.com/v1'),
-        'model' => env('BAICHUAN_MODEL', 'Baichuan4-Turbo'),
-        'timeout' => env('BAICHUAN_TIMEOUT', 120),
+        'model' => env('BAICHUAN_MODEL', 'Baichuan-M3-Plus'),
+        'timeout' => env('BAICHUAN_TIMEOUT', 240),
         'max_tokens' => env('BAICHUAN_MAX_TOKENS', 8192),
-        'temperature' => env('BAICHUAN_TEMPERATURE', 0.6),
+        'temperature' => env('BAICHUAN_TEMPERATURE', 0.3),
     ],
 
 ];

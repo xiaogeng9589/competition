@@ -1,5 +1,12 @@
 import request from '@/utils/http'
 
+export interface PharmacyStaff {
+  id: number
+  name: string
+  username: string
+  role_name?: string | null
+}
+
 export interface PharmacyPrescriptionItem {
   id: number
   drug_id: number
@@ -25,6 +32,16 @@ export interface PharmacyPrescription {
   invalid_reason?: string | null
   amount: string | number
   created_at?: string
+  review_staff?: PharmacyStaff | null
+  dispense_staff?: PharmacyStaff | null
+  dispense_operator?: PharmacyStaff | null
+  reviewer_id?: number | null
+  reviewer_name?: string | null
+  reviewer_username?: string | null
+  reviewer_role_name?: string | null
+  reviewed_at?: string | null
+  dispenser_id?: number | null
+  dispenser?: { id: number; real_name?: string; username?: string } | null
   dispense_time?: string | null
   patient?: { name?: string; gender?: number; age?: number; allergy_history?: string | null }
   doctor?: { real_name?: string; username?: string }
@@ -45,16 +62,35 @@ export const fetchPharmacyPrescriptions = (page: number, size = 100) =>
     params: { page, size }
   })
 
-export const auditPharmacyPrescription = (id: number, approved: boolean, remark?: string) =>
+export const auditPharmacyPrescription = (
+  id: number,
+  approved: boolean,
+  remark?: string,
+  reviewStaffId?: number
+) =>
   request.put<PharmacyPrescription>({
     url: `/api/prescriptions/${id}/audit`,
-    data: { audit_status: approved ? 2 : 7, ...(remark ? { remark } : {}) },
+    data: {
+      audit_status: approved ? 2 : 7,
+      ...(remark ? { remark } : {}),
+      ...(reviewStaffId ? { review_staff_id: reviewStaffId } : {})
+    },
     headers: { 'Idempotency-Key': `prescription-audit:${id}` }
   })
 
-export const dispensePharmacyPrescription = (id: number, idempotencyKey: string) =>
+export const dispensePharmacyPrescription = (
+  id: number,
+  idempotencyKey: string,
+  dispenseStaffId?: number
+) =>
   request.post<PharmacyPrescription>({
     url: '/api/inventory/pharmacy/dispense',
-    data: { prescription_id: id },
+    data: {
+      prescription_id: id,
+      ...(dispenseStaffId ? { dispense_staff_id: dispenseStaffId } : {})
+    },
     headers: { 'Idempotency-Key': idempotencyKey }
   })
+
+export const fetchPharmacyStaff = () =>
+  request.get<{ list: PharmacyStaff[] }>({ url: '/api/prescriptions/pharmacy-staff' })

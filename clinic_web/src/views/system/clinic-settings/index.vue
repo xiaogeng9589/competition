@@ -3,6 +3,7 @@
   import { useRoute, useRouter } from 'vue-router'
   import { ElMessage, type UploadRequestOptions, type UploadRawFile } from 'element-plus'
   import { Plus, Edit } from '@element-plus/icons-vue'
+  import InventorySettingsPanel from './InventorySettingsPanel.vue'
   import UserCenter from '@/views/system/user-center/index.vue'
   import {
     fetchClinicSettings,
@@ -10,6 +11,7 @@
     uploadClinicPhoto,
     updatePharmacySettings,
     updateInventorySettings,
+    defaultInventorySettings,
     updatePrintingSettings,
     type ClinicProfileSettings,
     type InventorySettings,
@@ -88,7 +90,7 @@
     scope: null
   })
   const rejectionReasons = ref('')
-  const inventory = reactive<InventorySettings>({ expiry_warning_days: 30 })
+  const inventory = reactive<InventorySettings>(defaultInventorySettings())
   const printing = reactive<PrintingSettings>({
     receipt_title: null,
     receipt_footer: '请妥善保管此凭证',
@@ -315,7 +317,7 @@
     try {
       const result = await updateInventorySettings({ ...inventory })
       Object.assign(inventory, result)
-      ElMessage.success('库存预警设置已保存')
+      ElMessage.success('库存设置已保存')
     } catch {
       // 请求层展示服务端错误。
     } finally {
@@ -342,7 +344,11 @@
 <template>
   <div class="clinic-settings-page art-full-height">
     <div class="settings-layout">
-      <nav class="settings-nav" aria-label="管理设置分类">
+      <ElScrollbar
+        class="settings-nav app-scrollbar"
+        aria-label="管理设置分类"
+        view-style="display: flex"
+      >
         <button
           type="button"
           :class="{ active: activeSection === 'clinic' }"
@@ -444,10 +450,10 @@
         >
           <ArtSvgIcon icon="ri:user-settings-line" />个人设置
         </button>
-      </nav>
+      </ElScrollbar>
 
-      <main
-        class="settings-content art-card-xs"
+      <ElScrollbar
+        class="settings-content art-card-xs app-scrollbar"
         :class="{
           'profile-content': activeSection === 'profile',
           'embedded-content': [
@@ -460,6 +466,7 @@
             'commercial'
           ].includes(activeSection)
         }"
+        view-style="display: block"
       >
         <UserCenter v-if="activeSection === 'profile'" embedded />
         <AppointmentSettings v-else-if="activeSection === 'appointment'" />
@@ -686,32 +693,12 @@
         </template>
 
         <template v-else-if="activeSection === 'inventory'">
-          <div class="section-header">
-            <div><h3>库存设置</h3><p>设置药品效期预警页首次打开时使用的时间范围</p></div>
-          </div>
-          <ElForm label-position="top" class="settings-form">
-            <ElFormItem label="默认效期预警天数">
-              <ElInputNumber
-                v-model="inventory.expiry_warning_days"
-                :disabled="!canEdit"
-                :min="1"
-                :max="365"
-                :step="1"
-              />
-              <span class="field-unit">天</span>
-            </ElFormItem>
-            <ElAlert
-              title="保存后，药品效期预警页会按此天数默认筛选；在预警页仍可临时切换范围。"
-              type="info"
-              :closable="false"
-              show-icon
-            />
-            <div v-if="canEdit" class="form-actions"
-              ><ElButton type="primary" :loading="saving === 'inventory'" @click="saveInventory"
-                >保存库存预警</ElButton
-              ></div
-            >
-          </ElForm>
+          <InventorySettingsPanel
+            :settings="inventory"
+            :can-edit="canEdit"
+            :saving="saving === 'inventory'"
+            @save="saveInventory"
+          />
         </template>
         <template v-else>
           <div class="section-header"
@@ -747,20 +734,12 @@
             >
           </ElForm>
         </template>
-      </main>
+      </ElScrollbar>
     </div>
   </div>
 </template>
 
 <style scoped lang="scss">
-  .scope-dialog :deep(.el-dialog__header) {
-    padding-bottom: 16px;
-    border-bottom: 1px solid var(--el-border-color-lighter);
-  }
-  .scope-dialog :deep(.el-dialog__footer) {
-    padding-top: 12px;
-    border-top: 1px solid var(--el-border-color-lighter);
-  }
   .scope-checkbox-list {
     display: flex;
     flex-direction: column;
@@ -936,7 +915,7 @@
     height: 100%;
     min-height: 0;
     padding: 10px;
-    overflow-y: auto;
+    overflow: hidden;
     width: 100%;
   }
   .settings-nav button {
@@ -968,12 +947,15 @@
   .settings-content {
     min-width: 0;
     padding: 26px 30px;
-    overflow-y: auto;
+    overflow: hidden;
     background: var(--el-bg-color);
     border-radius: 6px;
   }
   .embedded-content {
     padding: 0;
+    :deep(> .el-scrollbar__wrap > .el-scrollbar__view) {
+      height: 100%;
+    }
   }
   .profile-content {
     padding: 12px;
@@ -1019,7 +1001,7 @@
     .settings-nav {
       flex-direction: row;
       height: auto;
-      overflow-x: auto;
+      overflow: hidden;
     }
     .settings-nav button {
       flex: 0 0 auto;

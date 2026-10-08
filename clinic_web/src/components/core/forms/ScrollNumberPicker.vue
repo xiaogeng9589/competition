@@ -17,7 +17,12 @@
     <Teleport to="body">
       <Transition name="picker-fade">
         <div v-if="visible" class="picker-dropdown" :style="dropdownStyle" ref="dropdownRef">
-          <div class="picker-list" ref="listRef">
+          <ElScrollbar
+            class="picker-list app-scrollbar"
+            ref="listRef"
+            view-style="padding: 4px 0"
+            max-height="200px"
+          >
             <div
               v-for="val in filteredOptions"
               :key="val"
@@ -28,7 +33,7 @@
               {{ formatValue(val) }}
             </div>
             <div v-if="filteredOptions.length === 0" class="picker-empty">无匹配项</div>
-          </div>
+          </ElScrollbar>
         </div>
       </Transition>
     </Teleport>
@@ -36,6 +41,7 @@
 </template>
 
 <script setup lang="ts">
+  import type { ScrollbarInstance } from 'element-plus'
   defineOptions({ name: 'ScrollNumberPicker' })
 
   interface Props {
@@ -63,7 +69,7 @@
   const pickerRef = ref<HTMLElement>()
   const inputRef = ref<HTMLInputElement>()
   const dropdownRef = ref<HTMLElement>()
-  const listRef = ref<HTMLElement>()
+  const listRef = ref<ScrollbarInstance>()
   const inputText = ref('')
   const isEditing = ref(false)
 
@@ -170,7 +176,7 @@
     const idx = options.value.indexOf(props.modelValue)
     if (idx >= 0) {
       const itemHeight = 32
-      listRef.value.scrollTop = idx * itemHeight - 80
+      listRef.value.setScrollTop(idx * itemHeight - 80)
     }
   }
 
@@ -251,18 +257,9 @@
 
     .picker-list {
       max-height: 200px;
-      overflow-y: auto;
-      padding: 4px 0;
+      overflow: hidden;
+      padding: 0;
       scroll-behavior: smooth;
-
-      &::-webkit-scrollbar {
-        width: 4px;
-      }
-
-      &::-webkit-scrollbar-thumb {
-        background: var(--el-border-color);
-        border-radius: 2px;
-      }
     }
 
     .picker-item {

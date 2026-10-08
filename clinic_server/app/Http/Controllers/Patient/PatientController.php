@@ -148,6 +148,10 @@ class PatientController extends Controller
             return $this->error('没有需要更新的数据', [], 400);
         }
 
+        if (array_key_exists('family_members', $validated)) {
+            $updateData['family_members'] = app(\App\Services\PatientFamilyService::class)->snapshot($validated['family_members']);
+        }
+
         // 更新患者档案
         $patient->update($updateData);
 

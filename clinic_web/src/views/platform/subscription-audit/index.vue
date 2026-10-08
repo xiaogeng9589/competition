@@ -54,17 +54,18 @@
       />
     </div>
     <ElDialog v-model="visible" title="授权变更内容" width="720px"
-      ><template v-if="selected"
-        ><p>{{ selected.actor_name || '系统' }} · {{ selected.created_at }}</p
-        ><p>{{ selected.reason || '无备注' }}</p
-        ><ElTable :data="changes"
-          ><ElTableColumn prop="label" label="项目" width="140" /><ElTableColumn
-            prop="before"
-            label="修改前"
-            min-width="200" /><ElTableColumn
-            prop="after"
-            label="修改后"
-            min-width="200" /></ElTable></template
+      ><ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+        ><template v-if="selected"
+          ><p>{{ selected.actor_name || '系统' }} · {{ selected.created_at }}</p
+          ><p>{{ selected.reason || '无备注' }}</p
+          ><ElTable :data="changes"
+            ><ElTableColumn prop="label" label="项目" width="140" /><ElTableColumn
+              prop="before"
+              label="修改前"
+              min-width="200" /><ElTableColumn
+              prop="after"
+              label="修改后"
+              min-width="200" /></ElTable></template></ElScrollbar
     ></ElDialog>
   </div>
 </template>

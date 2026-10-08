@@ -1,61 +1,62 @@
 <!-- 门诊管理页面 -->
 <template>
-  <div class="outpatient-page">
-    <ElContainer class="page-container" :direction="containerDirection">
-      <!-- 左侧/顶部患者列表 -->
-      <ElAside :width="leftPanelWidth" class="aside-left">
-        <PatientList
-          ref="patientListRef"
-          @select-patient="handleSelectPatient"
-          @preload-patient="handlePreloadPatient"
-          @patient-presence-change="handlePatientPresenceChange"
-          @quick-register="handleQuickRegister"
-        />
-      </ElAside>
-
-      <!-- 中间病历区域 - 可滚动 -->
-      <ElMain class="main-content" :class="{ 'main-content--empty': !showMedicalRecordPanel }">
-        <div
-          class="main-scroll-wrapper"
-          :class="{ 'main-scroll-wrapper--empty': !showMedicalRecordPanel }"
-        >
-          <MedicalRecord
-            v-if="showMedicalRecordPanel"
-            ref="medicalRecordRef"
-            :patient="selectedPatient"
-            :copied-record="copiedRecord"
-            @record-saved="handleRecordSaved"
-            @visit-completed="handleVisitCompleted"
-            @quick-registered="handleQuickRegistered"
-            @draft-patient-selected="handleDraftPatientSelected"
-            @patient-template-cleared="handlePatientTemplateCleared"
+  <div class="outpatient-page"
+    ><ElScrollbar height="100%" view-style="height: 100%">
+      <ElContainer class="page-container" :direction="containerDirection">
+        <!-- 左侧/顶部患者列表 -->
+        <ElAside :width="leftPanelWidth" class="aside-left">
+          <PatientList
+            ref="patientListRef"
+            @select-patient="handleSelectPatient"
+            @preload-patient="handlePreloadPatient"
+            @patient-presence-change="handlePatientPresenceChange"
+            @quick-register="handleQuickRegister"
           />
-          <div v-else class="empty-medical-panel art-card-xs">
-            <ElEmpty description="暂无患者" :image-size="96" />
-          </div>
-        </div>
-      </ElMain>
+        </ElAside>
 
-      <!-- 右侧/底部病历记录 -->
-      <ElAside :width="sidePanelWidth" class="aside-right">
-        <HistoryRecord
-          ref="historyRecordRef"
-          :patient="selectedPatient"
-          :preloaded-data="preloadedHistoryData"
-          :visit-record-id="currentVisitRecordId"
-          :medical-record="currentMedicalRecord"
-          :medical-template="currentMedicalTemplate"
-          @copy-record="handleCopyRecord"
-          @fill-diagnosis="handleFillDiagnosis"
-          @add-prescription="handleAddPrescription"
-          @fill-advice="handleFillAdvice"
-          @fill-syndrome="handleFillSyndrome"
-          @fill-treatment="handleFillTreatment"
-          @add-tcm-prescription="handleAddTcmPrescription"
-        />
-      </ElAside>
-    </ElContainer>
-  </div>
+        <!-- 中间病历区域 - 可滚动 -->
+        <ElMain class="main-content" :class="{ 'main-content--empty': !showMedicalRecordPanel }">
+          <div
+            class="main-scroll-wrapper"
+            :class="{ 'main-scroll-wrapper--empty': !showMedicalRecordPanel }"
+          >
+            <MedicalRecord
+              v-if="showMedicalRecordPanel"
+              ref="medicalRecordRef"
+              :patient="selectedPatient"
+              :copied-record="copiedRecord"
+              @record-saved="handleRecordSaved"
+              @visit-completed="handleVisitCompleted"
+              @quick-registered="handleQuickRegistered"
+              @draft-patient-selected="handleDraftPatientSelected"
+              @patient-template-cleared="handlePatientTemplateCleared"
+            />
+            <div v-else class="empty-medical-panel art-card-xs">
+              <ElEmpty description="暂无患者" :image-size="96" />
+            </div>
+          </div>
+        </ElMain>
+
+        <!-- 右侧/底部病历记录 -->
+        <ElAside :width="sidePanelWidth" class="aside-right">
+          <HistoryRecord
+            ref="historyRecordRef"
+            :patient="selectedPatient"
+            :preloaded-data="preloadedHistoryData"
+            :visit-record-id="currentVisitRecordId"
+            :medical-record="currentMedicalRecord"
+            :medical-template="currentMedicalTemplate"
+            @copy-record="handleCopyRecord"
+            @fill-diagnosis="handleFillDiagnosis"
+            @add-prescription="handleAddPrescription"
+            @fill-advice="handleFillAdvice"
+            @fill-syndrome="handleFillSyndrome"
+            @fill-treatment="handleFillTreatment"
+            @add-tcm-prescription="handleAddTcmPrescription"
+          />
+        </ElAside>
+      </ElContainer> </ElScrollbar
+  ></div>
 </template>
 
 <script setup lang="ts">
@@ -394,27 +395,8 @@
           .main-scroll-wrapper {
             height: 100%;
             overflow: hidden;
-            scrollbar-width: thin;
-            scrollbar-color: rgb(100 116 139 / 28%) transparent;
 
             // 轻量滚动条，避免门诊三栏布局中间出现突兀的黑色滚动条
-            &::-webkit-scrollbar {
-              width: 6px;
-              height: 6px;
-            }
-
-            &::-webkit-scrollbar-track {
-              background: transparent;
-            }
-
-            &::-webkit-scrollbar-thumb {
-              background-color: rgb(100 116 139 / 24%);
-              border-radius: 999px;
-
-              &:hover {
-                background-color: rgb(100 116 139 / 38%);
-              }
-            }
           }
 
           .empty-medical-panel {
@@ -429,7 +411,7 @@
 
       // 垂直布局（平板/手机）
       &.is-vertical {
-        overflow-y: auto;
+        overflow: visible;
 
         .aside-left {
           min-width: 0;

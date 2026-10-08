@@ -22,3 +22,5 @@ require $routeDir . '/drug.php';
 require $routeDir . '/inventory.php';
 require $routeDir . '/fee.php';
 require $routeDir . '/chat.php';
+
+require $routeDir . '/execution.php';

@@ -10,6 +10,7 @@ import { registerRoutes } from './register'
 import { outpatientRoutes } from './outpatient'
 import { inventoryRoutes } from './inventory'
 import { pharmacyRoutes } from './pharmacy'
+import { executionRoutes } from './execution'
 import { financeRoutes } from './finance'
 import { reportRoutes } from './report'
 import { notificationRoutes } from './notification'
@@ -28,6 +29,7 @@ export const routeModules: AppRouteRecord[] = [
   outpatientRoutes,
   inventoryRoutes,
   pharmacyRoutes,
+  executionRoutes,
   financeRoutes,
   reportRoutes,
   notificationRoutes,

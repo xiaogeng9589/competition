@@ -16,6 +16,7 @@ class PatientInfo extends BaseModel
     use BelongsToClinic, HasFactory;
 
     protected $fillable = [
+        'family_members',
         'clinic_id',
         'name',
         'gender',
@@ -47,6 +48,7 @@ class PatientInfo extends BaseModel
     ];
 
     protected $casts = [
+        'family_members' => 'array',
         'clinic_id' => 'integer',
         'gender' => 'integer',
         'age' => 'integer'
@@ -56,7 +58,7 @@ class PatientInfo extends BaseModel
      * 自动追加到 JSON 响应的属性
      * 使用 real_time_age 确保年龄是实时计算的
      */
-    protected $appends = ['real_time_age'];
+    protected $appends = ['real_time_age', 'health_tags'];
 
     /**
      * 模型启动方法
@@ -84,6 +86,14 @@ class PatientInfo extends BaseModel
                 }
             }
         });
+    }
+
+    public function getHealthTagsAttribute(): array
+    {
+        $tags = [];
+        if (\App\Services\PatientHealthProfileService::isPositiveHistory($this->allergy_history)) $tags[] = '过敏史';
+        if (\App\Services\PatientHealthProfileService::isPositiveHistory($this->past_history)) $tags[] = '既往史';
+        return $tags;
     }
 
     // 关联诊所（多对一）

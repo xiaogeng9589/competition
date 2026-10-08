@@ -123,19 +123,23 @@
       :close-on-press-escape="!profileSaving"
       :show-close="!profileSaving"
     >
-      <ElForm ref="profileFormRef" :model="form" :rules="rules" label-position="top"
-        ><ElFormItem label="姓名" prop="real_name"
-          ><ElInput v-model="form.real_name" maxlength="50" placeholder="请输入姓名" /></ElFormItem
-        ><ElFormItem label="性别"
-          ><ElSelect v-model="form.gender"
-            ><ElOption label="未填写" :value="0" /><ElOption label="男" :value="1" /><ElOption
-              label="女"
-              :value="2" /></ElSelect></ElFormItem
-        ><ElFormItem label="手机号" prop="phone"
-          ><ElInput v-model="form.phone" maxlength="11" placeholder="请输入手机号" /></ElFormItem
-        ><ElFormItem label="登录账号"
-          ><ElInput :model-value="userInfo.username" disabled /></ElFormItem
-      ></ElForm>
+      <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+        ><ElForm ref="profileFormRef" :model="form" :rules="rules" label-position="top"
+          ><ElFormItem label="姓名" prop="real_name"
+            ><ElInput
+              v-model="form.real_name"
+              maxlength="50"
+              placeholder="请输入姓名" /></ElFormItem
+          ><ElFormItem label="性别"
+            ><ElSelect v-model="form.gender"
+              ><ElOption label="未填写" :value="0" /><ElOption label="男" :value="1" /><ElOption
+                label="女"
+                :value="2" /></ElSelect></ElFormItem
+          ><ElFormItem label="手机号" prop="phone"
+            ><ElInput v-model="form.phone" maxlength="11" placeholder="请输入手机号" /></ElFormItem
+          ><ElFormItem label="登录账号"
+            ><ElInput :model-value="userInfo.username" disabled /></ElFormItem></ElForm
+      ></ElScrollbar>
       <template #footer
         ><ElButton @click="editVisible = false" :disabled="profileSaving">取消</ElButton
         ><ElButton type="primary" :loading="profileSaving" @click="saveProfile"
@@ -152,27 +156,28 @@
       :close-on-press-escape="!pwdSaving"
       :show-close="!pwdSaving"
     >
-      <ElForm ref="pwdFormRef" :model="pwdForm" :rules="pwdRules" label-position="top"
-        ><ElFormItem label="当前密码" prop="old_password"
-          ><ElInput
-            v-model="pwdForm.old_password"
-            type="password"
-            show-password
-            autocomplete="current-password" /></ElFormItem
-        ><ElFormItem label="新密码" prop="new_password"
-          ><ElInput
-            v-model="pwdForm.new_password"
-            type="password"
-            show-password
-            autocomplete="new-password"
-            placeholder="至少 6 位" /></ElFormItem
-        ><ElFormItem label="确认新密码" prop="confirm_password"
-          ><ElInput
-            v-model="pwdForm.confirm_password"
-            type="password"
-            show-password
-            autocomplete="new-password" /></ElFormItem
-      ></ElForm>
+      <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+        ><ElForm ref="pwdFormRef" :model="pwdForm" :rules="pwdRules" label-position="top"
+          ><ElFormItem label="当前密码" prop="old_password"
+            ><ElInput
+              v-model="pwdForm.old_password"
+              type="password"
+              show-password
+              autocomplete="current-password" /></ElFormItem
+          ><ElFormItem label="新密码" prop="new_password"
+            ><ElInput
+              v-model="pwdForm.new_password"
+              type="password"
+              show-password
+              autocomplete="new-password"
+              placeholder="至少 6 位" /></ElFormItem
+          ><ElFormItem label="确认新密码" prop="confirm_password"
+            ><ElInput
+              v-model="pwdForm.confirm_password"
+              type="password"
+              show-password
+              autocomplete="new-password" /></ElFormItem></ElForm
+      ></ElScrollbar>
       <template #footer
         ><ElButton @click="passwordVisible = false" :disabled="pwdSaving">取消</ElButton
         ><ElButton type="primary" :loading="pwdSaving" @click="savePassword"

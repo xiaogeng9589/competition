@@ -16,7 +16,7 @@
         </div>
       </div>
       <!-- 费用单据列表 -->
-      <div class="fee-groups" v-loading="loading">
+      <ElScrollbar class="fee-groups app-scrollbar" v-loading="loading" view-style="display: block">
         <ElEmpty
           v-if="!loading && detail.fee_groups?.length === 0"
           description="暂无费用明细"
@@ -86,7 +86,7 @@
             </ElTable>
           </div>
         </div>
-      </div>
+      </ElScrollbar>
     </template>
     <ElEmpty v-else description="请从左侧选择患者" :image-size="80" class="empty-placeholder" />
   </div>
@@ -313,7 +313,7 @@
 
     .fee-groups {
       flex: 1;
-      overflow-y: auto;
+      overflow: hidden;
       padding: 8px 0;
 
       .fee-group {

@@ -29,38 +29,39 @@
       align-center
       :close-on-click-modal="false"
     >
-      <ElForm ref="formRef" :model="formData" :rules="formRules" label-width="100px">
-        <ElFormItem label="药品名称">
-          <ElInput v-model="formData.drug_name" disabled />
-        </ElFormItem>
-        <ElFormItem label="批次号">
-          <ElInput v-model="formData.batch_no" disabled />
-        </ElFormItem>
-        <ElFormItem label="当前库存">
-          <ElInput v-model="formData.stock" disabled />
-        </ElFormItem>
-        <ElFormItem label="生产日期" prop="production_date">
-          <ElDatePicker
-            v-model="formData.production_date"
-            type="date"
-            placeholder="请选择生产日期"
-            value-format="YYYY-MM-DD"
-            style="width: 100%"
-          />
-        </ElFormItem>
-        <ElFormItem label="有效期至" prop="expiry_date">
-          <ElDatePicker
-            v-model="formData.expiry_date"
-            type="date"
-            placeholder="请选择有效期"
-            value-format="YYYY-MM-DD"
-            style="width: 100%"
-          />
-        </ElFormItem>
-        <ElFormItem label="备注" prop="remark">
-          <ElInput v-model="formData.remark" type="textarea" :rows="3" placeholder="请输入备注" />
-        </ElFormItem>
-      </ElForm>
+      <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+        ><ElForm ref="formRef" :model="formData" :rules="formRules" label-width="100px">
+          <ElFormItem label="药品名称">
+            <ElInput v-model="formData.drug_name" disabled />
+          </ElFormItem>
+          <ElFormItem label="批次号">
+            <ElInput v-model="formData.batch_no" disabled />
+          </ElFormItem>
+          <ElFormItem label="当前库存">
+            <ElInput v-model="formData.stock" disabled />
+          </ElFormItem>
+          <ElFormItem label="生产日期" prop="production_date">
+            <ElDatePicker
+              v-model="formData.production_date"
+              type="date"
+              placeholder="请选择生产日期"
+              value-format="YYYY-MM-DD"
+              style="width: 100%"
+            />
+          </ElFormItem>
+          <ElFormItem label="有效期至" prop="expiry_date">
+            <ElDatePicker
+              v-model="formData.expiry_date"
+              type="date"
+              placeholder="请选择有效期"
+              value-format="YYYY-MM-DD"
+              style="width: 100%"
+            />
+          </ElFormItem>
+          <ElFormItem label="备注" prop="remark">
+            <ElInput v-model="formData.remark" type="textarea" :rows="3" placeholder="请输入备注" />
+          </ElFormItem> </ElForm
+      ></ElScrollbar>
       <template #footer>
         <ElButton @click="dialogVisible = false">取消</ElButton>
         <ElButton type="primary" :loading="submitLoading" @click="handleSubmit">提交</ElButton>

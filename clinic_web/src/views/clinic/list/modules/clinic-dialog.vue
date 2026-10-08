@@ -7,448 +7,462 @@
     :close-on-click-modal="false"
     class="clinic-dialog"
   >
-    <ElForm
-      ref="formRef"
-      :model="formData"
-      :rules="rules"
-      label-width="120px"
-      :disabled="dialogType === 'view'"
-    >
-      <ElTabs v-model="activeTab" class="custom-tabs">
-        <!-- 基础信息 -->
-        <ElTabPane label="基础信息" name="basic">
-          <ElRow :gutter="20">
-            <ElCol :span="12">
-              <ElFormItem label="诊所名称" prop="name">
-                <ElInput v-model="formData.name" placeholder="请输入诊所名称" />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="诊所简称" prop="short_name">
-                <ElInput v-model="formData.short_name" placeholder="请输入诊所简称" />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="诊所类型" prop="clinic_type">
-                <ElSelect v-model="formData.clinic_type" placeholder="请选择类型" class="w-full">
-                  <ElOption :value="1" label="综合诊所" />
-                  <ElOption :value="2" label="中医诊所" />
-                  <ElOption :value="3" label="中西医结合" />
-                  <ElOption :value="4" label="口腔诊所" />
-                  <ElOption :value="5" label="美容诊所" />
-                  <ElOption :value="6" label="社区卫生服务站" />
-                  <ElOption :value="7" label="其他" />
-                </ElSelect>
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="机构性质" prop="nature">
-                <ElSelect v-model="formData.nature" placeholder="请选择性质" class="w-full">
-                  <ElOption :value="1" label="公立" />
-                  <ElOption :value="2" label="民营" />
-                  <ElOption :value="3" label="中外合资" />
-                </ElSelect>
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="诊所等级" prop="clinic_level">
-                <ElSelect
-                  v-model="formData.clinic_level"
-                  placeholder="请选择等级"
-                  clearable
-                  class="w-full"
-                >
-                  <ElOption :value="1" label="一级" />
-                  <ElOption :value="2" label="二级" />
-                  <ElOption :value="3" label="未定级" />
-                </ElSelect>
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="成立日期" prop="founded_date">
-                <ElDatePicker
-                  v-model="formData.founded_date"
-                  type="date"
-                  placeholder="选择成立日期"
-                  value-format="YYYY-MM-DD"
-                  class="w-full"
-                />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="24">
-              <ElFormItem label="诊所Logo" prop="logo">
-                <ElUpload
-                  class="image-uploader"
-                  action="#"
-                  accept=".jpg,.jpeg,.png"
-                  :show-file-list="false"
-                  :before-upload="beforeImageUpload"
-                  :http-request="(opts) => customUpload(opts, 'logo')"
-                >
-                  <img v-if="formData.logo" :src="formData.logo" class="uploaded-image" />
-                  <ElIcon v-else class="uploader-icon"><Plus /></ElIcon>
-                </ElUpload>
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="24">
-              <ElFormItem label="诊所简介" prop="description">
-                <ElInput
-                  v-model="formData.description"
-                  type="textarea"
-                  :rows="3"
-                  placeholder="请输入诊所简介"
-                />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="24">
-              <ElFormItem label="状态" prop="status">
-                <ElSwitch v-model="formData.status" :active-value="1" :inactive-value="0" />
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
-        </ElTabPane>
-
-        <!-- 联系信息 -->
-        <ElTabPane label="联系信息" name="contact">
-          <ElRow :gutter="20">
-            <ElCol :span="8">
-              <ElFormItem label="省份" prop="province">
-                <ElInput v-model="formData.province" placeholder="请输入省份" />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="8">
-              <ElFormItem label="城市" prop="city">
-                <ElInput v-model="formData.city" placeholder="请输入城市" />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="8">
-              <ElFormItem label="区县" prop="district">
-                <ElInput v-model="formData.district" placeholder="请输入区/县" />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="24">
-              <ElFormItem label="详细地址" prop="address">
-                <ElInput v-model="formData.address" placeholder="请输入详细地址" />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="经度" prop="longitude">
-                <ElInputNumber
-                  v-model="formData.longitude"
-                  :precision="7"
-                  :step="0.0000001"
-                  placeholder="经度"
-                  class="w-full"
-                />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="纬度" prop="latitude">
-                <ElInputNumber
-                  v-model="formData.latitude"
-                  :precision="7"
-                  :step="0.0000001"
-                  placeholder="纬度"
-                  class="w-full"
-                />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="联系电话" prop="phone">
-                <ElInput v-model="formData.phone" placeholder="请输入联系电话" />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="急诊电话" prop="emergency_phone">
-                <ElInput v-model="formData.emergency_phone" placeholder="请输入急诊电话" />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="电子邮箱" prop="email">
-                <ElInput v-model="formData.email" placeholder="请输入电子邮箱" />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="官方网站" prop="website">
-                <ElInput v-model="formData.website" placeholder="请输入官方网站URL" />
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
-        </ElTabPane>
-
-        <!-- 营业与负责人 -->
-        <ElTabPane label="营业与负责人" name="business">
-          <ElRow :gutter="20">
-            <ElCol :span="12">
-              <ElFormItem label="经营面积(㎡)" prop="area">
-                <ElInputNumber
-                  v-model="formData.area"
-                  :min="0"
-                  :precision="2"
-                  placeholder="如 100"
-                  class="w-full"
-                />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="床位数" prop="bed_count">
-                <ElInputNumber
-                  v-model="formData.bed_count"
-                  :min="0"
-                  placeholder="如 10"
-                  class="w-full"
-                />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="24">
-              <ElFormItem label="经营范围" prop="scope">
-                <ElInput
-                  v-model="formData.scope"
-                  type="textarea"
-                  :rows="3"
-                  placeholder="请输入经营范围"
-                />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="24">
-              <ElFormItem label="营业时间" prop="hours">
-                <div class="hours-selector">
-                  <div class="week-range">
-                    <ElSelect v-model="weekStart" placeholder="开始" class="week-select">
-                      <ElOption
-                        v-for="item in weekOptions"
-                        :key="item.value"
-                        :label="item.label"
-                        :value="item.value"
-                      />
-                    </ElSelect>
-                    <span class="separator">至</span>
-                    <ElSelect v-model="weekEnd" placeholder="结束" class="week-select">
-                      <ElOption
-                        v-for="item in weekOptions"
-                        :key="item.value"
-                        :label="item.label"
-                        :value="item.value"
-                      />
-                    </ElSelect>
-                  </div>
-                  <ElTimePicker
-                    v-model="timeRange"
-                    is-range
-                    range-separator="-"
-                    start-placeholder="开始时间"
-                    end-placeholder="结束时间"
-                    format="HH:mm"
-                    value-format="HH:mm"
-                    class="time-picker"
-                  />
-                </div>
-              </ElFormItem>
-            </ElCol>
-            <ElDivider>负责人信息</ElDivider>
-            <ElCol :span="12">
-              <ElFormItem label="负责人账号" prop="principal_id">
-                <ElSelect
-                  v-model="formData.principal_id"
-                  placeholder="可绑定系统用户"
-                  clearable
-                  filterable
-                  class="w-full"
-                >
-                  <ElOption
-                    v-for="item in principalList"
-                    :key="item.id"
-                    :label="`${item.real_name || item.username}`"
-                    :value="item.id"
-                  />
-                </ElSelect>
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="负责人姓名" prop="principal_name">
-                <ElInput v-model="formData.principal_name" placeholder="请输入负责人姓名" />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="负责人手机号" prop="principal_phone">
-                <ElInput v-model="formData.principal_phone" placeholder="请输入负责人手机号" />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="负责人身份证" prop="principal_id_card">
-                <ElInput v-model="formData.principal_id_card" placeholder="请输入负责人身份证号" />
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
-        </ElTabPane>
-
-        <!-- 资质证照 -->
-        <ElTabPane label="资质证照" name="license">
-          <div class="license-scroll">
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+      ><ElForm
+        ref="formRef"
+        :model="formData"
+        :rules="rules"
+        label-width="120px"
+        :disabled="dialogType === 'view'"
+      >
+        <ElTabs v-model="activeTab" class="custom-tabs">
+          <!-- 基础信息 -->
+          <ElTabPane label="基础信息" name="basic">
             <ElRow :gutter="20">
-              <ElCol :span="24">
-                <ElFormItem label="统一社会信用" prop="unified_social_credit_code">
-                  <ElInput
-                    v-model="formData.unified_social_credit_code"
-                    placeholder="统一社会信用代码"
-                  />
-                </ElFormItem>
-              </ElCol>
-
-              <ElDivider>
-                <span>营业执照</span>
-                <ElButton
-                  v-if="formData.license_image"
-                  type="primary"
-                  size="small"
-                  :loading="ocrLoading"
-                  style="margin-left: 12px"
-                  @click="handleOcrRecognize"
-                >
-                  <ElIcon style="margin-right: 4px"><Search /></ElIcon>
-                  {{ ocrLoading ? '识别中...' : '智能识别' }}
-                </ElButton>
-              </ElDivider>
               <ElCol :span="12">
-                <ElFormItem label="营业执照号" prop="license">
-                  <ElInput v-model="formData.license" placeholder="请输入营业执照号" />
+                <ElFormItem label="诊所名称" prop="name">
+                  <ElInput v-model="formData.name" placeholder="请输入诊所名称" />
                 </ElFormItem>
               </ElCol>
               <ElCol :span="12">
-                <ElFormItem label="到期日期" prop="license_expire_date">
+                <ElFormItem label="诊所简称" prop="short_name">
+                  <ElInput v-model="formData.short_name" placeholder="请输入诊所简称" />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem label="诊所类型" prop="clinic_type">
+                  <ElSelect v-model="formData.clinic_type" placeholder="请选择类型" class="w-full">
+                    <ElOption :value="1" label="综合诊所" />
+                    <ElOption :value="2" label="中医诊所" />
+                    <ElOption :value="3" label="中西医结合" />
+                    <ElOption :value="4" label="口腔诊所" />
+                    <ElOption :value="5" label="美容诊所" />
+                    <ElOption :value="6" label="社区卫生服务站" />
+                    <ElOption :value="7" label="其他" />
+                  </ElSelect>
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem label="机构性质" prop="nature">
+                  <ElSelect v-model="formData.nature" placeholder="请选择性质" class="w-full">
+                    <ElOption :value="1" label="公立" />
+                    <ElOption :value="2" label="民营" />
+                    <ElOption :value="3" label="中外合资" />
+                  </ElSelect>
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem label="诊所等级" prop="clinic_level">
+                  <ElSelect
+                    v-model="formData.clinic_level"
+                    placeholder="请选择等级"
+                    clearable
+                    class="w-full"
+                  >
+                    <ElOption :value="1" label="一级" />
+                    <ElOption :value="2" label="二级" />
+                    <ElOption :value="3" label="未定级" />
+                  </ElSelect>
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem label="成立日期" prop="founded_date">
                   <ElDatePicker
-                    v-model="formData.license_expire_date"
+                    v-model="formData.founded_date"
                     type="date"
-                    placeholder="营业执照到期日"
+                    placeholder="选择成立日期"
                     value-format="YYYY-MM-DD"
                     class="w-full"
                   />
                 </ElFormItem>
               </ElCol>
               <ElCol :span="24">
-                <ElFormItem label="营业执照照片" prop="license_image">
+                <ElFormItem label="诊所Logo" prop="logo">
                   <ElUpload
                     class="image-uploader"
                     action="#"
                     accept=".jpg,.jpeg,.png"
                     :show-file-list="false"
                     :before-upload="beforeImageUpload"
-                    :http-request="(opts) => customUpload(opts, 'license_image')"
+                    :http-request="(opts) => customUpload(opts, 'logo')"
                   >
-                    <img
-                      v-if="formData.license_image"
-                      :src="formData.license_image"
-                      class="uploaded-image"
-                    />
+                    <img v-if="formData.logo" :src="formData.logo" class="uploaded-image" />
                     <ElIcon v-else class="uploader-icon"><Plus /></ElIcon>
                   </ElUpload>
                 </ElFormItem>
               </ElCol>
-
-              <ElDivider>医疗机构执业许可</ElDivider>
-              <ElCol :span="12">
-                <ElFormItem label="执业许可证号" prop="medical_license_no">
+              <ElCol :span="24">
+                <ElFormItem label="诊所简介" prop="description">
                   <ElInput
-                    v-model="formData.medical_license_no"
-                    placeholder="医疗机构执业许可证号"
+                    v-model="formData.description"
+                    type="textarea"
+                    :rows="3"
+                    placeholder="请输入诊所简介"
                   />
                 </ElFormItem>
               </ElCol>
-              <ElCol :span="12">
-                <ElFormItem label="到期日期" prop="medical_license_expire_date">
-                  <ElDatePicker
-                    v-model="formData.medical_license_expire_date"
-                    type="date"
-                    placeholder="有效期至"
-                    value-format="YYYY-MM-DD"
-                    class="w-full"
-                  />
-                </ElFormItem>
-              </ElCol>
-              <ElCol :span="12">
-                <ElFormItem label="医疗机构代码" prop="medical_institution_code">
-                  <ElInput v-model="formData.medical_institution_code" placeholder="医疗机构代码" />
-                </ElFormItem>
-              </ElCol>
               <ElCol :span="24">
-                <ElFormItem label="执业许可照片" prop="medical_license_image">
-                  <ElUpload
-                    class="image-uploader"
-                    action="#"
-                    accept=".jpg,.jpeg,.png"
-                    :show-file-list="false"
-                    :before-upload="beforeImageUpload"
-                    :http-request="(opts) => customUpload(opts, 'medical_license_image')"
-                  >
-                    <img
-                      v-if="formData.medical_license_image"
-                      :src="formData.medical_license_image"
-                      class="uploaded-image"
-                    />
-                    <ElIcon v-else class="uploader-icon"><Plus /></ElIcon>
-                  </ElUpload>
-                </ElFormItem>
-              </ElCol>
-
-              <ElDivider>其他许可</ElDivider>
-              <ElCol :span="12">
-                <ElFormItem label="税务登记号" prop="tax_registration_no">
-                  <ElInput v-model="formData.tax_registration_no" placeholder="税务登记号" />
-                </ElFormItem>
-              </ElCol>
-              <ElCol :span="12">
-                <ElFormItem label="卫生许可证号" prop="health_permit_no">
-                  <ElInput v-model="formData.health_permit_no" placeholder="卫生许可证号" />
-                </ElFormItem>
-              </ElCol>
-              <ElCol :span="24">
-                <ElFormItem label="卫生许可照片" prop="health_permit_image">
-                  <ElUpload
-                    class="image-uploader"
-                    action="#"
-                    accept=".jpg,.jpeg,.png"
-                    :show-file-list="false"
-                    :before-upload="beforeImageUpload"
-                    :http-request="(opts) => customUpload(opts, 'health_permit_image')"
-                  >
-                    <img
-                      v-if="formData.health_permit_image"
-                      :src="formData.health_permit_image"
-                      class="uploaded-image"
-                    />
-                    <ElIcon v-else class="uploader-icon"><Plus /></ElIcon>
-                  </ElUpload>
-                </ElFormItem>
-              </ElCol>
-              <ElCol :span="12">
-                <ElFormItem label="放射许可证号" prop="radiation_permit_no">
-                  <ElInput v-model="formData.radiation_permit_no" placeholder="放射诊疗许可证号" />
-                </ElFormItem>
-              </ElCol>
-              <ElCol :span="24">
-                <ElFormItem label="放射许可照片" prop="radiation_permit_image">
-                  <ElUpload
-                    class="image-uploader"
-                    action="#"
-                    accept=".jpg,.jpeg,.png"
-                    :show-file-list="false"
-                    :before-upload="beforeImageUpload"
-                    :http-request="(opts) => customUpload(opts, 'radiation_permit_image')"
-                  >
-                    <img
-                      v-if="formData.radiation_permit_image"
-                      :src="formData.radiation_permit_image"
-                      class="uploaded-image"
-                    />
-                    <ElIcon v-else class="uploader-icon"><Plus /></ElIcon>
-                  </ElUpload>
+                <ElFormItem label="状态" prop="status">
+                  <ElSwitch v-model="formData.status" :active-value="1" :inactive-value="0" />
                 </ElFormItem>
               </ElCol>
             </ElRow>
-          </div>
-        </ElTabPane>
-      </ElTabs>
-    </ElForm>
+          </ElTabPane>
+
+          <!-- 联系信息 -->
+          <ElTabPane label="联系信息" name="contact">
+            <ElRow :gutter="20">
+              <ElCol :span="8">
+                <ElFormItem label="省份" prop="province">
+                  <ElInput v-model="formData.province" placeholder="请输入省份" />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="8">
+                <ElFormItem label="城市" prop="city">
+                  <ElInput v-model="formData.city" placeholder="请输入城市" />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="8">
+                <ElFormItem label="区县" prop="district">
+                  <ElInput v-model="formData.district" placeholder="请输入区/县" />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="24">
+                <ElFormItem label="详细地址" prop="address">
+                  <ElInput v-model="formData.address" placeholder="请输入详细地址" />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem label="经度" prop="longitude">
+                  <ElInputNumber
+                    v-model="formData.longitude"
+                    :precision="7"
+                    :step="0.0000001"
+                    placeholder="经度"
+                    class="w-full"
+                  />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem label="纬度" prop="latitude">
+                  <ElInputNumber
+                    v-model="formData.latitude"
+                    :precision="7"
+                    :step="0.0000001"
+                    placeholder="纬度"
+                    class="w-full"
+                  />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem label="联系电话" prop="phone">
+                  <ElInput v-model="formData.phone" placeholder="请输入联系电话" />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem label="急诊电话" prop="emergency_phone">
+                  <ElInput v-model="formData.emergency_phone" placeholder="请输入急诊电话" />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem label="电子邮箱" prop="email">
+                  <ElInput v-model="formData.email" placeholder="请输入电子邮箱" />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem label="官方网站" prop="website">
+                  <ElInput v-model="formData.website" placeholder="请输入官方网站URL" />
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
+          </ElTabPane>
+
+          <!-- 营业与负责人 -->
+          <ElTabPane label="营业与负责人" name="business">
+            <ElRow :gutter="20">
+              <ElCol :span="12">
+                <ElFormItem label="经营面积(㎡)" prop="area">
+                  <ElInputNumber
+                    v-model="formData.area"
+                    :min="0"
+                    :precision="2"
+                    placeholder="如 100"
+                    class="w-full"
+                  />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem label="床位数" prop="bed_count">
+                  <ElInputNumber
+                    v-model="formData.bed_count"
+                    :min="0"
+                    placeholder="如 10"
+                    class="w-full"
+                  />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="24">
+                <ElFormItem label="经营范围" prop="scope">
+                  <ElInput
+                    v-model="formData.scope"
+                    type="textarea"
+                    :rows="3"
+                    placeholder="请输入经营范围"
+                  />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="24">
+                <ElFormItem label="营业时间" prop="hours">
+                  <div class="hours-selector">
+                    <div class="week-range">
+                      <ElSelect v-model="weekStart" placeholder="开始" class="week-select">
+                        <ElOption
+                          v-for="item in weekOptions"
+                          :key="item.value"
+                          :label="item.label"
+                          :value="item.value"
+                        />
+                      </ElSelect>
+                      <span class="separator">至</span>
+                      <ElSelect v-model="weekEnd" placeholder="结束" class="week-select">
+                        <ElOption
+                          v-for="item in weekOptions"
+                          :key="item.value"
+                          :label="item.label"
+                          :value="item.value"
+                        />
+                      </ElSelect>
+                    </div>
+                    <ElTimePicker
+                      v-model="timeRange"
+                      is-range
+                      range-separator="-"
+                      start-placeholder="开始时间"
+                      end-placeholder="结束时间"
+                      format="HH:mm"
+                      value-format="HH:mm"
+                      class="time-picker"
+                    />
+                  </div>
+                </ElFormItem>
+              </ElCol>
+              <ElDivider>负责人信息</ElDivider>
+              <ElCol :span="12">
+                <ElFormItem label="负责人账号" prop="principal_id">
+                  <ElSelect
+                    v-model="formData.principal_id"
+                    placeholder="可绑定系统用户"
+                    clearable
+                    filterable
+                    class="w-full"
+                  >
+                    <ElOption
+                      v-for="item in principalList"
+                      :key="item.id"
+                      :label="`${item.real_name || item.username}`"
+                      :value="item.id"
+                    />
+                  </ElSelect>
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem label="负责人姓名" prop="principal_name">
+                  <ElInput v-model="formData.principal_name" placeholder="请输入负责人姓名" />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem label="负责人手机号" prop="principal_phone">
+                  <ElInput v-model="formData.principal_phone" placeholder="请输入负责人手机号" />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem label="负责人身份证" prop="principal_id_card">
+                  <ElInput
+                    v-model="formData.principal_id_card"
+                    placeholder="请输入负责人身份证号"
+                  />
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
+          </ElTabPane>
+
+          <!-- 资质证照 -->
+          <ElTabPane label="资质证照" name="license">
+            <ElScrollbar
+              class="license-scroll app-scrollbar"
+              view-style="display: block"
+              max-height="500px"
+            >
+              <ElRow :gutter="20">
+                <ElCol :span="24">
+                  <ElFormItem label="统一社会信用" prop="unified_social_credit_code">
+                    <ElInput
+                      v-model="formData.unified_social_credit_code"
+                      placeholder="统一社会信用代码"
+                    />
+                  </ElFormItem>
+                </ElCol>
+
+                <ElDivider>
+                  <span>营业执照</span>
+                  <ElButton
+                    v-if="formData.license_image"
+                    type="primary"
+                    size="small"
+                    :loading="ocrLoading"
+                    style="margin-left: 12px"
+                    @click="handleOcrRecognize"
+                  >
+                    <ElIcon style="margin-right: 4px"><Search /></ElIcon>
+                    {{ ocrLoading ? '识别中...' : '智能识别' }}
+                  </ElButton>
+                </ElDivider>
+                <ElCol :span="12">
+                  <ElFormItem label="营业执照号" prop="license">
+                    <ElInput v-model="formData.license" placeholder="请输入营业执照号" />
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="到期日期" prop="license_expire_date">
+                    <ElDatePicker
+                      v-model="formData.license_expire_date"
+                      type="date"
+                      placeholder="营业执照到期日"
+                      value-format="YYYY-MM-DD"
+                      class="w-full"
+                    />
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="24">
+                  <ElFormItem label="营业执照照片" prop="license_image">
+                    <ElUpload
+                      class="image-uploader"
+                      action="#"
+                      accept=".jpg,.jpeg,.png"
+                      :show-file-list="false"
+                      :before-upload="beforeImageUpload"
+                      :http-request="(opts) => customUpload(opts, 'license_image')"
+                    >
+                      <img
+                        v-if="formData.license_image"
+                        :src="formData.license_image"
+                        class="uploaded-image"
+                      />
+                      <ElIcon v-else class="uploader-icon"><Plus /></ElIcon>
+                    </ElUpload>
+                  </ElFormItem>
+                </ElCol>
+
+                <ElDivider>医疗机构执业许可</ElDivider>
+                <ElCol :span="12">
+                  <ElFormItem label="执业许可证号" prop="medical_license_no">
+                    <ElInput
+                      v-model="formData.medical_license_no"
+                      placeholder="医疗机构执业许可证号"
+                    />
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="到期日期" prop="medical_license_expire_date">
+                    <ElDatePicker
+                      v-model="formData.medical_license_expire_date"
+                      type="date"
+                      placeholder="有效期至"
+                      value-format="YYYY-MM-DD"
+                      class="w-full"
+                    />
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="医疗机构代码" prop="medical_institution_code">
+                    <ElInput
+                      v-model="formData.medical_institution_code"
+                      placeholder="医疗机构代码"
+                    />
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="24">
+                  <ElFormItem label="执业许可照片" prop="medical_license_image">
+                    <ElUpload
+                      class="image-uploader"
+                      action="#"
+                      accept=".jpg,.jpeg,.png"
+                      :show-file-list="false"
+                      :before-upload="beforeImageUpload"
+                      :http-request="(opts) => customUpload(opts, 'medical_license_image')"
+                    >
+                      <img
+                        v-if="formData.medical_license_image"
+                        :src="formData.medical_license_image"
+                        class="uploaded-image"
+                      />
+                      <ElIcon v-else class="uploader-icon"><Plus /></ElIcon>
+                    </ElUpload>
+                  </ElFormItem>
+                </ElCol>
+
+                <ElDivider>其他许可</ElDivider>
+                <ElCol :span="12">
+                  <ElFormItem label="税务登记号" prop="tax_registration_no">
+                    <ElInput v-model="formData.tax_registration_no" placeholder="税务登记号" />
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="卫生许可证号" prop="health_permit_no">
+                    <ElInput v-model="formData.health_permit_no" placeholder="卫生许可证号" />
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="24">
+                  <ElFormItem label="卫生许可照片" prop="health_permit_image">
+                    <ElUpload
+                      class="image-uploader"
+                      action="#"
+                      accept=".jpg,.jpeg,.png"
+                      :show-file-list="false"
+                      :before-upload="beforeImageUpload"
+                      :http-request="(opts) => customUpload(opts, 'health_permit_image')"
+                    >
+                      <img
+                        v-if="formData.health_permit_image"
+                        :src="formData.health_permit_image"
+                        class="uploaded-image"
+                      />
+                      <ElIcon v-else class="uploader-icon"><Plus /></ElIcon>
+                    </ElUpload>
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="12">
+                  <ElFormItem label="放射许可证号" prop="radiation_permit_no">
+                    <ElInput
+                      v-model="formData.radiation_permit_no"
+                      placeholder="放射诊疗许可证号"
+                    />
+                  </ElFormItem>
+                </ElCol>
+                <ElCol :span="24">
+                  <ElFormItem label="放射许可照片" prop="radiation_permit_image">
+                    <ElUpload
+                      class="image-uploader"
+                      action="#"
+                      accept=".jpg,.jpeg,.png"
+                      :show-file-list="false"
+                      :before-upload="beforeImageUpload"
+                      :http-request="(opts) => customUpload(opts, 'radiation_permit_image')"
+                    >
+                      <img
+                        v-if="formData.radiation_permit_image"
+                        :src="formData.radiation_permit_image"
+                        class="uploaded-image"
+                      />
+                      <ElIcon v-else class="uploader-icon"><Plus /></ElIcon>
+                    </ElUpload>
+                  </ElFormItem>
+                </ElCol>
+              </ElRow>
+            </ElScrollbar>
+          </ElTabPane>
+        </ElTabs> </ElForm
+    ></ElScrollbar>
     <template #footer v-if="dialogType !== 'view'">
       <div class="dialog-footer">
         <ElButton @click="dialogVisible = false">取消</ElButton>
@@ -822,7 +836,7 @@
   }
   .license-scroll {
     max-height: 500px;
-    overflow-y: auto;
+    overflow: hidden;
     padding-right: 8px;
   }
   .w-full {

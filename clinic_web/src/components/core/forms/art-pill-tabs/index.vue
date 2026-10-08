@@ -1,10 +1,7 @@
 <!-- 胶囊状态切换组件（Segmented / Pill Tabs） -->
 <template>
   <div class="art-pill-tabs" :class="[`size-${size}`, { 'is-block': block }]">
-    <div
-      ref="trackRef"
-      class="pill-track"
-    >
+    <div ref="trackRef" class="pill-track">
       <!-- 滑动指示器（绝对定位 + transform 驱动，无闪烁） -->
       <div class="pill-indicator" :style="indicatorStyle" />
 
@@ -17,7 +14,7 @@
         class="pill-item"
         :class="{ 'is-active': item.value === modelValue, 'is-disabled': item.disabled }"
         :disabled="item.disabled"
-        @click="handleSelect(item, index)"
+        @click="handleSelect(item)"
       >
         <ArtSvgIcon v-if="item.icon" :icon="item.icon" class="pill-icon" />
         <span class="pill-label">{{ item.label }}</span>
@@ -87,7 +84,8 @@
       transform: `translateX(${indicatorRect.value.left}px)`,
       width: `${indicatorRect.value.width}px`,
       opacity: '1',
-      transition: 'transform 0.32s cubic-bezier(0.4, 0, 0.2, 1), width 0.32s cubic-bezier(0.4, 0, 0.2, 1)'
+      transition:
+        'transform 0.32s cubic-bezier(0.4, 0, 0.2, 1), width 0.32s cubic-bezier(0.4, 0, 0.2, 1)'
     }
   })
 
@@ -110,7 +108,7 @@
     }
   }
 
-  const handleSelect = (item: PillTabItem, _index: number) => {
+  const handleSelect = (item: PillTabItem) => {
     if (item.disabled || item.value === props.modelValue) return
     emit('update:modelValue', item.value)
     emit('change', item.value, item)
@@ -168,7 +166,7 @@
       align-items: center;
       gap: 4px;
       padding: 4px;
-      background: transparent;
+      background: var(--art-gray-200);
       border-radius: 999px;
       transition:
         background 0.2s,

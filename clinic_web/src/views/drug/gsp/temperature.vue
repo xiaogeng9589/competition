@@ -53,56 +53,57 @@
 
     <!-- 新增温湿度记录弹窗 -->
     <ElDialog v-model="dialogVisible" title="新增温湿度记录" width="500px" destroy-on-close>
-      <ElForm :model="form" label-width="100px">
-        <ElFormItem label="储存区域" required>
-          <ElSelect v-model="form.storage_area" placeholder="请选择" style="width: 100%">
-            <ElOption label="常温区" value="normal" />
-            <ElOption label="阴凉区" value="cool" />
-            <ElOption label="冷藏区" value="cold" />
-            <ElOption label="冷冻区" value="frozen" />
-          </ElSelect>
-        </ElFormItem>
-        <ElFormItem label="温度(℃)" required>
-          <ElInputNumber
-            v-model="form.temperature"
-            :precision="1"
-            :step="0.5"
-            style="width: 100%"
-          />
-        </ElFormItem>
-        <ElFormItem label="湿度(%)" required>
-          <ElInputNumber
-            v-model="form.humidity"
-            :precision="1"
-            :step="1"
-            :min="0"
-            :max="100"
-            style="width: 100%"
-          />
-        </ElFormItem>
-        <ElFormItem label="是否异常" required>
-          <ElRadioGroup v-model="form.is_abnormal">
-            <ElRadio :value="false">正常</ElRadio>
-            <ElRadio :value="true">异常</ElRadio>
-          </ElRadioGroup>
-        </ElFormItem>
-        <ElFormItem label="异常原因" v-if="form.is_abnormal">
-          <ElInput
-            v-model="form.abnormal_reason"
-            type="textarea"
-            :rows="2"
-            placeholder="请输入异常原因"
-          />
-        </ElFormItem>
-        <ElFormItem label="处理措施" v-if="form.is_abnormal">
-          <ElInput
-            v-model="form.treatment_measures"
-            type="textarea"
-            :rows="2"
-            placeholder="请输入处理措施"
-          />
-        </ElFormItem>
-      </ElForm>
+      <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+        ><ElForm :model="form" label-width="100px">
+          <ElFormItem label="储存区域" required>
+            <ElSelect v-model="form.storage_area" placeholder="请选择" style="width: 100%">
+              <ElOption label="常温区" value="normal" />
+              <ElOption label="阴凉区" value="cool" />
+              <ElOption label="冷藏区" value="cold" />
+              <ElOption label="冷冻区" value="frozen" />
+            </ElSelect>
+          </ElFormItem>
+          <ElFormItem label="温度(℃)" required>
+            <ElInputNumber
+              v-model="form.temperature"
+              :precision="1"
+              :step="0.5"
+              style="width: 100%"
+            />
+          </ElFormItem>
+          <ElFormItem label="湿度(%)" required>
+            <ElInputNumber
+              v-model="form.humidity"
+              :precision="1"
+              :step="1"
+              :min="0"
+              :max="100"
+              style="width: 100%"
+            />
+          </ElFormItem>
+          <ElFormItem label="是否异常" required>
+            <ElRadioGroup v-model="form.is_abnormal">
+              <ElRadio :value="false">正常</ElRadio>
+              <ElRadio :value="true">异常</ElRadio>
+            </ElRadioGroup>
+          </ElFormItem>
+          <ElFormItem label="异常原因" v-if="form.is_abnormal">
+            <ElInput
+              v-model="form.abnormal_reason"
+              type="textarea"
+              :rows="2"
+              placeholder="请输入异常原因"
+            />
+          </ElFormItem>
+          <ElFormItem label="处理措施" v-if="form.is_abnormal">
+            <ElInput
+              v-model="form.treatment_measures"
+              type="textarea"
+              :rows="2"
+              placeholder="请输入处理措施"
+            />
+          </ElFormItem> </ElForm
+      ></ElScrollbar>
       <template #footer>
         <ElButton @click="dialogVisible = false">取消</ElButton>
         <ElButton type="primary" :loading="submitLoading" @click="handleSubmit">确认</ElButton>

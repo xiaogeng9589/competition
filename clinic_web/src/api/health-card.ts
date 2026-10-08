@@ -23,11 +23,3 @@ export function fetchTestHealthCardConnection(data?: any) {
     data
   })
 }
-
-// 扫码接诊
-export function fetchScanHealthCard(data: { token: string }) {
-  return request.post({
-    url: '/api/health-card/scan',
-    data
-  })
-}

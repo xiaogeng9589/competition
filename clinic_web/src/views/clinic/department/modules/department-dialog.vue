@@ -6,31 +6,37 @@
     align-center
     :close-on-click-modal="false"
   >
-    <ElForm ref="formRef" :model="formData" :rules="rules" label-width="80px">
-      <ElFormItem :label="t('clinic.department.clinic')" prop="clinic_id">
-        <ElSelect
-          v-model="formData.clinic_id"
-          :placeholder="t('clinic.department.selectClinic')"
-          style="width: 100%"
-        >
-          <ElOption v-for="item in clinicList" :key="item.id" :label="item.name" :value="item.id" />
-        </ElSelect>
-      </ElFormItem>
-      <ElFormItem :label="t('clinic.department.name')" prop="name">
-        <ElInput v-model="formData.name" :placeholder="t('clinic.department.enterName')" />
-      </ElFormItem>
-      <ElFormItem :label="t('clinic.department.departmentDescription')" prop="description">
-        <ElInput
-          v-model="formData.description"
-          type="textarea"
-          :placeholder="t('clinic.department.enterDescription')"
-          :rows="3"
-        />
-      </ElFormItem>
-      <ElFormItem :label="t('clinic.department.sort')" prop="sort">
-        <ElInputNumber v-model="formData.sort" :min="0" />
-      </ElFormItem>
-    </ElForm>
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+      ><ElForm ref="formRef" :model="formData" :rules="rules" label-width="80px">
+        <ElFormItem :label="t('clinic.department.clinic')" prop="clinic_id">
+          <ElSelect
+            v-model="formData.clinic_id"
+            :placeholder="t('clinic.department.selectClinic')"
+            style="width: 100%"
+          >
+            <ElOption
+              v-for="item in clinicList"
+              :key="item.id"
+              :label="item.name"
+              :value="item.id"
+            />
+          </ElSelect>
+        </ElFormItem>
+        <ElFormItem :label="t('clinic.department.name')" prop="name">
+          <ElInput v-model="formData.name" :placeholder="t('clinic.department.enterName')" />
+        </ElFormItem>
+        <ElFormItem :label="t('clinic.department.departmentDescription')" prop="description">
+          <ElInput
+            v-model="formData.description"
+            type="textarea"
+            :placeholder="t('clinic.department.enterDescription')"
+            :rows="3"
+          />
+        </ElFormItem>
+        <ElFormItem :label="t('clinic.department.sort')" prop="sort">
+          <ElInputNumber v-model="formData.sort" :min="0" />
+        </ElFormItem> </ElForm
+    ></ElScrollbar>
     <template #footer>
       <ElButton @click="dialogVisible = false">{{ t('common.cancel') }}</ElButton>
       <ElButton type="primary" @click="handleSubmit">{{ t('table.form.submit') }}</ElButton>

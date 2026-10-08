@@ -104,8 +104,7 @@
   const familyTotalFee = ref('0.00')
 
   /* ---------- helpers ---------- */
-  const phoneMask = (p?: string) =>
-    p ? p.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2') : '-'
+  const phoneMask = (p?: string) => (p ? p.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2') : '-')
 
   const idCardMask = (i?: string) => {
     if (!i) return '-'
@@ -361,12 +360,15 @@
       familyRecords.value = list.map((v: any) => ({
         type: v.department?.name || '门诊',
         time: (v.visit_time || v.created_at || '').slice(0, 10),
-        content: [
-          v.doctor?.real_name ? `医生 ${v.doctor.real_name}` : '',
-          v.diagnosis ? `/ 费用 ¥${v.fee ?? '-'}` : ''
-        ]
-          .filter(Boolean)
-          .join(' ') || v.diagnosis || '-'
+        content:
+          [
+            v.doctor?.real_name ? `医生 ${v.doctor.real_name}` : '',
+            v.diagnosis ? `/ 费用 ¥${v.fee ?? '-'}` : ''
+          ]
+            .filter(Boolean)
+            .join(' ') ||
+          v.diagnosis ||
+          '-'
       }))
     } catch (e) {
       familyRecords.value = []
@@ -442,7 +444,9 @@
                   </div>
                   <div class="patient-meta">
                     <span class="patient-age">
-                      {{ (p.real_time_age ?? p.age) != null ? `${p.real_time_age ?? p.age}岁` : '' }}
+                      {{
+                        (p.real_time_age ?? p.age) != null ? `${p.real_time_age ?? p.age}岁` : ''
+                      }}
                     </span>
                     <ElTag
                       v-if="genderText(p.gender)"
@@ -462,12 +466,8 @@
       </ElAside>
 
       <!-- ================= 中栏：详细资料 ================= -->
-      <ElMain class="pc-main">
-        <ElCard
-          v-if="!activePatient"
-          shadow="never"
-          class="pc-card empty-card"
-        >
+      <ElScrollbar class="pc-main app-scrollbar" view-style="display: flex">
+        <ElCard v-if="!activePatient" shadow="never" class="pc-card empty-card">
           <ElEmpty description="请从左侧选择患者" :image-size="120" />
         </ElCard>
 
@@ -542,11 +542,7 @@
               <div class="section-title">基本信息</div>
             </template>
             <ElDescriptions :column="3" border>
-              <ElDescriptionsItem
-                v-for="(it, i) in basicInfoItems"
-                :key="i"
-                :label="it.label"
-              >
+              <ElDescriptionsItem v-for="(it, i) in basicInfoItems" :key="i" :label="it.label">
                 {{ it.value }}
               </ElDescriptionsItem>
               <ElDescriptionsItem label="地址" :span="3">
@@ -635,7 +631,7 @@
             </div>
           </ElCard>
         </template>
-      </ElMain>
+      </ElScrollbar>
 
       <!-- ================= 右栏：就诊记录 ================= -->
       <ElAside width="380px" class="pc-aside">
@@ -707,11 +703,7 @@
 
                     <!-- 展开区域 -->
                     <ElCollapseTransition>
-                      <div
-                        v-show="expandedVisitId === v.id"
-                        class="visit-detail"
-                        @click.stop
-                      >
+                      <div v-show="expandedVisitId === v.id" class="visit-detail" @click.stop>
                         <div v-loading="loadingVisitDetail[v.id]">
                           <template v-if="visitDetailCache[v.id]">
                             <div
@@ -723,37 +715,25 @@
                                 {{ visitDetailCache[v.id].complaint || v.chief_complaint }}
                               </span>
                             </div>
-                            <div
-                              v-if="visitDetailCache[v.id].present_illness"
-                              class="detail-row"
-                            >
+                            <div v-if="visitDetailCache[v.id].present_illness" class="detail-row">
                               <span class="detail-label">现病史</span>
                               <span class="detail-value">
                                 {{ visitDetailCache[v.id].present_illness }}
                               </span>
                             </div>
-                            <div
-                              v-if="visitDetailCache[v.id].treatment"
-                              class="detail-row"
-                            >
+                            <div v-if="visitDetailCache[v.id].treatment" class="detail-row">
                               <span class="detail-label">治疗方案</span>
                               <span class="detail-value">
                                 {{ visitDetailCache[v.id].treatment }}
                               </span>
                             </div>
-                            <div
-                              v-if="visitDetailCache[v.id].suggestion"
-                              class="detail-row"
-                            >
+                            <div v-if="visitDetailCache[v.id].suggestion" class="detail-row">
                               <span class="detail-label">医嘱建议</span>
                               <span class="detail-value">
                                 {{ visitDetailCache[v.id].suggestion }}
                               </span>
                             </div>
-                            <div
-                              v-if="visitDetailCache[v.id].nursing_record"
-                              class="detail-row"
-                            >
+                            <div v-if="visitDetailCache[v.id].nursing_record" class="detail-row">
                               <span class="detail-label">护理记录</span>
                               <span class="detail-value">
                                 {{ visitDetailCache[v.id].nursing_record }}
@@ -779,9 +759,7 @@
                                   <span class="drug-name">
                                     {{ drug.drug?.name || drug.drug_name || '未知药品' }}
                                   </span>
-                                  <span class="drug-qty">
-                                    ×{{ drug.quantity || 1 }}
-                                  </span>
+                                  <span class="drug-qty"> ×{{ drug.quantity || 1 }} </span>
                                 </div>
                               </div>
                             </div>
@@ -876,24 +854,13 @@
     .pc-main {
       height: 100%;
       padding: 0;
-      overflow-y: auto;
+      overflow: hidden;
       overflow-x: hidden;
       flex: 1;
       display: flex;
       flex-direction: column;
       gap: 12px;
       min-width: 0;
-
-      &::-webkit-scrollbar {
-        width: 6px;
-      }
-      &::-webkit-scrollbar-thumb {
-        background: var(--el-border-color);
-        border-radius: 3px;
-      }
-      &::-webkit-scrollbar-thumb:hover {
-        background: var(--el-border-color-darker);
-      }
 
       :deep(.el-main) {
         padding: 0;
@@ -998,7 +965,9 @@
       border-radius: 8px;
       cursor: pointer;
       color: var(--el-text-color-primary);
-      transition: background-color 0.18s ease, color 0.18s ease;
+      transition:
+        background-color 0.18s ease,
+        color 0.18s ease;
 
       &:hover {
         background-color: var(--el-fill-color-light);
@@ -1039,7 +1008,9 @@
         border-radius: 50%;
         background: var(--el-color-primary-light-9);
         color: var(--el-color-primary);
-        transition: background 0.18s, color 0.18s;
+        transition:
+          background 0.18s,
+          color 0.18s;
 
         .patient-icon-svg {
           font-size: 18px;

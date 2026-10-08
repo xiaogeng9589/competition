@@ -1,3 +1,13 @@
+// 普通组件边框轻微加深，保持原有层级与主题色。
+:root:not(.dark) {
+  --el-border-color-darker: #c9ccd2;
+  --el-border-color-dark: #d0d3da;
+  --el-border-color: #d8dbe2;
+  --el-border-color-light: #e0e3e9;
+  --el-border-color-lighter: #e7eaf1;
+  --el-border-color-extra-light: #eef2f8;
+}
+
 // 优化 Element Plus 组件库默认样式
 
 :root {
@@ -5,8 +15,6 @@
   --main-color: var(--el-color-primary);
   --el-color-white: white !important;
   --el-color-black: white !important;
-  // 输入框边框颜色
-  // --el-border-color: #E4E4E7 !important; // DCDFE6
   // 按钮粗度
   --el-font-weight-primary: 400 !important;
 
@@ -124,14 +132,20 @@ html.dark .el-card {
 }
 
 .el-dialog__header {
+  padding-bottom: 8px;
+
   .el-dialog__title {
     font-size: 16px;
   }
 }
 
 .el-dialog__body {
-  padding: 25px 0 !important;
+  padding: 0 !important;
   position: relative; // 为了兼容 el-pagination 样式，需要设置 relative，不然会影响 el-pagination 的样式，比如 el-pagination__jump--small 会被影响，导致 el-pagination__jump--small 按钮无法点击，详见 URL_ADDRESS.com/element-plus/element-plus/issues/5684#issuecomment-1176299275;
+}
+
+.el-dialog__footer {
+  padding-top: 12px;
 }
 
 .el-dialog.el-dialog-border {

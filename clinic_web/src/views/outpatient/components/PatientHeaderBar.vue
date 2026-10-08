@@ -22,38 +22,6 @@
         </template>
       </PatientQuickInfoBar>
 
-      <ElTooltip
-        v-if="showPatientActions"
-        content="就诊卡"
-        placement="top"
-        class="quick-desktop-action"
-      >
-        <ElButton
-          class="quick-icon-btn quick-desktop-action-btn"
-          type="primary"
-          plain
-          @click="emit('scan')"
-        >
-          <ArtSvgIcon icon="ri:id-card-line" />
-        </ElButton>
-      </ElTooltip>
-
-      <ElTooltip
-        v-if="showPatientActions"
-        content="新增患者"
-        placement="top"
-        class="quick-desktop-action"
-      >
-        <ElButton
-          class="quick-icon-btn quick-desktop-action-btn"
-          type="primary"
-          plain
-          @click.stop.prevent="emit('add-patient')"
-        >
-          <ArtSvgIcon icon="ri:user-add-line" />
-        </ElButton>
-      </ElTooltip>
-
       <ElTooltip v-if="editable" content="删除草稿" placement="top" class="quick-desktop-action">
         <ElButton
           class="quick-icon-btn quick-desktop-action-btn quick-delete-btn"
@@ -64,85 +32,6 @@
       </ElTooltip>
 
       <div class="quick-bar-spacer"></div>
-
-      <div v-if="editable" class="quick-register-box quick-register-box--desktop">
-        <ElSelect
-          :model-value="form.doctorId"
-          placeholder="医生"
-          size="default"
-          class="quick-doctor-select"
-          :suffix-icon="OutpatientDropdownArrow"
-          @update:model-value="updateFormField('doctorId', $event)"
-        >
-          <ElOption
-            v-for="doctor in doctorOptions"
-            :key="doctor.id"
-            :label="doctor.real_name || doctor.name"
-            :value="doctor.id"
-          />
-        </ElSelect>
-
-        <ElSelect
-          :model-value="form.visitType"
-          size="default"
-          class="quick-visit-select"
-          :suffix-icon="OutpatientDropdownArrow"
-          @update:model-value="updateFormField('visitType', $event)"
-        >
-          <ElOption label="初诊" value="初诊" />
-          <ElOption label="复诊" value="复诊" />
-        </ElSelect>
-
-        <div class="quick-fee-field">
-          <span class="quick-currency">¥</span>
-          <ElInputNumber
-            :model-value="form.fee"
-            :min="0"
-            :precision="2"
-            :controls="false"
-            size="default"
-            @update:model-value="updateFormField('fee', $event)"
-          />
-        </div>
-
-        <ElSelect
-          :model-value="form.paymentMethod"
-          size="default"
-          class="quick-pay-select"
-          :suffix-icon="OutpatientDropdownArrow"
-          @update:model-value="updateFormField('paymentMethod', $event)"
-        >
-          <ElOption label="自费" value="自费" />
-          <ElOption label="医保" value="医保" />
-        </ElSelect>
-      </div>
-
-      <div v-else class="quick-register-box quick-register-box--desktop readonly-register-box">
-        <div class="readonly-field quick-doctor-select readonly-doctor">
-          <span>{{ patient?.doctor || '医生' }}</span>
-          <OutpatientDropdownArrow class="readonly-arrow" />
-        </div>
-        <div class="readonly-field quick-visit-select readonly-visit">
-          <span>{{ patient?.visitType || form.visitType }}</span>
-          <OutpatientDropdownArrow class="readonly-arrow" />
-        </div>
-        <div class="quick-fee-field">
-          <span class="quick-currency">¥</span>
-          <ElInputNumber
-            :model-value="Number(patient?.fee || form.fee || 0)"
-            :min="0"
-            :precision="2"
-            :controls="false"
-            size="default"
-            readonly
-            class="readonly-fee-input"
-          />
-        </div>
-        <div class="readonly-field quick-pay-select readonly-pay">
-          <span>{{ form.paymentMethod }}</span>
-          <OutpatientDropdownArrow class="readonly-arrow" />
-        </div>
-      </div>
 
       <ElPopover
         v-if="editable"
@@ -168,69 +57,6 @@
               class="panel-full"
               @update:model-value="updateFormField('phone', $event)"
             />
-            <div v-if="showPatientActions" class="panel-action-row">
-              <ElButton class="panel-action-btn" @click="emit('scan')">
-                <ArtSvgIcon icon="ri:id-card-line" />
-                <span>就诊卡</span>
-              </ElButton>
-              <ElButton type="primary" plain class="panel-action-btn" @click="emit('add-patient')">
-                <ArtSvgIcon icon="ri:user-add-line" />
-                <span>新增患者</span>
-              </ElButton>
-            </div>
-          </div>
-
-          <div class="panel-section">
-            <div class="panel-title">挂号信息</div>
-            <div class="panel-grid">
-              <ElSelect
-                :model-value="form.doctorId"
-                placeholder="医生"
-                size="default"
-                class="panel-full"
-                :suffix-icon="OutpatientDropdownArrow"
-                @update:model-value="updateFormField('doctorId', $event)"
-              >
-                <ElOption
-                  v-for="doctor in doctorOptions"
-                  :key="doctor.id"
-                  :label="doctor.real_name || doctor.name"
-                  :value="doctor.id"
-                />
-              </ElSelect>
-
-              <ElSelect
-                :model-value="form.visitType"
-                size="default"
-                :suffix-icon="OutpatientDropdownArrow"
-                @update:model-value="updateFormField('visitType', $event)"
-              >
-                <ElOption label="初诊" value="初诊" />
-                <ElOption label="复诊" value="复诊" />
-              </ElSelect>
-
-              <div class="panel-fee-field">
-                <span>¥</span>
-                <ElInputNumber
-                  :model-value="form.fee"
-                  :min="0"
-                  :precision="2"
-                  :controls="false"
-                  size="default"
-                  @update:model-value="updateFormField('fee', $event)"
-                />
-              </div>
-
-              <ElSelect
-                :model-value="form.paymentMethod"
-                size="default"
-                :suffix-icon="OutpatientDropdownArrow"
-                @update:model-value="updateFormField('paymentMethod', $event)"
-              >
-                <ElOption label="自费" value="自费" />
-                <ElOption label="医保" value="医保" />
-              </ElSelect>
-            </div>
           </div>
         </div>
       </ElPopover>
@@ -239,7 +65,6 @@
 </template>
 
 <script setup lang="ts">
-  import OutpatientDropdownArrow from './OutpatientDropdownArrow.vue'
   import PatientQuickInfoBar from './PatientQuickInfoBar.vue'
 
   const props = defineProps<{
@@ -248,11 +73,9 @@
     form: any
     age?: number
     month?: number
-    doctorOptions: any[]
     namePlaceholder: string
     fetchSuggestions: (query: string, cb: (results: any[]) => void) => void
     formatGender: (gender: number | string) => string
-    showPatientActions?: boolean
   }>()
 
   const emit = defineEmits<{
@@ -260,8 +83,6 @@
     (e: 'update:age', value?: number): void
     (e: 'update:month', value?: number): void
     (e: 'select-patient', patient: any): void
-    (e: 'scan'): void
-    (e: 'add-patient'): void
     (e: 'delete-draft'): void
     (e: 'show-patient-detail'): void
   }>()
@@ -297,6 +118,7 @@
     width: 100%;
     min-height: 48px;
     container-type: inline-size;
+    container-name: quick-patient-header;
   }
 
   .quick-patient-box,
@@ -768,7 +590,7 @@
     }
   }
 
-  @container (max-width: 620px) {
+  @container quick-patient-header (max-width: 620px) {
     .quick-register-bar {
       gap: 8px;
       min-height: 48px;
@@ -882,24 +704,6 @@
     line-height: 1;
   }
 
-  :global(.quick-mobile-popover .panel-action-row) {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  :global(.quick-mobile-popover .panel-action-btn) {
-    width: 100%;
-    margin: 0;
-  }
-
-  :global(.quick-mobile-popover .panel-action-btn > span) {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-  }
-
   :global(.quick-mobile-popover .panel-grid) {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -940,6 +744,6 @@
   :global(.patient-info-popover.el-popover) {
     padding: 0 !important;
     max-height: 70vh;
-    overflow-y: auto;
+    overflow: hidden;
   }
 </style>

@@ -9,103 +9,105 @@
     @open="onOpen"
   >
     <!-- 支付方式标签页 + 优惠 -->
-    <div class="pay-tabs app-tab-header">
-      <div :class="['pay-tab', { active: payMode === 'single' }]" @click="switchMode('single')"
-        >单种支付</div
-      >
-      <div :class="['pay-tab', { active: payMode === 'multi' }]" @click="switchMode('multi')"
-        >多种支付</div
-      >
-      <div class="pay-tab-spacer"></div>
-      <ElRadioGroup v-model="discountType" size="small" :disabled="!feePolicy.cashier_total_edit">
-        <ElRadio value="none">无优惠</ElRadio>
-        <ElRadio value="amount">金额优惠</ElRadio>
-        <ElRadio value="percent">比例优惠</ElRadio>
-      </ElRadioGroup>
-    </div>
-
-    <!-- 支付方式网格 -->
-    <div class="pay-methods">
-      <div
-        v-for="method in payMethods"
-        :key="method.key"
-        :class="['pay-method-card', { active: isMethodSelected(method.key) }]"
-        @click="toggleMethod(method.key)"
-      >
-        <span class="method-icon" v-if="method.svg" v-html="method.svg"></span>
-        <span class="method-icon" v-else>{{ method.icon }}</span>
-        <span class="method-name">{{ method.label }}</span>
-        <ElIcon v-if="isMethodSelected(method.key)" class="check-icon"
-          ><CircleCheckFilled
-        /></ElIcon>
-      </div>
-    </div>
-
-    <!-- 单种支付：单个金额输入 -->
-    <div class="pay-inputs" v-if="payMode === 'single' && selectedMethod">
-      <div class="input-group">
-        <span class="input-label">{{ getMethodLabel(selectedMethod) }}：</span>
-        <ElInput v-model="singlePayAmount" placeholder="0.00" style="width: 120px" size="default">
-          <template #suffix>元</template>
-        </ElInput>
-      </div>
-    </div>
-
-    <!-- 多种支付：每个选中的方式都有金额输入，横排 -->
-    <div class="pay-inputs" v-if="payMode === 'multi' && multiSelected.length > 0">
-      <div class="input-group" v-for="key in multiSelected" :key="key">
-        <span class="input-label">{{ getMethodLabel(key) }}：</span>
-        <ElInput
-          v-model="multiAmounts[key]"
-          :placeholder="getMethodLabel(key)"
-          style="width: 120px"
-          size="default"
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+      ><div class="pay-tabs app-tab-header">
+        <div :class="['pay-tab', { active: payMode === 'single' }]" @click="switchMode('single')"
+          >单种支付</div
         >
-          <template #suffix>元</template>
-        </ElInput>
+        <div :class="['pay-tab', { active: payMode === 'multi' }]" @click="switchMode('multi')"
+          >多种支付</div
+        >
+        <div class="pay-tab-spacer"></div>
+        <ElRadioGroup v-model="discountType" size="small" :disabled="!feePolicy.cashier_total_edit">
+          <ElRadio value="none">无优惠</ElRadio>
+          <ElRadio value="amount">金额优惠</ElRadio>
+          <ElRadio value="percent">比例优惠</ElRadio>
+        </ElRadioGroup>
       </div>
-    </div>
 
-    <!-- 优惠输入 -->
-    <div class="pay-inputs" v-if="discountType === 'amount'">
-      <div class="input-group">
-        <span class="input-label">优惠金额：</span>
-        <ElInput v-model="discountValue" placeholder="0.00" style="width: 120px" size="default">
-          <template #suffix>元</template>
-        </ElInput>
+      <!-- 支付方式网格 -->
+      <div class="pay-methods">
+        <div
+          v-for="method in payMethods"
+          :key="method.key"
+          :class="['pay-method-card', { active: isMethodSelected(method.key) }]"
+          @click="toggleMethod(method.key)"
+        >
+          <span class="method-icon" v-if="method.svg" v-html="method.svg"></span>
+          <span class="method-icon" v-else>{{ method.icon }}</span>
+          <span class="method-name">{{ method.label }}</span>
+          <ElIcon v-if="isMethodSelected(method.key)" class="check-icon"
+            ><CircleCheckFilled
+          /></ElIcon>
+        </div>
       </div>
-    </div>
-    <div class="pay-inputs" v-if="discountType === 'percent'">
-      <div class="input-group">
-        <span class="input-label">折扣比例：</span>
-        <ElInput v-model="discountPercent" placeholder="0" style="width: 100px" size="default">
-          <template #suffix>%</template>
-        </ElInput>
-      </div>
-    </div>
 
-    <div v-if="feePolicy.cashier_total_edit" class="pay-inputs"
-      ><div class="input-group"
-        ><span class="input-label">整单金额：</span
-        ><ElInputNumber
-          v-model="manualAmount"
-          :min="0"
-          :max="99999999"
-          :precision="2"
-          :controls="false"
-          placeholder="按应收金额"
-        /><span>元</span></div
-      ></div
+      <!-- 单种支付：单个金额输入 -->
+      <div class="pay-inputs" v-if="payMode === 'single' && selectedMethod">
+        <div class="input-group">
+          <span class="input-label">{{ getMethodLabel(selectedMethod) }}：</span>
+          <ElInput v-model="singlePayAmount" placeholder="0.00" style="width: 120px" size="default">
+            <template #suffix>元</template>
+          </ElInput>
+        </div>
+      </div>
+
+      <!-- 多种支付：每个选中的方式都有金额输入，横排 -->
+      <div class="pay-inputs" v-if="payMode === 'multi' && multiSelected.length > 0">
+        <div class="input-group" v-for="key in multiSelected" :key="key">
+          <span class="input-label">{{ getMethodLabel(key) }}：</span>
+          <ElInput
+            v-model="multiAmounts[key]"
+            :placeholder="getMethodLabel(key)"
+            style="width: 120px"
+            size="default"
+          >
+            <template #suffix>元</template>
+          </ElInput>
+        </div>
+      </div>
+
+      <!-- 优惠输入 -->
+      <div class="pay-inputs" v-if="discountType === 'amount'">
+        <div class="input-group">
+          <span class="input-label">优惠金额：</span>
+          <ElInput v-model="discountValue" placeholder="0.00" style="width: 120px" size="default">
+            <template #suffix>元</template>
+          </ElInput>
+        </div>
+      </div>
+      <div class="pay-inputs" v-if="discountType === 'percent'">
+        <div class="input-group">
+          <span class="input-label">折扣比例：</span>
+          <ElInput v-model="discountPercent" placeholder="0" style="width: 100px" size="default">
+            <template #suffix>%</template>
+          </ElInput>
+        </div>
+      </div>
+
+      <div v-if="feePolicy.cashier_total_edit" class="pay-inputs"
+        ><div class="input-group"
+          ><span class="input-label">整单金额：</span
+          ><ElInputNumber
+            v-model="manualAmount"
+            :min="0"
+            :max="99999999"
+            :precision="2"
+            :controls="false"
+            placeholder="按应收金额"
+          /><span>元</span></div
+        ></div
+      >
+      <!-- 底部金额 -->
+      <div class="pay-summary">
+        <span
+          >应收：<b class="text-danger">¥{{ totalAmountVal.toFixed(2) }}</b></span
+        >
+        <span class="ml-6"
+          >实收：<b class="text-danger">¥{{ actualPay.toFixed(2) }}</b></span
+        >
+      </div></ElScrollbar
     >
-    <!-- 底部金额 -->
-    <div class="pay-summary">
-      <span
-        >应收：<b class="text-danger">¥{{ totalAmountVal.toFixed(2) }}</b></span
-      >
-      <span class="ml-6"
-        >实收：<b class="text-danger">¥{{ actualPay.toFixed(2) }}</b></span
-      >
-    </div>
 
     <template #footer>
       <ElButton @click="dialogVisible = false">取消</ElButton>
@@ -126,19 +128,21 @@
     </template>
   </ElDialog>
   <ElDialog v-model="receiptVisible" title="收费小票" width="420px">
-    <div class="receipt-preview">
-      <h3>{{ receipt.title }}</h3>
-      <p>收费时间：{{ receipt.time }}</p>
-      <p>患者：{{ receipt.patient }}</p>
-      <div v-for="(item, index) in receipt.items" :key="index" class="receipt-line"
-        ><span>{{ item.name }}</span
-        ><span>¥{{ item.amount }}</span></div
-      >
-      <div class="receipt-total"
-        ><span>合计</span><b>¥{{ receipt.total }}</b></div
-      >
-      <p v-if="receipt.footer" class="receipt-footer">{{ receipt.footer }}</p>
-    </div>
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+      ><div class="receipt-preview">
+        <h3>{{ receipt.title }}</h3>
+        <p>收费时间：{{ receipt.time }}</p>
+        <p>患者：{{ receipt.patient }}</p>
+        <div v-for="(item, index) in receipt.items" :key="index" class="receipt-line"
+          ><span>{{ item.name }}</span
+          ><span>¥{{ item.amount }}</span></div
+        >
+        <div class="receipt-total"
+          ><span>合计</span><b>¥{{ receipt.total }}</b></div
+        >
+        <p v-if="receipt.footer" class="receipt-footer">{{ receipt.footer }}</p>
+      </div></ElScrollbar
+    >
     <template #footer
       ><ElButton @click="receiptVisible = false">关闭</ElButton
       ><ElButton type="primary" @click="printReceipt">打印</ElButton></template

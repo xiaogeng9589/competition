@@ -20,39 +20,41 @@
     <!-- 锁屏弹窗 -->
     <div v-if="!isLock">
       <ElDialog v-model="visible" :width="370" :show-close="false" @open="handleDialogOpen">
-        <div class="flex-c flex-col">
-          <img class="w-16 h-16 rounded-full" src="@imgs/user/avatar.webp" alt="用户头像" />
-          <div class="mt-7.5 mb-3.5 text-base font-medium">{{ userInfo.username }}</div>
-          <ElForm
-            ref="formRef"
-            :model="formData"
-            :rules="rules"
-            class="w-[90%]"
-            @submit.prevent="handleLock"
-          >
-            <ElFormItem prop="password">
-              <ElInput
-                v-model="formData.password"
-                type="password"
-                :placeholder="$t('lockScreen.lock.inputPlaceholder')"
-                :show-password="true"
-                autocomplete="new-password"
-                ref="lockInputRef"
-                class="w-full mt-9"
-                @keyup.enter="handleLock"
-              >
-                <template #suffix>
-                  <ElIcon class="c-p" @click="handleLock">
-                    <Lock />
-                  </ElIcon>
-                </template>
-              </ElInput>
-            </ElFormItem>
-            <ElButton type="primary" class="w-full mt-0.5" @click="handleLock" v-ripple>
-              {{ $t('lockScreen.lock.btnText') }}
-            </ElButton>
-          </ElForm>
-        </div>
+        <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+          ><div class="flex-c flex-col">
+            <img class="w-16 h-16 rounded-full" src="@imgs/user/avatar.webp" alt="用户头像" />
+            <div class="mt-7.5 mb-3.5 text-base font-medium">{{ userInfo.username }}</div>
+            <ElForm
+              ref="formRef"
+              :model="formData"
+              :rules="rules"
+              class="w-[90%]"
+              @submit.prevent="handleLock"
+            >
+              <ElFormItem prop="password">
+                <ElInput
+                  v-model="formData.password"
+                  type="password"
+                  :placeholder="$t('lockScreen.lock.inputPlaceholder')"
+                  :show-password="true"
+                  autocomplete="new-password"
+                  ref="lockInputRef"
+                  class="w-full mt-9"
+                  @keyup.enter="handleLock"
+                >
+                  <template #suffix>
+                    <ElIcon class="c-p" @click="handleLock">
+                      <Lock />
+                    </ElIcon>
+                  </template>
+                </ElInput>
+              </ElFormItem>
+              <ElButton type="primary" class="w-full mt-0.5" @click="handleLock" v-ripple>
+                {{ $t('lockScreen.lock.btnText') }}
+              </ElButton>
+            </ElForm>
+          </div></ElScrollbar
+        >
       </ElDialog>
     </div>
 

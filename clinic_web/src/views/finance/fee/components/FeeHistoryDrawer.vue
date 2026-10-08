@@ -15,7 +15,11 @@
         <span class="title">{{ patientName }} - 收费历史</span>
       </div>
     </template>
-    <div class="history-content" v-loading="loading">
+    <ElScrollbar
+      class="history-content app-scrollbar"
+      v-loading="loading"
+      view-style="display: block"
+    >
       <ElEmpty v-if="!loading && groupedHistory.length === 0" description="暂无收费记录" />
       <div v-else class="history-list">
         <!-- 按日期分组 -->
@@ -66,7 +70,7 @@
           </div>
         </div>
       </div>
-    </div>
+    </ElScrollbar>
   </ElDrawer>
 </template>
 
@@ -215,7 +219,7 @@
 
   .history-content {
     height: 100%;
-    overflow-y: auto;
+    overflow: hidden;
 
     .history-list {
       display: flex;

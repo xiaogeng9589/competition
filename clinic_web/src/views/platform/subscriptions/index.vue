@@ -100,200 +100,207 @@
     </div>
 
     <ElDrawer v-model="detailVisible" title="诊所订阅详情" size="720px" destroy-on-close>
-      <div v-loading="detailLoading">
-        <ElAlert
-          v-if="detailError"
-          title="详情加载失败，请关闭后重试"
-          type="error"
-          :closable="false"
-        />
-        <template v-if="detail">
-          <ElDescriptions :column="2" border>
-            <ElDescriptionsItem label="诊所">{{ detail.organization.name }}</ElDescriptionsItem
-            ><ElDescriptionsItem label="客户编号">{{
-              detail.organization.customer_code
-            }}</ElDescriptionsItem>
-            <ElDescriptionsItem label="服务联系人">{{
-              detail.organization.owner_name || '—'
-            }}</ElDescriptionsItem
-            ><ElDescriptionsItem label="联系方式">{{
-              detail.organization.contact || '—'
-            }}</ElDescriptionsItem>
-            <ElDescriptionsItem label="套餐"
-              >{{ detail.organization.plan_name || '未开通' }}
-              <span v-if="detail.organization.plan_version"
-                >V{{ detail.organization.plan_version }}</span
-              ></ElDescriptionsItem
-            ><ElDescriptionsItem label="订阅状态">{{
-              stateLabels[detail.organization.subscription_state]
-            }}</ElDescriptionsItem>
-            <ElDescriptionsItem label="生效时间">{{
-              detail.organization.starts_at || '—'
-            }}</ElDescriptionsItem
-            ><ElDescriptionsItem label="到期时间">{{
-              detail.organization.permanent ? '长期有效' : detail.organization.expires_at || '—'
-            }}</ElDescriptionsItem>
-            <ElDescriptionsItem
-              v-if="detail.organization.service_lock_reason"
-              label="人工只读原因"
-              :span="2"
-              >{{ detail.organization.service_lock_reason }}</ElDescriptionsItem
-            >
-          </ElDescriptions>
-          <div class="actions" v-if="canEdit">
-            <ElButton
-              v-if="!detail.subscription"
-              type="primary"
-              @click="openChange(detail.organization, 'open')"
-              >开通套餐</ElButton
-            >
-            <template v-else
-              ><ElButton type="primary" @click="openChange(detail.organization, 'switch')"
-                >更换套餐</ElButton
-              ><ElButton
-                v-if="!detail.organization.permanent"
-                @click="openChange(detail.organization, 'renew')"
-                >续期</ElButton
-              ><ElButton @click="openChange(detail.organization, 'adjust')">调整有效期</ElButton
-              ><ElButton
-                @click="
-                  openChange(
-                    detail.organization,
-                    detail.subscription.status === 0 ? 'resume' : 'pause'
-                  )
-                "
-                >{{ detail.subscription.status === 0 ? '恢复订阅' : '暂停订阅' }}</ElButton
-              ></template
-            >
-            <ElButton
-              v-if="!detail.subscription || detail.organization.source === 'trial'"
-              @click="openChange(detail.organization, 'trial')"
-              >设置试用</ElButton
-            >
-          </div>
-          <div class="actions"
-            ><ElButton v-if="canStatus" @click="changeService">{{
-              detail.organization.service_status === 'read_only' ? '解除人工只读' : '设为人工只读'
-            }}</ElButton
-            ><ElButton v-if="canEdit" @click="reminder">记录到期跟进</ElButton
-            ><ElButton
-              v-if="canAudit"
-              @click="
-                router.push({
-                  path: '/platform/subscription-audit',
-                  query: { organization_id: detail.organization.id }
-                })
-              "
-              >查看授权记录</ElButton
-            ></div
-          >
-          <h3>套餐包含的功能</h3
-          ><div class="feature-tags"
-            ><ElTag v-for="code in detail.base_features" :key="code">{{ featureName(code) }}</ElTag
-            ><span v-if="!detail.base_features.length" class="muted">尚未开通套餐</span></div
-          >
-          <h3>当前可见功能</h3
-          ><p class="muted">员工还需要对应岗位权限；暂停、未生效或到期时仅允许历史数据查看。</p
-          ><div class="feature-tags"
-            ><ElTag v-for="code in detail.enabled_features" :key="code" type="success">{{
-              featureName(code)
-            }}</ElTag></div
-          >
-          <div class="section-heading"
-            ><h3>临时功能授权</h3
-            ><ElButton
-              v-if="canGrant && detail.subscription"
-              type="primary"
-              size="small"
-              @click="openGrant"
-              >添加授权</ElButton
-            ></div
-          >
-          <ElTable :data="detail.grants" empty-text="暂无临时授权"
-            ><ElTableColumn prop="name" label="功能" width="120" /><ElTableColumn
-              prop="starts_at"
-              label="生效时间"
-              width="165"
-            /><ElTableColumn prop="expires_at" label="到期时间" width="165" /><ElTableColumn
-              label="状态"
-              width="90"
-              ><template #default="{ row }">{{ grantState(row) }}</template></ElTableColumn
-            ><ElTableColumn label="操作"
-              ><template #default="{ row }"
+      <ElScrollbar height="100%" view-style="height: 100%"
+        ><div v-loading="detailLoading">
+          <ElAlert
+            v-if="detailError"
+            title="详情加载失败，请关闭后重试"
+            type="error"
+            :closable="false"
+          />
+          <template v-if="detail">
+            <ElDescriptions :column="2" border>
+              <ElDescriptionsItem label="诊所">{{ detail.organization.name }}</ElDescriptionsItem
+              ><ElDescriptionsItem label="客户编号">{{
+                detail.organization.customer_code
+              }}</ElDescriptionsItem>
+              <ElDescriptionsItem label="服务联系人">{{
+                detail.organization.owner_name || '—'
+              }}</ElDescriptionsItem
+              ><ElDescriptionsItem label="联系方式">{{
+                detail.organization.contact || '—'
+              }}</ElDescriptionsItem>
+              <ElDescriptionsItem label="套餐"
+                >{{ detail.organization.plan_name || '未开通' }}
+                <span v-if="detail.organization.plan_version"
+                  >V{{ detail.organization.plan_version }}</span
+                ></ElDescriptionsItem
+              ><ElDescriptionsItem label="订阅状态">{{
+                stateLabels[detail.organization.subscription_state]
+              }}</ElDescriptionsItem>
+              <ElDescriptionsItem label="生效时间">{{
+                detail.organization.starts_at || '—'
+              }}</ElDescriptionsItem
+              ><ElDescriptionsItem label="到期时间">{{
+                detail.organization.permanent ? '长期有效' : detail.organization.expires_at || '—'
+              }}</ElDescriptionsItem>
+              <ElDescriptionsItem
+                v-if="detail.organization.service_lock_reason"
+                label="人工只读原因"
+                :span="2"
+                >{{ detail.organization.service_lock_reason }}</ElDescriptionsItem
+              >
+            </ElDescriptions>
+            <div class="actions" v-if="canEdit">
+              <ElButton
+                v-if="!detail.subscription"
+                type="primary"
+                @click="openChange(detail.organization, 'open')"
+                >开通套餐</ElButton
+              >
+              <template v-else
+                ><ElButton type="primary" @click="openChange(detail.organization, 'switch')"
+                  >更换套餐</ElButton
                 ><ElButton
-                  v-if="canGrant && !row.revoked_at && grantState(row) !== '已到期'"
-                  link
-                  type="danger"
-                  @click="revoke(row)"
-                  >撤销</ElButton
+                  v-if="!detail.organization.permanent"
+                  @click="openChange(detail.organization, 'renew')"
+                  >续期</ElButton
+                ><ElButton @click="openChange(detail.organization, 'adjust')">调整有效期</ElButton
+                ><ElButton
+                  @click="
+                    openChange(
+                      detail.organization,
+                      detail.subscription.status === 0 ? 'resume' : 'pause'
+                    )
+                  "
+                  >{{ detail.subscription.status === 0 ? '恢复订阅' : '暂停订阅' }}</ElButton
                 ></template
-              ></ElTableColumn
-            ></ElTable
-          >
-        </template>
-      </div>
+              >
+              <ElButton
+                v-if="!detail.subscription || detail.organization.source === 'trial'"
+                @click="openChange(detail.organization, 'trial')"
+                >设置试用</ElButton
+              >
+            </div>
+            <div class="actions"
+              ><ElButton v-if="canStatus" @click="changeService">{{
+                detail.organization.service_status === 'read_only' ? '解除人工只读' : '设为人工只读'
+              }}</ElButton
+              ><ElButton v-if="canEdit" @click="reminder">记录到期跟进</ElButton
+              ><ElButton
+                v-if="canAudit"
+                @click="
+                  router.push({
+                    path: '/platform/subscription-audit',
+                    query: { organization_id: detail.organization.id }
+                  })
+                "
+                >查看授权记录</ElButton
+              ></div
+            >
+            <h3>套餐包含的功能</h3
+            ><div class="feature-tags"
+              ><ElTag v-for="code in detail.base_features" :key="code">{{
+                featureName(code)
+              }}</ElTag
+              ><span v-if="!detail.base_features.length" class="muted">尚未开通套餐</span></div
+            >
+            <h3>当前可见功能</h3
+            ><p class="muted">员工还需要对应岗位权限；暂停、未生效或到期时仅允许历史数据查看。</p
+            ><div class="feature-tags"
+              ><ElTag v-for="code in detail.enabled_features" :key="code" type="success">{{
+                featureName(code)
+              }}</ElTag></div
+            >
+            <div class="section-heading"
+              ><h3>临时功能授权</h3
+              ><ElButton
+                v-if="canGrant && detail.subscription"
+                type="primary"
+                size="small"
+                @click="openGrant"
+                >添加授权</ElButton
+              ></div
+            >
+            <ElTable :data="detail.grants" empty-text="暂无临时授权"
+              ><ElTableColumn prop="name" label="功能" width="120" /><ElTableColumn
+                prop="starts_at"
+                label="生效时间"
+                width="165"
+              /><ElTableColumn prop="expires_at" label="到期时间" width="165" /><ElTableColumn
+                label="状态"
+                width="90"
+                ><template #default="{ row }">{{ grantState(row) }}</template></ElTableColumn
+              ><ElTableColumn label="操作"
+                ><template #default="{ row }"
+                  ><ElButton
+                    v-if="canGrant && !row.revoked_at && grantState(row) !== '已到期'"
+                    link
+                    type="danger"
+                    @click="revoke(row)"
+                    >撤销</ElButton
+                  ></template
+                ></ElTableColumn
+              ></ElTable
+            >
+          </template>
+        </div></ElScrollbar
+      >
     </ElDrawer>
 
     <ElDialog v-model="changeVisible" :title="eventLabels[changeForm.action]" width="580px">
-      <ElForm label-width="100px">
-        <ElFormItem label="诊所">{{ selected?.name }}</ElFormItem>
-        <template v-if="['open', 'switch', 'trial'].includes(changeForm.action)">
-          <ElFormItem label="套餐"
-            ><ElSelect v-model="changeForm.plan_id" placeholder="选择已上架的单店套餐"
-              ><ElOption
-                v-for="plan in availablePlans"
-                :key="plan.id"
-                :label="`${plan.name} · V${plan.versions[0]?.version}`"
-                :value="plan.id" /></ElSelect
-          ></ElFormItem>
-          <ElAlert
-            v-if="selectedPlan"
-            :title="`新授权功能：${selectedPlan.feature_codes.map(featureName).join('、')}`"
-            type="info"
-            :closable="false"
-          />
-          <ElAlert
-            v-if="changeForm.action === 'switch'"
-            title="更换套餐保留原有效期和暂停状态，续期请单独操作。"
-            type="warning"
-            :closable="false"
-          />
-        </template>
-        <ElFormItem v-if="['renew', 'trial'].includes(changeForm.action)" label="增加时长"
-          ><ElInputNumber v-model="changeForm.months" :min="1" :max="36" />
-          <span>个月</span></ElFormItem
-        >
-        <ElFormItem v-if="['open', 'trial', 'adjust'].includes(changeForm.action)" label="生效时间"
-          ><ElDatePicker
-            v-model="changeForm.starts_at"
-            type="datetime"
-            value-format="YYYY-MM-DD HH:mm:ss"
-            placeholder="默认立即生效"
-        /></ElFormItem>
-        <template v-if="['open', 'adjust'].includes(changeForm.action)"
-          ><ElFormItem label="永久授权"><ElSwitch v-model="changeForm.permanent" /></ElFormItem
-          ><ElFormItem
-            v-if="changeForm.action === 'adjust' && !changeForm.permanent"
-            label="到期时间"
+      <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+        ><ElForm label-width="100px">
+          <ElFormItem label="诊所">{{ selected?.name }}</ElFormItem>
+          <template v-if="['open', 'switch', 'trial'].includes(changeForm.action)">
+            <ElFormItem label="套餐"
+              ><ElSelect v-model="changeForm.plan_id" placeholder="选择已上架的单店套餐"
+                ><ElOption
+                  v-for="plan in availablePlans"
+                  :key="plan.id"
+                  :label="`${plan.name} · V${plan.versions[0]?.version}`"
+                  :value="plan.id" /></ElSelect
+            ></ElFormItem>
+            <ElAlert
+              v-if="selectedPlan"
+              :title="`新授权功能：${selectedPlan.feature_codes.map(featureName).join('、')}`"
+              type="info"
+              :closable="false"
+            />
+            <ElAlert
+              v-if="changeForm.action === 'switch'"
+              title="更换套餐保留原有效期和暂停状态，续期请单独操作。"
+              type="warning"
+              :closable="false"
+            />
+          </template>
+          <ElFormItem v-if="['renew', 'trial'].includes(changeForm.action)" label="增加时长"
+            ><ElInputNumber v-model="changeForm.months" :min="1" :max="36" />
+            <span>个月</span></ElFormItem
+          >
+          <ElFormItem
+            v-if="['open', 'trial', 'adjust'].includes(changeForm.action)"
+            label="生效时间"
             ><ElDatePicker
-              v-model="changeForm.expires_at"
+              v-model="changeForm.starts_at"
               type="datetime"
-              value-format="YYYY-MM-DD HH:mm:ss" /></ElFormItem
-        ></template>
-        <ElFormItem label="调整原因" required
-          ><ElInput
-            v-model="changeForm.reason"
-            type="textarea"
-            :rows="3"
-            maxlength="500"
-            show-word-limit
-        /></ElFormItem>
-      </ElForm>
-      <ElAlert
-        title="续期不会解除人工只读限制；所有变更都会记录修改前后内容。"
-        type="info"
-        :closable="false"
-      />
+              value-format="YYYY-MM-DD HH:mm:ss"
+              placeholder="默认立即生效"
+          /></ElFormItem>
+          <template v-if="['open', 'adjust'].includes(changeForm.action)"
+            ><ElFormItem label="永久授权"><ElSwitch v-model="changeForm.permanent" /></ElFormItem
+            ><ElFormItem
+              v-if="changeForm.action === 'adjust' && !changeForm.permanent"
+              label="到期时间"
+              ><ElDatePicker
+                v-model="changeForm.expires_at"
+                type="datetime"
+                value-format="YYYY-MM-DD HH:mm:ss" /></ElFormItem
+          ></template>
+          <ElFormItem label="调整原因" required
+            ><ElInput
+              v-model="changeForm.reason"
+              type="textarea"
+              :rows="3"
+              maxlength="500"
+              show-word-limit
+          /></ElFormItem>
+        </ElForm>
+        <ElAlert
+          title="续期不会解除人工只读限制；所有变更都会记录修改前后内容。"
+          type="info"
+          :closable="false"
+      /></ElScrollbar>
       <template #footer
         ><ElButton @click="changeVisible = false">取消</ElButton
         ><ElButton type="primary" :loading="saving" @click="saveChange"
@@ -302,32 +309,34 @@
       >
     </ElDialog>
     <ElDialog v-model="grantVisible" title="添加临时功能授权" width="520px"
-      ><ElForm label-width="100px"
-        ><ElFormItem label="功能"
-          ><ElSelect v-model="grantForm.feature_code"
-            ><ElOption
-              v-for="feature in features.filter(
-                (f) => !requiredFeatures.includes(f.code) && !detail?.base_features.includes(f.code)
-              )"
-              :key="feature.code"
-              :label="feature.name"
-              :value="feature.code" /></ElSelect></ElFormItem
-        ><ElFormItem label="生效时间"
-          ><ElDatePicker
-            v-model="grantForm.starts_at"
-            type="datetime"
-            value-format="YYYY-MM-DD HH:mm:ss"
-            placeholder="默认立即生效" /></ElFormItem
-        ><ElFormItem label="到期时间" required
-          ><ElDatePicker
-            v-model="grantForm.expires_at"
-            type="datetime"
-            value-format="YYYY-MM-DD HH:mm:ss" /></ElFormItem
-        ><ElFormItem label="授权原因" required
-          ><ElInput
-            v-model="grantForm.reason"
-            type="textarea"
-            maxlength="500" /></ElFormItem></ElForm
+      ><ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+        ><ElForm label-width="100px"
+          ><ElFormItem label="功能"
+            ><ElSelect v-model="grantForm.feature_code"
+              ><ElOption
+                v-for="feature in features.filter(
+                  (f) =>
+                    !requiredFeatures.includes(f.code) && !detail?.base_features.includes(f.code)
+                )"
+                :key="feature.code"
+                :label="feature.name"
+                :value="feature.code" /></ElSelect></ElFormItem
+          ><ElFormItem label="生效时间"
+            ><ElDatePicker
+              v-model="grantForm.starts_at"
+              type="datetime"
+              value-format="YYYY-MM-DD HH:mm:ss"
+              placeholder="默认立即生效" /></ElFormItem
+          ><ElFormItem label="到期时间" required
+            ><ElDatePicker
+              v-model="grantForm.expires_at"
+              type="datetime"
+              value-format="YYYY-MM-DD HH:mm:ss" /></ElFormItem
+          ><ElFormItem label="授权原因" required
+            ><ElInput
+              v-model="grantForm.reason"
+              type="textarea"
+              maxlength="500" /></ElFormItem></ElForm></ElScrollbar
       ><template #footer
         ><ElButton @click="grantVisible = false">取消</ElButton
         ><ElButton type="primary" :loading="saving" @click="saveGrant">保存授权</ElButton></template

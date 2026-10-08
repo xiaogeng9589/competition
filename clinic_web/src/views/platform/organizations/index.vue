@@ -93,50 +93,51 @@
 
     <ClinicCredentialDialog ref="credentialDialog" />
     <ElDialog v-model="subscriptionVisible" :title="t('platform.subscriptionTitle')" width="560px">
-      <ElForm v-if="subscriptionDetail" label-width="110px">
-        <ElFormItem :label="t('platform.organizationName')">
-          <span>{{ subscriptionDetail.organization.name }}</span>
-        </ElFormItem>
-        <ElFormItem :label="t('platform.edition')">
-          <ElSelect v-model="subscriptionForm.edition_code" @change="syncEditionQuota">
-            <ElOption
-              v-for="edition in subscriptionDetail.editions"
-              :key="edition.code"
-              :label="edition.name"
-              :value="edition.code"
+      <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+        ><ElForm v-if="subscriptionDetail" label-width="110px">
+          <ElFormItem :label="t('platform.organizationName')">
+            <span>{{ subscriptionDetail.organization.name }}</span>
+          </ElFormItem>
+          <ElFormItem :label="t('platform.edition')">
+            <ElSelect v-model="subscriptionForm.edition_code" @change="syncEditionQuota">
+              <ElOption
+                v-for="edition in subscriptionDetail.editions"
+                :key="edition.code"
+                :label="edition.name"
+                :value="edition.code"
+              />
+            </ElSelect>
+          </ElFormItem>
+          <ElFormItem :label="t('platform.maxClinics')">
+            <ElInputNumber
+              v-model="subscriptionForm.max_clinics"
+              :min="subscriptionForm.edition_code === 'SOLO' ? 1 : 2"
+              :disabled="subscriptionForm.edition_code === 'SOLO'"
             />
-          </ElSelect>
-        </ElFormItem>
-        <ElFormItem :label="t('platform.maxClinics')">
-          <ElInputNumber
-            v-model="subscriptionForm.max_clinics"
-            :min="subscriptionForm.edition_code === 'SOLO' ? 1 : 2"
-            :disabled="subscriptionForm.edition_code === 'SOLO'"
-          />
-        </ElFormItem>
-        <ElFormItem :label="t('platform.primaryClinic')">
-          <ElSelect v-model="subscriptionForm.primary_clinic_id">
-            <ElOption
-              v-for="clinic in subscriptionDetail.organization.clinics"
-              :key="clinic.id"
-              :label="clinic.name"
-              :value="clinic.id"
+          </ElFormItem>
+          <ElFormItem :label="t('platform.primaryClinic')">
+            <ElSelect v-model="subscriptionForm.primary_clinic_id">
+              <ElOption
+                v-for="clinic in subscriptionDetail.organization.clinics"
+                :key="clinic.id"
+                :label="clinic.name"
+                :value="clinic.id"
+              />
+            </ElSelect>
+          </ElFormItem>
+          <ElFormItem :label="t('platform.period')">
+            <ElDatePicker
+              v-model="subscriptionForm.period"
+              type="datetimerange"
+              value-format="YYYY-MM-DD HH:mm:ss"
+              :start-placeholder="t('platform.startsAt')"
+              :end-placeholder="t('platform.expiresAt')"
             />
-          </ElSelect>
-        </ElFormItem>
-        <ElFormItem :label="t('platform.period')">
-          <ElDatePicker
-            v-model="subscriptionForm.period"
-            type="datetimerange"
-            value-format="YYYY-MM-DD HH:mm:ss"
-            :start-placeholder="t('platform.startsAt')"
-            :end-placeholder="t('platform.expiresAt')"
-          />
-        </ElFormItem>
-        <ElFormItem label="调整理由">
-          <ElInput v-model="subscriptionForm.reason" type="textarea" :rows="2" maxlength="500" />
-        </ElFormItem>
-      </ElForm>
+          </ElFormItem>
+          <ElFormItem label="调整理由">
+            <ElInput v-model="subscriptionForm.reason" type="textarea" :rows="2" maxlength="500" />
+          </ElFormItem> </ElForm
+      ></ElScrollbar>
       <template #footer>
         <ElButton @click="subscriptionVisible = false">{{ t('common.cancel') }}</ElButton>
         <ElButton type="primary" :loading="saving" @click="saveSubscription">{{
@@ -150,19 +151,21 @@
       :title="reviewAction === 'approve' ? t('platform.approve') : t('platform.reject')"
       width="480px"
     >
-      <ElInput
-        v-model="reviewRemark"
-        type="textarea"
-        :rows="4"
-        :placeholder="t('platform.reviewRemark')"
-      />
-      <ElFormItem v-if="reviewAction === 'approve'" label="试用期限" class="trial-field">
-        <ElRadioGroup v-model="trialMonths">
-          <ElRadioButton :value="1">1 个月</ElRadioButton>
-          <ElRadioButton :value="2">2 个月</ElRadioButton>
-          <ElRadioButton :value="3">3 个月</ElRadioButton>
-        </ElRadioGroup>
-      </ElFormItem>
+      <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+        ><ElInput
+          v-model="reviewRemark"
+          type="textarea"
+          :rows="4"
+          :placeholder="t('platform.reviewRemark')"
+        />
+        <ElFormItem v-if="reviewAction === 'approve'" label="试用期限" class="trial-field">
+          <ElRadioGroup v-model="trialMonths">
+            <ElRadioButton :value="1">1 个月</ElRadioButton>
+            <ElRadioButton :value="2">2 个月</ElRadioButton>
+            <ElRadioButton :value="3">3 个月</ElRadioButton>
+          </ElRadioGroup>
+        </ElFormItem></ElScrollbar
+      >
       <template #footer>
         <ElButton @click="reviewVisible = false">{{ t('common.cancel') }}</ElButton>
         <ElButton

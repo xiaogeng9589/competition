@@ -55,8 +55,12 @@ class PrescriptionController extends Controller
 
         // 计算处方总金额
         $totalAmount = 0;
+        $splitEnabled = app(\App\Services\Inventory\InventorySettingsService::class)->settings((int) $visit->clinic_id)['split_sale_enabled'];
         foreach ($validated['drug_items'] as &$item) {
             $drug = DrugInfo::find($item['drug_id']);
+            if (! $splitEnabled && ! empty($item['is_split_sale'])) {
+                return $this->error('当前诊所仅支持整包装售卖，请关闭拆零选项', [], 422, 422);
+            }
 
             // 判断是否使用拆零单价
             $isSplitSale = isset($item['is_split_sale']) && $item['is_split_sale'] && $drug->allow_split_sale && $drug->split_price;
@@ -74,7 +78,7 @@ class PrescriptionController extends Controller
 
         if (isset($validated['amount'])) {
             $policy = app(\App\Services\FeePolicyService::class);
-            if (!$policy->settings((int) $visit->clinic_id)['doctor_price_edit']
+            if (! $policy->settings((int) $visit->clinic_id)['doctor_price_edit']
                 && $policy->cents($validated['amount']) !== $policy->cents($totalAmount)) {
                 return $this->error('诊所禁止医生修改处方金额', [], 403, 403);
             }
@@ -100,6 +104,10 @@ class PrescriptionController extends Controller
                 'drug_id' => $item['drug_id'],
                 'spec' => $item['spec'],
                 'dosage' => $item['dosage'],
+                'dosage_unit' => $item['dosage_unit'] ?? null,
+                'usage' => $item['usage'] ?? null,
+                'group_no' => ($item['group_no'] ?? 0) ?: null,
+                'remark' => $item['remark'] ?? null,
                 'unit' => $item['unit'],
                 'frequency' => $item['frequency'],
                 'course' => $item['course'],
@@ -112,16 +120,17 @@ class PrescriptionController extends Controller
         }
 
         // 加载关联数据
-        $prescription->load(['clinic', 'visit', 'patient', 'doctor', 'drugItems.drug']);
+        $prescription->refresh()->load(['clinic', 'visit', 'patient', 'doctor', 'drugItems.drug']);
 
         return $this->created('处方开具成功', $prescription->toArray());
     }
 
-    /**
-     * 审核处方
-     *
-     * @return JsonResponse
-     */
+    public function pharmacyStaff()
+    {
+        return $this->success('药房人员获取成功', ['list' => app(\App\Services\PharmacyStaffService::class)->staff((int) app(\App\Support\Workspace\WorkspaceContext::class)->clinicId)]);
+    }
+
+    /** 审核处方 */
     public function auditPrescription(AuditPrescriptionRequest $request, int $id)
     {
         // 获取当前登录用户
@@ -157,6 +166,8 @@ class PrescriptionController extends Controller
                 if ($locked->status !== PrescriptionOrder::STATUS_PENDING) {
                     abort(409, '处方状态已变更，请刷新后重试');
                 }
+                $staffService = app(\App\Services\PharmacyStaffService::class);
+                $reviewStaff = isset($validated['review_staff_id']) ? $staffService->selected((int) $locked->clinic_id, (int) $validated['review_staff_id']) : $staffService->actor($user);
                 if ((int) $validated['audit_status'] === PrescriptionOrder::STATUS_AUDITED) {
                     app(PrescriptionInventoryService::class)->reserve(
                         $locked,
@@ -166,6 +177,12 @@ class PrescriptionController extends Controller
                 }
                 $locked->update([
                     'status' => $validated['audit_status'],
+                    'review_staff' => $reviewStaff,
+                    'reviewer_id' => $user->id,
+                    'reviewer_name' => $user->real_name ?: $user->username,
+                    'reviewer_username' => $user->username,
+                    'reviewer_role_name' => \App\Models\System\Role::find($request->attributes->get('workspace_context')->roleId)?->name,
+                    'reviewed_at' => now(),
                     'invalid_reason' => (int) $validated['audit_status'] === PrescriptionOrder::STATUS_REJECTED
                         ? $validated['remark'] : null,
                     'inventory_status' => (int) $validated['audit_status'] === PrescriptionOrder::STATUS_REJECTED
@@ -182,7 +199,7 @@ class PrescriptionController extends Controller
         }
 
         // 加载关联数据
-        $prescription->load(['clinic', 'visit', 'patient', 'doctor', 'drugItems.drug']);
+        $prescription->refresh()->load(['clinic', 'visit', 'patient', 'doctor', 'drugItems.drug']);
 
         $message = $validated['audit_status'] == 2 ? '处方审核通过' : '处方已退回医生';
 
@@ -200,7 +217,7 @@ class PrescriptionController extends Controller
         $user = $request->user('sanctum');
 
         // 查找处方
-        $prescription = PrescriptionOrder::with(['clinic', 'visit', 'patient', 'doctor', 'drugItems.drug.category'])
+        $prescription = PrescriptionOrder::with(['clinic', 'visit', 'patient', 'doctor', 'dispenser', 'drugItems.drug.category'])
             ->find($id);
 
         if (! $prescription) {
@@ -261,7 +278,7 @@ class PrescriptionController extends Controller
         }, 3);
 
         // 加载关联数据
-        $prescription->load(['clinic', 'visit', 'patient', 'doctor', 'drugItems.drug']);
+        $prescription->refresh()->load(['clinic', 'visit', 'patient', 'doctor', 'drugItems.drug']);
 
         return $this->success('处方作废成功', $prescription->toArray());
     }
@@ -282,7 +299,7 @@ class PrescriptionController extends Controller
         }
 
         // 构建查询
-        $query = PrescriptionOrder::with(['clinic', 'visit', 'patient', 'doctor', 'drugItems.drug.category']);
+        $query = PrescriptionOrder::with(['clinic', 'visit', 'patient', 'doctor', 'dispenser', 'drugItems.drug.category']);
 
         // 非超级管理员只能查看自己诊所的处方
         if (! $user->isSuperAdmin()) {

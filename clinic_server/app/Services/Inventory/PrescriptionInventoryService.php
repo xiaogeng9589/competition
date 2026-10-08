@@ -78,9 +78,9 @@ class PrescriptionInventoryService
         }, 3);
     }
 
-    public function dispense(PrescriptionOrder $prescription, object $operator, string $idempotencyKey, ?string $remark = null): PrescriptionOrder
+    public function dispense(PrescriptionOrder $prescription, object $operator, string $idempotencyKey, ?string $remark = null, ?array $staff = null): PrescriptionOrder
     {
-        return DB::transaction(function () use ($prescription, $operator, $idempotencyKey, $remark) {
+        return DB::transaction(function () use ($prescription, $operator, $idempotencyKey, $remark, $staff) {
             $locked = PrescriptionOrder::query()->whereKey($prescription->id)->lockForUpdate()->firstOrFail();
             if ($locked->inventory_status === 'dispensed') {
                 return $locked;
@@ -109,6 +109,8 @@ class PrescriptionInventoryService
                 'status' => PrescriptionOrder::STATUS_DISPENSED,
                 'inventory_status' => 'dispensed',
                 'inventory_message' => null,
+                'dispense_staff' => $staff ?? app(\App\Services\PharmacyStaffService::class)->actor($operator),
+                'dispense_operator' => app(\App\Services\PharmacyStaffService::class)->actor($operator),
                 'dispenser_id' => $operator->id,
                 'dispense_time' => now(),
                 'dispense_remark' => $remark,

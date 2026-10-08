@@ -28,12 +28,13 @@
   --art-gray-900: #323251;
 
   /* Border Colors */
-  --art-card-border: rgba(0, 0, 0, 0.08);
+  --art-card-border: rgba(0, 0, 0, 0.1);
 
-  --default-border: #e2e8ee;
-  --default-border-dashed: #dbdfe9;
+  --default-border: #dee4ea;
+  --default-border-dashed: #d7dbe5;
 
   /* Background Colors */
+  --app-shell-bg: #e7edf5;
   --default-bg-color: #fafbfc;
   --default-box-color: #ffffff;
 
@@ -64,12 +65,13 @@
   --art-gray-900: #e3e3e8;
 
   /* Border Colors */
-  --art-card-border: rgba(255, 255, 255, 0.16);
+  --art-card-border: rgba(255, 255, 255, 0.18);
 
-  --default-border: rgba(255, 255, 255, 0.1);
-  --default-border-dashed: #363843;
+  --default-border: rgba(255, 255, 255, 0.12);
+  --default-border-dashed: #393b46;
 
   /* Background Colors */
+  --app-shell-bg: #111d2e;
   --default-bg-color: #070707;
   --default-box-color: #161618;
 

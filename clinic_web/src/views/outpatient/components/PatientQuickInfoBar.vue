@@ -1,5 +1,5 @@
 <!-- 患者快速信息栏：姓名/性别/岁/月/手机号 连体输入组件 -->
-<!-- 用于门诊管理顶部 PatientHeaderBar 与新增患者弹窗等位置 -->
+<!-- 用于门诊管理顶部 PatientHeaderBar -->
 <template>
   <!-- 可编辑：桌面 -->
   <div v-if="editable" class="quick-patient-box quick-patient-box--desktop">
@@ -213,6 +213,7 @@
 
 <style scoped lang="scss">
   .quick-patient-box {
+    --quick-divider-color: transparent;
     --quick-field-radius: 6px;
 
     display: flex;
@@ -240,7 +241,7 @@
     }
 
     > * + * {
-      border-left: 1px solid var(--el-border-color-lighter);
+      border-left: 1px solid var(--quick-divider-color);
     }
 
     .quick-gender-select :deep(.el-select__wrapper),
@@ -371,7 +372,7 @@
       background: transparent;
       box-shadow: none;
       min-height: 46px;
-      border-right: 1px solid var(--el-border-color-lighter);
+      border-right: 1px solid var(--quick-divider-color);
       padding: 0 4px 0 8px;
     }
   }
@@ -455,7 +456,7 @@
     display: none;
   }
 
-  @media (max-width: 768px) {
+  @mixin compact-patient-layout {
     .quick-patient-box--desktop {
       display: none;
     }
@@ -472,8 +473,10 @@
       border-radius: 6px;
       box-sizing: border-box;
 
+      --quick-divider-color: transparent;
+
       > * + * {
-        border-left: 1px solid var(--el-border-color-lighter);
+        border-left: 1px solid var(--quick-divider-color);
       }
 
       :deep(.el-input__wrapper),
@@ -519,9 +522,17 @@
     }
   }
 
+  @media (max-width: 768px) {
+    @include compact-patient-layout;
+  }
+
+  @container quick-patient-header (max-width: 620px) {
+    @include compact-patient-layout;
+  }
+
   :global(.patient-info-popover.el-popover) {
     padding: 0 !important;
     max-height: 70vh;
-    overflow-y: auto;
+    overflow: hidden;
   }
 </style>

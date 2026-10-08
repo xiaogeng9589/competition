@@ -7,64 +7,67 @@
     :close-on-click-modal="false"
     @open="loadDetail"
   >
-    <div v-loading="loading">
-      <!-- 基本信息 -->
-      <ElDescriptions :column="2" border size="small" class="mb-4">
-        <ElDescriptionsItem label="患者姓名">{{ detail.patient?.name || '-' }}</ElDescriptionsItem>
-        <ElDescriptionsItem label="费用类型">
-          <ElTag :type="typeTagMap[detail.type] || 'info'" size="small">{{
-            detail.type || '-'
-          }}</ElTag>
-        </ElDescriptionsItem>
-        <ElDescriptionsItem label="费用金额">¥{{ detail.amount || '0.00' }}</ElDescriptionsItem>
-        <ElDescriptionsItem label="减免金额">¥{{ detail.discount || '0.00' }}</ElDescriptionsItem>
-        <ElDescriptionsItem label="实付金额">
-          <span style="color: #f56c6c; font-weight: 600"
-            >¥{{ detail.actual_amount || '0.00' }}</span
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+      ><div v-loading="loading">
+        <!-- 基本信息 -->
+        <ElDescriptions :column="2" border size="small" class="mb-4">
+          <ElDescriptionsItem label="患者姓名">{{
+            detail.patient?.name || '-'
+          }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="费用类型">
+            <ElTag :type="typeTagMap[detail.type] || 'info'" size="small">{{
+              detail.type || '-'
+            }}</ElTag>
+          </ElDescriptionsItem>
+          <ElDescriptionsItem label="费用金额">¥{{ detail.amount || '0.00' }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="减免金额">¥{{ detail.discount || '0.00' }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="实付金额">
+            <span style="color: #f56c6c; font-weight: 600"
+              >¥{{ detail.actual_amount || '0.00' }}</span
+            >
+          </ElDescriptionsItem>
+          <ElDescriptionsItem label="付款状态">
+            <ElTag :type="statusConfig[detail.status]?.type || 'info'" size="small">
+              {{ statusConfig[detail.status]?.label || '未知' }}
+            </ElTag>
+          </ElDescriptionsItem>
+          <ElDescriptionsItem label="创建时间">{{ detail.created_at || '-' }}</ElDescriptionsItem>
+          <ElDescriptionsItem v-if="detail.paid_at" label="付款时间">{{
+            detail.paid_at
+          }}</ElDescriptionsItem>
+          <ElDescriptionsItem v-if="detail.discount_reason" label="减免原因" :span="2">
+            {{ detail.discount_reason }}
+          </ElDescriptionsItem>
+        </ElDescriptions>
+
+        <!-- 明细项表格 -->
+        <div v-if="detail.detail_items?.length" class="mt-4">
+          <div style="font-size: 14px; font-weight: 500; margin-bottom: 8px; color: #303133"
+            >收费明细</div
           >
-        </ElDescriptionsItem>
-        <ElDescriptionsItem label="付款状态">
-          <ElTag :type="statusConfig[detail.status]?.type || 'info'" size="small">
-            {{ statusConfig[detail.status]?.label || '未知' }}
-          </ElTag>
-        </ElDescriptionsItem>
-        <ElDescriptionsItem label="创建时间">{{ detail.created_at || '-' }}</ElDescriptionsItem>
-        <ElDescriptionsItem v-if="detail.paid_at" label="付款时间">{{
-          detail.paid_at
-        }}</ElDescriptionsItem>
-        <ElDescriptionsItem v-if="detail.discount_reason" label="减免原因" :span="2">
-          {{ detail.discount_reason }}
-        </ElDescriptionsItem>
-      </ElDescriptions>
+          <ElTable
+            :data="detail.detail_items"
+            border
+            size="small"
+            show-summary
+            :summary-method="getSummary"
+          >
+            <ElTableColumn type="index" label="序号" width="55" align="center" />
+            <ElTableColumn prop="name" label="项目名称" min-width="140" />
+            <ElTableColumn prop="detail" label="规格/说明" min-width="140" show-overflow-tooltip />
+            <ElTableColumn prop="quantity" label="数量" width="80" align="center" />
+            <ElTableColumn prop="unit" label="单位" width="60" align="center" />
+            <ElTableColumn prop="unit_price" label="单价" width="90" align="right">
+              <template #default="{ row }">¥{{ row.unit_price }}</template>
+            </ElTableColumn>
+            <ElTableColumn prop="amount" label="小计" width="90" align="right">
+              <template #default="{ row }">¥{{ row.amount }}</template>
+            </ElTableColumn>
+          </ElTable>
+        </div>
 
-      <!-- 明细项表格 -->
-      <div v-if="detail.detail_items?.length" class="mt-4">
-        <div style="font-size: 14px; font-weight: 500; margin-bottom: 8px; color: #303133"
-          >收费明细</div
-        >
-        <ElTable
-          :data="detail.detail_items"
-          border
-          size="small"
-          show-summary
-          :summary-method="getSummary"
-        >
-          <ElTableColumn type="index" label="序号" width="55" align="center" />
-          <ElTableColumn prop="name" label="项目名称" min-width="140" />
-          <ElTableColumn prop="detail" label="规格/说明" min-width="140" show-overflow-tooltip />
-          <ElTableColumn prop="quantity" label="数量" width="80" align="center" />
-          <ElTableColumn prop="unit" label="单位" width="60" align="center" />
-          <ElTableColumn prop="unit_price" label="单价" width="90" align="right">
-            <template #default="{ row }">¥{{ row.unit_price }}</template>
-          </ElTableColumn>
-          <ElTableColumn prop="amount" label="小计" width="90" align="right">
-            <template #default="{ row }">¥{{ row.amount }}</template>
-          </ElTableColumn>
-        </ElTable>
-      </div>
-
-      <ElEmpty v-else-if="!loading" description="暂无收费明细" :image-size="80" />
-    </div>
+        <ElEmpty v-else-if="!loading" description="暂无收费明细" :image-size="80" /> </div
+    ></ElScrollbar>
 
     <template #footer>
       <ElButton @click="dialogVisible = false">关闭</ElButton>

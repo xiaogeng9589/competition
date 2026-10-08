@@ -53,47 +53,51 @@
       <ElButton v-if="loadError" @click="load">重试</ElButton>
     </div>
     <ElDialog v-model="visible" :title="editingId ? '发布套餐新版本' : '创建套餐'" width="680px">
-      <ElForm label-width="105px">
-        <ElFormItem v-if="!editingId" label="套餐编码" required
-          ><ElInput v-model="form.code" maxlength="50" placeholder="英文字母、数字、下划线或短横线"
-        /></ElFormItem>
-        <ElFormItem label="套餐名称" required
-          ><ElInput v-model="form.name" maxlength="100"
-        /></ElFormItem>
-        <ElFormItem label="套餐说明"
-          ><ElInput v-model="form.description" type="textarea" maxlength="1000"
-        /></ElFormItem>
-        <ElFormItem label="价格（元）" required
-          ><ElInputNumber v-model="priceYuan" :min="0" :max="9999999.99" :precision="2"
-        /></ElFormItem>
-        <ElFormItem label="期限（月）" required
-          ><ElInputNumber v-model="form.duration_months" :min="1" :max="36"
-        /></ElFormItem>
-        <ElFormItem label="上架状态"
-          ><ElSwitch v-model="form.status" :active-value="1" :inactive-value="0"
-        /></ElFormItem>
-        <ElFormItem label="包含功能"
-          ><ElCheckboxGroup v-model="form.feature_codes"
-            ><ElCheckbox
-              v-for="feature in features"
-              :key="feature.code"
-              :value="feature.code"
-              :disabled="requiredFeatures.includes(feature.code)"
-              >{{ feature.name
-              }}{{ requiredFeatures.includes(feature.code) ? '（基础）' : '' }}</ElCheckbox
-            ></ElCheckboxGroup
-          ></ElFormItem
-        >
-        <ElFormItem label="发布原因" required
-          ><ElInput v-model="form.reason" type="textarea" maxlength="500" show-word-limit
-        /></ElFormItem>
-      </ElForm>
-      <ElAlert
-        v-if="editingId"
-        title="发布新版本仅影响后续开通或更换套餐。已有订阅、临时授权和待支付订单保留原配置。下架只阻止新开通，不暂停已有服务。"
-        type="info"
-        :closable="false"
-      />
+      <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+        ><ElForm label-width="105px">
+          <ElFormItem v-if="!editingId" label="套餐编码" required
+            ><ElInput
+              v-model="form.code"
+              maxlength="50"
+              placeholder="英文字母、数字、下划线或短横线"
+          /></ElFormItem>
+          <ElFormItem label="套餐名称" required
+            ><ElInput v-model="form.name" maxlength="100"
+          /></ElFormItem>
+          <ElFormItem label="套餐说明"
+            ><ElInput v-model="form.description" type="textarea" maxlength="1000"
+          /></ElFormItem>
+          <ElFormItem label="价格（元）" required
+            ><ElInputNumber v-model="priceYuan" :min="0" :max="9999999.99" :precision="2"
+          /></ElFormItem>
+          <ElFormItem label="期限（月）" required
+            ><ElInputNumber v-model="form.duration_months" :min="1" :max="36"
+          /></ElFormItem>
+          <ElFormItem label="上架状态"
+            ><ElSwitch v-model="form.status" :active-value="1" :inactive-value="0"
+          /></ElFormItem>
+          <ElFormItem label="包含功能"
+            ><ElCheckboxGroup v-model="form.feature_codes"
+              ><ElCheckbox
+                v-for="feature in features"
+                :key="feature.code"
+                :value="feature.code"
+                :disabled="requiredFeatures.includes(feature.code)"
+                >{{ feature.name
+                }}{{ requiredFeatures.includes(feature.code) ? '（基础）' : '' }}</ElCheckbox
+              ></ElCheckboxGroup
+            ></ElFormItem
+          >
+          <ElFormItem label="发布原因" required
+            ><ElInput v-model="form.reason" type="textarea" maxlength="500" show-word-limit
+          /></ElFormItem>
+        </ElForm>
+        <ElAlert
+          v-if="editingId"
+          title="发布新版本仅影响后续开通或更换套餐。已有订阅、临时授权和待支付订单保留原配置。下架只阻止新开通，不暂停已有服务。"
+          type="info"
+          :closable="false"
+      /></ElScrollbar>
       <template #footer
         ><ElButton @click="visible = false">取消</ElButton
         ><ElButton type="primary" :loading="saving" @click="save">{{
@@ -102,19 +106,21 @@
       >
     </ElDialog>
     <ElDrawer v-model="historyVisible" :title="`${history?.name || ''} · 版本记录`" size="650px">
-      <div v-for="version in history?.versions || []" :key="version.id" class="version-row">
-        <div class="heading"
-          ><h3>V{{ version.version }} · {{ version.name }}</h3
-          ><span class="muted">{{ version.created_at }}</span></div
-        >
-        <p>¥{{ (version.price_cents / 100).toFixed(2) }} / {{ version.duration_months }} 个月</p
-        ><p v-if="version.description" class="muted">{{ version.description }}</p
-        ><div class="tags"
-          ><ElTag v-for="code in version.feature_codes" :key="code" size="small">{{
-            featureName(code)
-          }}</ElTag></div
-        >
-      </div>
+      <ElScrollbar height="100%" view-style="height: 100%"
+        ><div v-for="version in history?.versions || []" :key="version.id" class="version-row">
+          <div class="heading"
+            ><h3>V{{ version.version }} · {{ version.name }}</h3
+            ><span class="muted">{{ version.created_at }}</span></div
+          >
+          <p>¥{{ (version.price_cents / 100).toFixed(2) }} / {{ version.duration_months }} 个月</p
+          ><p v-if="version.description" class="muted">{{ version.description }}</p
+          ><div class="tags"
+            ><ElTag v-for="code in version.feature_codes" :key="code" size="small">{{
+              featureName(code)
+            }}</ElTag></div
+          >
+        </div></ElScrollbar
+      >
     </ElDrawer>
   </div>
 </template>

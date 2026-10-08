@@ -7,114 +7,138 @@
     :close-on-click-modal="false"
   >
     <!-- 新增模式 -->
-    <ElForm
-      v-if="dialogType === 'add'"
-      ref="addFormRef"
-      :model="addForm"
-      :rules="addRules"
-      label-width="80px"
-    >
-      <ElFormItem label="患者" prop="patient_id">
-        <ElSelect
-          v-model="addForm.patient_id"
-          placeholder="请选择患者"
-          filterable
-          style="width: 100%"
-        >
-          <ElOption v-for="item in patientList" :key="item.id" :label="item.name" :value="item.id">
-            <span>{{ item.name }}</span>
-            <span style="margin-left: 8px; color: #909399; font-size: 12px">
-              {{ formatPatientAge(item) }}
-              {{ item.phone ? item.phone.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2') : '' }}
-            </span>
-          </ElOption>
-        </ElSelect>
-      </ElFormItem>
-      <ElFormItem label="诊疗项目">
-        <ElSelect v-model="addForm.service_item_id" placeholder="可选，带入项目类别和参考价格" clearable filterable style="width: 100%" @change="selectService">
-          <ElOption v-for="item in serviceItems" :key="item.id" :label="`${item.name} · ¥${Number(item.price).toFixed(2)}`" :value="item.id" />
-        </ElSelect>
-      </ElFormItem>
-      <ElFormItem label="费用类型" prop="type">
-        <ElSelect v-model="addForm.type" placeholder="请选择费用类型" style="width: 100%" @change="onTypeChange">
-          <ElOption label="挂号费" value="挂号费" />
-          <ElOption label="诊疗费" value="诊疗费" />
-          <ElOption label="检查费" value="检查费" />
-          <ElOption label="药品费" value="药品费" />
-          <ElOption label="护理费" value="护理费" />
-          <ElOption label="其他" value="其他" />
-        </ElSelect>
-      </ElFormItem>
-      <ElFormItem label="金额" prop="amount">
-        <ElInputNumber v-model="addForm.amount" :min="0" :precision="2" style="width: 100%" />
-      </ElFormItem>
-    </ElForm>
-
-    <!-- 编辑模式 -->
-    <template v-else>
-      <!-- 费用基本信息（只读） -->
-      <ElDescriptions :column="2" border size="small" class="mb-4">
-        <ElDescriptionsItem label="患者">{{
-          props.feeData?.patient?.name || '-'
-        }}</ElDescriptionsItem>
-        <ElDescriptionsItem label="费用类型">{{ props.feeData?.type || '-' }}</ElDescriptionsItem>
-        <ElDescriptionsItem label="原始金额"
-          >¥{{ props.feeData?.amount || '0.00' }}</ElDescriptionsItem
-        >
-        <ElDescriptionsItem label="当前减免"
-          >¥{{ props.feeData?.discount || '0.00' }}</ElDescriptionsItem
-        >
-      </ElDescriptions>
-
-      <ElTabs v-model="editTab">
-        <!-- 金额调整 -->
-        <ElTabPane label="金额调整" name="adjust">
-          <ElForm ref="adjustFormRef" :model="adjustForm" :rules="adjustRules" label-width="90px">
-            <ElFormItem label="调整后金额" prop="amount">
-              <ElInputNumber
-                v-model="adjustForm.amount"
-                :min="0"
-                :precision="2"
-                style="width: 100%"
-              />
-            </ElFormItem>
-          </ElForm>
-        </ElTabPane>
-
-        <!-- 费用减免 -->
-        <ElTabPane label="费用减免" name="discount">
-          <ElForm
-            ref="discountFormRef"
-            :model="discountForm"
-            :rules="discountRules"
-            label-width="90px"
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+      ><ElForm
+        v-if="dialogType === 'add'"
+        ref="addFormRef"
+        :model="addForm"
+        :rules="addRules"
+        label-width="80px"
+      >
+        <ElFormItem label="患者" prop="patient_id">
+          <ElSelect
+            v-model="addForm.patient_id"
+            placeholder="请选择患者"
+            filterable
+            style="width: 100%"
           >
-            <ElFormItem label="减免金额" prop="discount">
-              <ElInputNumber
-                v-model="discountForm.discount"
-                :min="0"
-                :max="Number(props.feeData?.amount || 0)"
-                :precision="2"
-                style="width: 100%"
-              />
-            </ElFormItem>
-            <ElFormItem label="减免原因" prop="discount_reason">
-              <ElInput
-                v-model="discountForm.discount_reason"
-                type="textarea"
-                placeholder="请输入减免原因"
-                :rows="3"
-              />
-            </ElFormItem>
-            <ElFormItem label="减免后金额">
-              <span style="color: #f56c6c; font-weight: 600; font-size: 16px">
-                ¥{{ discountPreview }}
+            <ElOption
+              v-for="item in patientList"
+              :key="item.id"
+              :label="item.name"
+              :value="item.id"
+            >
+              <span>{{ item.name }}</span>
+              <span style="margin-left: 8px; color: #909399; font-size: 12px">
+                {{ formatPatientAge(item) }}
+                {{ item.phone ? item.phone.replace(/(\d{3})\d{4}(\d{4})/, '$1****$2') : '' }}
               </span>
-            </ElFormItem>
-          </ElForm>
-        </ElTabPane>
-      </ElTabs>
-    </template>
+            </ElOption>
+          </ElSelect>
+        </ElFormItem>
+        <ElFormItem label="诊疗项目">
+          <ElSelect
+            v-model="addForm.service_item_id"
+            placeholder="可选，带入项目类别和参考价格"
+            clearable
+            filterable
+            style="width: 100%"
+            @change="selectService"
+          >
+            <ElOption
+              v-for="item in serviceItems"
+              :key="item.id"
+              :label="`${item.name} · ¥${Number(item.price).toFixed(2)}`"
+              :value="item.id"
+            />
+          </ElSelect>
+        </ElFormItem>
+        <ElFormItem label="费用类型" prop="type">
+          <ElSelect
+            v-model="addForm.type"
+            placeholder="请选择费用类型"
+            style="width: 100%"
+            @change="onTypeChange"
+          >
+            <ElOption label="挂号费" value="挂号费" />
+            <ElOption label="诊疗费" value="诊疗费" />
+            <ElOption label="检查费" value="检查费" />
+            <ElOption label="药品费" value="药品费" />
+            <ElOption label="护理费" value="护理费" />
+            <ElOption label="其他" value="其他" />
+          </ElSelect>
+        </ElFormItem>
+        <ElFormItem label="金额" prop="amount">
+          <ElInputNumber v-model="addForm.amount" :min="0" :precision="2" style="width: 100%" />
+        </ElFormItem>
+      </ElForm>
+
+      <!-- 编辑模式 -->
+      <template v-else>
+        <!-- 费用基本信息（只读） -->
+        <ElDescriptions :column="2" border size="small" class="mb-4">
+          <ElDescriptionsItem label="患者">{{
+            props.feeData?.patient?.name || '-'
+          }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="费用类型">{{ props.feeData?.type || '-' }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="原始金额"
+            >¥{{ props.feeData?.amount || '0.00' }}</ElDescriptionsItem
+          >
+          <ElDescriptionsItem label="当前减免"
+            >¥{{ props.feeData?.discount || '0.00' }}</ElDescriptionsItem
+          >
+        </ElDescriptions>
+
+        <ElTabs v-model="editTab">
+          <!-- 金额调整 -->
+          <ElTabPane label="金额调整" name="adjust">
+            <ElForm ref="adjustFormRef" :model="adjustForm" :rules="adjustRules" label-width="90px">
+              <ElFormItem label="调整后金额" prop="amount">
+                <ElInputNumber
+                  v-model="adjustForm.amount"
+                  :min="0"
+                  :precision="2"
+                  style="width: 100%"
+                />
+              </ElFormItem>
+            </ElForm>
+          </ElTabPane>
+
+          <!-- 费用减免 -->
+          <ElTabPane label="费用减免" name="discount">
+            <ElForm
+              ref="discountFormRef"
+              :model="discountForm"
+              :rules="discountRules"
+              label-width="90px"
+            >
+              <ElFormItem label="减免金额" prop="discount">
+                <ElInputNumber
+                  v-model="discountForm.discount"
+                  :min="0"
+                  :max="Number(props.feeData?.amount || 0)"
+                  :precision="2"
+                  style="width: 100%"
+                />
+              </ElFormItem>
+              <ElFormItem label="减免原因" prop="discount_reason">
+                <ElInput
+                  v-model="discountForm.discount_reason"
+                  type="textarea"
+                  placeholder="请输入减免原因"
+                  :rows="3"
+                />
+              </ElFormItem>
+              <ElFormItem label="减免后金额">
+                <span style="color: #f56c6c; font-weight: 600; font-size: 16px">
+                  ¥{{ discountPreview }}
+                </span>
+              </ElFormItem>
+            </ElForm>
+          </ElTabPane>
+        </ElTabs>
+      </template></ElScrollbar
+    >
 
     <template #footer>
       <ElButton @click="dialogVisible = false">取消</ElButton>
@@ -209,11 +233,18 @@
     }
   }
   const loadServiceItems = async () => {
-    try { serviceItems.value = (await fetchClinicServiceItems(true)).list || [] } catch { serviceItems.value = [] }
+    try {
+      serviceItems.value = (await fetchClinicServiceItems(true)).list || []
+    } catch {
+      serviceItems.value = []
+    }
   }
   const selectService = (id?: number) => {
     const item = serviceItems.value.find((service) => service.id === id)
-    if (item) { addForm.type = item.type; addForm.amount = Number(item.price) }
+    if (item) {
+      addForm.type = item.type
+      addForm.amount = Number(item.price)
+    }
   }
   const onTypeChange = () => {
     const item = serviceItems.value.find((service) => service.id === addForm.service_item_id)
@@ -228,7 +259,12 @@
         if (props.type === 'add') {
           loadPatientList()
           loadServiceItems()
-          Object.assign(addForm, { patient_id: undefined, service_item_id: undefined, type: '', amount: 0 })
+          Object.assign(addForm, {
+            patient_id: undefined,
+            service_item_id: undefined,
+            type: '',
+            amount: 0
+          })
           nextTick(() => addFormRef.value?.clearValidate())
         } else if (props.feeData) {
           adjustForm.amount = Number(props.feeData.amount || 0)

@@ -48,45 +48,46 @@
       :close-on-press-escape="!saving"
       :show-close="!saving"
     >
-      <ElForm class="consultation-fee-form" label-width="100px" :disabled="saving">
-        <template v-if="editingDoctor">
-          <ElFormItem label="医生">{{ editingDoctor.name }}</ElFormItem>
-          <ElFormItem label="科室">{{ editingDoctor.department }}</ElFormItem>
-          <ElFormItem label="使用默认"><ElSwitch v-model="form.use_default" /></ElFormItem>
-        </template>
-        <ElFormItem :label="editingDoctor ? '诊查费' : '默认诊查费'" required>
-          <ElInputNumber
-            v-model="form.price"
-            :disabled="!!editingDoctor && form.use_default"
-            :min="0"
-            :max="99999999.99"
-            :precision="2"
-            :controls="false"
-          />
-          <span class="money-unit">元</span>
-          <span v-if="editingDoctor && form.use_default" class="default-note"
-            >当前默认：¥{{ money(defaultFee) }}</span
-          >
-        </ElFormItem>
-        <template v-if="editingDoctor">
-          <ElFormItem label="成本" required
-            ><ElInputNumber
-              v-model="form.cost"
+      <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+        ><ElForm class="consultation-fee-form" label-width="100px" :disabled="saving">
+          <template v-if="editingDoctor">
+            <ElFormItem label="医生">{{ editingDoctor.name }}</ElFormItem>
+            <ElFormItem label="科室">{{ editingDoctor.department }}</ElFormItem>
+            <ElFormItem label="使用默认"><ElSwitch v-model="form.use_default" /></ElFormItem>
+          </template>
+          <ElFormItem :label="editingDoctor ? '诊查费' : '默认诊查费'" required>
+            <ElInputNumber
+              v-model="form.price"
+              :disabled="!!editingDoctor && form.use_default"
               :min="0"
               :max="99999999.99"
               :precision="2"
               :controls="false"
-            /><span class="money-unit">元</span></ElFormItem
-          >
-          <ElFormItem label="医保对码"
-            ><ElInput
-              v-model="form.insurance_code"
-              maxlength="64"
-              placeholder="不刷医保/暂不对码"
-              clearable
-          /></ElFormItem>
-        </template>
-      </ElForm>
+            />
+            <span class="money-unit">元</span>
+            <span v-if="editingDoctor && form.use_default" class="default-note"
+              >当前默认：¥{{ money(defaultFee) }}</span
+            >
+          </ElFormItem>
+          <template v-if="editingDoctor">
+            <ElFormItem label="成本" required
+              ><ElInputNumber
+                v-model="form.cost"
+                :min="0"
+                :max="99999999.99"
+                :precision="2"
+                :controls="false"
+              /><span class="money-unit">元</span></ElFormItem
+            >
+            <ElFormItem label="医保对码"
+              ><ElInput
+                v-model="form.insurance_code"
+                maxlength="64"
+                placeholder="不刷医保/暂不对码"
+                clearable
+            /></ElFormItem>
+          </template> </ElForm
+      ></ElScrollbar>
       <template #footer>
         <ElButton :disabled="saving" @click="visible = false">取消</ElButton>
         <ElButton type="primary" :loading="saving" @click="save">保存</ElButton>

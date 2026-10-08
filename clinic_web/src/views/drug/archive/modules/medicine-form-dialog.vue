@@ -8,510 +8,525 @@
     :close-on-click-modal="false"
     destroy-on-close
   >
-    <ElForm
-      ref="formRef"
-      :model="formData"
-      :rules="rules"
-      label-width="auto"
-      label-position="top"
-      size="default"
-    >
-      <ElRow :gutter="24">
-        <!-- 左侧：基础信息 -->
-        <ElCol :span="14">
-          <div class="section-title">基础</div>
-          <ElRow :gutter="12">
-            <ElCol :span="8">
-              <ElFormItem label="通用名" prop="generic_name">
-                <ElInput v-model="formData.generic_name" placeholder="请输入通用名" />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="8">
-              <ElFormItem label="类型 | 自定义二级类型">
-                <ElRow :gutter="8" style="width: 100%">
-                  <ElCol :span="12">
-                    <ElFormItem prop="type" style="margin-bottom: 0">
-                      <ElSelect
-                        v-model="formData.type"
-                        placeholder="请选择"
-                        filterable
-                        allow-create
-                        default-first-option
-                      >
-                        <ElOption v-for="t in typeOptions" :key="t" :label="t" :value="t" />
-                      </ElSelect>
-                    </ElFormItem>
-                  </ElCol>
-                  <ElCol :span="12">
-                    <ElFormItem prop="sub_type" style="margin-bottom: 0">
-                      <ElSelect
-                        v-model="formData.sub_type"
-                        placeholder="二级类型"
-                        filterable
-                        allow-create
-                        default-first-option
-                        clearable
-                      >
-                        <ElOption v-for="s in subTypeOptions" :key="s" :label="s" :value="s" />
-                      </ElSelect>
-                    </ElFormItem>
-                  </ElCol>
-                </ElRow>
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="8">
-              <ElFormItem label="科室分类" prop="department_id">
-                <ElSelect
-                  v-model="formData.department_id"
-                  placeholder="请选择科室"
-                  filterable
-                  clearable
-                >
-                  <ElOption
-                    v-for="d in departmentOptions"
-                    :key="d.id"
-                    :label="d.name"
-                    :value="d.id"
-                  />
-                </ElSelect>
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
-
-          <ElRow :gutter="12">
-            <ElCol :span="8">
-              <ElFormItem label="商品名" prop="trade_name">
-                <ElInput v-model="formData.trade_name" placeholder="请输入商品名" />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="8">
-              <ElFormItem label="剂型" prop="dosage_form">
-                <ElSelect
-                  v-model="formData.dosage_form"
-                  placeholder="请选择剂型"
-                  filterable
-                  allow-create
-                  default-first-option
-                >
-                  <ElOption v-for="d in dosageFormOptions" :key="d" :label="d" :value="d" />
-                </ElSelect>
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="8">
-              <ElFormItem label="生产厂家" prop="manufacturer">
-                <ElInput v-model="formData.manufacturer" placeholder="请输入生产厂家" />
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
-
-          <ElRow :gutter="12">
-            <ElCol :span="8">
-              <ElFormItem label="批准文号" prop="approval_number">
-                <ElInput v-model="formData.approval_number" placeholder="如：国药准字Z20064017" />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="8">
-              <ElFormItem label="条码" prop="barcode">
-                <ElInput v-model="formData.barcode" placeholder="EAN-13码" />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="8">
-              <ElFormItem label="商品编码" prop="drug_code">
-                <ElInput v-model="formData.drug_code" placeholder="系统生成或自定义" />
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
-
-          <ElRow :gutter="12">
-            <ElCol :span="8">
-              <ElFormItem label="剂量(成分含量) | 单位">
-                <ElRow :gutter="8" style="width: 100%">
-                  <ElCol :span="14">
-                    <ElInputNumber
-                      v-model="formData.dosage"
-                      :min="0"
-                      :precision="2"
-                      :controls="false"
-                      placeholder="如：0.3"
-                      style="width: 100%"
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+      ><ElForm
+        ref="formRef"
+        :model="formData"
+        :rules="rules"
+        label-width="auto"
+        label-position="top"
+        size="default"
+      >
+        <ElRow :gutter="24">
+          <!-- 左侧：基础信息 -->
+          <ElCol :span="14">
+            <div class="section-title">基础</div>
+            <ElRow :gutter="12">
+              <ElCol :span="8">
+                <ElFormItem label="通用名" prop="generic_name">
+                  <ElInput v-model="formData.generic_name" placeholder="请输入通用名" />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="8">
+                <ElFormItem label="类型 | 自定义二级类型">
+                  <ElRow :gutter="8" style="width: 100%">
+                    <ElCol :span="12">
+                      <ElFormItem prop="type" style="margin-bottom: 0">
+                        <ElSelect
+                          v-model="formData.type"
+                          placeholder="请选择"
+                          filterable
+                          allow-create
+                          default-first-option
+                        >
+                          <ElOption v-for="t in typeOptions" :key="t" :label="t" :value="t" />
+                        </ElSelect>
+                      </ElFormItem>
+                    </ElCol>
+                    <ElCol :span="12">
+                      <ElFormItem prop="sub_type" style="margin-bottom: 0">
+                        <ElSelect
+                          v-model="formData.sub_type"
+                          placeholder="二级类型"
+                          filterable
+                          allow-create
+                          default-first-option
+                          clearable
+                        >
+                          <ElOption v-for="s in subTypeOptions" :key="s" :label="s" :value="s" />
+                        </ElSelect>
+                      </ElFormItem>
+                    </ElCol>
+                  </ElRow>
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="8">
+                <ElFormItem label="科室分类" prop="department_id">
+                  <ElSelect
+                    v-model="formData.department_id"
+                    placeholder="请选择科室"
+                    filterable
+                    clearable
+                  >
+                    <ElOption
+                      v-for="d in departmentOptions"
+                      :key="d.id"
+                      :label="d.name"
+                      :value="d.id"
                     />
-                  </ElCol>
-                  <ElCol :span="10">
-                    <ElInput v-model="formData.dosage_unit" placeholder="g、mg" />
-                  </ElCol>
-                </ElRow>
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="8">
-              <ElFormItem label="最小包装数量 | 单位">
-                <ElRow :gutter="8" style="width: 100%">
-                  <ElCol :span="14">
-                    <ElFormItem prop="min_pack_qty" style="margin-bottom: 0">
+                  </ElSelect>
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
+
+            <ElRow :gutter="12">
+              <ElCol :span="8">
+                <ElFormItem label="商品名" prop="trade_name">
+                  <ElInput v-model="formData.trade_name" placeholder="请输入商品名" />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="8">
+                <ElFormItem label="剂型" prop="dosage_form">
+                  <ElSelect
+                    v-model="formData.dosage_form"
+                    placeholder="请选择剂型"
+                    filterable
+                    allow-create
+                    default-first-option
+                  >
+                    <ElOption v-for="d in dosageFormOptions" :key="d" :label="d" :value="d" />
+                  </ElSelect>
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="8">
+                <ElFormItem label="生产厂家" prop="manufacturer">
+                  <ElInput v-model="formData.manufacturer" placeholder="请输入生产厂家" />
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
+
+            <ElRow :gutter="12">
+              <ElCol :span="8">
+                <ElFormItem label="批准文号" prop="approval_number">
+                  <ElInput v-model="formData.approval_number" placeholder="如：国药准字Z20064017" />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="8">
+                <ElFormItem label="条码" prop="barcode">
+                  <ElInput v-model="formData.barcode" placeholder="EAN-13码" />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="8">
+                <ElFormItem label="商品编码" prop="drug_code">
+                  <ElInput v-model="formData.drug_code" placeholder="系统生成或自定义" />
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
+
+            <ElRow :gutter="12">
+              <ElCol :span="8">
+                <ElFormItem label="剂量(成分含量) | 单位">
+                  <ElRow :gutter="8" style="width: 100%">
+                    <ElCol :span="14">
                       <ElInputNumber
-                        v-model="formData.min_pack_qty"
-                        :min="1"
+                        v-model="formData.dosage"
+                        :min="0"
+                        :precision="2"
                         :controls="false"
-                        placeholder="如：48"
+                        placeholder="如：0.3"
                         style="width: 100%"
                       />
-                    </ElFormItem>
-                  </ElCol>
-                  <ElCol :span="10">
-                    <ElFormItem prop="min_pack_unit" style="margin-bottom: 0">
-                      <ElInput v-model="formData.min_pack_unit" placeholder="片" />
-                    </ElFormItem>
-                  </ElCol>
-                </ElRow>
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="8">
-              <ElFormItem label="包装单位" prop="pack_unit">
-                <ElInput v-model="formData.pack_unit" placeholder="如：盒" />
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
+                    </ElCol>
+                    <ElCol :span="10">
+                      <ElInput v-model="formData.dosage_unit" placeholder="g、mg" />
+                    </ElCol>
+                  </ElRow>
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="8">
+                <ElFormItem label="最小包装数量 | 单位">
+                  <ElRow :gutter="8" style="width: 100%">
+                    <ElCol :span="14">
+                      <ElFormItem prop="min_pack_qty" style="margin-bottom: 0">
+                        <ElInputNumber
+                          v-model="formData.min_pack_qty"
+                          :min="1"
+                          :controls="false"
+                          placeholder="如：48"
+                          style="width: 100%"
+                        />
+                      </ElFormItem>
+                    </ElCol>
+                    <ElCol :span="10">
+                      <ElFormItem prop="min_pack_unit" style="margin-bottom: 0">
+                        <ElInput v-model="formData.min_pack_unit" placeholder="片" />
+                      </ElFormItem>
+                    </ElCol>
+                  </ElRow>
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="8">
+                <ElFormItem label="包装单位" prop="pack_unit">
+                  <ElInput v-model="formData.pack_unit" placeholder="如：盒" />
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
 
-          <ElRow :gutter="12">
-            <ElCol :span="8">
-              <ElFormItem label="药品标识码(追溯码前7位)" prop="trace_code_flag">
-                <ElRow :gutter="8" style="width: 100%">
-                  <ElCol :span="10">
-                    <ElSelect v-model="formData.trace_code_flag" placeholder="请选择">
-                      <ElOption label="有码" :value="1" />
-                      <ElOption label="无码" :value="0" />
-                    </ElSelect>
-                  </ElCol>
-                  <ElCol :span="14">
-                    <ElInput
-                      v-model="formData.trace_code_prefix"
-                      placeholder="追溯码前7位"
-                      :disabled="formData.trace_code_flag === 0"
-                    />
-                  </ElCol>
-                </ElRow>
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="8">
-              <ElFormItem label="标签" prop="label">
-                <ElInput v-model="formData.label" placeholder="标签" />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="8">
-              <ElFormItem label="备注" prop="remarks">
-                <ElInput v-model="formData.remarks" placeholder="开单搜索时可展示" />
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
+            <ElRow :gutter="12">
+              <ElCol :span="8">
+                <ElFormItem label="药品标识码(追溯码前7位)" prop="trace_code_flag">
+                  <ElRow :gutter="8" style="width: 100%">
+                    <ElCol :span="10">
+                      <ElSelect v-model="formData.trace_code_flag" placeholder="请选择">
+                        <ElOption label="有码" :value="1" />
+                        <ElOption label="无码" :value="0" />
+                      </ElSelect>
+                    </ElCol>
+                    <ElCol :span="14">
+                      <ElInput
+                        v-model="formData.trace_code_prefix"
+                        placeholder="追溯码前7位"
+                        :disabled="formData.trace_code_flag === 0"
+                      />
+                    </ElCol>
+                  </ElRow>
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="8">
+                <ElFormItem label="标签" prop="label">
+                  <ElInput v-model="formData.label" placeholder="标签" />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="8">
+                <ElFormItem label="备注" prop="remarks">
+                  <ElInput v-model="formData.remarks" placeholder="开单搜索时可展示" />
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
 
-          <!-- 扩展区域 -->
-          <div class="section-title">扩展</div>
-          <ElRow :gutter="12">
-            <ElCol :span="6">
-              <ElFormItem label="处方药/OTC" prop="prescription_type">
-                <ElSelect v-model="formData.prescription_type" placeholder="请选择">
-                  <ElOption v-for="p in prescriptionTypeOptions" :key="p" :label="p" :value="p" />
-                </ElSelect>
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="6">
-              <ElFormItem label="精麻毒放 | 麻黄碱" prop="controlled_drug">
-                <ElInput v-model="formData.controlled_drug" placeholder="选填" />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="6">
-              <ElFormItem label="抗菌药物 | DDD值">
-                <ElRow :gutter="8" style="width: 100%">
-                  <ElCol :span="10">
-                    <ElSelect v-model="formData.antibacterial_drug">
-                      <ElOption label="否" :value="0" />
-                      <ElOption label="是" :value="1" />
-                    </ElSelect>
-                  </ElCol>
-                  <ElCol :span="14">
-                    <ElInputNumber
-                      v-model="formData.ddd_value"
-                      :min="0"
-                      :precision="2"
-                      :controls="false"
-                      placeholder="DDD值"
-                      style="width: 100%"
-                    />
-                  </ElCol>
-                </ElRow>
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
+            <!-- 扩展区域 -->
+            <div class="section-title">扩展</div>
+            <ElRow :gutter="12">
+              <ElCol :span="6">
+                <ElFormItem label="处方药/OTC" prop="prescription_type">
+                  <ElSelect v-model="formData.prescription_type" placeholder="请选择">
+                    <ElOption v-for="p in prescriptionTypeOptions" :key="p" :label="p" :value="p" />
+                  </ElSelect>
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="6">
+                <ElFormItem label="精麻毒放 | 麻黄碱" prop="controlled_drug">
+                  <ElInput v-model="formData.controlled_drug" placeholder="选填" />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="6">
+                <ElFormItem label="抗菌药物 | DDD值">
+                  <ElRow :gutter="8" style="width: 100%">
+                    <ElCol :span="10">
+                      <ElSelect v-model="formData.antibacterial_drug">
+                        <ElOption label="否" :value="0" />
+                        <ElOption label="是" :value="1" />
+                      </ElSelect>
+                    </ElCol>
+                    <ElCol :span="14">
+                      <ElInputNumber
+                        v-model="formData.ddd_value"
+                        :min="0"
+                        :precision="2"
+                        :controls="false"
+                        placeholder="DDD值"
+                        style="width: 100%"
+                      />
+                    </ElCol>
+                  </ElRow>
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
 
-          <!-- GSP管理区域 -->
-          <div class="section-title">GSP管理</div>
-          <ElRow :gutter="12">
-            <ElCol :span="8">
-              <ElFormItem label="储存条件" prop="storage_condition">
-                <ElSelect v-model="formData.storage_condition" placeholder="请选择储存条件">
-                  <ElOption label="常温(10-30℃)" value="常温" />
-                  <ElOption label="阴凉(≤20℃)" value="阴凉" />
-                  <ElOption label="冷藏(2-8℃)" value="冷藏" />
-                  <ElOption label="冷冻(≤-20℃)" value="冷冻" />
-                </ElSelect>
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="8">
-              <ElFormItem label="温度范围(℃)">
-                <ElRow :gutter="8" style="width: 100%">
-                  <ElCol :span="12">
-                    <ElInputNumber
-                      v-model="formData.temperature_min"
-                      :precision="1"
-                      :controls="false"
-                      placeholder="最低"
-                      style="width: 100%"
-                    />
-                  </ElCol>
-                  <ElCol :span="12">
-                    <ElInputNumber
-                      v-model="formData.temperature_max"
-                      :precision="1"
-                      :controls="false"
-                      placeholder="最高"
-                      style="width: 100%"
-                    />
-                  </ElCol>
-                </ElRow>
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="8">
-              <ElFormItem label="湿度范围(%)">
-                <ElRow :gutter="8" style="width: 100%">
-                  <ElCol :span="12">
-                    <ElInputNumber
-                      v-model="formData.humidity_min"
-                      :precision="1"
-                      :controls="false"
-                      placeholder="最低"
-                      style="width: 100%"
-                    />
-                  </ElCol>
-                  <ElCol :span="12">
-                    <ElInputNumber
-                      v-model="formData.humidity_max"
-                      :precision="1"
-                      :controls="false"
-                      placeholder="最高"
-                      style="width: 100%"
-                    />
-                  </ElCol>
-                </ElRow>
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
+            <!-- GSP管理区域 -->
+            <div class="section-title">GSP管理</div>
+            <ElRow :gutter="12">
+              <ElCol :span="8">
+                <ElFormItem label="储存条件" prop="storage_condition">
+                  <ElSelect v-model="formData.storage_condition" placeholder="请选择储存条件">
+                    <ElOption label="常温(10-30℃)" value="常温" />
+                    <ElOption label="阴凉(≤20℃)" value="阴凉" />
+                    <ElOption label="冷藏(2-8℃)" value="冷藏" />
+                    <ElOption label="冷冻(≤-20℃)" value="冷冻" />
+                  </ElSelect>
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="8">
+                <ElFormItem label="温度范围(℃)">
+                  <ElRow :gutter="8" style="width: 100%">
+                    <ElCol :span="12">
+                      <ElInputNumber
+                        v-model="formData.temperature_min"
+                        :precision="1"
+                        :controls="false"
+                        placeholder="最低"
+                        style="width: 100%"
+                      />
+                    </ElCol>
+                    <ElCol :span="12">
+                      <ElInputNumber
+                        v-model="formData.temperature_max"
+                        :precision="1"
+                        :controls="false"
+                        placeholder="最高"
+                        style="width: 100%"
+                      />
+                    </ElCol>
+                  </ElRow>
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="8">
+                <ElFormItem label="湿度范围(%)">
+                  <ElRow :gutter="8" style="width: 100%">
+                    <ElCol :span="12">
+                      <ElInputNumber
+                        v-model="formData.humidity_min"
+                        :precision="1"
+                        :controls="false"
+                        placeholder="最低"
+                        style="width: 100%"
+                      />
+                    </ElCol>
+                    <ElCol :span="12">
+                      <ElInputNumber
+                        v-model="formData.humidity_max"
+                        :precision="1"
+                        :controls="false"
+                        placeholder="最高"
+                        style="width: 100%"
+                      />
+                    </ElCol>
+                  </ElRow>
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
 
-          <ElRow :gutter="12">
-            <ElCol :span="8">
-              <ElFormItem>
-                <ElCheckbox v-model="formData.is_light_sensitive" :true-label="1" :false-label="0">
-                  避光保存
-                </ElCheckbox>
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="8">
-              <ElFormItem>
-                <ElCheckbox v-model="formData.is_special_drug" :true-label="1" :false-label="0">
-                  特殊药品
-                </ElCheckbox>
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="8" v-if="formData.is_special_drug === 1">
-              <ElFormItem label="特殊药品类型" prop="special_drug_type">
-                <ElSelect v-model="formData.special_drug_type" placeholder="请选择">
-                  <ElOption label="麻醉药品" value="麻醉" />
-                  <ElOption label="精神药品" value="精神" />
-                  <ElOption label="疫苗" value="疫苗" />
-                  <ElOption label="血液制品" value="血液制品" />
-                </ElSelect>
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
+            <ElRow :gutter="12">
+              <ElCol :span="8">
+                <ElFormItem>
+                  <ElCheckbox
+                    v-model="formData.is_light_sensitive"
+                    :true-label="1"
+                    :false-label="0"
+                  >
+                    避光保存
+                  </ElCheckbox>
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="8">
+                <ElFormItem>
+                  <ElCheckbox v-model="formData.is_special_drug" :true-label="1" :false-label="0">
+                    特殊药品
+                  </ElCheckbox>
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="8" v-if="formData.is_special_drug === 1">
+                <ElFormItem label="特殊药品类型" prop="special_drug_type">
+                  <ElSelect v-model="formData.special_drug_type" placeholder="请选择">
+                    <ElOption label="麻醉药品" value="麻醉" />
+                    <ElOption label="精神药品" value="精神" />
+                    <ElOption label="疫苗" value="疫苗" />
+                    <ElOption label="血液制品" value="血液制品" />
+                  </ElSelect>
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
 
-          <ElRow :gutter="12">
-            <ElCol :span="12">
-              <ElFormItem label="供应商名称" prop="supplier_name">
-                <ElInput v-model="formData.supplier_name" placeholder="请输入供应商名称" />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="供应商联系方式" prop="supplier_contact">
-                <ElInput v-model="formData.supplier_contact" placeholder="请输入联系方式" />
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
-        </ElCol>
+            <ElRow :gutter="12">
+              <ElCol :span="12">
+                <ElFormItem label="供应商名称" prop="supplier_name">
+                  <ElInput v-model="formData.supplier_name" placeholder="请输入供应商名称" />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem label="供应商联系方式" prop="supplier_contact">
+                  <ElInput v-model="formData.supplier_contact" placeholder="请输入联系方式" />
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
+          </ElCol>
 
-        <!-- 右侧：定价 + 医保 -->
-        <ElCol :span="10">
-          <!-- 定价区域 -->
-          <div class="section-title">定价</div>
-          <ElRow :gutter="12">
-            <ElCol :span="12">
-              <ElFormItem label="定价模式" prop="pricing_mode">
-                <ElSelect v-model="formData.pricing_mode" placeholder="请选择">
-                  <ElOption label="固定售价" value="固定售价" />
-                </ElSelect>
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="零售价格" prop="retail_price">
-                <ElInputNumber
-                  v-model="formData.retail_price"
-                  :min="0"
-                  :precision="2"
-                  :controls="false"
-                  style="width: 100%"
-                  placeholder="元"
-                >
-                </ElInputNumber>
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
+          <!-- 右侧：定价 + 医保 -->
+          <ElCol :span="10">
+            <!-- 定价区域 -->
+            <div class="section-title">定价</div>
+            <ElRow :gutter="12">
+              <ElCol :span="12">
+                <ElFormItem label="定价模式" prop="pricing_mode">
+                  <ElSelect v-model="formData.pricing_mode" placeholder="请选择">
+                    <ElOption label="固定售价" value="固定售价" />
+                  </ElSelect>
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem label="零售价格" prop="retail_price">
+                  <ElInputNumber
+                    v-model="formData.retail_price"
+                    :min="0"
+                    :precision="2"
+                    :controls="false"
+                    style="width: 100%"
+                    placeholder="元"
+                  >
+                  </ElInputNumber>
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
 
-          <ElRow :gutter="12">
-            <ElCol :span="12">
-              <ElFormItem prop="allow_split_sale">
-                <ElCheckbox
-                  v-model="splitSaleChecked"
-                  @change="(val: any) => handleSplitSaleChange(!!val)"
-                  >允许拆零销售</ElCheckbox
-                >
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem>
-                <ElCheckbox :model-value="true" disabled>默认进 | 销项税率</ElCheckbox>
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
+            <ElRow :gutter="12">
+              <ElCol :span="12">
+                <ElFormItem prop="allow_split_sale">
+                  <ElCheckbox
+                    v-model="splitSaleChecked"
+                    @change="(val: any) => handleSplitSaleChange(!!val)"
+                    >允许拆零销售</ElCheckbox
+                  >
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem>
+                  <ElCheckbox :model-value="true" disabled>默认进 | 销项税率</ElCheckbox>
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
 
-          <ElRow :gutter="12" v-if="formData.allow_split_sale === 1">
-            <ElCol :span="12">
-              <ElFormItem label="拆零单价" prop="split_price">
-                <ElInputNumber
-                  v-model="formData.split_price"
-                  :min="0"
-                  :precision="4"
-                  :controls="false"
-                  style="width: 100%"
-                  placeholder="元/片"
-                />
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
+            <ElRow :gutter="12" v-if="formData.allow_split_sale === 1">
+              <ElCol :span="12">
+                <ElFormItem label="拆零单价" prop="split_price">
+                  <ElInputNumber
+                    v-model="formData.split_price"
+                    :min="0"
+                    :precision="4"
+                    :controls="false"
+                    style="width: 100%"
+                    placeholder="元/片"
+                  />
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
 
-          <ElRow :gutter="12">
-            <ElCol :span="12">
-              <ElFormItem label="进项税率(%)" prop="input_tax_rate">
-                <ElInputNumber
-                  v-model="formData.input_tax_rate"
-                  :min="0"
-                  :max="100"
-                  :precision="2"
-                  :controls="false"
-                  style="width: 100%"
-                />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="销项税率(%)" prop="output_tax_rate">
-                <ElInputNumber
-                  v-model="formData.output_tax_rate"
-                  :min="0"
-                  :max="100"
-                  :precision="2"
-                  :controls="false"
-                  style="width: 100%"
-                />
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
+            <ElRow :gutter="12">
+              <ElCol :span="12">
+                <ElFormItem label="进项税率(%)" prop="input_tax_rate">
+                  <ElInputNumber
+                    v-model="formData.input_tax_rate"
+                    :min="0"
+                    :max="100"
+                    :precision="2"
+                    :controls="false"
+                    style="width: 100%"
+                  />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem label="销项税率(%)" prop="output_tax_rate">
+                  <ElInputNumber
+                    v-model="formData.output_tax_rate"
+                    :min="0"
+                    :max="100"
+                    :precision="2"
+                    :controls="false"
+                    style="width: 100%"
+                  />
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
 
-          <!-- 医保区域 -->
-          <div class="section-title">医保</div>
-          <ElRow :gutter="12">
-            <ElCol :span="8">
-              <ElFormItem label="医保类别" prop="insurance_type">
-                <ElSelect v-model="formData.insurance_type" placeholder="请选择" clearable>
-                  <ElOption label="甲类" value="甲类" />
-                  <ElOption label="乙类" value="乙类" />
-                  <ElOption label="丙类" value="丙类" />
-                </ElSelect>
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="8">
-              <ElFormItem label="目录分类" prop="insurance_category">
-                <ElInput v-model="formData.insurance_category" placeholder="如：西药/中成药" />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="8">
-              <ElFormItem label="医保备注" prop="insurance_remark">
-                <ElInput v-model="formData.insurance_remark" placeholder="限定支付范围等" />
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
-          <ElRow :gutter="12">
-            <ElCol :span="24">
-              <ElFormItem label="医保对码" prop="medical_insurance_code">
-                <ElInput v-model="formData.medical_insurance_code" placeholder="输入医保编码查询" />
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
-          <ElRow :gutter="12">
-            <ElCol :span="12">
-              <ElFormItem label="医保名称">
-                <ElInput v-model="formData.medical_insurance_name" placeholder="医保名称" />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="医保规格">
-                <ElInput v-model="formData.medical_insurance_spec" placeholder="医保规格" />
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
-          <ElRow :gutter="12">
-            <ElCol :span="12">
-              <ElFormItem label="医保厂家">
-                <ElInput v-model="formData.medical_insurance_manufacturer" placeholder="医保厂家" />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="医保批准文号">
-                <ElInput v-model="formData.medical_insurance_approval" placeholder="医保批准文号" />
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
-          <ElRow :gutter="12">
-            <ElCol :span="12">
-              <ElFormItem label="挂网价">
-                <ElInput v-model="formData.medical_insurance_price" placeholder="挂网价" />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="限价">
-                <ElInput v-model="formData.medical_insurance_limit_price" placeholder="限价" />
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
-          <ElRow :gutter="12">
-            <ElCol :span="24">
-              <ElFormItem label="医保结算方式" prop="medical_insurance_settlement">
-                <ElRadioGroup v-model="formData.medical_insurance_settlement">
-                  <ElRadio value="优先统筹">优先统筹</ElRadio>
-                  <ElRadio value="优先个账">优先个账</ElRadio>
-                  <ElRadio value="不过医保">不过医保</ElRadio>
-                </ElRadioGroup>
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
-        </ElCol>
-      </ElRow>
-    </ElForm>
+            <!-- 医保区域 -->
+            <div class="section-title">医保</div>
+            <ElRow :gutter="12">
+              <ElCol :span="8">
+                <ElFormItem label="医保类别" prop="insurance_type">
+                  <ElSelect v-model="formData.insurance_type" placeholder="请选择" clearable>
+                    <ElOption label="甲类" value="甲类" />
+                    <ElOption label="乙类" value="乙类" />
+                    <ElOption label="丙类" value="丙类" />
+                  </ElSelect>
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="8">
+                <ElFormItem label="目录分类" prop="insurance_category">
+                  <ElInput v-model="formData.insurance_category" placeholder="如：西药/中成药" />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="8">
+                <ElFormItem label="医保备注" prop="insurance_remark">
+                  <ElInput v-model="formData.insurance_remark" placeholder="限定支付范围等" />
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
+            <ElRow :gutter="12">
+              <ElCol :span="24">
+                <ElFormItem label="医保对码" prop="medical_insurance_code">
+                  <ElInput
+                    v-model="formData.medical_insurance_code"
+                    placeholder="输入医保编码查询"
+                  />
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
+            <ElRow :gutter="12">
+              <ElCol :span="12">
+                <ElFormItem label="医保名称">
+                  <ElInput v-model="formData.medical_insurance_name" placeholder="医保名称" />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem label="医保规格">
+                  <ElInput v-model="formData.medical_insurance_spec" placeholder="医保规格" />
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
+            <ElRow :gutter="12">
+              <ElCol :span="12">
+                <ElFormItem label="医保厂家">
+                  <ElInput
+                    v-model="formData.medical_insurance_manufacturer"
+                    placeholder="医保厂家"
+                  />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem label="医保批准文号">
+                  <ElInput
+                    v-model="formData.medical_insurance_approval"
+                    placeholder="医保批准文号"
+                  />
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
+            <ElRow :gutter="12">
+              <ElCol :span="12">
+                <ElFormItem label="挂网价">
+                  <ElInput v-model="formData.medical_insurance_price" placeholder="挂网价" />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem label="限价">
+                  <ElInput v-model="formData.medical_insurance_limit_price" placeholder="限价" />
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
+            <ElRow :gutter="12">
+              <ElCol :span="24">
+                <ElFormItem label="医保结算方式" prop="medical_insurance_settlement">
+                  <ElRadioGroup v-model="formData.medical_insurance_settlement">
+                    <ElRadio value="优先统筹">优先统筹</ElRadio>
+                    <ElRadio value="优先个账">优先个账</ElRadio>
+                    <ElRadio value="不过医保">不过医保</ElRadio>
+                  </ElRadioGroup>
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
+          </ElCol>
+        </ElRow>
+      </ElForm></ElScrollbar
+    >
 
     <template #footer>
       <ElButton @click="dialogVisible = false">取消</ElButton>

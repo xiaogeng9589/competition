@@ -49,23 +49,24 @@
     </ElCard>
 
     <ElDialog v-model="dialogVisible" title="添加总部管理员" width="460px" destroy-on-close>
-      <ElForm label-position="top">
-        <ElFormItem label="选择诊所员工">
-          <ElSelect
-            v-model="selectedUserId"
-            filterable
-            placeholder="请选择账号"
-            style="width: 100%"
-          >
-            <ElOption
-              v-for="user in availableUsers"
-              :key="user.id"
-              :label="`${user.real_name || user.username}（${user.username}）`"
-              :value="user.id"
-            />
-          </ElSelect>
-        </ElFormItem>
-      </ElForm>
+      <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+        ><ElForm label-position="top">
+          <ElFormItem label="选择诊所员工">
+            <ElSelect
+              v-model="selectedUserId"
+              filterable
+              placeholder="请选择账号"
+              style="width: 100%"
+            >
+              <ElOption
+                v-for="user in availableUsers"
+                :key="user.id"
+                :label="`${user.real_name || user.username}（${user.username}）`"
+                :value="user.id"
+              />
+            </ElSelect>
+          </ElFormItem> </ElForm
+      ></ElScrollbar>
       <template #footer>
         <ElButton @click="dialogVisible = false">取消</ElButton>
         <ElButton

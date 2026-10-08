@@ -7,122 +7,138 @@
     :close-on-click-modal="false"
     @closed="handleClosed"
   >
-    <ElForm ref="formRef" :model="formData" :rules="formRules" label-width="100px">
-      <ElRow :gutter="20">
-        <ElCol :span="24">
-          <ElFormItem label="药品" prop="drug_id">
-            <ElSelect
-              v-model="formData.drug_id"
-              filterable
-              remote
-              :remote-method="searchDrugs"
-              :loading="drugLoading"
-              placeholder="请输入药品名称搜索"
-              style="width: 100%"
-              @change="handleDrugChange"
-            >
-              <ElOption
-                v-for="item in drugList"
-                :key="item.id"
-                :label="`${item.name} (${item.spec})`"
-                :value="item.id"
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+      ><ElForm ref="formRef" :model="formData" :rules="formRules" label-width="100px">
+        <ElRow :gutter="20">
+          <ElCol :span="24">
+            <ElFormItem label="药品" prop="drug_id">
+              <ElSelect
+                v-model="formData.drug_id"
+                filterable
+                remote
+                :remote-method="searchDrugs"
+                :loading="drugLoading"
+                placeholder="请输入药品名称搜索"
+                style="width: 100%"
+                @change="handleDrugChange"
               >
-                <div class="drug-option">
-                  <span>{{ item.name }}</span>
-                  <span :class="['drug-stock', item.stock <= item.min_stock ? 'low-stock' : '']">
-                    库存: {{ item.stock || 0 }}
-                  </span>
-                </div>
-              </ElOption>
-            </ElSelect>
-          </ElFormItem>
-        </ElCol>
-
-        <!-- 当前库存显示 -->
-        <ElCol :span="24" v-if="selectedDrug">
-          <ElAlert
-            :title="`当前库存：${selectedDrug.stock || 0} ${selectedDrug.unit || ''}`"
-            :type="selectedDrug.stock <= selectedDrug.min_stock ? 'error' : 'success'"
-            :closable="false"
-            class="mb-4"
-          />
-        </ElCol>
-
-        <!-- 可用批次选择 -->
-        <ElCol :span="24" v-if="availableBatches.length > 0">
-          <ElFormItem label="可用批次">
-            <div class="batch-list">
-              <ElCard
-                v-for="batch in availableBatches"
-                :key="batch.id"
-                :class="['batch-card', getBatchStatusClass(batch)]"
-                shadow="hover"
-              >
-                <div class="batch-info">
-                  <div class="batch-header">
-                    <span class="batch-no">批次: {{ batch.batch_no }}</span>
-                    <ElTag :type="getBatchTagType(batch)" size="small">
-                      {{ getBatchStatus(batch) }}
-                    </ElTag>
+                <ElOption
+                  v-for="item in drugList"
+                  :key="item.id"
+                  :label="`${item.name} (${item.spec})`"
+                  :value="item.id"
+                >
+                  <div class="drug-option">
+                    <span>{{ item.name }}</span>
+                    <span :class="['drug-stock', item.stock <= item.min_stock ? 'low-stock' : '']">
+                      库存: {{ item.stock || 0 }}
+                    </span>
                   </div>
-                  <div class="batch-details">
-                    <div>库存: {{ batch.stock }} {{ selectedDrug?.unit }}</div>
-                    <div>效期: {{ batch.expiry_date }}</div>
-                    <div v-if="batch.days_to_expiry !== undefined" class="expiry-days">
-                      剩余: {{ batch.days_to_expiry }} 天
+                </ElOption>
+              </ElSelect>
+            </ElFormItem>
+          </ElCol>
+
+          <!-- 当前库存显示 -->
+          <ElCol :span="24" v-if="selectedDrug">
+            <ElAlert
+              :title="`当前库存：${selectedDrug.stock || 0} ${selectedDrug.unit || ''}`"
+              :type="selectedDrug.stock <= selectedDrug.min_stock ? 'error' : 'success'"
+              :closable="false"
+              class="mb-4"
+            />
+          </ElCol>
+
+          <!-- 可用批次选择 -->
+          <ElCol :span="24" v-if="availableBatches.length > 0">
+            <ElFormItem label="可用批次">
+              <ElScrollbar
+                class="batch-list app-scrollbar"
+                view-style="display: grid"
+                max-height="300px"
+              >
+                <ElCard
+                  v-for="batch in availableBatches"
+                  :key="batch.id"
+                  :class="['batch-card', getBatchStatusClass(batch)]"
+                  shadow="hover"
+                >
+                  <div class="batch-info">
+                    <div class="batch-header">
+                      <span class="batch-no">批次: {{ batch.batch_no }}</span>
+                      <ElTag :type="getBatchTagType(batch)" size="small">
+                        {{ getBatchStatus(batch) }}
+                      </ElTag>
+                    </div>
+                    <div class="batch-details">
+                      <div>库存: {{ batch.stock }} {{ selectedDrug?.unit }}</div>
+                      <div>效期: {{ batch.expiry_date }}</div>
+                      <div v-if="batch.days_to_expiry !== undefined" class="expiry-days">
+                        剩余: {{ batch.days_to_expiry }} 天
+                      </div>
                     </div>
                   </div>
-                </div>
-              </ElCard>
-            </div>
-          </ElFormItem>
-        </ElCol>
+                </ElCard>
+              </ElScrollbar>
+            </ElFormItem>
+          </ElCol>
 
-        <ElCol :span="12">
-          <ElFormItem label="出库数量" prop="quantity">
-            <ElInputNumber
-              v-model="formData.quantity"
-              :min="0.01"
-              :max="maxQuantity"
-              :precision="2"
-              placeholder="请输入出库数量"
-              style="width: 100%"
+          <ElCol :span="12">
+            <ElFormItem label="出库数量" prop="quantity">
+              <ElInputNumber
+                v-model="formData.quantity"
+                :min="0.01"
+                :max="maxQuantity"
+                :precision="2"
+                placeholder="请输入出库数量"
+                style="width: 100%"
+              />
+              <div v-if="maxQuantity > 0" class="quantity-hint">
+                最大可出库: {{ maxQuantity }}
+              </div>
+            </ElFormItem>
+          </ElCol>
+
+          <ElCol :span="12">
+            <ElFormItem label="出库类型" prop="out_type">
+              <ElSelect
+                v-model="formData.out_type"
+                placeholder="请选择出库类型"
+                style="width: 100%"
+              >
+                <ElOption label="销售出库" value="sale" />
+                <ElOption label="损耗出库" value="loss" />
+                <ElOption label="退货出库" value="return" />
+                <ElOption label="其他出库" value="other" />
+              </ElSelect>
+            </ElFormItem>
+          </ElCol>
+
+          <ElCol :span="24">
+            <ElFormItem label="备注" prop="remark">
+              <ElInput
+                v-model="formData.remark"
+                type="textarea"
+                :rows="3"
+                placeholder="请输入备注"
+              />
+            </ElFormItem>
+          </ElCol>
+
+          <!-- FIFO 提示 -->
+          <ElCol
+            :span="24"
+            v-if="formData.quantity && formData.quantity > 0 && availableBatches.length > 1"
+          >
+            <ElAlert
+              title="系统将按照先进先出（FIFO）原则自动分配批次出库"
+              type="info"
+              :closable="false"
+              class="mb-4"
             />
-            <div v-if="maxQuantity > 0" class="quantity-hint"> 最大可出库: {{ maxQuantity }} </div>
-          </ElFormItem>
-        </ElCol>
-
-        <ElCol :span="12">
-          <ElFormItem label="出库类型" prop="out_type">
-            <ElSelect v-model="formData.out_type" placeholder="请选择出库类型" style="width: 100%">
-              <ElOption label="销售出库" value="sale" />
-              <ElOption label="损耗出库" value="loss" />
-              <ElOption label="退货出库" value="return" />
-              <ElOption label="其他出库" value="other" />
-            </ElSelect>
-          </ElFormItem>
-        </ElCol>
-
-        <ElCol :span="24">
-          <ElFormItem label="备注" prop="remark">
-            <ElInput v-model="formData.remark" type="textarea" :rows="3" placeholder="请输入备注" />
-          </ElFormItem>
-        </ElCol>
-
-        <!-- FIFO 提示 -->
-        <ElCol
-          :span="24"
-          v-if="formData.quantity && formData.quantity > 0 && availableBatches.length > 1"
-        >
-          <ElAlert
-            title="系统将按照先进先出（FIFO）原则自动分配批次出库"
-            type="info"
-            :closable="false"
-            class="mb-4"
-          />
-        </ElCol>
-      </ElRow>
-    </ElForm>
+          </ElCol>
+        </ElRow> </ElForm
+    ></ElScrollbar>
 
     <template #footer>
       <ElButton @click="dialogVisible = false">取消</ElButton>
@@ -378,7 +394,7 @@
     grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
     gap: 12px;
     max-height: 300px;
-    overflow-y: auto;
+    overflow: hidden;
   }
 
   .batch-card {

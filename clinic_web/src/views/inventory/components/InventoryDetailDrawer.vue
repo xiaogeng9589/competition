@@ -6,227 +6,235 @@
     class="inventory-detail-drawer"
     destroy-on-close
   >
-    <ElTabs v-model="activeTab" class="detail-tabs" @tab-change="loadTab">
-      <ElTabPane label="库存详情" name="detail">
-        <ElForm
-          v-loading="loading"
-          :model="form"
-          label-position="top"
-          :disabled="!canEdit"
-          class="detail-form"
-        >
-          <div class="detail-main">
-            <section class="detail-section">
-              <h3>基础信息</h3>
-              <div class="field-grid">
-                <ElFormItem label="通用名"
-                  ><ElInput v-model="form.generic_name" maxlength="100"
-                /></ElFormItem>
-                <ElFormItem label="药品类型"
-                  ><ElSelect v-if="isDrug" v-model="form.type"
-                    ><ElOption
-                      v-for="type in ['西药', '中成药', '中药饮片', '中药颗粒', '其他']"
-                      :key="type"
-                      :label="type"
-                      :value="type" /></ElSelect
-                  ><ElInput v-else model-value="医疗耗材" readonly
-                /></ElFormItem>
-                <ElFormItem label="生产厂家"
-                  ><ElInput v-model="form.manufacturer" maxlength="100"
-                /></ElFormItem>
-                <ElFormItem label="品牌名"
-                  ><ElInput :model-value="medicineText('trade_name')" readonly
-                /></ElFormItem>
-                <ElFormItem label="国药准字"
-                  ><ElInput :model-value="medicineText('approval_number')" readonly
-                /></ElFormItem>
-                <ElFormItem label="条形码"
-                  ><ElInput :model-value="medicineText('barcode')" readonly
-                /></ElFormItem>
-                <ElFormItem label="商品名" required
-                  ><ElInput v-model="form.name" maxlength="100"
-                /></ElFormItem>
-                <ElFormItem label="追溯码标识码"
-                  ><ElInput :model-value="medicineText('trace_code_prefix')" readonly
-                /></ElFormItem>
-                <ElFormItem label="档案编码"
-                  ><ElInput :model-value="detail?.item.item_code" readonly
-                /></ElFormItem>
-              </div>
-            </section>
-            <section class="detail-section">
-              <h3>包装规格</h3>
-              <div class="field-grid">
-                <ElFormItem label="规格"
-                  ><ElInput v-model="form.specification" maxlength="50"
-                /></ElFormItem>
-                <ElFormItem label="最小包装数量 / 单位"
-                  ><div class="paired-fields"
-                    ><ElInput :model-value="drugText('min_pack_qty') || '1'" readonly /><ElInput
-                      :model-value="drugText('min_pack_unit') || detail?.item.minimum_unit"
-                      readonly /></div
-                ></ElFormItem>
-                <ElFormItem label="包装单位"
-                  ><ElInput :model-value="drugText('unit') || detail?.item.minimum_unit" readonly
-                /></ElFormItem>
-              </div>
-            </section>
-            <section v-if="isDrug" class="detail-section">
-              <h3>拓展信息</h3>
-              <div class="field-grid">
-                <ElFormItem label="处方药 / OTC"
-                  ><ElInput :model-value="medicineText('prescription_type')" readonly
-                /></ElFormItem>
-                <ElFormItem label="剂型"
-                  ><ElInput :model-value="medicineText('dosage_form')" readonly
-                /></ElFormItem>
-                <ElFormItem label="精麻毒放 / 特殊药品"
-                  ><ElInput
-                    :model-value="medicineText('controlled_drug') || drugText('special_drug_type')"
-                    readonly
-                /></ElFormItem>
-                <ElFormItem label="抗菌药物 DDD 值"
-                  ><ElInput :model-value="medicineText('ddd_value')" readonly
-                /></ElFormItem>
-                <ElFormItem label="储存条件"
-                  ><ElInput v-model="form.storage_condition" maxlength="50"
-                /></ElFormItem>
-              </div>
-            </section>
-          </div>
-          <aside class="detail-sales">
-            <section v-if="isDrug" class="detail-section">
-              <div class="sales-heading"
-                ><h3>销售信息</h3><ElCheckbox v-model="form.allow_split_sale">拆零</ElCheckbox
-                ><span>固定售价</span></div
-              >
-              <div class="price-grid">
-                <ElFormItem label="零售价" required
-                  ><div class="paired-fields"
-                    ><ElInputNumber
-                      v-model="form.sell_price"
-                      :min="0"
-                      :precision="2"
-                      :controls="false" /><span>/</span
-                    ><ElInput :model-value="drugText('unit')" readonly /></div
-                ></ElFormItem>
-                <ElFormItem v-if="form.allow_split_sale" label="拆零售价" required
-                  ><div class="paired-fields"
-                    ><ElInputNumber
-                      v-model="form.split_price"
-                      :min="0"
-                      :precision="4"
-                      :controls="false" /><span>/</span
+    <ElScrollbar height="100%" view-style="height: 100%"
+      ><ElTabs v-model="activeTab" class="detail-tabs" @tab-change="loadTab">
+        <ElTabPane label="库存详情" name="detail">
+          <ElForm
+            v-loading="loading"
+            :model="form"
+            label-position="top"
+            :disabled="!canEdit"
+            class="detail-form"
+          >
+            <div class="detail-main">
+              <section class="detail-section">
+                <h3>基础信息</h3>
+                <div class="field-grid">
+                  <ElFormItem label="通用名"
+                    ><ElInput v-model="form.generic_name" maxlength="100"
+                  /></ElFormItem>
+                  <ElFormItem label="药品类型"
+                    ><ElSelect v-if="isDrug" v-model="form.type"
+                      ><ElOption
+                        v-for="type in ['西药', '中成药', '中药饮片', '中药颗粒', '其他']"
+                        :key="type"
+                        :label="type"
+                        :value="type" /></ElSelect
+                    ><ElInput v-else model-value="医疗耗材" readonly
+                  /></ElFormItem>
+                  <ElFormItem label="生产厂家"
+                    ><ElInput v-model="form.manufacturer" maxlength="100"
+                  /></ElFormItem>
+                  <ElFormItem label="品牌名"
+                    ><ElInput :model-value="medicineText('trade_name')" readonly
+                  /></ElFormItem>
+                  <ElFormItem label="国药准字"
+                    ><ElInput :model-value="medicineText('approval_number')" readonly
+                  /></ElFormItem>
+                  <ElFormItem label="条形码"
+                    ><ElInput :model-value="medicineText('barcode')" readonly
+                  /></ElFormItem>
+                  <ElFormItem label="商品名" required
+                    ><ElInput v-model="form.name" maxlength="100"
+                  /></ElFormItem>
+                  <ElFormItem label="追溯码标识码"
+                    ><ElInput :model-value="medicineText('trace_code_prefix')" readonly
+                  /></ElFormItem>
+                  <ElFormItem label="档案编码"
+                    ><ElInput :model-value="detail?.item.item_code" readonly
+                  /></ElFormItem>
+                </div>
+              </section>
+              <section class="detail-section">
+                <h3>包装规格</h3>
+                <div class="field-grid">
+                  <ElFormItem label="规格"
+                    ><ElInput v-model="form.specification" maxlength="50"
+                  /></ElFormItem>
+                  <ElFormItem label="最小包装数量 / 单位"
+                    ><div class="paired-fields"
+                      ><ElInput :model-value="drugText('min_pack_qty') || '1'" readonly /><ElInput
+                        :model-value="drugText('min_pack_unit') || detail?.item.minimum_unit"
+                        readonly /></div
+                  ></ElFormItem>
+                  <ElFormItem label="包装单位"
+                    ><ElInput :model-value="drugText('unit') || detail?.item.minimum_unit" readonly
+                  /></ElFormItem>
+                </div>
+              </section>
+              <section v-if="isDrug" class="detail-section">
+                <h3>拓展信息</h3>
+                <div class="field-grid">
+                  <ElFormItem label="处方药 / OTC"
+                    ><ElInput :model-value="medicineText('prescription_type')" readonly
+                  /></ElFormItem>
+                  <ElFormItem label="剂型"
+                    ><ElInput :model-value="medicineText('dosage_form')" readonly
+                  /></ElFormItem>
+                  <ElFormItem label="精麻毒放 / 特殊药品"
                     ><ElInput
-                      :model-value="drugText('min_pack_unit') || detail?.item.minimum_unit"
-                      readonly /></div
-                ></ElFormItem>
-              </div>
-            </section>
-            <section v-if="isDrug" class="detail-section"
-              ><h3>医保信息</h3
-              ><ElFormItem label="医保对码"
-                ><ElInput v-model="form.medicare_code" maxlength="50" /></ElFormItem
-            ></section>
-            <section v-if="!isDrug" class="detail-section"
-              ><h3>库存信息</h3
-              ><ElFormItem label="最小计量单位"
-                ><ElInput :model-value="detail?.item.minimum_unit" readonly /></ElFormItem
-            ></section>
-          </aside>
-        </ElForm>
-      </ElTabPane>
-      <ElTabPane label="用药信息" name="medication">
-        <section class="tab-section"
-          ><ElDescriptions v-if="isDrug" :column="2" border>
-            <ElDescriptionsItem label="通用名">{{
-              form.generic_name || form.name
-            }}</ElDescriptionsItem>
-            <ElDescriptionsItem label="剂型">{{
-              medicineText('dosage_form') || '--'
-            }}</ElDescriptionsItem>
-            <ElDescriptionsItem label="处方药 / OTC">{{
-              medicineText('prescription_type') || '--'
-            }}</ElDescriptionsItem>
-            <ElDescriptionsItem label="储存条件">{{
-              form.storage_condition || '--'
-            }}</ElDescriptionsItem>
-            <ElDescriptionsItem label="说明" :span="2">{{
-              medicineText('remarks') || '--'
-            }}</ElDescriptionsItem> </ElDescriptions
-          ><ElEmpty v-else description="耗材无用药信息"
-        /></section>
-      </ElTabPane>
-      <ElTabPane label="批次信息" name="batches">
-        <section class="tab-section"
-          ><ElTable v-loading="tabLoading" :data="batches.list" border empty-text="暂无批次信息">
-            <ElTableColumn prop="batch_no" label="批号" min-width="180" /><ElTableColumn
-              prop="expiry_date"
-              label="有效期"
-              width="140"
-            />
-            <ElTableColumn prop="available_qty" label="账面库存" /><ElTableColumn
-              prop="reserved_qty"
-              label="预占库存"
-            /><ElTableColumn prop="frozen_qty" label="冻结库存" /> </ElTable
-          ><ElPagination
-            v-model:current-page="batches.page"
-            :page-size="batches.size"
-            :total="batches.total"
-            layout="total, prev, pager, next"
-            @current-change="loadTab"
-        /></section>
-      </ElTabPane>
-      <ElTabPane label="变动记录" name="movements">
-        <section class="tab-section"
-          ><ElTable v-loading="tabLoading" :data="movements.list" border empty-text="暂无变动记录">
-            <ElTableColumn prop="occurred_at" label="发生时间" width="180" /><ElTableColumn
-              label="变动原因"
-              width="110"
-              ><template #default="{ row }">{{
-                movementLabel(row.movement_type)
-              }}</template></ElTableColumn
+                      :model-value="
+                        medicineText('controlled_drug') || drugText('special_drug_type')
+                      "
+                      readonly
+                  /></ElFormItem>
+                  <ElFormItem label="抗菌药物 DDD 值"
+                    ><ElInput :model-value="medicineText('ddd_value')" readonly
+                  /></ElFormItem>
+                  <ElFormItem label="储存条件"
+                    ><ElInput v-model="form.storage_condition" maxlength="50"
+                  /></ElFormItem>
+                </div>
+              </section>
+            </div>
+            <aside class="detail-sales">
+              <section v-if="isDrug" class="detail-section">
+                <div class="sales-heading"
+                  ><h3>销售信息</h3><ElCheckbox v-model="form.allow_split_sale">拆零</ElCheckbox
+                  ><span>固定售价</span></div
+                >
+                <div class="price-grid">
+                  <ElFormItem label="零售价" required
+                    ><div class="paired-fields"
+                      ><ElInputNumber
+                        v-model="form.sell_price"
+                        :min="0"
+                        :precision="2"
+                        :controls="false" /><span>/</span
+                      ><ElInput :model-value="drugText('unit')" readonly /></div
+                  ></ElFormItem>
+                  <ElFormItem v-if="form.allow_split_sale" label="拆零售价" required
+                    ><div class="paired-fields"
+                      ><ElInputNumber
+                        v-model="form.split_price"
+                        :min="0"
+                        :precision="4"
+                        :controls="false" /><span>/</span
+                      ><ElInput
+                        :model-value="drugText('min_pack_unit') || detail?.item.minimum_unit"
+                        readonly /></div
+                  ></ElFormItem>
+                </div>
+              </section>
+              <section v-if="isDrug" class="detail-section"
+                ><h3>医保信息</h3
+                ><ElFormItem label="医保对码"
+                  ><ElInput v-model="form.medicare_code" maxlength="50" /></ElFormItem
+              ></section>
+              <section v-if="!isDrug" class="detail-section"
+                ><h3>库存信息</h3
+                ><ElFormItem label="最小计量单位"
+                  ><ElInput :model-value="detail?.item.minimum_unit" readonly /></ElFormItem
+              ></section>
+            </aside>
+          </ElForm>
+        </ElTabPane>
+        <ElTabPane label="用药信息" name="medication">
+          <section class="tab-section"
+            ><ElDescriptions v-if="isDrug" :column="2" border>
+              <ElDescriptionsItem label="通用名">{{
+                form.generic_name || form.name
+              }}</ElDescriptionsItem>
+              <ElDescriptionsItem label="剂型">{{
+                medicineText('dosage_form') || '--'
+              }}</ElDescriptionsItem>
+              <ElDescriptionsItem label="处方药 / OTC">{{
+                medicineText('prescription_type') || '--'
+              }}</ElDescriptionsItem>
+              <ElDescriptionsItem label="储存条件">{{
+                form.storage_condition || '--'
+              }}</ElDescriptionsItem>
+              <ElDescriptionsItem label="说明" :span="2">{{
+                medicineText('remarks') || '--'
+              }}</ElDescriptionsItem> </ElDescriptions
+            ><ElEmpty v-else description="耗材无用药信息"
+          /></section>
+        </ElTabPane>
+        <ElTabPane label="批次信息" name="batches">
+          <section class="tab-section"
+            ><ElTable v-loading="tabLoading" :data="batches.list" border empty-text="暂无批次信息">
+              <ElTableColumn prop="batch_no" label="批号" min-width="180" /><ElTableColumn
+                prop="expiry_date"
+                label="有效期"
+                width="140"
+              />
+              <ElTableColumn prop="available_qty" label="账面库存" /><ElTableColumn
+                prop="reserved_qty"
+                label="预占库存"
+              /><ElTableColumn prop="frozen_qty" label="冻结库存" /> </ElTable
+            ><ElPagination
+              v-model:current-page="batches.page"
+              :page-size="batches.size"
+              :total="batches.total"
+              layout="total, prev, pager, next"
+              @current-change="loadTab"
+          /></section>
+        </ElTabPane>
+        <ElTabPane label="变动记录" name="movements">
+          <section class="tab-section"
+            ><ElTable
+              v-loading="tabLoading"
+              :data="movements.list"
+              border
+              empty-text="暂无变动记录"
             >
-            <ElTableColumn prop="batch_no" label="批号" min-width="150" /><ElTableColumn
-              prop="document_no"
-              label="业务单号"
-              min-width="180"
-            />
-            <ElTableColumn prop="quantity_delta" label="库存变化" width="110" /><ElTableColumn
-              prop="reserved_delta"
-              label="预占变化"
-              width="110"
-            /> </ElTable
-          ><ElPagination
-            v-model:current-page="movements.page"
-            :page-size="movements.size"
-            :total="movements.total"
-            layout="total, prev, pager, next"
-            @current-change="loadTab"
-        /></section>
-      </ElTabPane>
-      <ElTabPane label="库存预警设置" name="warning">
-        <section class="tab-section"
-          ><ElForm label-position="top" :disabled="!canEdit" class="warning-form"
-            ><ElFormItem label="库存预警数量"
-              ><div class="paired-fields"
-                ><ElInputNumber v-model="form.warning_quantity" :min="0" :precision="4" />{{
-                  detail?.item.minimum_unit
-                }}</div
-              ></ElFormItem
-            ></ElForm
-          ></section
-        >
-      </ElTabPane>
-    </ElTabs>
-    <ElAlert
-      v-if="errorMessage"
-      :title="errorMessage"
-      type="error"
-      show-icon
-      :closable="false"
-      class="detail-error"
-    />
+              <ElTableColumn prop="occurred_at" label="发生时间" width="180" /><ElTableColumn
+                label="变动原因"
+                width="110"
+                ><template #default="{ row }">{{
+                  movementLabel(row.movement_type)
+                }}</template></ElTableColumn
+              >
+              <ElTableColumn prop="batch_no" label="批号" min-width="150" /><ElTableColumn
+                prop="document_no"
+                label="业务单号"
+                min-width="180"
+              />
+              <ElTableColumn prop="quantity_delta" label="库存变化" width="110" /><ElTableColumn
+                prop="reserved_delta"
+                label="预占变化"
+                width="110"
+              /> </ElTable
+            ><ElPagination
+              v-model:current-page="movements.page"
+              :page-size="movements.size"
+              :total="movements.total"
+              layout="total, prev, pager, next"
+              @current-change="loadTab"
+          /></section>
+        </ElTabPane>
+        <ElTabPane label="库存预警设置" name="warning">
+          <section class="tab-section"
+            ><ElForm label-position="top" :disabled="!canEdit" class="warning-form"
+              ><ElFormItem label="库存预警数量"
+                ><div class="paired-fields"
+                  ><ElInputNumber v-model="form.warning_quantity" :min="0" :precision="4" />{{
+                    detail?.item.minimum_unit
+                  }}</div
+                ></ElFormItem
+              ></ElForm
+            ></section
+          >
+        </ElTabPane>
+      </ElTabs>
+      <ElAlert
+        v-if="errorMessage"
+        :title="errorMessage"
+        type="error"
+        show-icon
+        :closable="false"
+        class="detail-error"
+    /></ElScrollbar>
     <template #footer
       ><div class="detail-footer">
         <ElButton

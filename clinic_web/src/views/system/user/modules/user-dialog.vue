@@ -6,74 +6,79 @@
     align-center
     :close-on-click-modal="false"
   >
-    <ElForm ref="formRef" :model="formData" :rules="rules" label-width="90px">
-      <div class="basic-grid">
-        <ElFormItem label="用户名" prop="username">
-          <ElInput v-model.trim="formData.username" placeholder="请输入用户名" />
-        </ElFormItem>
-        <ElFormItem label="真实姓名" prop="real_name">
-          <ElInput v-model.trim="formData.real_name" placeholder="请输入真实姓名" />
-        </ElFormItem>
-        <ElFormItem label="手机号" prop="phone">
-          <ElInput v-model.trim="formData.phone" placeholder="请输入手机号" />
-        </ElFormItem>
-        <ElFormItem label="性别" prop="gender">
-          <ElSelect v-model="formData.gender">
-            <ElOption label="未知" :value="0" />
-            <ElOption label="男" :value="1" />
-            <ElOption label="女" :value="2" />
-          </ElSelect>
-        </ElFormItem>
-        <ElFormItem label="密码" :prop="dialogType === 'add' ? 'password' : ''" class="full-row">
-          <ElInput
-            v-model="formData.password"
-            type="password"
-            show-password
-            :placeholder="dialogType === 'add' ? '请输入密码' : '留空则不修改密码'"
-          />
-        </ElFormItem>
-      </div>
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+      ><ElForm ref="formRef" :model="formData" :rules="rules" label-width="90px">
+        <div class="basic-grid">
+          <ElFormItem label="用户名" prop="username">
+            <ElInput v-model.trim="formData.username" placeholder="请输入用户名" />
+          </ElFormItem>
+          <ElFormItem label="真实姓名" prop="real_name">
+            <ElInput v-model.trim="formData.real_name" placeholder="请输入真实姓名" />
+          </ElFormItem>
+          <ElFormItem label="手机号" prop="phone">
+            <ElInput v-model.trim="formData.phone" placeholder="请输入手机号" />
+          </ElFormItem>
+          <ElFormItem label="性别" prop="gender">
+            <ElSelect v-model="formData.gender">
+              <ElOption label="未知" :value="0" />
+              <ElOption label="男" :value="1" />
+              <ElOption label="女" :value="2" />
+            </ElSelect>
+          </ElFormItem>
+          <ElFormItem label="密码" :prop="dialogType === 'add' ? 'password' : ''" class="full-row">
+            <ElInput
+              v-model="formData.password"
+              type="password"
+              show-password
+              :placeholder="dialogType === 'add' ? '请输入密码' : '留空则不修改密码'"
+            />
+          </ElFormItem>
+        </div>
 
-      <ElDivider content-position="left">门店岗位</ElDivider>
-      <div v-for="(membership, index) in formData.memberships" :key="index" class="membership-row">
-        <ElFormItem
-          label="门店"
-          :prop="`memberships.${index}.clinic_id`"
-          :rules="[{ required: true, message: '请选择门店', trigger: 'change' }]"
+        <ElDivider content-position="left">门店岗位</ElDivider>
+        <div
+          v-for="(membership, index) in formData.memberships"
+          :key="index"
+          class="membership-row"
         >
-          <ElSelect
-            v-model="membership.clinic_id"
-            placeholder="请选择门店"
-            @change="membership.role_id = undefined"
+          <ElFormItem
+            label="门店"
+            :prop="`memberships.${index}.clinic_id`"
+            :rules="[{ required: true, message: '请选择门店', trigger: 'change' }]"
           >
-            <ElOption
-              v-for="clinic in clinicList"
-              :key="clinic.id"
-              :value="clinic.id"
-              :label="clinic.name"
-            />
-          </ElSelect>
-        </ElFormItem>
-        <ElFormItem
-          label="岗位"
-          :prop="`memberships.${index}.role_id`"
-          :rules="[{ required: true, message: '请选择岗位', trigger: 'change' }]"
-        >
-          <ElSelect
-            v-model="membership.role_id"
-            placeholder="请选择岗位"
-            :disabled="!membership.clinic_id"
+            <ElSelect
+              v-model="membership.clinic_id"
+              placeholder="请选择门店"
+              @change="membership.role_id = undefined"
+            >
+              <ElOption
+                v-for="clinic in clinicList"
+                :key="clinic.id"
+                :value="clinic.id"
+                :label="clinic.name"
+              />
+            </ElSelect>
+          </ElFormItem>
+          <ElFormItem
+            label="岗位"
+            :prop="`memberships.${index}.role_id`"
+            :rules="[{ required: true, message: '请选择岗位', trigger: 'change' }]"
           >
-            <ElOption
-              v-for="role in rolesForClinic(membership.clinic_id)"
-              :key="role.id"
-              :value="role.id"
-              :label="role.name"
-            />
-          </ElSelect>
-        </ElFormItem>
-      </div>
-    </ElForm>
+            <ElSelect
+              v-model="membership.role_id"
+              placeholder="请选择岗位"
+              :disabled="!membership.clinic_id"
+            >
+              <ElOption
+                v-for="role in rolesForClinic(membership.clinic_id)"
+                :key="role.id"
+                :value="role.id"
+                :label="role.name"
+              />
+            </ElSelect>
+          </ElFormItem>
+        </div> </ElForm
+    ></ElScrollbar>
     <template #footer>
       <ElButton @click="dialogVisible = false">取消</ElButton>
       <ElButton type="primary" @click="handleSubmit">保存</ElButton>
@@ -166,7 +171,8 @@
       role_id: Number(clinic.pivot?.role_id)
     }))
     const primary = (row?.clinics || []).find((clinic: any) => clinic.pivot?.is_primary)
-    const selected = memberships.find((membership) => membership.clinic_id === primary?.id) || memberships[0]
+    const selected =
+      memberships.find((membership) => membership.clinic_id === primary?.id) || memberships[0]
     Object.assign(formData, {
       username: row?.username || '',
       real_name: row?.real_name || '',

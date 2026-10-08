@@ -38,7 +38,11 @@
     </div>
 
     <!-- 患者列表 -->
-    <div class="patient-items" v-loading="loading">
+    <ElScrollbar
+      class="patient-items app-scrollbar"
+      v-loading="loading && !selectedPatient?.isDraft"
+      view-style="display: block"
+    >
       <ElEmpty
         v-if="filteredPatients.length === 0"
         :description="$t('menus.outpatient.empty')"
@@ -77,7 +81,7 @@
       <div v-if="filteredPatients.length > 0" class="list-footer">
         {{ $t('menus.outpatient.noMore') }}
       </div>
-    </div>
+    </ElScrollbar>
 
     <!-- 小工具组 -->
     <div class="widget-section" @click.stop>
@@ -227,6 +231,9 @@
     isDraft: true
   })
 
+  // 接诊草稿独立于挂号数据，列表刷新和筛选不会移除它。
+  const anonymousDraft = ref(createAnonymousDraft())
+
   const getDiagnosisOrderNos = (register: any) => {
     const visitRecords = register.visit_records || register.visitRecords || []
     const visits = Array.isArray(visitRecords) ? visitRecords : [visitRecords]
@@ -310,7 +317,7 @@
       )
     }
 
-    return list
+    return [anonymousDraft.value, ...list]
   })
 
   const selectPatient = (patient: any) => {
@@ -510,29 +517,16 @@
     fetchTodayPatients()
   }
 
-  const showAnonymousDraft = async () => {
+  const showAnonymousDraft = () => {
     searchKeyword.value = ''
     selectedVisitDate.value = todayDateKey.value
-    await fetchTodayPatients({ force: true })
-
-    const index = patientList.value.findIndex((patient) => patient.isDraft)
-    const draft = index === -1 ? createAnonymousDraft() : patientList.value[index]
-    draft.registerTime = new Date().toISOString()
-    draft.visitDate = todayDateKey.value
-
-    if (index === -1) {
-      patientList.value.unshift(draft)
-    } else if (index > 0) {
-      patientList.value.splice(index, 1)
-      patientList.value.unshift(draft)
-    }
-
-    selectPatient(draft)
+    selectPatient(anonymousDraft.value)
+    // 立即打开空白接诊表单，挂号查询在后台完成。
+    void fetchTodayPatients({ force: true })
   }
 
   const updateDraft = (patient: any) => {
-    const draft = patientList.value.find((item) => item.isDraft)
-    if (!draft) return
+    const draft = anonymousDraft.value
 
     Object.assign(draft, {
       name: patient?.name || draft.name,
@@ -553,12 +547,15 @@
       isDraft: false
     }
 
-    const draftIndex = patientList.value.findIndex((item) => item.isDraft)
-    if (draftIndex !== -1) {
-      patientList.value.splice(draftIndex, 1, realPatient)
-    } else if (!patientList.value.some((item) => item.registerId === realPatient.registerId)) {
+    const existingIndex = patientList.value.findIndex((item) =>
+      isSamePatientSelection(item, realPatient)
+    )
+    if (existingIndex === -1) {
       patientList.value.unshift(realPatient)
+    } else {
+      patientList.value[existingIndex] = realPatient
     }
+    anonymousDraft.value = createAnonymousDraft()
 
     selectPatient(realPatient)
     refreshList(realPatient)
@@ -594,16 +591,9 @@
   }
 
   const removeAnonymousDraft = () => {
-    const draftIndex = patientList.value.findIndex((item) => item.isDraft)
-    if (draftIndex === -1) return
-
-    const wasSelected =
-      selectedPatient.value?.registerId === patientList.value[draftIndex].registerId
-    patientList.value.splice(draftIndex, 1)
-
-    if (wasSelected) {
-      selectFirstVisiblePatient()
-    }
+    // 删除当前草稿内容后，仍保留一个新的空白接诊入口。
+    anonymousDraft.value = createAnonymousDraft()
+    selectPatient(anonymousDraft.value)
   }
 
   defineExpose({
@@ -709,28 +699,8 @@
     .patient-items {
       flex: 1;
       min-height: 0;
-      overflow-y: auto;
+      overflow: hidden;
       padding: 0 12px;
-      scrollbar-width: thin;
-      scrollbar-color: rgba(100, 116, 139, 0.28) transparent;
-
-      &::-webkit-scrollbar {
-        width: 6px;
-      }
-
-      &::-webkit-scrollbar-track {
-        background: transparent;
-      }
-
-      &::-webkit-scrollbar-thumb {
-        background-color: rgba(100, 116, 139, 0.24);
-        border-radius: 999px;
-
-        &:hover {
-          background-color: rgba(100, 116, 139, 0.38);
-        }
-      }
-
       .patient-card {
         display: flex;
         align-items: center;

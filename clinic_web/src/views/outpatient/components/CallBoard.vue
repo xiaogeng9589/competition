@@ -7,73 +7,74 @@
     destroy-on-close
     append-to-body
   >
-    <div class="call-board-container" v-loading="loading">
-      <!-- 医生/科室信息头部 -->
-      <div class="board-header">
-        <div class="doctor-info">
-          <ElAvatar :size="60" class="doctor-avatar">
-            <ElIcon :size="30"><UserFilled /></ElIcon>
-          </ElAvatar>
-          <div class="info-text">
-            <div class="name-row">
-              <span class="doctor-name">{{ doctorName || '当前医生' }}</span>
-              <ElTag size="small" type="success" effect="dark" class="status-tag">坐诊中</ElTag>
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+      ><div class="call-board-container" v-loading="loading">
+        <!-- 医生/科室信息头部 -->
+        <div class="board-header">
+          <div class="doctor-info">
+            <ElAvatar :size="60" class="doctor-avatar">
+              <ElIcon :size="30"><UserFilled /></ElIcon>
+            </ElAvatar>
+            <div class="info-text">
+              <div class="name-row">
+                <span class="doctor-name">{{ doctorName || '当前医生' }}</span>
+                <ElTag size="small" type="success" effect="dark" class="status-tag">坐诊中</ElTag>
+              </div>
+              <div class="dept-row">
+                <span class="dept-name">{{ departmentName || '全科室' }}</span>
+                <span class="time-display">{{ currentTime }}</span>
+              </div>
             </div>
-            <div class="dept-row">
-              <span class="dept-name">{{ departmentName || '全科室' }}</span>
-              <span class="time-display">{{ currentTime }}</span>
+          </div>
+
+          <div class="queue-stats">
+            <div class="stat-item">
+              <span class="stat-label">等待就诊</span>
+              <span class="stat-val waiting">{{ waitingCount }}</span>
+              <span class="stat-unit">人</span>
+            </div>
+            <div class="stat-divider"></div>
+            <div class="stat-item">
+              <span class="stat-label">今日已诊</span>
+              <span class="stat-val completed">{{ completedCount }}</span>
+              <span class="stat-unit">人</span>
             </div>
           </div>
         </div>
 
-        <div class="queue-stats">
-          <div class="stat-item">
-            <span class="stat-label">等待就诊</span>
-            <span class="stat-val waiting">{{ waitingCount }}</span>
-            <span class="stat-unit">人</span>
+        <!-- 当前叫号展示大屏区域 -->
+        <div class="current-call-display">
+          <div class="call-status">请以下患者到诊室就诊</div>
+          <div class="calling-patient" v-if="currentPatient">
+            <div class="queue-no">{{ currentPatient.queueNo || '--' }}号</div>
+            <div class="patient-name">{{ maskName(currentPatient.name) }}</div>
           </div>
-          <div class="stat-divider"></div>
-          <div class="stat-item">
-            <span class="stat-label">今日已诊</span>
-            <span class="stat-val completed">{{ completedCount }}</span>
-            <span class="stat-unit">人</span>
+          <div class="calling-empty" v-else>
+            <span>当前暂无呼叫患者</span>
           </div>
         </div>
-      </div>
 
-      <!-- 当前叫号展示大屏区域 -->
-      <div class="current-call-display">
-        <div class="call-status">请以下患者到诊室就诊</div>
-        <div class="calling-patient" v-if="currentPatient">
-          <div class="queue-no">{{ currentPatient.queueNo || '--' }}号</div>
-          <div class="patient-name">{{ maskName(currentPatient.name) }}</div>
-        </div>
-        <div class="calling-empty" v-else>
-          <span>当前暂无呼叫患者</span>
-        </div>
-      </div>
-
-      <!-- 等候队列 -->
-      <div class="queue-section">
-        <div class="section-title">等候队列</div>
-        <div class="queue-list" v-if="waitingPatients.length > 0">
-          <div
-            v-for="(patient, index) in waitingPatients"
-            :key="patient.registerId || index"
-            class="queue-item"
-            @click="handleCallPatient(patient)"
-          >
-            <div class="queue-item-left">
-              <span class="index-num">{{ index + 1 }}</span>
-              <span class="queue-item-no">{{ patient.queueNo || '--' }}号</span>
+        <!-- 等候队列 -->
+        <div class="queue-section">
+          <div class="section-title">等候队列</div>
+          <div class="queue-list" v-if="waitingPatients.length > 0">
+            <div
+              v-for="(patient, index) in waitingPatients"
+              :key="patient.registerId || index"
+              class="queue-item"
+              @click="handleCallPatient(patient)"
+            >
+              <div class="queue-item-left">
+                <span class="index-num">{{ index + 1 }}</span>
+                <span class="queue-item-no">{{ patient.queueNo || '--' }}号</span>
+              </div>
+              <span class="queue-item-name">{{ maskName(patient.name) }}</span>
+              <span class="queue-item-time">等候: {{ getWaitDuration(patient.registerTime) }}</span>
             </div>
-            <span class="queue-item-name">{{ maskName(patient.name) }}</span>
-            <span class="queue-item-time">等候: {{ getWaitDuration(patient.registerTime) }}</span>
           </div>
-        </div>
-        <ElEmpty v-else description="当前无人排队" :image-size="60" />
-      </div>
-    </div>
+          <ElEmpty v-else description="当前无人排队" :image-size="60" />
+        </div> </div
+    ></ElScrollbar>
   </ElDialog>
 </template>
 

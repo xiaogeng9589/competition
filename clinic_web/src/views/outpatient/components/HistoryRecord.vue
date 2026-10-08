@@ -3,117 +3,126 @@
   <div class="history-record-container art-card-xs">
     <div class="history-layout-card">
       <ElTabs v-model="activeView" type="border-card" class="history-tabs">
-        <ElTabPane :label="$t('menus.outpatient.history.title')" name="history">
-          <div v-loading="loading" class="history-list">
-            <div v-if="historyRecords.length === 0" class="empty-state">
-              <ElEmpty :description="$t('menus.outpatient.history.empty')" />
-            </div>
-
-            <!-- 简洁列表 -->
-            <div v-for="record in historyRecords" :key="record.id" class="history-item">
-              <!-- 折叠行 -->
-              <div
-                class="history-row"
-                :class="{ expanded: expandedRecords.includes(record.id) }"
-                @click="toggleRecord(record.id)"
-              >
-                <span class="diagnosis-text">{{ record.diagnosis }}</span>
-                <span class="doctor-text">{{ record.doctor }}</span>
-                <span class="date-text">{{ formatShortDate(record.visitDate) }}</span>
-                <ArtSvgIcon
-                  :icon="
-                    expandedRecords.includes(record.id)
-                      ? 'ri:arrow-up-s-line'
-                      : 'ri:arrow-down-s-line'
-                  "
-                  class="arrow-icon"
-                />
+        <ElTabPane :label="$t('menus.outpatient.history.title')" name="history"
+          ><ElScrollbar height="100%" view-style="height: 100%">
+            <div v-loading="loading" class="history-list">
+              <div v-if="historyRecords.length === 0" class="empty-state">
+                <ElEmpty :description="$t('menus.outpatient.history.empty')" />
               </div>
 
-              <!-- 展开内容 -->
-              <div class="item-content" :class="{ expanded: expandedRecords.includes(record.id) }">
-                <!-- 操作按钮行 -->
-                <div class="action-row">
-                  <button class="action-btn" @click.stop="handleCopyRecord(record)">
-                    复制全部医嘱
-                  </button>
-                  <button class="action-btn" @click.stop="handleCopyMedical(record)">
-                    复制病历
-                  </button>
-                  <button class="action-btn" @click.stop>打印</button>
-                </div>
-
-                <!-- 病历字段 -->
-                <div class="record-block">
-                  <div class="record-block-header">
-                    <span>病历</span>
-                    <button class="copy-link" @click.stop="handleCopyMedical(record)">复制</button>
-                  </div>
-                  <div class="record-fields">
-                    <div v-if="record.complaint" class="field-row">
-                      <span class="field-label">主诉</span>
-                      <span class="field-value">{{ record.complaint }}</span>
-                    </div>
-                    <div v-if="record.visitDate" class="field-row">
-                      <span class="field-label">发病日期</span>
-                      <span class="field-value">{{ formatDateOnly(record.visitDate) }}</span>
-                    </div>
-                    <div v-if="record.presentIllness" class="field-row">
-                      <span class="field-label">现病</span>
-                      <span class="field-value">{{ record.presentIllness }}</span>
-                    </div>
-                    <div v-if="record.pastHistory" class="field-row">
-                      <span class="field-label">既往</span>
-                      <span class="field-value">{{ record.pastHistory }}</span>
-                    </div>
-                    <div v-if="record.physicalExam" class="field-row">
-                      <span class="field-label">体查</span>
-                      <span class="field-value highlight">{{ record.physicalExam }}</span>
-                    </div>
-                    <div v-if="record.allergyHistory" class="field-row">
-                      <span class="field-label">过敏</span>
-                      <span class="field-value">{{ record.allergyHistory }}</span>
-                    </div>
-                    <div v-if="record.diagnosis" class="field-row">
-                      <span class="field-label">诊断</span>
-                      <span class="field-value highlight">{{ record.diagnosis }}</span>
-                    </div>
-                    <div v-if="record.diagnosisPlan" class="field-row">
-                      <span class="field-label">方案</span>
-                      <span class="field-value">{{ record.diagnosisPlan }}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- 处方提示 -->
+              <!-- 简洁列表 -->
+              <div v-for="record in historyRecords" :key="record.id" class="history-item">
+                <!-- 折叠行 -->
                 <div
-                  v-if="record.prescriptionItems && record.prescriptionItems.length"
-                  class="rx-notice"
+                  class="history-row"
+                  :class="{ expanded: expandedRecords.includes(record.id) }"
+                  @click="toggleRecord(record.id)"
                 >
-                  处方已开立，共 {{ record.prescriptionItems.length }} 种药品，¥{{
-                    record.prescriptionAmount.toFixed(2)
-                  }}
+                  <span class="diagnosis-text">{{ record.diagnosis }}</span>
+                  <span class="doctor-text">{{ record.doctor }}</span>
+                  <span class="date-text">{{ formatShortDate(record.visitDate) }}</span>
+                  <ArtSvgIcon
+                    :icon="
+                      expandedRecords.includes(record.id)
+                        ? 'ri:arrow-up-s-line'
+                        : 'ri:arrow-down-s-line'
+                    "
+                    class="arrow-icon"
+                  />
                 </div>
-                <div v-else class="rx-notice">处方共享已设置为限制浏览</div>
 
-                <!-- 时间戳 -->
-                <div class="visit-timestamp">{{ formatRelativeDateTime(record.visitDate) }}</div>
+                <!-- 展开内容 -->
+                <div class="item-content" :class="{ expanded: expandedRecords.includes(record.id) }"
+                  ><ElScrollbar max-height="1200px">
+                    <!-- 操作按钮行 -->
+                    <div class="action-row">
+                      <button class="action-btn" @click.stop="handleCopyRecord(record)">
+                        复制全部医嘱
+                      </button>
+                      <button class="action-btn" @click.stop="handleCopyMedical(record)">
+                        复制病历
+                      </button>
+                      <button class="action-btn" @click.stop>打印</button>
+                    </div>
+
+                    <!-- 病历字段 -->
+                    <div class="record-block">
+                      <div class="record-block-header">
+                        <span>病历</span>
+                        <button class="copy-link" @click.stop="handleCopyMedical(record)"
+                          >复制</button
+                        >
+                      </div>
+                      <div class="record-fields">
+                        <div v-if="record.complaint" class="field-row">
+                          <span class="field-label">主诉</span>
+                          <span class="field-value">{{ record.complaint }}</span>
+                        </div>
+                        <div v-if="record.visitDate" class="field-row">
+                          <span class="field-label">发病日期</span>
+                          <span class="field-value">{{ formatDateOnly(record.visitDate) }}</span>
+                        </div>
+                        <div v-if="record.presentIllness" class="field-row">
+                          <span class="field-label">现病</span>
+                          <span class="field-value">{{ record.presentIllness }}</span>
+                        </div>
+                        <div v-if="record.pastHistory" class="field-row">
+                          <span class="field-label">既往</span>
+                          <span class="field-value">{{ record.pastHistory }}</span>
+                        </div>
+                        <div v-if="record.physicalExam" class="field-row">
+                          <span class="field-label">体查</span>
+                          <span class="field-value highlight">{{ record.physicalExam }}</span>
+                        </div>
+                        <div v-if="record.allergyHistory" class="field-row">
+                          <span class="field-label">过敏</span>
+                          <span class="field-value">{{ record.allergyHistory }}</span>
+                        </div>
+                        <div v-if="record.diagnosis" class="field-row">
+                          <span class="field-label">诊断</span>
+                          <span class="field-value highlight">{{ record.diagnosis }}</span>
+                        </div>
+                        <div v-if="record.diagnosisPlan" class="field-row">
+                          <span class="field-label">方案</span>
+                          <span class="field-value">{{ record.diagnosisPlan }}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- 处方提示 -->
+                    <div
+                      v-if="record.prescriptionItems && record.prescriptionItems.length"
+                      class="rx-notice"
+                    >
+                      处方已开立，共 {{ record.prescriptionItems.length }} 种药品，¥{{
+                        record.prescriptionAmount.toFixed(2)
+                      }}
+                    </div>
+                    <div v-else class="rx-notice">处方共享已设置为限制浏览</div>
+
+                    <!-- 时间戳 -->
+                    <div class="visit-timestamp">{{
+                      formatRelativeDateTime(record.visitDate)
+                    }}</div>
+                  </ElScrollbar></div
+                >
               </div>
             </div>
-          </div>
-        </ElTabPane>
+          </ElScrollbar></ElTabPane
+        >
 
-        <ElTabPane :label="$t('menus.outpatient.history.aiAssist')" name="assist">
-          <AiAssistPanel
-            :patient-id="patientId"
-            :patient-age="patientAge"
-            :visit-record-id="visitRecordId"
-            :medical-record="medicalRecord"
-            :medical-template="medicalTemplate"
-            :history-records="historyRecords"
-            @adopt="handleAdopt"
-          />
-        </ElTabPane>
+        <ElTabPane :label="$t('menus.outpatient.history.aiAssist')" name="assist"
+          ><ElScrollbar height="100%" view-style="height: 100%">
+            <AiAssistPanel
+              :patient-id="patientId"
+              :patient-age="patientAge"
+              :visit-record-id="visitRecordId"
+              :medical-record="medicalRecord"
+              :medical-template="medicalTemplate"
+              :history-records="historyRecords"
+              @adopt="handleAdopt"
+            /> </ElScrollbar
+        ></ElTabPane>
       </ElTabs>
     </div>
   </div>
@@ -238,18 +247,16 @@
   const patientId = computed(() => {
     if (props.patient?.isDraft) return null
     const id = props.patient?.patient_id || props.patient?.id || null
-    console.log('[AI Debug] patientId computed:', {
-      patient: props.patient,
-      patient_id: props.patient?.patient_id,
-      id: props.patient?.id,
-      result: id
-    })
     return id
   })
 
   // 计算当前患者年龄（优先使用前端显示的 age 字段）
   const patientAge = computed(() => {
-    if (props.patient?.age) {
+    if (
+      props.patient?.age !== null &&
+      props.patient?.age !== undefined &&
+      props.patient?.age !== ''
+    ) {
       // 如果 age 是 '--' 或其他非数字字符串，返回 undefined
       if (typeof props.patient.age === 'number') {
         return props.patient.age
@@ -578,20 +585,7 @@
 
         :deep(.el-tab-pane) {
           height: 100%;
-          overflow-y: auto;
-          scrollbar-width: thin;
-          scrollbar-color: rgba(100, 116, 139, 0.28) transparent;
-
-          &::-webkit-scrollbar {
-            width: 6px;
-          }
-          &::-webkit-scrollbar-track {
-            background: transparent;
-          }
-          &::-webkit-scrollbar-thumb {
-            background-color: rgba(100, 116, 139, 0.24);
-            border-radius: 999px;
-          }
+          overflow: hidden;
         }
       }
     }
@@ -669,7 +663,7 @@
 
           &.expanded {
             max-height: 1200px;
-            overflow-y: auto;
+            overflow: hidden;
           }
 
           // 操作按钮行

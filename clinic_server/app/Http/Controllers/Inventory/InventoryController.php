@@ -207,7 +207,7 @@ class InventoryController extends Controller
         $prescription = PrescriptionOrder::query()
             ->where('clinic_id', app(WorkspaceContext::class)->clinicId)
             ->findOrFail($validated['prescription_id']);
-        $result = $this->prescriptions->dispense($prescription, $user, $this->idempotencyKey($request, $validated), $validated['remark'] ?? null);
+        $result = $this->prescriptions->dispense($prescription, $user, $this->idempotencyKey($request, $validated), $validated['remark'] ?? null, isset($validated['dispense_staff_id']) ? app(\App\Services\PharmacyStaffService::class)->selected((int) $prescription->clinic_id, (int) $validated['dispense_staff_id']) : null);
 
         return $this->success('处方发药成功', $result->toArray());
     }

@@ -11,9 +11,9 @@
       @open="handleOpen"
       @close="handleDrawerClose"
     >
-      <div class="drawer-con">
-        <slot />
-      </div>
+      <ElScrollbar height="100%"
+        ><div class="drawer-con"> <slot /> </div
+      ></ElScrollbar>
     </ElDrawer>
   </div>
 </template>
@@ -49,3 +49,9 @@
     visible.value = false
   }
 </script>
+
+<style scoped>
+  :deep(.el-drawer__body) {
+    overflow: hidden;
+  }
+</style>

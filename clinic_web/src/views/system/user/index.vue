@@ -51,7 +51,11 @@
       <!-- 卡片模式 -->
       <template v-else>
         <div class="card-wrapper">
-          <div v-loading="loading" class="card-scroll">
+          <ElScrollbar
+            v-loading="loading"
+            class="card-scroll app-scrollbar"
+            view-style="display: block"
+          >
             <div v-if="data.length" class="card-grid">
               <UserCard
                 v-for="user in data"
@@ -62,7 +66,7 @@
               />
             </div>
             <ElEmpty v-else description="暂无用户数据" />
-          </div>
+          </ElScrollbar>
           <!-- 分页固定底部 -->
           <div v-if="pagination.total > 0" class="card-pagination">
             <ElPagination
@@ -432,7 +436,7 @@
 
   .card-scroll {
     flex: 1;
-    overflow-y: auto;
+    overflow: hidden;
     min-height: 0;
   }
 

@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdatePatientRequest extends FormRequest
 {
@@ -22,6 +23,13 @@ class UpdatePatientRequest extends FormRequest
         $patientId = $this->route('id');
 
         return [
+            'family_members' => 'sometimes|array|max:20',
+            'family_members.*' => 'array:patient_id,relationship',
+            'family_members.*.patient_id' => [
+                'required', 'integer', 'distinct', Rule::notIn([(int) $patientId]),
+                Rule::exists('patient_infos', 'id')->where('clinic_id', $this->user('sanctum')?->clinic_id)->whereNull('deleted_at'),
+            ],
+            'family_members.*.relationship' => ['required', Rule::in(['父亲', '母亲', '配偶', '儿子', '女儿', '兄弟', '姐妹', '其他'])],
             'name' => 'sometimes|string|max:50',
             'gender' => 'sometimes|integer|in:0,1,2',
             'age' => 'sometimes|integer|min:0|max:150',

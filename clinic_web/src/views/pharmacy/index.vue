@@ -1,85 +1,136 @@
 <script setup lang="ts">
   import { computed, onMounted, ref, watch } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
+  import PharmacyActionBar from './components/PharmacyActionBar.vue'
   import { fetchClinicSettings } from '@/api/clinic-settings'
+  import { useUserStore } from '@/store/modules/user'
+  import { useWorkspaceStore } from '@/store/modules/workspace'
   import {
     auditPharmacyPrescription,
     dispensePharmacyPrescription,
     fetchPharmacyPrescriptions,
+    fetchPharmacyStaff,
+    type PharmacyStaff,
     type PharmacyPrescription
   } from '@/api/pharmacy'
 
   defineOptions({ name: 'PharmacyWorkbench' })
+
+  const userStore = useUserStore()
+  const workspace = useWorkspaceStore()
+  const operatorName = computed(
+    () => userStore.info.real_name || userStore.info.username || '未记录'
+  )
 
   type QueueTab = 'review' | 'dispense' | 'done' | 'returned'
 
   const prescriptions = ref<PharmacyPrescription[]>([])
   const activePrescriptionId = ref<number>()
   const queueTab = ref<QueueTab>('review')
-  const firstVisibleTab = ref(0)
   const keyword = ref('')
   const loading = ref(false)
   const loadError = ref(false)
   const operationLoading = ref(false)
-  const reviewConfirmed = ref(false)
-  const dispenseConfirmed = ref(false)
+  const staff = ref<PharmacyStaff[]>([])
+  const staffLoading = ref(false)
+  const staffFailed = ref(false)
+  const reviewStaffId = ref(0)
+  const dispenseStaffId = ref(Number(userStore.info.id || 0))
+  const currentOperator = computed<PharmacyStaff>(() => ({
+    id: Number(userStore.info.id || 0),
+    name: operatorName.value,
+    username: userStore.info.username || '',
+    role_name: workspace.role?.name
+  }))
+  const canAudit = computed(() =>
+    [...workspace.permissions, ...workspace.buttons].includes('PRESCRIPTION_AUDIT')
+  )
   const rejectionReasons = ref<string[]>([])
   const selectedRejectionReason = ref('')
   let loadVersion = 0
 
   const queueTabs = computed(() => [
-    { key: 'review' as const, label: '待审方', count: prescriptions.value.filter((item) => item.status === 1).length },
-    { key: 'dispense' as const, label: '待发药', count: prescriptions.value.filter((item) => [2, 5, 6].includes(item.status)).length },
-    { key: 'done' as const, label: '已完成', count: prescriptions.value.filter((item) => item.status === 3).length },
-    { key: 'returned' as const, label: '审方退回', count: prescriptions.value.filter((item) => item.status === 7).length }
+    {
+      key: 'review' as const,
+      label: '待审方',
+      count: prescriptions.value.filter((item) => item.status === 1).length
+    },
+    {
+      key: 'dispense' as const,
+      label: '待发药',
+      count: prescriptions.value.filter((item) => [2, 5, 6].includes(item.status)).length
+    },
+    {
+      key: 'done' as const,
+      label: '已完成',
+      count: 0
+    },
+    {
+      key: 'returned' as const,
+      label: '审方退回',
+      count: 0
+    }
   ])
-  const visibleQueueTabs = computed(() => queueTabs.value.slice(firstVisibleTab.value, firstVisibleTab.value + 2))
-  const canShowPreviousTabs = computed(() => firstVisibleTab.value > 0)
-  const canShowNextTabs = computed(() => firstVisibleTab.value < queueTabs.value.length - 2)
 
   const filteredPrescriptions = computed(() => {
     const term = keyword.value.trim().toLowerCase()
     return prescriptions.value.filter((item) => {
       const matchesStatus =
-        queueTab.value === 'review' ? item.status === 1 :
-        queueTab.value === 'dispense' ? [2, 5, 6].includes(item.status) :
-        queueTab.value === 'done' ? item.status === 3 : item.status === 7
+        queueTab.value === 'review'
+          ? item.status === 1
+          : queueTab.value === 'dispense'
+            ? [2, 5, 6].includes(item.status)
+            : queueTab.value === 'done'
+              ? item.status === 3
+              : item.status === 7
       if (!matchesStatus) return false
-      return !term || [item.no, item.patient?.name, item.doctor?.real_name]
-        .some((value) => String(value || '').toLowerCase().includes(term))
+      return (
+        !term ||
+        [item.no, item.patient?.name, item.doctor?.real_name].some((value) =>
+          String(value || '')
+            .toLowerCase()
+            .includes(term)
+        )
+      )
     })
   })
 
   const activePrescription = computed(() =>
     prescriptions.value.find((item) => item.id === activePrescriptionId.value)
   )
-  const currentStep = computed(() => {
-    const status = activePrescription.value?.status
-    if (status === 3) return 3
-    if ([2, 5, 6].includes(status || 0)) return 1
-    return 0
-  })
 
   watch(filteredPrescriptions, (list) => {
     if (!list.some((item) => item.id === activePrescriptionId.value)) {
       activePrescriptionId.value = list[0]?.id
     }
   })
-  watch(activePrescriptionId, () => {
-    reviewConfirmed.value = false
-    dispenseConfirmed.value = false
-  })
-  watch(queueTab, (tab) => {
-    const index = queueTabs.value.findIndex((item) => item.key === tab)
-    if (index < firstVisibleTab.value) firstVisibleTab.value = index
-    if (index >= firstVisibleTab.value + 2) firstVisibleTab.value = index - 1
+  watch(activePrescription, (value, previous) => {
+    if (value?.id === previous?.id && value?.status === previous?.status) return
+    reviewStaffId.value =
+      value?.review_staff?.id || (value?.status !== 1 ? value?.reviewer_id || 0 : 0)
+    dispenseStaffId.value =
+      value?.status === 3
+        ? value.dispense_staff?.id || value.dispenser?.id || 0
+        : currentOperator.value.id
   })
 
   onMounted(() => {
     void loadPrescriptions()
     void loadRejectionReasons()
+    void loadStaff()
   })
 
+  async function loadStaff() {
+    staffLoading.value = true
+    staffFailed.value = false
+    try {
+      staff.value = (await fetchPharmacyStaff()).list
+    } catch {
+      staffFailed.value = true
+    } finally {
+      staffLoading.value = false
+    }
+  }
   async function loadRejectionReasons() {
     try {
       const settings = await fetchClinicSettings()
@@ -115,15 +166,19 @@
   }
 
   function statusLabel(status: number) {
-    return ({
-      1: '待审方',
-      2: '待发药',
-      3: '已发药',
-      4: '已作废',
-      5: '待发药',
-      6: '待发药',
-      7: '审方退回'
-    } as Record<number, string>)[status] || '未知状态'
+    return (
+      (
+        {
+          1: '待审方',
+          2: '待发药',
+          3: '已发药',
+          4: '已作废',
+          5: '待发药',
+          6: '待发药',
+          7: '审方退回'
+        } as Record<number, string>
+      )[status] || '未知状态'
+    )
   }
 
   function statusType(status: number): 'warning' | 'primary' | 'success' | 'danger' {
@@ -147,10 +202,29 @@
 
   async function approvePrescription() {
     const prescription = activePrescription.value
-    if (!prescription || prescription.status !== 1 || !reviewConfirmed.value) return
+    if (
+      !prescription ||
+      prescription.status !== 1 ||
+      !reviewStaffId.value ||
+      operationLoading.value
+    )
+      return
+    const reviewerId = reviewStaffId.value
+    const selected = staff.value.find((s) => s.id === reviewerId)
+    if (!selected) return
+    try {
+      await ElMessageBox.confirm(
+        `确认已核对患者、过敏史、药品和用法用量？药事审核人：${selected.name}；实际操作账号：${operatorName.value}（${userStore.info.username}）。`,
+        '确认审方',
+        { confirmButtonText: '确认通过', cancelButtonText: '取消' }
+      )
+    } catch {
+      return
+    }
+    if (activePrescriptionId.value !== prescription.id) return
     operationLoading.value = true
     try {
-      await auditPharmacyPrescription(prescription.id, true)
+      await auditPharmacyPrescription(prescription.id, true, undefined, reviewerId)
       ElMessage.success('审方通过，库存已预占')
       queueTab.value = 'dispense'
       await loadPrescriptions()
@@ -163,9 +237,10 @@
     }
   }
 
-  async function returnToDoctor() {
+  async function returnToDoctor(preset = '') {
+    selectedRejectionReason.value = preset
     const prescription = activePrescription.value
-    if (!prescription || prescription.status !== 1) return
+    if (!prescription || prescription.status !== 1 || operationLoading.value) return
     let reason = ''
     try {
       const result = await ElMessageBox.prompt('填写退回原因，医生需重新开方', '退回处方', {
@@ -180,7 +255,12 @@
     }
     operationLoading.value = true
     try {
-      await auditPharmacyPrescription(prescription.id, false, reason)
+      await auditPharmacyPrescription(
+        prescription.id,
+        false,
+        reason,
+        reviewStaffId.value || undefined
+      )
       selectedRejectionReason.value = ''
       ElMessage.success('处方已退回')
       queueTab.value = 'returned'
@@ -195,19 +275,26 @@
 
   async function dispensePrescription() {
     const prescription = activePrescription.value
-    if (!prescription || ![2, 5, 6].includes(prescription.status) || !dispenseConfirmed.value) return
+    if (
+      !prescription ||
+      ![2, 5, 6].includes(prescription.status) ||
+      !dispenseStaffId.value ||
+      operationLoading.value
+    )
+      return
+    const selectedDispenserId = dispenseStaffId.value
     try {
-      await ElMessageBox.confirm(
-        '确认已核对患者和实发药品？完成后将扣减预占库存。',
-        '确认发药',
-        { type: 'warning', confirmButtonText: '确认发药', cancelButtonText: '取消' }
-      )
+      await ElMessageBox.confirm('确认已核对患者和实发药品？完成后将扣减预占库存。', '确认发药', {
+        type: 'warning',
+        confirmButtonText: '确认发药',
+        cancelButtonText: '取消'
+      })
     } catch {
       return
     }
     operationLoading.value = true
     try {
-      await dispensePharmacyPrescription(prescription.id, crypto.randomUUID())
+      await dispensePharmacyPrescription(prescription.id, crypto.randomUUID(), selectedDispenserId)
       ElMessage.success('发药完成')
       queueTab.value = 'done'
       await loadPrescriptions()
@@ -217,6 +304,23 @@
     } finally {
       operationLoading.value = false
     }
+  }
+  function printPrescription() {
+    const prescription = activePrescription.value
+    if (!prescription) return
+    const win = window.open('', '_blank')
+    if (!win) return void ElMessage.warning('请允许打开打印窗口')
+    const escape = (value: unknown) =>
+      String(value ?? '').replace(
+        /[&<>"']/g,
+        (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!
+      )
+    win.document.write(
+      `<html><head><title>处方单</title><style>body{font:14px sans-serif;padding:24px}table{width:100%;border-collapse:collapse}th,td{padding:10px;border:1px solid #ccc}</style></head><body><h1>处方单</h1><p>${escape(prescription.no)} · ${escape(prescription.patient?.name)} · ${escape(prescription.visit?.diagnosis)}</p><table><tr><th>药品</th><th>规格</th><th>用法用量</th><th>数量</th></tr>${prescription.drug_items.map((i) => `<tr><td>${escape(i.drug?.name)}</td><td>${escape(i.spec)}</td><td>${escape([i.dosage, i.unit, i.frequency].filter(Boolean).join(' '))}</td><td>${escape(i.quantity)}</td></tr>`).join('')}</table><p>药事审核人：${escape(prescription.review_staff?.name || prescription.reviewer_name || (prescription.status === 1 ? '暂未审核' : '未记录'))} · 实际审方账号：${escape(prescription.reviewer_username || '-')}</p><p>发药人：${escape(prescription.dispense_staff?.name || prescription.dispenser?.real_name || prescription.dispenser?.username || '未记录')} · 实际发药账号：${escape(prescription.dispense_operator?.username || '-')}</p></body></html>`
+    )
+    win.document.close()
+    win.focus()
+    win.print()
   }
 </script>
 
@@ -230,35 +334,41 @@
           </ElInput>
         </div>
         <div class="queue-tabs app-tab-header">
-          <button
-            type="button"
-            class="tab-arrow"
-            aria-label="查看前面的状态"
-            :disabled="!canShowPreviousTabs"
-            @click="firstVisibleTab--"
-          ><ArtSvgIcon icon="ri:arrow-left-s-line" /></button>
-          <div class="queue-tab-items" role="tablist" aria-label="处方状态">
+          <ElScrollbar
+            class="queue-tab-items app-scrollbar"
+            role="tablist"
+            aria-label="处方状态"
+            view-style="display: flex"
+          >
             <button
-              v-for="tab in visibleQueueTabs"
+              v-for="tab in queueTabs"
               :key="tab.key"
               type="button"
               role="tab"
               :aria-selected="queueTab === tab.key"
+              :aria-label="tab.count ? `${tab.label}，${tab.count} 个未处理` : tab.label"
               :class="{ active: queueTab === tab.key }"
               @click="queueTab = tab.key"
             >
-              {{ tab.label }} <span>{{ tab.count }}</span>
+              <ElBadge
+                v-if="tab.key === 'review' || tab.key === 'dispense'"
+                class="pending-badge"
+                :value="tab.count"
+                :max="Number.MAX_SAFE_INTEGER"
+                :hidden="tab.count === 0"
+                type="danger"
+              >
+                <span>{{ tab.label }}</span>
+              </ElBadge>
+              <span v-else>{{ tab.label }}</span>
             </button>
-          </div>
-          <button
-            type="button"
-            class="tab-arrow"
-            aria-label="查看后面的状态"
-            :disabled="!canShowNextTabs"
-            @click="firstVisibleTab++"
-          ><ArtSvgIcon icon="ri:arrow-right-s-line" /></button>
+          </ElScrollbar>
         </div>
-        <div v-loading="loading" class="queue-list">
+        <ElScrollbar
+          v-loading="loading"
+          class="queue-list app-scrollbar"
+          view-style="display: block"
+        >
           <button
             v-for="prescription in filteredPrescriptions"
             :key="prescription.id"
@@ -273,8 +383,15 @@
             </span>
             <span class="queue-item-no">{{ prescription.no }}</span>
             <span class="queue-item-foot">
-              <span>{{ prescription.doctor?.real_name || prescription.doctor?.username || '未知医生' }}</span>
-              <ElTag :type="statusType(prescription.status)" size="small" effect="plain">
+              <span>{{
+                prescription.doctor?.real_name || prescription.doctor?.username || '未知医生'
+              }}</span>
+              <ElTag
+                class="pharmacy-status-tag"
+                :type="statusType(prescription.status)"
+                size="small"
+                effect="plain"
+              >
                 {{ statusLabel(prescription.status) }}
               </ElTag>
             </span>
@@ -288,33 +405,62 @@
             description="当前没有处方"
             :image-size="60"
           />
-        </div>
+        </ElScrollbar>
       </aside>
 
-      <main v-if="activePrescription" class="prescription-detail">
+      <ElScrollbar
+        v-if="activePrescription"
+        class="prescription-detail app-scrollbar"
+        view-style="display: flex"
+      >
         <section class="patient-card art-card-xs">
           <div class="section-heading">
             <div>
               <h3>{{ activePrescription.patient?.name || '未知患者' }}</h3>
               <p>
                 {{ genderLabel(activePrescription.patient?.gender) }}
-                · {{ activePrescription.patient?.age ?? '-' }} 岁
-                · {{ activePrescription.doctor?.real_name || activePrescription.doctor?.username || '未知医生' }}
+                · {{ activePrescription.patient?.age ?? '-' }} 岁 ·
+                {{
+                  activePrescription.doctor?.real_name ||
+                  activePrescription.doctor?.username ||
+                  '未知医生'
+                }}
               </p>
             </div>
-            <ElTag :type="statusType(activePrescription.status)" effect="plain">
+            <ElTag
+              class="pharmacy-status-tag"
+              :type="statusType(activePrescription.status)"
+              effect="plain"
+            >
               {{ statusLabel(activePrescription.status) }}
             </ElTag>
           </div>
           <div class="summary-grid">
-            <div><span>处方号</span><strong>{{ activePrescription.no }}</strong></div>
-            <div><span>开具时间</span><strong>{{ dateLabel(activePrescription.created_at) }}</strong></div>
-            <div><span>诊断</span><strong>{{ activePrescription.visit?.diagnosis || '-' }}</strong></div>
-            <div><span>处方金额</span><strong>{{ money(activePrescription.amount) }}</strong></div>
+            <div
+              ><span>处方号</span><strong>{{ activePrescription.no }}</strong></div
+            >
+            <div
+              ><span>开具时间</span
+              ><strong>{{ dateLabel(activePrescription.created_at) }}</strong></div
+            >
+            <div
+              ><span>诊断</span
+              ><strong>{{ activePrescription.visit?.diagnosis || '-' }}</strong></div
+            >
+            <div
+              ><span>处方金额</span><strong>{{ money(activePrescription.amount) }}</strong></div
+            >
           </div>
           <ElAlert
-            v-if="activePrescription.patient?.allergy_history || activePrescription.visit?.allergy_history"
-            :title="'过敏史：' + (activePrescription.patient?.allergy_history || activePrescription.visit?.allergy_history)"
+            v-if="
+              activePrescription.patient?.allergy_history ||
+              activePrescription.visit?.allergy_history
+            "
+            :title="
+              '过敏史：' +
+              (activePrescription.patient?.allergy_history ||
+                activePrescription.visit?.allergy_history)
+            "
             type="warning"
             :closable="false"
             show-icon
@@ -326,15 +472,6 @@
             :closable="false"
             show-icon
           />
-        </section>
-
-        <section class="flow-card art-card-xs">
-          <h3>办理进度</h3>
-          <ElSteps :active="currentStep" finish-status="success" align-center>
-            <ElStep title="待审方" />
-            <ElStep title="待发药" />
-            <ElStep title="已完成" />
-          </ElSteps>
         </section>
 
         <section class="medicine-card art-card-xs">
@@ -354,7 +491,11 @@
             </ElTableColumn>
             <ElTableColumn label="用法" min-width="180">
               <template #default="{ row }">
-                {{ [row.dosage, row.unit, row.frequency, row.course ? row.course + '天' : ''].filter(Boolean).join(' · ') || '-' }}
+                {{
+                  [row.dosage, row.unit, row.frequency, row.course ? row.course + '天' : '']
+                    .filter(Boolean)
+                    .join(' · ') || '-'
+                }}
               </template>
             </ElTableColumn>
             <ElTableColumn prop="quantity" label="数量" width="85" align="center" />
@@ -364,73 +505,37 @@
           </ElTable>
         </section>
 
-        <section v-if="activePrescription.visit?.advice_precautions" class="advice-card art-card-xs">
+        <section
+          v-if="activePrescription.visit?.advice_precautions"
+          class="advice-card art-card-xs"
+        >
           <h3>用药交代</h3>
           <p>{{ activePrescription.visit.advice_precautions }}</p>
         </section>
-      </main>
+      </ElScrollbar>
       <div v-else class="empty-detail art-card-xs">
         <ElEmpty :description="loadError ? '处方加载失败' : '请选择处方'" />
       </div>
 
-      <aside v-if="activePrescription" class="action-panel art-card-xs">
-        <h3>当前操作</h3>
-        <template v-if="activePrescription.status === 1">
-          <p>核对患者、过敏史、药品及用法用量后确认审方。</p>
-          <ElCheckbox v-model="reviewConfirmed">我已核对处方信息</ElCheckbox>
-          <ElButton
-            v-auth="'PRESCRIPTION_AUDIT'"
-            type="primary"
-            :disabled="!reviewConfirmed"
-            :loading="operationLoading"
-            @click="approvePrescription"
-          >审方通过</ElButton>
-          <ElSelect
-            v-model="selectedRejectionReason"
-            placeholder="选择常用退回原因（可选）"
-            clearable
-          >
-            <ElOption v-for="reason in rejectionReasons" :key="reason" :label="reason" :value="reason" />
-          </ElSelect>
-          <ElButton
-            v-auth="'PRESCRIPTION_AUDIT'"
-            plain
-            :disabled="operationLoading"
-            @click="returnToDoctor"
-          >退回医生重新开方</ElButton>
-        </template>
-        <template v-else-if="[2, 5, 6].includes(activePrescription.status)">
-          <p>处方已审核，核对患者身份和实发药品后完成发药。</p>
-          <ElAlert
-            v-if="activePrescription.inventory_status !== 'reserved'"
-            :title="activePrescription.inventory_message || '库存未成功预占，请联系库存管理员'"
-            type="warning"
-            :closable="false"
-            show-icon
-          />
-          <ElCheckbox v-model="dispenseConfirmed">我已核对患者和实发药品</ElCheckbox>
-          <ElButton
-            v-auth="'PRESCRIPTION_AUDIT'"
-            type="primary"
-            :disabled="!dispenseConfirmed || activePrescription.inventory_status !== 'reserved'"
-            :loading="operationLoading"
-            @click="dispensePrescription"
-          >确认发药</ElButton>
-        </template>
-        <template v-else-if="activePrescription.status === 3">
-          <ElResult icon="success" title="发药完成" :sub-title="'发药时间：' + dateLabel(activePrescription.dispense_time)" />
-        </template>
-        <template v-else-if="activePrescription.status === 7">
-          <ElAlert
-            title="处方已退回，医生需重新开方"
-            :description="activePrescription.invalid_reason || undefined"
-            type="warning"
-            :closable="false"
-            show-icon
-          />
-        </template>
-        <div class="action-note">审方通过后自动预占库存，发药确认后扣减库存。</div>
-      </aside>
+      <PharmacyActionBar
+        v-if="activePrescription"
+        v-model:review-staff-id="reviewStaffId"
+        v-model:dispense-staff-id="dispenseStaffId"
+        :prescription="activePrescription"
+        :staff="staff"
+        :staff-loading="staffLoading"
+        :staff-failed="staffFailed"
+        :loading="operationLoading"
+        :can-audit="canAudit"
+        :operator="currentOperator"
+        :reasons="rejectionReasons"
+        @approve="approvePrescription"
+        @return="returnToDoctor"
+        @dispense="dispensePrescription"
+        @retry="loadStaff"
+        @close="activePrescriptionId = undefined"
+        @print="printPrescription"
+      />
     </div>
   </div>
 </template>
@@ -447,10 +552,8 @@
 
   .page-header,
   .patient-card,
-  .flow-card,
   .medicine-card,
-  .advice-card,
-  .action-panel {
+  .advice-card {
     padding: 16px 18px;
   }
 
@@ -462,12 +565,19 @@
     gap: 12px;
   }
 
-  h2, h3, p { margin: 0; }
-  h2 { font-size: 19px; }
-  h3 { font-size: 16px; }
+  h2,
+  h3,
+  p {
+    margin: 0;
+  }
+  h2 {
+    font-size: 19px;
+  }
+  h3 {
+    font-size: 16px;
+  }
   .page-header p,
-  .section-heading p,
-  .action-panel p {
+  .section-heading p {
     margin-top: 5px;
     font-size: 13px;
     line-height: 1.6;
@@ -477,46 +587,78 @@
   .workbench-grid {
     display: grid;
     flex: 1;
-    grid-template-columns: var(--art-business-sidebar-width) minmax(0, 1fr) 255px;
+    grid-template-columns: var(--art-business-sidebar-width) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
     gap: 12px;
     min-height: 0;
   }
 
   .queue-panel,
-  .prescription-detail,
-  .action-panel {
+  .prescription-detail {
     min-width: 0;
     min-height: 0;
   }
 
-  .queue-panel { display: flex; flex-direction: column; height: 100%; overflow: hidden; }
-  .queue-search { padding: 14px; }
+  .queue-panel {
+    grid-row: 1 / span 2;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    overflow: hidden;
+  }
+  .queue-search {
+    padding: 14px;
+  }
   .queue-tabs {
-    display: grid;
-    grid-template-columns: 24px minmax(0, 1fr) 24px;
-    align-items: center;
-    gap: 2px;
-    padding: 0 8px 8px;
+    flex-shrink: 0;
     border-bottom: 1px solid var(--el-border-color-lighter);
   }
-  .queue-tab-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 0; }
-  .queue-tabs button {
+  .queue-tab-items {
+    display: flex;
     min-width: 0;
-    padding: 7px 4px;
-    font-size: 12px;
-    color: var(--el-text-color-secondary);
+    overflow: hidden;
+  }
+  .queue-tabs button {
+    flex: 1 0 auto;
+    min-width: max-content;
+    padding: 18px 12px 10px;
+    font-size: 13px;
+    color: var(--el-text-color-regular);
     cursor: pointer;
     background: transparent;
     border: 0;
-    border-radius: 6px;
+    border-bottom: 2px solid transparent;
+    transition:
+      color 0.2s,
+      border-color 0.2s;
   }
-  .queue-tab-items button { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .queue-tabs button.active { color: var(--el-color-primary); background: var(--el-color-primary-light-9); }
-  .queue-tabs .tab-arrow { display: grid; place-items: center; padding: 7px 0; }
-  .queue-tabs .tab-arrow:disabled { color: var(--el-text-color-placeholder); cursor: default; }
-  .queue-tabs .tab-arrow:not(:disabled):hover { color: var(--el-color-primary); background: var(--el-fill-color-light); }
-  .queue-tabs span { margin-left: 3px; }
-  .queue-list { flex: 1; min-height: 0; padding: 8px; overflow-y: auto; }
+  .pending-badge :deep(.el-badge__content.is-fixed) {
+    right: 0;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
+    font-size: 10px;
+    line-height: 15px;
+    transform: translate(50%, -55%);
+  }
+
+  .queue-tab-items button {
+    white-space: nowrap;
+  }
+  .queue-tabs button:hover {
+    color: var(--el-color-primary);
+  }
+  .queue-tabs button.active {
+    color: var(--el-color-primary);
+    border-bottom-color: var(--el-color-primary);
+    font-weight: 500;
+  }
+  .queue-list {
+    flex: 1;
+    min-height: 0;
+    padding: 8px;
+    overflow: hidden;
+  }
   .queue-item {
     display: block;
     width: 100%;
@@ -529,57 +671,116 @@
     border: 0;
     border-radius: 8px;
   }
-  .queue-item:hover { background: var(--el-fill-color-light); }
-  .queue-item.active { background: var(--el-color-primary-light-9); }
+  .queue-item:hover {
+    background: var(--el-fill-color-light);
+  }
+  .queue-item.active {
+    background: color-mix(in srgb, var(--el-color-primary) 12%, var(--el-bg-color));
+  }
   .queue-item-head,
-  .queue-item-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .queue-item-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
   .queue-item-head small,
   .queue-item-no,
-  .queue-item-foot > span { font-size: 12px; color: var(--el-text-color-secondary); }
-  .queue-item-no { display: block; margin: 6px 0; }
-  .queue-feedback { display: flex; flex-direction: column; align-items: center; }
+  .queue-item-foot > span:not(.pharmacy-status-tag) {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+  .queue-item-no {
+    display: block;
+    margin: 6px 0;
+  }
+
+  .pharmacy-status-tag {
+    color: var(--el-tag-text-color);
+    border-color: currentcolor;
+  }
+  .queue-feedback {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
 
   .prescription-detail {
     display: flex;
     flex-direction: column;
     gap: 12px;
-    overflow-y: auto;
+    overflow: hidden;
   }
-  .summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 18px 0; }
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin: 18px 0;
+  }
   .summary-grid span,
-  .summary-grid strong { display: block; overflow-wrap: anywhere; }
-  .summary-grid span { margin-bottom: 5px; font-size: 12px; color: var(--el-text-color-secondary); }
-  .summary-grid strong { font-size: 13px; }
-  .flow-card h3 { margin-bottom: 18px; }
-  .medicine-card .section-heading { margin-bottom: 14px; }
-  .medicine-card .section-heading > strong { color: var(--el-color-primary); }
-  .medicine-table small { display: block; font-size: 12px; color: var(--el-text-color-secondary); }
-  .advice-card p { margin-top: 10px; font-size: 13px; line-height: 1.7; white-space: pre-wrap; }
-
-  .action-panel { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
-  .action-panel .el-button { width: 100%; margin-left: 0; }
-  .action-panel .el-checkbox { white-space: normal; }
-  .action-note {
-    padding-top: 14px;
-    margin-top: auto;
-    font-size: 12px;
-    line-height: 1.6;
-    color: var(--el-text-color-secondary);
-    border-top: 1px solid var(--el-border-color-lighter);
+  .summary-grid strong {
+    display: block;
+    overflow-wrap: anywhere;
   }
-  .empty-detail { display: grid; place-items: center; }
+  .summary-grid span {
+    margin-bottom: 5px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+  .summary-grid strong {
+    font-size: 13px;
+  }
+  .medicine-card .section-heading {
+    margin-bottom: 14px;
+  }
+  .medicine-card .section-heading > strong {
+    color: var(--el-color-primary);
+  }
+  .medicine-table small {
+    display: block;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+  .advice-card p {
+    margin-top: 10px;
+    font-size: 13px;
+    line-height: 1.7;
+    white-space: pre-wrap;
+  }
+
+  .empty-detail {
+    display: grid;
+    place-items: center;
+  }
 
   @media (width <= 1250px) {
-    .workbench-grid { grid-template-columns: var(--art-business-sidebar-width) minmax(0, 1fr); }
-    .queue-panel { grid-row: 1 / span 2; }
-    .action-panel { grid-column: 2; }
-    .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .workbench-grid {
+      grid-template-columns: var(--art-business-sidebar-width) minmax(0, 1fr);
+    }
+    .queue-panel {
+      grid-row: 1 / span 2;
+    }
+    .summary-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
   @media (width <= 850px) {
-    .pharmacy-page { height: auto; }
-    .workbench-grid { grid-template-columns: 1fr; }
-    .queue-panel { grid-row: auto; height: auto; max-height: 350px; }
-    .prescription-detail { overflow: visible; }
-    .action-panel { grid-column: 1; }
+    .pharmacy-page {
+      height: auto;
+    }
+    .workbench-grid {
+      grid-template-columns: 1fr;
+    }
+    .queue-panel {
+      grid-row: auto;
+      height: auto;
+      max-height: 350px;
+    }
+    .prescription-detail {
+      overflow: visible;
+    }
+    .workbench-grid {
+      grid-template-rows: auto;
+    }
   }
 </style>

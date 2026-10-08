@@ -16,14 +16,15 @@ name: competition
 services:
 
   # ============================================================
-  # 入口网关：仅对本机暴露 3006 端口
+  # 入口网关：暴露 3006 端口；Windows Docker Desktop 使用默认地址绑定
+  # 如需仅本机访问，可在支持回环转发的环境设置 GATEWAY_HOST_IP=127.0.0.1
   # ============================================================
   gateway:
     image: nginx:1.27-alpine
     container_name: clinic_gateway
     restart: unless-stopped
     ports:
-      - "127.0.0.1:3006:80"
+      - "${GATEWAY_HOST_IP:-0.0.0.0}:3006:80"
     volumes:
       - ./docker/nginx/gateway.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:

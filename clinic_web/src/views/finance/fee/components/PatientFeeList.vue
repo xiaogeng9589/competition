@@ -46,11 +46,15 @@
         :class="['tab-item', { active: activeTab === tab.key }]"
         @click="switchTab(tab.key)"
       >
-        {{ tab.label }}({{ tab.count }})
+        {{ tab.label }}
       </div>
     </div>
     <!-- 患者列表 -->
-    <div class="patient-items" v-loading="loading">
+    <ElScrollbar
+      class="patient-items app-scrollbar"
+      v-loading="loading"
+      view-style="display: block"
+    >
       <ElEmpty v-if="!loading && list.length === 0" description="暂无费用记录" :image-size="60" />
       <div
         v-for="item in list"
@@ -74,12 +78,12 @@
           </div>
         </div>
       </div>
-    </div>
+    </ElScrollbar>
   </div>
 </template>
 
 <script setup lang="ts">
-  import { ref, computed, onMounted, onUnmounted } from 'vue'
+  import { ref, onMounted, onUnmounted } from 'vue'
   import { Search, User } from '@element-plus/icons-vue'
   import { fetchGetPatientFeeList } from '@/api/finance'
   import { useWorkspaceStore } from '@/store/modules/workspace'
@@ -113,24 +117,18 @@
   }
   const filterDate = ref<string | null>(getTodayStr()) // 默认今天
   const statusFilter = ref('all')
-  const statusCounts = ref({ all: 0, paid: 0, unpaid: 0 })
+  const statusOptionLabels = {
+    all: '全部',
+    paid: '已付款',
+    unpaid: '待付款'
+  }
 
-  const statusOptionLabels = computed(() => {
-    return {
-      all: `全部(${statusCounts.value.all})`,
-      paid: `已付款(${statusCounts.value.paid})`,
-      unpaid: `待付款(${statusCounts.value.unpaid})`
-    }
-  })
-
-  const tabCounts = ref({ retail: 0, charge: 0, refund: 0, repay: 0 })
-
-  const tabItems = computed(() => [
-    { key: 'retail', label: '零售', count: tabCounts.value.retail },
-    { key: 'charge', label: '收费', count: tabCounts.value.charge },
-    { key: 'refund', label: '退费', count: tabCounts.value.refund },
-    { key: 'repay', label: '还款', count: tabCounts.value.repay }
-  ])
+  const tabItems = [
+    { key: 'retail', label: '零售' },
+    { key: 'charge', label: '收费' },
+    { key: 'refund', label: '退费' },
+    { key: 'repay', label: '还款' }
+  ]
 
   const handleDateChange = () => {
     loadList()
@@ -217,8 +215,6 @@
       const res: any = await fetchGetPatientFeeList(params, { showErrorMessage: !silent })
       if (res?.list !== undefined) {
         list.value = Array.isArray(res.list) ? res.list : []
-        if (res.tabs) tabCounts.value = { ...tabCounts.value, ...res.tabs }
-        if (res.status_counts) statusCounts.value = { ...statusCounts.value, ...res.status_counts }
       } else {
         list.value = Array.isArray(res) ? res : []
       }
@@ -349,7 +345,7 @@
 
     .patient-items {
       flex: 1;
-      overflow-y: auto;
+      overflow: hidden;
       padding: 4px 0;
 
       .patient-card {

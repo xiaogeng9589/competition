@@ -1,8 +1,12 @@
 <!-- 顶部子菜单（胶囊样式 / Segmented Control） -->
 <template>
-  <div v-if="processedMenuList.length > 1" class="art-top-sub-menu">
+  <ElScrollbar
+    v-if="processedMenuList.length > 1"
+    class="art-top-sub-menu app-scrollbar"
+    view-style="display: flex"
+  >
     <ArtPillTabs v-model="activeValue" :items="pillItems" size="default" @change="handleChange" />
-  </div>
+  </ElScrollbar>
 </template>
 
 <script setup lang="ts">
@@ -94,13 +98,8 @@
     min-width: 0;
     height: 100%;
     margin-left: 22px;
-    overflow-x: auto;
+    overflow: hidden;
     overflow-y: hidden;
-    scrollbar-width: none;
-
-    &::-webkit-scrollbar {
-      display: none;
-    }
   }
 
   @media screen and (width <= 768px) {

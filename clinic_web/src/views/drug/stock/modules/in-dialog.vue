@@ -7,148 +7,154 @@
     :close-on-click-modal="false"
     @closed="handleClosed"
   >
-    <ElForm ref="formRef" :model="formData" :rules="formRules" label-width="100px">
-      <ElRow :gutter="20">
-        <ElCol :span="24">
-          <ElFormItem label="药品" prop="drug_id">
-            <ElSelect
-              v-model="formData.drug_id"
-              filterable
-              remote
-              :remote-method="searchDrugs"
-              :loading="drugLoading"
-              placeholder="请输入药品名称搜索"
-              style="width: 100%"
-              @change="handleDrugChange"
-            >
-              <ElOption
-                v-for="item in drugList"
-                :key="item.id"
-                :label="`${item.name} (${item.spec})`"
-                :value="item.id"
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+      ><ElForm ref="formRef" :model="formData" :rules="formRules" label-width="100px">
+        <ElRow :gutter="20">
+          <ElCol :span="24">
+            <ElFormItem label="药品" prop="drug_id">
+              <ElSelect
+                v-model="formData.drug_id"
+                filterable
+                remote
+                :remote-method="searchDrugs"
+                :loading="drugLoading"
+                placeholder="请输入药品名称搜索"
+                style="width: 100%"
+                @change="handleDrugChange"
               >
-                <div class="drug-option">
-                  <span>{{ item.name }}</span>
-                  <span class="drug-spec">{{ item.spec }}</span>
-                </div>
-              </ElOption>
-            </ElSelect>
-          </ElFormItem>
-        </ElCol>
+                <ElOption
+                  v-for="item in drugList"
+                  :key="item.id"
+                  :label="`${item.name} (${item.spec})`"
+                  :value="item.id"
+                >
+                  <div class="drug-option">
+                    <span>{{ item.name }}</span>
+                    <span class="drug-spec">{{ item.spec }}</span>
+                  </div>
+                </ElOption>
+              </ElSelect>
+            </ElFormItem>
+          </ElCol>
 
-        <ElCol :span="12">
-          <ElFormItem label="入库数量" prop="quantity">
-            <ElInputNumber
-              v-model="formData.quantity"
-              :min="0.01"
-              :precision="2"
-              placeholder="请输入入库数量"
-              style="width: 100%"
-            />
-          </ElFormItem>
-        </ElCol>
+          <ElCol :span="12">
+            <ElFormItem label="入库数量" prop="quantity">
+              <ElInputNumber
+                v-model="formData.quantity"
+                :min="0.01"
+                :precision="2"
+                placeholder="请输入入库数量"
+                style="width: 100%"
+              />
+            </ElFormItem>
+          </ElCol>
 
-        <ElCol :span="12">
-          <ElFormItem label="批次号" prop="batch_no">
-            <ElInput v-model="formData.batch_no" placeholder="请输入批次号" />
-          </ElFormItem>
-        </ElCol>
+          <ElCol :span="12">
+            <ElFormItem label="批次号" prop="batch_no">
+              <ElInput v-model="formData.batch_no" placeholder="请输入批次号" />
+            </ElFormItem>
+          </ElCol>
 
-        <ElCol :span="12">
-          <ElFormItem label="采购单价" prop="purchase_price">
-            <ElInputNumber
-              v-model="formData.purchase_price"
-              :min="0"
-              :precision="2"
-              :step="0.1"
-              placeholder="请输入采购单价"
-              style="width: 100%"
-            />
-          </ElFormItem>
-        </ElCol>
+          <ElCol :span="12">
+            <ElFormItem label="采购单价" prop="purchase_price">
+              <ElInputNumber
+                v-model="formData.purchase_price"
+                :min="0"
+                :precision="2"
+                :step="0.1"
+                placeholder="请输入采购单价"
+                style="width: 100%"
+              />
+            </ElFormItem>
+          </ElCol>
 
-        <ElCol :span="12">
-          <ElFormItem label="销售单价" prop="sell_price">
-            <ElInputNumber
-              v-model="formData.sell_price"
-              :min="0"
-              :precision="2"
-              :step="0.1"
-              placeholder="请输入销售单价"
-              style="width: 100%"
-            />
-          </ElFormItem>
-        </ElCol>
+          <ElCol :span="12">
+            <ElFormItem label="销售单价" prop="sell_price">
+              <ElInputNumber
+                v-model="formData.sell_price"
+                :min="0"
+                :precision="2"
+                :step="0.1"
+                placeholder="请输入销售单价"
+                style="width: 100%"
+              />
+            </ElFormItem>
+          </ElCol>
 
-        <ElCol :span="12">
-          <ElFormItem label="生产日期" prop="production_date">
-            <ElDatePicker
-              v-model="formData.production_date"
-              type="date"
-              placeholder="请选择生产日期"
-              value-format="YYYY-MM-DD"
-              :disabled-date="disabledProductionDate"
-              style="width: 100%"
-            />
-          </ElFormItem>
-        </ElCol>
+          <ElCol :span="12">
+            <ElFormItem label="生产日期" prop="production_date">
+              <ElDatePicker
+                v-model="formData.production_date"
+                type="date"
+                placeholder="请选择生产日期"
+                value-format="YYYY-MM-DD"
+                :disabled-date="disabledProductionDate"
+                style="width: 100%"
+              />
+            </ElFormItem>
+          </ElCol>
 
-        <ElCol :span="12">
-          <ElFormItem label="有效期至" prop="expiry_date">
-            <ElDatePicker
-              v-model="formData.expiry_date"
-              type="date"
-              placeholder="请选择有效期"
-              value-format="YYYY-MM-DD"
-              :disabled-date="disabledExpiryDate"
-              style="width: 100%"
-            />
-          </ElFormItem>
-        </ElCol>
+          <ElCol :span="12">
+            <ElFormItem label="有效期至" prop="expiry_date">
+              <ElDatePicker
+                v-model="formData.expiry_date"
+                type="date"
+                placeholder="请选择有效期"
+                value-format="YYYY-MM-DD"
+                :disabled-date="disabledExpiryDate"
+                style="width: 100%"
+              />
+            </ElFormItem>
+          </ElCol>
 
-        <ElCol :span="12">
-          <ElFormItem label="生产厂家" prop="manufacturer">
-            <ElInput
-              v-model="formData.manufacturer"
-              placeholder="选择药品后自动填充，也可手动修改"
-            />
-          </ElFormItem>
-        </ElCol>
+          <ElCol :span="12">
+            <ElFormItem label="生产厂家" prop="manufacturer">
+              <ElInput
+                v-model="formData.manufacturer"
+                placeholder="选择药品后自动填充，也可手动修改"
+              />
+            </ElFormItem>
+          </ElCol>
 
-        <ElCol :span="12">
-          <ElFormItem label="供应商" prop="supplier">
-            <ElInput v-model="formData.supplier" placeholder="请输入供应商" />
-          </ElFormItem>
-        </ElCol>
+          <ElCol :span="12">
+            <ElFormItem label="供应商" prop="supplier">
+              <ElInput v-model="formData.supplier" placeholder="请输入供应商" />
+            </ElFormItem>
+          </ElCol>
 
-        <ElCol :span="12">
-          <ElFormItem label="医保编码" prop="medicare_code">
-            <ElInput v-model="formData.medicare_code" placeholder="如配置医保，请填入编码" />
-          </ElFormItem>
-        </ElCol>
+          <ElCol :span="12">
+            <ElFormItem label="医保编码" prop="medicare_code">
+              <ElInput v-model="formData.medicare_code" placeholder="如配置医保，请填入编码" />
+            </ElFormItem>
+          </ElCol>
 
-        <ElCol :span="12">
-          <ElFormItem label="医保类别" prop="medicare_type">
-            <ElSelect
-              v-model="formData.medicare_type"
-              placeholder="默认无(不走统筹)"
-              clearable
-              style="width: 100%"
-            >
-              <ElOption label="甲类(全额报销)" value="A" />
-              <ElOption label="乙类(按比例报销)" value="B" />
-              <ElOption label="丙类(全额自费)" value="C" />
-            </ElSelect>
-          </ElFormItem>
-        </ElCol>
+          <ElCol :span="12">
+            <ElFormItem label="医保类别" prop="medicare_type">
+              <ElSelect
+                v-model="formData.medicare_type"
+                placeholder="默认无(不走统筹)"
+                clearable
+                style="width: 100%"
+              >
+                <ElOption label="甲类(全额报销)" value="A" />
+                <ElOption label="乙类(按比例报销)" value="B" />
+                <ElOption label="丙类(全额自费)" value="C" />
+              </ElSelect>
+            </ElFormItem>
+          </ElCol>
 
-        <ElCol :span="24">
-          <ElFormItem label="备注" prop="remark">
-            <ElInput v-model="formData.remark" type="textarea" :rows="3" placeholder="请输入备注" />
-          </ElFormItem>
-        </ElCol>
-      </ElRow>
-    </ElForm>
+          <ElCol :span="24">
+            <ElFormItem label="备注" prop="remark">
+              <ElInput
+                v-model="formData.remark"
+                type="textarea"
+                :rows="3"
+                placeholder="请输入备注"
+              />
+            </ElFormItem>
+          </ElCol>
+        </ElRow> </ElForm
+    ></ElScrollbar>
 
     <template #footer>
       <ElButton @click="dialogVisible = false">取消</ElButton>

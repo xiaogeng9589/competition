@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\Route;
 // ==================== 患者档案管理接口 ====================
 Route::middleware(['auth:sanctum', 'workspace:clinic'])->group(function () {
     Route::prefix('patients')->group(function () {
+        Route::get('/{patientId}/follow-ups', [\App\Http\Controllers\Patient\PatientFollowUpController::class, 'index'])->middleware('permission:PATIENT_VIEW');
+        Route::post('/{patientId}/follow-ups', [\App\Http\Controllers\Patient\PatientFollowUpController::class, 'store'])->middleware('permission:PATIENT_EDIT');
+        Route::put('/{patientId}/follow-ups/{id}/complete', [\App\Http\Controllers\Patient\PatientFollowUpController::class, 'complete'])->middleware('permission:PATIENT_EDIT');
         Route::post('/', [PatientController::class, 'createPatient'])->middleware('permission:PATIENT_CREATE');
         Route::put('/{id}', [PatientController::class, 'updatePatient'])->middleware('permission:PATIENT_EDIT');
         Route::get('/', [PatientController::class, 'searchPatients'])->middleware('permission:PATIENT_LIST');
@@ -68,6 +71,7 @@ Route::middleware(['auth:sanctum', 'workspace:clinic'])->group(function () {
 // ==================== 处方管理接口 ====================
 Route::middleware(['auth:sanctum', 'workspace:clinic'])->group(function () {
     Route::prefix('prescriptions')->group(function () {
+        Route::get('/pharmacy-staff', [PrescriptionController::class, 'pharmacyStaff'])->middleware('permission:PRESCRIPTION_LIST,PRESCRIPTION_AUDIT');
         Route::get('/', [PrescriptionController::class, 'getPrescriptions'])->middleware('permission:PRESCRIPTION_LIST');
         Route::post('/', [PrescriptionController::class, 'createPrescription'])->middleware('permission:PRESCRIPTION_CREATE');
         Route::put('/{id}/audit', [PrescriptionController::class, 'auditPrescription'])->middleware('permission:PRESCRIPTION_AUDIT');

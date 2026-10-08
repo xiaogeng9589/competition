@@ -18,6 +18,8 @@ use App\Filters\GetVisitRecordsListFilter;
 use App\Filters\GetPatientVisitRecordsFilter;
 use Illuminate\Support\Facades\Log;
 use App\Jobs\BroadcastRegisterUpdateJob;
+use App\Services\PatientHealthProfileService;
+use Illuminate\Support\Facades\DB;
 
 /**
  * 就诊记录控制器
@@ -156,46 +158,51 @@ class PatientVisitRecordController extends Controller
             $clinicId = $register->clinic_id;
         }
 
-        // 创建就诊记录
-        $visitRecord = PatientVisitRecord::create([
-            'clinic_id' => $clinicId,
-            'patient_id' => $validated['patient_id'],
-            'register_id' => $validated['register_id'] ?? null,
-            'dept_id' => $validated['dept_id'],
-            'doctor_id' => $validated['doctor_id'],
-            'visit_time' => $validated['visit_time'] ?? now(),
-            'complaint' => $validated['complaint'],
-            'present_illness' => $validated['present_illness'] ?? '',
-            'past_history' => $validated['past_history'] ?? null,
-            'allergy_history' => $validated['allergy_history'] ?? null,
-            'family_history' => $validated['family_history'] ?? null,
-            'personal_history' => $validated['personal_history'] ?? null,
-            'look_diagnosis' => $validated['look_diagnosis'] ?? null,
-            'listen_diagnosis' => $validated['listen_diagnosis'] ?? null,
-            'ask_diagnosis' => $validated['ask_diagnosis'] ?? null,
-            'pulse_diagnosis' => $validated['pulse_diagnosis'] ?? null,
-            'syndrome' => $validated['syndrome'] ?? null,
-            'treatment' => $validated['treatment'] ?? null,
-            'pe_temperature' => $validated['pe_temperature'] ?? null,
-            'pe_systolic_bp' => $validated['pe_systolic_bp'] ?? null,
-            'pe_diastolic_bp' => $validated['pe_diastolic_bp'] ?? null,
-            'pe_heart_rate' => $validated['pe_heart_rate'] ?? null,
-            'pe_respiratory_rate' => $validated['pe_respiratory_rate'] ?? null,
-            'pe_height' => $validated['pe_height'] ?? null,
-            'pe_weight' => $validated['pe_weight'] ?? null,
-            'diagnosis' => $validated['diagnosis'] ?? null,
-            'differential_diagnosis' => $validated['differential_diagnosis'] ?? null,
-            'advice_medication' => $validated['advice_medication'] ?? null,
-            'advice_lifestyle' => $validated['advice_lifestyle'] ?? null,
-            'advice_follow_up_date' => $validated['advice_follow_up_date'] ?? null,
-            'advice_precautions' => $validated['advice_precautions'] ?? null,
-            'template_type' => $validated['template_type'] ?? 'western',
-            'prescription_editor' => $validated['prescription_editor'] ?? null,
-            'status' => $validated['status'] ?? 1,
-        ]);
+        $visitRecord = DB::transaction(function () use ($validated, $clinicId, $register) {
+            // 创建就诊记录
+            $visitRecord = PatientVisitRecord::create([
+                'clinic_id' => $clinicId,
+                'patient_id' => $validated['patient_id'],
+                'register_id' => $validated['register_id'] ?? null,
+                'dept_id' => $validated['dept_id'],
+                'doctor_id' => $validated['doctor_id'],
+                'visit_time' => $validated['visit_time'] ?? now(),
+                'complaint' => $validated['complaint'],
+                'present_illness' => $validated['present_illness'] ?? '',
+                'past_history' => $validated['past_history'] ?? null,
+                'allergy_history' => $validated['allergy_history'] ?? null,
+                'family_history' => $validated['family_history'] ?? null,
+                'personal_history' => $validated['personal_history'] ?? null,
+                'look_diagnosis' => $validated['look_diagnosis'] ?? null,
+                'listen_diagnosis' => $validated['listen_diagnosis'] ?? null,
+                'ask_diagnosis' => $validated['ask_diagnosis'] ?? null,
+                'pulse_diagnosis' => $validated['pulse_diagnosis'] ?? null,
+                'syndrome' => $validated['syndrome'] ?? null,
+                'treatment' => $validated['treatment'] ?? null,
+                'pe_temperature' => $validated['pe_temperature'] ?? null,
+                'pe_systolic_bp' => $validated['pe_systolic_bp'] ?? null,
+                'pe_diastolic_bp' => $validated['pe_diastolic_bp'] ?? null,
+                'pe_heart_rate' => $validated['pe_heart_rate'] ?? null,
+                'pe_respiratory_rate' => $validated['pe_respiratory_rate'] ?? null,
+                'pe_height' => $validated['pe_height'] ?? null,
+                'pe_weight' => $validated['pe_weight'] ?? null,
+                'diagnosis' => $validated['diagnosis'] ?? null,
+                'differential_diagnosis' => $validated['differential_diagnosis'] ?? null,
+                'advice_medication' => $validated['advice_medication'] ?? null,
+                'advice_lifestyle' => $validated['advice_lifestyle'] ?? null,
+                'advice_follow_up_date' => $validated['advice_follow_up_date'] ?? null,
+                'advice_precautions' => $validated['advice_precautions'] ?? null,
+                'template_type' => $validated['template_type'] ?? 'western',
+                'prescription_editor' => $validated['prescription_editor'] ?? null,
+                'status' => $validated['status'] ?? 1,
+            ]);
 
-        // 更新挂号状态为已就诊
-        $register?->update(['status' => 2]);
+            app(PatientHealthProfileService::class)->sync($visitRecord, $validated);
+
+            // 更新挂号状态为已就诊
+            $register?->update(['status' => 2]);
+            return $visitRecord;
+        });
 
         $visitRecord->load(['patient', 'department', 'doctor']);
         return $this->created('就诊记录创建成功', $visitRecord->toArray());
@@ -345,9 +352,10 @@ class PatientVisitRecordController extends Controller
             }
         }
 
-        if (!empty($updateData)) {
-            $visitRecord->update($updateData);
-        }
+        DB::transaction(function () use ($visitRecord, $updateData) {
+            if (!empty($updateData)) $visitRecord->update($updateData);
+            app(PatientHealthProfileService::class)->sync($visitRecord, $updateData);
+        });
 
         $visitRecord->load(['patient', 'department', 'doctor']);
         return $this->success('就诊记录补充成功', $visitRecord->toArray());

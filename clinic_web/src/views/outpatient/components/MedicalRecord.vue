@@ -8,92 +8,94 @@
       v-model:month="quickMonthInput"
       :editable="isQuickMode"
       :patient="patient"
-      :doctor-options="quickDoctorOptions"
       :name-placeholder="quickNamePlaceholder"
       :fetch-suggestions="searchPatientsForAutocomplete"
       :format-gender="formatGender"
-      :show-patient-actions="showPatientHeaderActions"
       @select-patient="handlePatientSelect"
-      @scan="openScanDialog"
-      @add-patient="openAddPatientDialog"
       @delete-draft="handleDeleteDraft"
       @show-patient-detail="loadPatientDetail"
     >
       <template #patient-popover>
-        <div class="pi-container" v-loading="loadingPatientInfo">
-          <div class="pi-stats">
-            <span>
-              门诊 {{ patientProfile.visit_count || 0 }} 次，消费 ¥{{
-                Number(patientProfile.total_amount || 0).toFixed(2)
-              }}
-            </span>
-            <span v-if="missingRequiredProfileFields.length" class="pi-required-summary">
-              {{ missingRequiredProfileFields.length }} 项必填待完善
-            </span>
-          </div>
-          <div class="pi-divider"></div>
-          <div class="pi-section-header">
-            <span>患者资料</span>
-            <button class="pi-action-btn" @click="openPatientArchiveDialog">
-              {{ missingRequiredProfileFields.length ? '完善资料' : '编辑' }}
-            </button>
-          </div>
-          <div class="pi-grid">
-            <div
-              v-for="field in patientProfileFields"
-              :key="field.key"
-              class="pi-row"
-              :class="{ 'pi-full': field.full, 'pi-missing': field.required && !field.value }"
-            >
-              <span class="pi-label">
-                {{ field.label }}
-                <span v-if="field.required" class="pi-required">*</span>
+        <div class="pi-container" v-loading="loadingPatientInfo"
+          ><ElScrollbar max-height="70vh">
+            <div class="pi-stats">
+              <span>
+                门诊 {{ patientProfile.visit_count || 0 }} 次，消费 ¥{{
+                  Number(patientProfile.total_amount || 0).toFixed(2)
+                }}
               </span>
-              <span class="pi-val" :class="{ empty: !field.value }">
-                {{ field.value || (field.required ? '待完善' : '—') }}
+              <span v-if="missingRequiredProfileFields.length" class="pi-required-summary">
+                {{ missingRequiredProfileFields.length }} 项必填待完善
               </span>
             </div>
-          </div>
-          <div class="pi-divider"></div>
-          <div class="pi-section-header">
-            <span>医保信息</span>
-            <button class="pi-action-btn" @click="openPatientArchiveDialog">更多</button>
-          </div>
-          <div class="pi-grid pi-grid-insurance">
-            <div
-              v-for="field in patientInsuranceFields"
-              :key="field.key"
-              class="pi-row"
-              :class="{ 'pi-full': field.full }"
-            >
-              <span class="pi-label">{{ field.label }}</span>
-              <span class="pi-val" :class="{ empty: !field.value }">{{ field.value || '—' }}</span>
+            <div class="pi-divider"></div>
+            <div class="pi-section-header">
+              <span>患者资料</span>
+              <button class="pi-action-btn" type="button" @click="openPatientArchiveDialog">编辑</button>
             </div>
-          </div>
-        </div>
+            <div class="pi-grid">
+              <div
+                v-for="field in patientProfileFields"
+                :key="field.key"
+                class="pi-row"
+                :class="{ 'pi-full': field.full, 'pi-missing': field.required && !field.value }"
+              >
+                <span class="pi-label">
+                  {{ field.label }}
+                  <span v-if="field.required" class="pi-required">*</span>
+                </span>
+                <span class="pi-val" :class="{ empty: !field.value }">
+                  {{ field.value || (field.required ? '待完善' : '—') }}
+                </span>
+              </div>
+            </div>
+            <div class="pi-divider"></div>
+            <div class="pi-section-header">
+              <span>医保信息</span>
+            </div>
+            <div class="pi-grid pi-grid-insurance">
+              <div
+                v-for="field in patientInsuranceFields"
+                :key="field.key"
+                class="pi-row"
+                :class="{ 'pi-full': field.full }"
+              >
+                <span class="pi-label">{{ field.label }}</span>
+                <span class="pi-val" :class="{ empty: !field.value }">{{
+                  field.value || '—'
+                }}</span>
+              </div>
+            </div>
+          </ElScrollbar></div
+        >
       </template>
     </PatientHeaderBar>
 
-    <div v-if="addPatientDialogVisible" class="add-patient-popover">
-      <div class="add-patient-header">
-        <span>{{ editingPatientId ? '编辑患者档案' : '新增患者' }}</span>
-        <div class="add-patient-actions">
-          <ElButton type="primary" size="small" :loading="addPatientSaving" @click="saveNewPatient">
+    <div v-if="patientArchiveDialogVisible" class="patient-archive-popover">
+      <div class="patient-archive-header">
+        <span>编辑患者档案</span>
+        <div class="patient-archive-actions">
+          <ElButton
+            type="primary"
+            size="small"
+            :loading="patientArchiveSaving"
+            @click="savePatientArchive"
+          >
             保存
           </ElButton>
-          <ElButton size="small" @click="closeAddPatientDialog">取消</ElButton>
+          <ElButton size="small" @click="closePatientArchiveDialog">取消</ElButton>
         </div>
       </div>
 
-      <div class="add-patient-form">
+      <div class="patient-archive-form">
         <div class="form-grid">
           <label>姓名<span class="required">*</span></label>
-          <ElInput v-model="addPatientForm.name" placeholder="请输入姓名" />
+          <ElInput v-model="patientArchiveForm.name" placeholder="请输入姓名" />
 
           <label>性别</label>
           <ElSelect
-            v-model="addPatientForm.gender"
-            popper-class="add-patient-popper"
+            v-model="patientArchiveForm.gender"
+            popper-class="patient-archive-popper"
             :suffix-icon="OutpatientDropdownArrow"
           >
             <ElOption label="男" :value="1" />
@@ -103,7 +105,7 @@
           <label>年龄</label>
           <div class="inline-field">
             <ElInputNumber
-              v-model="addPatientAgeInput"
+              v-model="patientArchiveAgeInput"
               :min="0"
               :max="10"
               :controls="false"
@@ -112,7 +114,7 @@
             />
             <span class="unit-suffix">岁</span>
             <ElInputNumber
-              v-model="addPatientMonthInput"
+              v-model="patientArchiveMonthInput"
               :min="0"
               :max="10"
               :controls="false"
@@ -123,7 +125,7 @@
           </div>
 
           <label>手机号<span class="required">*</span></label>
-          <ElInput v-model="addPatientForm.phone" placeholder="请输入手机号" maxlength="11" />
+          <ElInput v-model="patientArchiveForm.phone" placeholder="请输入手机号" maxlength="11" />
 
           <label>身份证号</label>
           <div class="inline-field span-4">
@@ -133,25 +135,25 @@
               :label="item.label"
               :value="item.value"
             />
-            <ElInput v-model="addPatientForm.idCard" placeholder="请输入证件号" />
+            <ElInput v-model="patientArchiveForm.idCard" placeholder="请输入证件号" />
           </div>
 
           <label>生日<span class="required">*</span></label>
           <ElDatePicker
-            v-model="addPatientForm.birthDate"
+            v-model="patientArchiveForm.birthDate"
             type="date"
             value-format="YYYY-MM-DD"
             placeholder="选择日期"
-            popper-class="add-patient-popper"
+            popper-class="patient-archive-popper"
           />
 
           <label>民族</label>
           <ElSelect
-            v-model="addPatientForm.ethnicity"
+            v-model="patientArchiveForm.ethnicity"
             clearable
             filterable
             placeholder="请选择"
-            popper-class="add-patient-popper"
+            popper-class="patient-archive-popper"
             :suffix-icon="OutpatientDropdownArrow"
           >
             <ElOption
@@ -164,10 +166,10 @@
 
           <label>婚姻</label>
           <ElSelect
-            v-model="addPatientForm.maritalStatus"
+            v-model="patientArchiveForm.maritalStatus"
             clearable
             placeholder="请选择"
-            popper-class="add-patient-popper"
+            popper-class="patient-archive-popper"
             :suffix-icon="OutpatientDropdownArrow"
           >
             <ElOption
@@ -179,46 +181,46 @@
           </ElSelect>
 
           <label>身高</label>
-          <ElInput v-model="addPatientForm.height">
+          <ElInput v-model="patientArchiveForm.height">
             <template #suffix>cm</template>
           </ElInput>
 
           <label>体重</label>
-          <ElInput v-model="addPatientForm.weight">
+          <ElInput v-model="patientArchiveForm.weight">
             <template #suffix>kg</template>
           </ElInput>
 
           <label>职业</label>
-          <ElInput v-model="addPatientForm.occupation" placeholder="请输入职业" />
+          <ElInput v-model="patientArchiveForm.occupation" placeholder="请输入职业" />
 
           <label>邮箱</label>
-          <ElInput v-model="addPatientForm.email" placeholder="选填" />
+          <ElInput v-model="patientArchiveForm.email" placeholder="选填" />
 
           <label>微信</label>
-          <ElInput v-model="addPatientForm.wechat" placeholder="选填" />
+          <ElInput v-model="patientArchiveForm.wechat" placeholder="选填" />
 
           <label>紧急联系人</label>
-          <ElInput v-model="addPatientForm.guardianName" placeholder="选填" />
+          <ElInput v-model="patientArchiveForm.guardianName" placeholder="选填" />
         </div>
 
         <div class="remark-field">
           <label>备注</label>
-          <ElInput v-model="addPatientForm.remark" />
+          <ElInput v-model="patientArchiveForm.remark" />
         </div>
 
         <div class="address-field">
           <label>地址</label>
           <ElCascader
-            v-model="addPatientForm.regionCode"
+            v-model="patientArchiveForm.regionCode"
             :options="regionOptions"
             :props="{ expandTrigger: 'hover' }"
             placeholder="省 / 市 / 区"
             clearable
             filterable
-            popper-class="add-patient-popper"
+            popper-class="patient-archive-popper"
             :suffix-icon="OutpatientDropdownArrow"
           />
-          <ElInput v-model="addPatientForm.addressDetail" />
+          <ElInput v-model="patientArchiveForm.addressDetail" />
         </div>
       </div>
     </div>
@@ -228,11 +230,13 @@
     </div>
 
     <!-- 病历和处方区域 -->
-    <div
+    <ElScrollbar
       v-else
-      class="medical-cards-wrapper"
+      class="medical-cards-wrapper app-scrollbar"
+      view-class="medical-cards-view"
       v-loading="loadingVisitData"
       element-loading-text="加载就诊记录中..."
+      view-style="display: flex"
     >
       <!-- 写病历卡片 -->
       <div class="medical-record-card art-card-xs">
@@ -312,21 +316,6 @@
                   </div>
                 </div>
               </div>
-
-              <div v-if="tcmTreatmentField?.enabled" class="table-row">
-                <div class="row-label">辨证论治</div>
-                <div class="row-content" @click="handleFieldClick('treatment', $event)">
-                  <ElInput
-                    v-model="medicalRecord.treatment"
-                    type="textarea"
-                    :autosize="{ minRows: 1, maxRows: 6 }"
-                    placeholder="请输入治法、方义、治则等"
-                    :disabled="isReadOnly"
-                    class="borderless-input auto-height-input"
-                    @focus="handleFieldFocus('treatment', $event)"
-                  />
-                </div>
-              </div>
             </template>
 
             <template v-else>
@@ -362,30 +351,6 @@
                 </div>
               </div>
             </template>
-
-            <div
-              v-if="currentTemplate === 'chinese' && allergyHistoryField?.enabled"
-              class="table-row"
-              :class="{ 'allergy-highlight': medicalRecord.allergyHistory }"
-            >
-              <div class="row-label">
-                <ElIcon v-if="medicalRecord.allergyHistory" class="allergy-icon" :size="16">
-                  <Warning />
-                </ElIcon>
-                {{ allergyHistoryField.label }}
-              </div>
-              <div class="row-content" @click="handleFieldClick('allergyHistory', $event)">
-                <ElInput
-                  v-model="medicalRecord.allergyHistory"
-                  type="textarea"
-                  :autosize="{ minRows: 1, maxRows: 6 }"
-                  :placeholder="allergyHistoryField.placeholder"
-                  :disabled="isReadOnly"
-                  class="borderless-input auto-height-input"
-                  @focus="handleFieldFocus('allergyHistory', $event)"
-                />
-              </div>
-            </div>
 
             <div
               v-if="currentTemplate !== 'chinese' && differentialDiagnosisField?.enabled"
@@ -443,51 +408,26 @@
               </div>
             </div>
 
-            <!-- 诊断结果行（中医） -->
-            <div
-              v-if="
-                currentTemplate === 'chinese' && (isDiagnosisEnabled || tcmSyndromeField?.enabled)
-              "
-              class="table-row tcm-diagnosis-row"
-            >
-              <div class="row-label">
-                {{ diagnosisField?.label || '诊断' }}
-                <span v-if="diagnosisField?.required" class="required-mark">*</span>
-              </div>
-              <div class="row-content tcm-diagnosis-content">
-                <div
-                  v-if="isDiagnosisEnabled"
-                  class="tcm-inline-field"
-                  @click="handleFieldClick('diagnosis', $event)"
+            <!-- 中医病名、证型与治法分别录入，按诊断顺序连续排列。 -->
+            <template v-if="currentTemplate === 'chinese'">
+              <div v-for="field in tcmAssessmentRows" :key="field.key" class="table-row">
+                <div class="row-label"
+                  >{{ field.label }}<span v-if="field.required" class="required-mark">*</span></div
                 >
+                <div class="row-content" @click="handleFieldClick(field.key, $event)">
                   <ElInput
-                    v-model="medicalRecord.diagnosis"
+                    v-model="medicalRecord[field.key]"
                     type="textarea"
-                    :autosize="{ minRows: 1, maxRows: 4 }"
-                    :placeholder="diagnosisField?.placeholder"
+                    :autosize="{ minRows: 1, maxRows: 6 }"
+                    :placeholder="field.placeholder"
+                    :aria-label="field.label"
                     :disabled="isReadOnly"
                     class="borderless-input auto-height-input"
-                    @focus="handleFieldFocus('diagnosis', $event)"
-                  />
-                </div>
-                <div v-if="tcmSyndromeField?.enabled" class="tcm-inline-label">辨证</div>
-                <div
-                  v-if="tcmSyndromeField?.enabled"
-                  class="tcm-inline-field"
-                  @click="handleFieldClick('syndrome', $event)"
-                >
-                  <ElInput
-                    v-model="medicalRecord.syndrome"
-                    type="textarea"
-                    :autosize="{ minRows: 1, maxRows: 4 }"
-                    :placeholder="tcmSyndromeField?.placeholder"
-                    :disabled="isReadOnly"
-                    class="borderless-input auto-height-input"
-                    @focus="handleFieldFocus('syndrome', $event)"
+                    @focus="handleFieldFocus(field.key, $event)"
                   />
                 </div>
               </div>
-            </div>
+            </template>
           </div>
         </div>
       </div>
@@ -553,9 +493,6 @@
 
       <!-- 医嘱建议卡片 -->
       <div class="advice-card art-card-xs">
-        <div class="card-header">
-          <span class="card-title">{{ $t('menus.outpatient.advice.title') }}</span>
-        </div>
         <div class="card-content">
           <div class="editable-table">
             <div class="table-row">
@@ -575,70 +512,143 @@
           </div>
         </div>
       </div>
-    </div>
+    </ElScrollbar>
 
-    <!-- 底部操作按钮 -->
-    <div v-if="canShowMedicalWorkspace" class="bottom-actions">
-      <div class="total-amount">
-        <div class="amount-detail">
-          <span class="label">{{ $t('menus.outpatient.fees.registerFee') }}:</span>
-          <span class="value">¥{{ registerFee.toFixed(2) }}</span>
-        </div>
-        <div class="amount-detail">
-          <span class="label">{{ $t('menus.outpatient.fees.prescriptionFee') }}:</span>
-          <ElInputNumber
-            v-if="doctorPriceEdit && !isReadOnly && prescriptionList.length"
-            v-model="prescriptionAmountOverride"
+    <!-- 底部就诊操作栏 -->
+    <div v-if="canShowMedicalWorkspace" class="visit-action-bar art-card-xs">
+      <div class="visit-action-fields">
+        <ElSelect
+          v-if="isQuickMode"
+          v-model="quickForm.doctorId"
+          class="footer-doctor"
+          aria-label="接诊医生"
+          placeholder="接诊医生"
+          :suffix-icon="OutpatientDropdownArrow"
+        >
+          <ElOption
+            v-for="doctor in quickDoctorOptions"
+            :key="doctor.id"
+            :label="footerDoctorLabel(doctor)"
+            :value="doctor.id"
+          />
+        </ElSelect>
+        <span v-else class="footer-doctor footer-readonly">{{
+          [patient?.doctor || '医生', patient?.department].filter(Boolean).join('-')
+        }}</span>
+        <ElSelect
+          v-model="quickForm.visitType"
+          class="footer-visit"
+          aria-label="就诊类型"
+          :disabled="!isQuickMode"
+          :suffix-icon="OutpatientDropdownArrow"
+        >
+          <ElOption label="初诊" value="初诊" /><ElOption label="复诊" value="复诊" />
+        </ElSelect>
+        <div class="footer-fee"
+          ><span>¥</span
+          ><ElInputNumber
+            :model-value="registerFee"
             :min="0"
-            :max="99999999"
             :precision="2"
             :controls="false"
-            :placeholder="prescriptionFee.toFixed(2)"
-            aria-label="处方金额"
-            style="width: 110px"
-          />
-          <span v-else class="value">¥{{ prescriptionFee.toFixed(2) }}</span>
-        </div>
-        <div v-if="prescriptionServices.length" class="amount-detail">
-          <span class="label">诊疗项目:</span>
-          <span class="value">¥{{ serviceFee.toFixed(2) }}</span>
-        </div>
-        <div class="amount-total">
-          <span class="label">{{ $t('menus.outpatient.fees.totalAmount') }}:</span>
-          <span class="value">¥{{ totalAmount.toFixed(2) }}</span>
-        </div>
+            :disabled="!isQuickMode"
+            aria-label="挂号费用"
+            @update:model-value="quickForm.fee = Number($event || 0)"
+        /></div>
+        <ElSelect
+          v-model="quickForm.paymentMethod"
+          class="footer-payment"
+          aria-label="付费方式"
+          :disabled="!isQuickMode"
+          :suffix-icon="OutpatientDropdownArrow"
+        >
+          <ElOption label="自费" value="自费" /><ElOption label="医保" value="医保" />
+        </ElSelect>
       </div>
-      <div class="action-buttons">
-        <ElButton size="default" @click="handlePrint">{{
-          $t('menus.outpatient.actions.print')
-        }}</ElButton>
-        <ElButton v-if="hasInjectionDrugs" size="default" @click="handlePrintExecution"
-          >打执行单</ElButton
+      <div class="visit-action-buttons">
+        <ElDropdown
+          v-if="!isReadOnly || hasInjectionDrugs"
+          trigger="click"
+          @command="handleFooterCommand"
         >
-        <ElButton
-          v-if="!isReadOnly"
-          size="default"
-          :loading="savingRecord"
-          @click="handleSaveVisit"
-        >
-          暂存就诊
-        </ElButton>
+          <ElButton text class="footer-more" aria-label="更多就诊操作"
+            ><ArtSvgIcon icon="ri:more-fill"
+          /></ElButton>
+          <template #dropdown
+            ><ElDropdownMenu>
+              <ElDropdownItem
+                v-if="!isReadOnly"
+                command="draft"
+                :disabled="savingRecord || submittingVisit"
+                >暂存就诊</ElDropdownItem
+              >
+              <ElDropdownItem v-if="hasInjectionDrugs" command="execution"
+                >打印执行单</ElDropdownItem
+              >
+            </ElDropdownMenu></template
+          >
+        </ElDropdown>
+        <ElButton link type="primary" @click="feePreviewVisible = true">费用预览</ElButton>
+        <ElButton link type="primary" @click="handlePrint">打印</ElButton>
         <ElButton
           v-if="!isReadOnly"
           type="primary"
-          size="default"
+          class="footer-save"
           :loading="submittingVisit"
+          :disabled="savingRecord"
+          title="保存并完成就诊"
           @click="handleSubmit"
-          >{{ $t('menus.outpatient.actions.complete') }}</ElButton
+          >保存</ElButton
         >
       </div>
     </div>
+    <ElDialog v-model="feePreviewVisible" title="费用预览" width="min(420px, 94vw)" append-to-body>
+      <div class="fee-preview-content">
+        <div class="total-amount">
+          <div class="amount-detail">
+            <span class="label">{{ $t('menus.outpatient.fees.registerFee') }}:</span>
+            <span class="value">¥{{ registerFee.toFixed(2) }}</span>
+          </div>
+          <div class="amount-detail">
+            <span class="label">{{ $t('menus.outpatient.fees.prescriptionFee') }}:</span>
+            <ElInputNumber
+              v-if="doctorPriceEdit && !isReadOnly && prescriptionList.length"
+              v-model="prescriptionAmountOverride"
+              :min="0"
+              :max="99999999"
+              :precision="2"
+              :controls="false"
+              :placeholder="prescriptionFee.toFixed(2)"
+              aria-label="处方金额"
+              style="width: 110px"
+            />
+            <span v-else class="value">¥{{ prescriptionFee.toFixed(2) }}</span>
+          </div>
+          <div v-if="prescriptionServices.length" class="amount-detail">
+            <span class="label">诊疗项目:</span>
+            <span class="value">¥{{ serviceFee.toFixed(2) }}</span>
+          </div>
+          <div class="amount-total">
+            <span class="label">{{ $t('menus.outpatient.fees.totalAmount') }}:</span>
+            <span class="value">¥{{ totalAmount.toFixed(2) }}</span>
+          </div>
+        </div>
+      </div>
+    </ElDialog>
 
+    <AdviceTermsEditor
+      :open="activeQuickTermField === 'advice' && !isReadOnly"
+      :position="quickTermPanelPosition"
+      :storage-key="`medical_advice_terms_${workspaceStore.type}_${workspaceStore.id}_${userStore.info.id}`"
+      :default-terms="medicalQuickTerms.advice.flatMap((group) => group.terms)"
+      @select="handleQuickTermClick"
+      @close="closeAdviceTerms"
+    />
     <!-- 快捷词条浮动面板 -->
     <Teleport to="body">
-      <div
-        v-show="activeQuickTermField"
-        class="quick-terms-floating-panel"
+      <ElScrollbar
+        v-if="activeQuickTermField && activeQuickTermField !== 'advice'"
+        class="quick-terms-floating-panel app-scrollbar"
         :style="{
           top: quickTermPanelPosition.top + 'px',
           left: quickTermPanelPosition.left + 'px',
@@ -646,6 +656,8 @@
           maxHeight: quickTermPanelPosition.maxHeight + 'px'
         }"
         @mousedown.prevent
+        view-style="display: block"
+        :max-height="quickTermPanelPosition.maxHeight + 'px'"
       >
         <div v-if="getCurrentQuickTerms.length > 0" class="quick-terms-content">
           <div
@@ -669,7 +681,7 @@
         <div v-else class="quick-terms-empty">
           <span>{{ $t('menus.outpatient.medicalRecord.noQuickTerms') }}</span>
         </div>
-      </div>
+      </ElScrollbar>
     </Teleport>
 
     <!-- 体格检查词条面板 -->
@@ -684,7 +696,7 @@
         }"
         @mousedown.prevent
       >
-        <div class="pe-term-tabs">
+        <ElScrollbar class="pe-term-tabs app-scrollbar" view-style="display: flex">
           <button
             v-for="group in physicalExamTermGroups"
             :key="group.key"
@@ -695,8 +707,12 @@
           >
             {{ group.label }}
           </button>
-        </div>
-        <div class="pe-term-content">
+        </ElScrollbar>
+        <ElScrollbar
+          class="pe-term-content app-scrollbar"
+          view-style="display: grid; padding: 12px 18px"
+          max-height="118px"
+        >
           <button
             v-for="term in currentPhysicalExamTerms"
             :key="term.label"
@@ -706,44 +722,20 @@
           >
             {{ term.label }}
           </button>
-        </div>
+        </ElScrollbar>
         <div class="pe-term-footer">
           <span class="pe-smart-tip">智能体征提示</span>
           <ElButton size="small" text @click="closePhysicalExamPanel">关闭</ElButton>
         </div>
       </div>
     </Teleport>
-
-    <!-- 电子就诊卡弹窗 -->
-    <el-dialog
-      v-model="scanDialogVisible"
-      title="扫描电子健康卡"
-      width="400px"
-      @opened="focusScanInput"
-      @closed="onScanDialogClosed"
-    >
-      <div style="text-align: center; padding: 20px 0">
-        <el-icon style="font-size: 48px; color: var(--el-color-primary); margin-bottom: 20px"
-          ><Postcard
-        /></el-icon>
-        <p style="font-size: 16px; margin-bottom: 20px">请对准患者手机上的健康卡/医保码扫码</p>
-        <el-input
-          ref="scanInputRef"
-          v-model="scanToken"
-          @keyup.enter="handleScanSubmit"
-          placeholder="等待扫码枪输入..."
-        >
-        </el-input>
-      </div>
-    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
   import { fetchClinicSettings } from '@/api/clinic-settings'
   import { ElMessage, ElMessageBox } from 'element-plus'
-  import { Warning, Postcard } from '@element-plus/icons-vue'
-  import { fetchScanHealthCard } from '@/api/health-card'
+  import { Warning } from '@element-plus/icons-vue'
   import { fetchAddDiagnosis, fetchAddPrescription } from '@/api/medical'
   import {
     fetchAddVisitRecord,
@@ -768,6 +760,7 @@
   import OutpatientDropdownArrow from './OutpatientDropdownArrow.vue'
   import PatientHeaderBar from './PatientHeaderBar.vue'
   import PrescriptionEditor from './PrescriptionEditor.vue'
+  import AdviceTermsEditor from './AdviceTermsEditor.vue'
   import ArtPillTabs from '@/components/core/forms/art-pill-tabs/index.vue'
   import type { PrescriptionLine, PrescriptionService, HerbalRegimen } from './prescriptionTypes'
   import { prescriptionKind } from './prescriptionTypes'
@@ -806,12 +799,12 @@
   const userStore = useUserStore()
   const workspaceStore = useWorkspaceStore()
   const regionOptions = regionData
-  type AddPatientSelectOption = {
+  type PatientArchiveSelectOption = {
     label: string
     value: string
   }
 
-  const toTextOptions = (items: string[]): AddPatientSelectOption[] =>
+  const toTextOptions = (items: string[]): PatientArchiveSelectOption[] =>
     items.map((item) => ({ label: item, value: item }))
 
   const certTypeOptions = toTextOptions([
@@ -894,6 +887,21 @@
     return currentUser?.id ? [currentUser] : []
   })
 
+  const feePreviewVisible = ref(false)
+  const footerDoctorLabel = (doctor: any) => {
+    const department = departmentList.value.find((dept) => dept.id === quickForm.value.deptId)
+    return [
+      doctor.real_name || doctor.name || '医生',
+      doctor.department?.name || department?.name || props.patient?.department
+    ]
+      .filter(Boolean)
+      .join('-')
+  }
+  const handleFooterCommand = (command: string) => {
+    if (command === 'draft') handleSaveVisit()
+    if (command === 'execution') handlePrintExecution()
+  }
+
   const quickForm = ref({
     name: '',
     gender: 1,
@@ -906,7 +914,6 @@
     visitType: '初诊',
     paymentMethod: '自费'
   })
-  const quickMoreVisible = ref(false)
   const quickNamePlaceholder = computed(() => t('menus.outpatient.form.name'))
   const canShowMedicalWorkspace = computed(() => isQuickMode.value || Boolean(props.patient))
   const showBlankWorkspace = computed(() => !canShowMedicalWorkspace.value)
@@ -1074,7 +1081,8 @@
     loadingPatientInfo.value = true
     try {
       const res: any = await fetchGetPatientDetail(pid)
-      patientInfoData.value = res?.data || res
+      if (Number(getPatientId(props.patient)) !== pid) return
+      patientInfoData.value = res?.patient || res?.data?.patient || res?.data || res
       loadedPatientInfoId.value = pid
     } catch {
       // ignore
@@ -1123,15 +1131,6 @@
 
   const getDeptId = (patient: any) => patient?.deptId || patient?.dept_id
   const getDoctorId = (patient: any) => patient?.doctorId || patient?.doctor_id
-  const showPatientHeaderActions = computed(() => {
-    if (isQuickMode.value) return true
-
-    const patient = props.patient
-    const hasPatientArchive = Boolean(getPatientId(patient))
-    const hasRegisterOrAppointmentEntry = Boolean(getRegisterId(patient))
-    return !(hasPatientArchive && hasRegisterOrAppointmentEntry)
-  })
-
   const normalizeVisitPatient = (patient: any, fallback: Record<string, any> = {}) => {
     const patientId = getPatientId(patient) || fallback.patientId
     const registerId = getRegisterId(patient) || fallback.registerId
@@ -1273,7 +1272,7 @@
 
   const defaultPatientRegionCode = ['430000', '430600', '430626']
 
-  const createEmptyAddPatientForm = () => ({
+  const createEmptyPatientArchiveForm = () => ({
     name: '',
     gender: 1,
     birthDate: null as string | null,
@@ -1301,14 +1300,14 @@
     addressDetail: ''
   })
 
-  const addPatientDialogVisible = ref(false)
-  const addPatientSaving = ref(false)
+  const patientArchiveDialogVisible = ref(false)
+  const patientArchiveSaving = ref(false)
   const editingPatientId = ref<number | null>(null)
-  const addPatientForm = reactive(createEmptyAddPatientForm())
+  const patientArchiveForm = reactive(createEmptyPatientArchiveForm())
 
-  const addPatientAge = computed(() => {
-    if (!addPatientForm.birthDate) return null
-    const birth = new Date(addPatientForm.birthDate)
+  const patientArchiveAge = computed(() => {
+    if (!patientArchiveForm.birthDate) return null
+    const birth = new Date(patientArchiveForm.birthDate)
     const today = new Date()
     let age = today.getFullYear() - birth.getFullYear()
     const monthDiff = today.getMonth() - birth.getMonth()
@@ -1318,27 +1317,27 @@
     return age >= 0 ? age : null
   })
 
-  const addPatientAgeInput = computed<number | undefined>({
-    get: () => addPatientAge.value ?? undefined,
+  const patientArchiveAgeInput = computed<number | undefined>({
+    get: () => patientArchiveAge.value ?? undefined,
     set: (age) => {
       if (age === undefined || age === null) {
-        addPatientForm.birthDate = null
+        patientArchiveForm.birthDate = null
         return
       }
 
       const today = new Date()
       const year = today.getFullYear() - Number(age)
-      addPatientForm.birthDate = `${year}-01-01`
+      patientArchiveForm.birthDate = `${year}-01-01`
     }
   })
 
   // 月份输入：仅在 0 岁时使用，写入时换算 birthDate
-  const addPatientMonthInput = computed<number | undefined>({
+  const patientArchiveMonthInput = computed<number | undefined>({
     get: () => {
-      if (!addPatientForm.birthDate) return undefined
-      const age = addPatientAge.value ?? 0
+      if (!patientArchiveForm.birthDate) return undefined
+      const age = patientArchiveAge.value ?? 0
       if (age > 0) return 0
-      const birth = new Date(addPatientForm.birthDate)
+      const birth = new Date(patientArchiveForm.birthDate)
       if (Number.isNaN(birth.getTime())) return undefined
       const today = new Date()
       const months =
@@ -1347,28 +1346,23 @@
     },
     set: (month) => {
       if (month === undefined || month === null) return
-      const age = addPatientAge.value ?? 0
+      const age = patientArchiveAge.value ?? 0
       if (age > 0) return
       const today = new Date()
       const birth = new Date(today.getFullYear(), today.getMonth() - Number(month), 1)
       const y = birth.getFullYear()
       const m = String(birth.getMonth() + 1).padStart(2, '0')
-      addPatientForm.birthDate = `${y}-${m}-01`
+      patientArchiveForm.birthDate = `${y}-${m}-01`
     }
   })
 
-  const resetAddPatientForm = () => {
-    Object.assign(addPatientForm, createEmptyAddPatientForm())
+  const closePatientArchiveDialog = () => {
+    patientArchiveDialogVisible.value = false
     editingPatientId.value = null
   }
 
-  const closeAddPatientDialog = () => {
-    addPatientDialogVisible.value = false
-    editingPatientId.value = null
-  }
-
-  const fillAddPatientForm = (data: any) => {
-    Object.assign(addPatientForm, createEmptyAddPatientForm(), {
+  const fillPatientArchiveForm = (data: any) => {
+    Object.assign(patientArchiveForm, createEmptyPatientArchiveForm(), {
       name: data?.name || data?.patient_name || '',
       gender: data?.gender ?? 1,
       birthDate: data?.birth_date || data?.birthDate || null,
@@ -1397,90 +1391,72 @@
     })
   }
 
-  const openAddPatientDialog = () => {
-    quickMoreVisible.value = false
-    resetAddPatientForm()
-    fillAddPatientForm({
-      name: quickForm.value.name || '',
-      gender: quickForm.value.gender || 1,
-      birth_date: quickForm.value.birthDate,
-      phone: quickForm.value.phone || '',
-      id_card: quickForm.value.idCard || ''
-    })
-    nextTick(() => {
-      addPatientDialogVisible.value = true
-    })
-  }
-
   const openPatientArchiveDialog = async () => {
     const pid = Number(getPatientId(props.patient))
     if (!pid) return
     await loadPatientDetail()
-    quickMoreVisible.value = false
     editingPatientId.value = pid
-    fillAddPatientForm(patientProfile.value)
+    fillPatientArchiveForm(patientProfile.value)
     nextTick(() => {
-      addPatientDialogVisible.value = true
+      patientArchiveDialogVisible.value = true
     })
   }
 
-  const getAddPatientAddress = () => {
-    const region = addPatientForm.regionCode
+  const getPatientArchiveAddress = () => {
+    const region = patientArchiveForm.regionCode
       .map((code) => (codeToText as any)[code] || '')
       .filter(Boolean)
       .join('')
-    return region + (addPatientForm.addressDetail || '')
+    return region + (patientArchiveForm.addressDetail || '')
   }
 
-  const saveNewPatient = async () => {
-    if (!addPatientForm.name.trim()) {
+  const savePatientArchive = async () => {
+    if (!editingPatientId.value) return
+    if (!patientArchiveForm.name.trim()) {
       ElMessage.warning('请输入患者姓名')
       return
     }
-    if (!addPatientForm.birthDate) {
+    if (!patientArchiveForm.birthDate) {
       ElMessage.warning('请选择出生日期')
       return
     }
-    if (!addPatientForm.phone.trim()) {
+    if (!patientArchiveForm.phone.trim()) {
       ElMessage.warning('请输入手机号')
       return
     }
 
-    addPatientSaving.value = true
-    const wasEditingPatient = Boolean(editingPatientId.value)
+    patientArchiveSaving.value = true
     try {
       const submitData: any = {
-        name: addPatientForm.name.trim(),
-        gender: addPatientForm.gender,
-        age: addPatientAge.value ?? 0,
-        birth_date: addPatientForm.birthDate,
-        phone: addPatientForm.phone.trim(),
-        phone_prefix: addPatientForm.phonePrefix || undefined,
-        cert_type: addPatientForm.certType || undefined,
-        id_card: addPatientForm.idCard || undefined,
-        address: getAddPatientAddress() || undefined,
-        archive_no: addPatientForm.archiveNo || undefined,
-        source: addPatientForm.source || undefined,
-        ethnicity: addPatientForm.ethnicity || undefined,
-        marital_status: addPatientForm.maritalStatus || undefined,
-        height: addPatientForm.height || undefined,
-        weight: addPatientForm.weight || undefined,
-        nationality: addPatientForm.nationality || undefined,
-        category: addPatientForm.category || undefined,
-        occupation: addPatientForm.occupation || undefined,
-        email: addPatientForm.email || undefined,
-        work_unit: addPatientForm.workUnit || undefined,
-        wechat: addPatientForm.wechat || undefined,
-        enterprise_wechat: addPatientForm.enterpriseWechat || undefined,
-        guardian_name: addPatientForm.guardianName || undefined,
-        arrival: addPatientForm.arrival || undefined,
-        remark: addPatientForm.remark || undefined,
+        name: patientArchiveForm.name.trim(),
+        gender: patientArchiveForm.gender,
+        age: patientArchiveAge.value ?? 0,
+        birth_date: patientArchiveForm.birthDate,
+        phone: patientArchiveForm.phone.trim(),
+        phone_prefix: patientArchiveForm.phonePrefix || undefined,
+        cert_type: patientArchiveForm.certType || undefined,
+        id_card: patientArchiveForm.idCard || undefined,
+        address: getPatientArchiveAddress() || undefined,
+        archive_no: patientArchiveForm.archiveNo || undefined,
+        source: patientArchiveForm.source || undefined,
+        ethnicity: patientArchiveForm.ethnicity || undefined,
+        marital_status: patientArchiveForm.maritalStatus || undefined,
+        height: patientArchiveForm.height || undefined,
+        weight: patientArchiveForm.weight || undefined,
+        nationality: patientArchiveForm.nationality || undefined,
+        category: patientArchiveForm.category || undefined,
+        occupation: patientArchiveForm.occupation || undefined,
+        email: patientArchiveForm.email || undefined,
+        work_unit: patientArchiveForm.workUnit || undefined,
+        wechat: patientArchiveForm.wechat || undefined,
+        enterprise_wechat: patientArchiveForm.enterpriseWechat || undefined,
+        guardian_name: patientArchiveForm.guardianName || undefined,
+        arrival: patientArchiveForm.arrival || undefined,
+        remark: patientArchiveForm.remark || undefined,
         clinic_id: workspaceStore.current?.clinic_id
       }
 
-      const patientRes = editingPatientId.value
-        ? ((await fetchUpdatePatient(editingPatientId.value, submitData)) as any)
-        : ((await fetchAddPatient(submitData)) as any)
+      const patientRes = (await fetchUpdatePatient(editingPatientId.value, submitData)) as any
       const savedPatient = patientRes?.patient || patientRes?.data || patientRes
 
       selectedExistingPatient.value = {
@@ -1502,23 +1478,20 @@
       loadedPatientInfoId.value =
         Number(getPatientId(patientInfoData.value)) || editingPatientId.value
 
-      addPatientDialogVisible.value = false
+      patientArchiveDialogVisible.value = false
       editingPatientId.value = null
-      ElMessage.success(wasEditingPatient ? '患者档案已更新' : '新增患者成功')
+      ElMessage.success('患者档案已更新')
     } catch (error: any) {
-      console.error(wasEditingPatient ? '更新患者失败:' : '新增患者失败:', error)
-      ElMessage.error(
-        error?.response?.data?.msg ||
-          error?.message ||
-          (wasEditingPatient ? '更新患者失败' : '新增患者失败')
-      )
+      console.error('更新患者失败:', error)
+      ElMessage.error(error?.response?.data?.msg || error?.message || '更新患者失败')
     } finally {
-      addPatientSaving.value = false
+      patientArchiveSaving.value = false
     }
   }
 
   // 进入快速接诊模式
   const enterQuickMode = async () => {
+    const currentUser = userStore.info as any
     isQuickMode.value = true
     // 重置表单
     quickForm.value = {
@@ -1528,7 +1501,7 @@
       phone: '',
       idCard: '',
       deptId: null,
-      doctorId: null,
+      doctorId: currentUser?.id || null,
       fee: 20,
       visitType: '初诊',
       paymentMethod: '自费'
@@ -1540,7 +1513,6 @@
     await loadDepartments()
 
     // 自动填充当前登录用户的科室和医生信息
-    const currentUser = userStore.info as any
     if (currentUser?.id) {
       // 设置当前用户为医生
       quickForm.value.doctorId = currentUser.id
@@ -1606,70 +1578,6 @@
     if (gender === 2 || gender === '2' || gender === '女')
       return t('menus.outpatient.medicalRecord.genderFemale')
     return t('menus.outpatient.medicalRecord.genderUnknown')
-  }
-
-  // 格式化挂号时间
-  // ========== 电子就诊卡扫码 ==========
-  const scanDialogVisible = ref(false)
-  const scanToken = ref('')
-  const scanInputRef = ref<any>(null)
-
-  const openScanDialog = () => {
-    quickMoreVisible.value = false
-    scanToken.value = ''
-    scanDialogVisible.value = true
-  }
-
-  const focusScanInput = () => {
-    if (scanInputRef.value) {
-      scanInputRef.value.focus()
-    }
-  }
-
-  const onScanDialogClosed = () => {
-    scanToken.value = ''
-  }
-
-  const handleScanSubmit = async () => {
-    if (!scanToken.value) return
-
-    try {
-      const loading = ElMessage({
-        message: '正在识别医保卡/就诊卡信息...',
-        type: 'info',
-        duration: 0
-      })
-      const res: any = await fetchScanHealthCard({ token: scanToken.value })
-      loading.close()
-
-      const newPatient = res?.patient
-      if (!newPatient) throw new Error('解析不到患者信息')
-
-      ElMessage.success(res.message || '识别成功')
-      scanDialogVisible.value = false
-
-      // 组装格式发送给父组件或自己处理模式
-      const patientDataToEmit = {
-        id: newPatient.id,
-        registerId: newPatient.register_id || undefined,
-        name: newPatient.name,
-        gender: newPatient.gender,
-        age: newPatient.age ?? '--',
-        phone: newPatient.phone,
-        department: '', // 后续可以在前台分配科室
-        doctor: '',
-        registerTime: new Date().toISOString(),
-        rawStatus: newPatient.register_id ? 2 : 1 // 1: 待接诊, 2: 就诊中
-      }
-
-      emit('quick-registered', patientDataToEmit)
-    } catch (error: any) {
-      console.error('扫码解析失败:', error)
-      const errorMsg = error?.response?.data?.msg || error?.message || '读取失败，请检查网关配置'
-      ElMessage.error(errorMsg)
-      scanToken.value = ''
-      focusScanInput() // 解析失败自动重新获得焦点
-    }
   }
 
   // 当前模板
@@ -2372,6 +2280,10 @@
   const activeQuickTermField = ref<string | null>(null)
   const quickTermPanelPosition = ref({ top: 0, left: 0, width: 0, maxHeight: 240 })
   const activeFieldElement = ref<HTMLElement | null>(null)
+  const closeAdviceTerms = () => {
+    activeQuickTermField.value = null
+    activeFieldElement.value = null
+  }
   const QUICK_TERM_PANEL_GAP = 6
   const QUICK_TERM_PANEL_MARGIN = 16
   const QUICK_TERM_PANEL_MAX_HEIGHT = 240
@@ -2419,15 +2331,18 @@
 
   const getQuickTermPanelPosition = (
     rect: DOMRect,
-    contentHeight = QUICK_TERM_PANEL_MAX_HEIGHT,
-    preferAbove = false
+    contentHeight = QUICK_TERM_PANEL_MAX_HEIGHT
   ) => {
     const panelWidth = Math.min(rect.width, window.innerWidth - QUICK_TERM_PANEL_MARGIN * 2)
-    const availableBelow = Math.max(0, window.innerHeight - rect.bottom - QUICK_TERM_PANEL_MARGIN)
-    const availableAbove = Math.max(0, rect.top - QUICK_TERM_PANEL_MARGIN)
-    const shouldOpenAbove = preferAbove
-      ? availableAbove >= Math.min(contentHeight, QUICK_TERM_PANEL_MIN_HEIGHT)
-      : availableBelow < QUICK_TERM_PANEL_MIN_HEIGHT && availableAbove > availableBelow
+    const scrollBounds = activeFieldElement.value
+      ?.closest('.el-scrollbar__wrap')
+      ?.getBoundingClientRect()
+    const bottomBoundary = Math.min(window.innerHeight, scrollBounds?.bottom ?? window.innerHeight)
+    const topBoundary = Math.max(0, scrollBounds?.top ?? 0)
+    const availableBelow = Math.max(0, bottomBoundary - rect.bottom - QUICK_TERM_PANEL_MARGIN)
+    const availableAbove = Math.max(0, rect.top - topBoundary - QUICK_TERM_PANEL_MARGIN)
+    const shouldOpenAbove =
+      availableBelow < QUICK_TERM_PANEL_MIN_HEIGHT && availableAbove > availableBelow
     const availableHeight = shouldOpenAbove ? availableAbove : availableBelow
     const maxHeight = Math.max(
       QUICK_TERM_PANEL_MIN_HEIGHT,
@@ -2437,10 +2352,13 @@
 
     return {
       top: shouldOpenAbove
-        ? Math.max(QUICK_TERM_PANEL_MARGIN, rect.top - renderedHeight - QUICK_TERM_PANEL_GAP)
+        ? Math.max(
+            topBoundary + QUICK_TERM_PANEL_MARGIN,
+            rect.top - renderedHeight - QUICK_TERM_PANEL_GAP
+          )
         : Math.min(
             rect.bottom + QUICK_TERM_PANEL_GAP,
-            window.innerHeight - renderedHeight - QUICK_TERM_PANEL_MARGIN
+            bottomBoundary - renderedHeight - QUICK_TERM_PANEL_MARGIN
           ),
       left: Math.max(
         QUICK_TERM_PANEL_MARGIN,
@@ -2452,7 +2370,8 @@
   }
 
   const getAdvicePanelHeight = () =>
-    document.querySelector<HTMLElement>('.quick-terms-floating-panel')?.scrollHeight || 80
+    (document.querySelector<HTMLElement>('.advice-terms-picker .el-scrollbar__wrap')
+      ?.scrollHeight || 200) + 40
 
   // 处理输入框点击(包括边框区域)
   const handleFieldClick = (fieldKey: string, event: Event) => {
@@ -2471,8 +2390,7 @@
     closePhysicalExamPanel()
     quickTermPanelPosition.value = getQuickTermPanelPosition(
       rect,
-      fieldKey === 'advice' ? getAdvicePanelHeight() : QUICK_TERM_PANEL_MAX_HEIGHT,
-      fieldKey === 'advice'
+      fieldKey === 'advice' ? getAdvicePanelHeight() : QUICK_TERM_PANEL_MAX_HEIGHT
     )
     if (fieldKey === 'advice') {
       nextTick(() => {
@@ -2496,8 +2414,7 @@
     const isAdvice = activeQuickTermField.value === 'advice'
     quickTermPanelPosition.value = getQuickTermPanelPosition(
       rect,
-      isAdvice ? getAdvicePanelHeight() : QUICK_TERM_PANEL_MAX_HEIGHT,
-      isAdvice
+      isAdvice ? getAdvicePanelHeight() : QUICK_TERM_PANEL_MAX_HEIGHT
     )
   }
 
@@ -2652,13 +2569,28 @@
     return availableFields.value.find((field) => field.key === key)
   }
 
-  const allergyHistoryField = computed(() => getAvailableField('allergyHistory'))
-  const tcmTreatmentField = computed(() => getAvailableField('treatment'))
-  const tcmSyndromeField = computed(() => getAvailableField('syndrome'))
+  const tcmAssessmentRows = computed(() => {
+    const descriptions = {
+      diagnosis: { label: '病名诊断', placeholder: '请输入病名（必填），与下方证型分开填写' },
+      syndrome: { label: '证型', placeholder: '请输入辨证得出的证型，或选择常见证型' },
+      treatment: { label: '治法治则', placeholder: '请输入治法、治则或方义，或选择常见治法' }
+    }
+    return (['diagnosis', 'syndrome', 'treatment'] as const)
+      .map((key) => {
+        const field = getAvailableField(key)
+        return {
+          key,
+          ...descriptions[key],
+          enabled: field?.enabled ?? false,
+          required: field?.required ?? false
+        }
+      })
+      .filter((field) => field.enabled)
+  })
   const differentialDiagnosisField = computed(() => getAvailableField('differentialDiagnosis'))
 
   const chinesePrimaryRows = computed<any[]>(() => {
-    return ['chiefComplaint', 'presentIllness', 'pastHistory']
+    return ['chiefComplaint', 'presentIllness', 'pastHistory', 'allergyHistory']
       .map((key) => getAvailableField(key))
       .filter((field): field is any => Boolean(field?.enabled))
   })
@@ -2858,8 +2790,11 @@
   // ========== 费用计算 ==========
   // 挂号费
   const registerFee = computed(() => {
-    return parseFloat(
-      props.patient?.fee || props.patient?.registerFee || props.patient?.register_fee || 0
+    if (isQuickMode.value) return Number(quickForm.value.fee) || 0
+    return (
+      Number(
+        props.patient?.fee ?? props.patient?.registerFee ?? props.patient?.register_fee ?? 0
+      ) || 0
     )
   })
 
@@ -2880,6 +2815,24 @@
       serviceFee.value
     )
   })
+
+  const prefillPatientHistory = async (patient: any) => {
+    if (!patient || patient.rawStatus !== 1) return
+    const patientId = Number(getPatientId(patient))
+    await loadPatientDetail()
+    if (
+      Number(getPatientId(props.patient)) !== patientId ||
+      currentVisitId.value ||
+      isReadOnly.value
+    )
+      return
+    const profile = patientInfoData.value
+    if (!medicalRecord.value.pastHistory && profile?.past_history)
+      medicalRecord.value.pastHistory = profile.past_history
+    if (!medicalRecord.value.allergyHistory && profile?.allergy_history)
+      medicalRecord.value.allergyHistory = profile.allergy_history
+  }
+  onMounted(() => prefillPatientHistory(props.patient))
 
   // 监听患者变化，重置就诊记录ID
   watch(
@@ -2911,6 +2864,7 @@
         } else {
           // 待诊（status=1）：尝试恢复本地暂存的病历
           restoreDraftRecord()
+          prefillPatientHistory(newPatient)
         }
       } else {
         enterQuickMode()
@@ -2986,7 +2940,14 @@
           spec: item.spec || '',
           unit: item.unit || '',
           price: parseFloat(item.unit_price) || 0,
-          quantity: item.quantity || 1
+          quantity: item.quantity || 1,
+          usage: item.usage || '',
+          dosage: String(item.dosage || ''),
+          dosageUnit: item.dosage_unit || item.unit || '',
+          groupNo: item.group_no || 0,
+          remark: item.remark || '',
+          frequency: item.frequency || '',
+          days: item.course || 3
         }))
       }
 
@@ -3104,6 +3065,9 @@
                 originalUnit: isSplit ? drug.unit || '盒' : item.unit || '盒',
                 usage: item.usage || '',
                 dosage: item.dosage || '',
+                dosageUnit: item.dosage_unit || item.unit || '',
+                groupNo: item.group_no || 0,
+                remark: item.remark || '',
                 frequency: item.frequency || '',
                 days: item.course || item.days || 3,
                 price: isSplit
@@ -3153,6 +3117,9 @@
             unit: item.unit || '盒',
             usage: item.usage || '',
             dosage: item.dosage || '',
+            dosageUnit: item.dosageUnit || item.dosage_unit || item.unit || '',
+            groupNo: item.groupNo || item.group_no || 0,
+            remark: item.remark || '',
             frequency: item.frequency || '',
             days: item.days || 3,
             price: item.price || 0,
@@ -3576,6 +3543,8 @@
         }
       }
 
+      if (res?.patient) patientInfoData.value = res.patient
+
       // 同时保存到本地存储作为备份
       const storageKey = `medical_record_draft_${registerId}`
       const draftData = {
@@ -3845,6 +3814,10 @@
             drug_id: item.drugId,
             spec: item.spec || '',
             dosage: parseFloat(item.dosage || '0') || 0,
+            dosage_unit: item.dosageUnit || undefined,
+            usage: item.usage || undefined,
+            group_no: item.groupNo || 0,
+            remark: item.remark || undefined,
             unit: item.isSplitSale ? item.minPackUnit : item.unit || '盒',
             frequency:
               prescriptionKind(item) === 'herbal'
@@ -4124,42 +4097,157 @@
 </script>
 
 <style scoped lang="scss">
+  .visit-action-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    min-height: 54px;
+    box-sizing: border-box;
+    margin: auto 0 8px;
+    padding: 4px 6px;
+    background: var(--el-bg-color);
+    gap: 12px;
+  }
+  .visit-action-fields,
+  .visit-action-buttons {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+  }
+  .visit-action-fields {
+    .footer-doctor {
+      width: 150px;
+    }
+    .footer-visit {
+      width: 76px;
+    }
+    .footer-payment {
+      width: 80px;
+    }
+    :deep(.el-select__wrapper) {
+      height: 40px;
+      border-radius: var(--el-border-radius-base);
+      box-shadow: none;
+      background: transparent;
+      padding: 0 12px;
+    }
+    :deep(.el-select__wrapper:not(.is-disabled):hover),
+    :deep(.el-select__wrapper.is-focused) {
+      box-shadow: inset 0 0 0 1px var(--el-color-primary);
+      background: var(--el-color-primary-light-9);
+    }
+    :deep(.el-select__selected-item),
+    :deep(.el-input__inner) {
+      color: var(--el-text-color-regular);
+    }
+  }
+  .footer-readonly {
+    padding: 0 12px;
+    font-size: 14px;
+  }
+  .footer-fee {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 12px;
+    color: var(--el-text-color-placeholder);
+    .el-input-number {
+      width: 64px;
+    }
+    :deep(.el-input__wrapper) {
+      padding: 0;
+      box-shadow: none;
+      background: transparent;
+    }
+    :deep(.el-input__inner) {
+      text-align: left;
+    }
+  }
+  .visit-action-buttons {
+    align-self: stretch;
+    flex-shrink: 0;
+    gap: 22px;
+    .el-button + .el-button {
+      margin-left: 0;
+    }
+    .footer-more {
+      padding: 8px;
+      color: var(--el-text-color-secondary);
+    }
+    .footer-save {
+      width: 100px;
+      height: 40px;
+      min-height: 40px;
+      align-self: center;
+      border-radius: var(--el-border-radius-base);
+      font-weight: 600;
+    }
+  }
+  .fee-preview-content .total-amount {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    .amount-detail,
+    .amount-total {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .label {
+      color: var(--el-text-color-secondary);
+    }
+    .value {
+      color: var(--el-text-color-regular);
+    }
+    .amount-total {
+      padding-top: 16px;
+      border-top: 1px solid var(--el-border-color-lighter);
+    }
+    .amount-total .value {
+      color: var(--el-color-primary);
+      font-size: 18px;
+      font-weight: 600;
+    }
+  }
+  @media (max-width: 900px) {
+    .visit-action-bar {
+      flex-wrap: wrap;
+      gap: 0;
+    }
+    .visit-action-fields {
+      flex: 1 0 100%;
+    }
+    .visit-action-buttons {
+      justify-content: flex-end;
+      width: 100%;
+    }
+  }
+
   .medical-record-container {
+    --medical-content-inset: 16px;
     position: relative;
     height: 100%;
     display: flex;
     flex-direction: column;
     gap: 16px;
     overflow: hidden;
-    padding: 0 16px;
+    padding: 0 var(--medical-content-inset);
 
     .medical-cards-wrapper {
+      margin-right: calc(-1 * var(--medical-content-inset));
+      :deep(.medical-cards-view) {
+        box-sizing: border-box;
+        padding-right: max(12px, var(--medical-content-inset));
+        padding-bottom: clamp(220px, 32vh, 360px);
+      }
       flex: 1;
       min-height: 0;
       display: flex;
       flex-direction: column;
       gap: 16px;
-      overflow-y: auto;
-      scrollbar-width: thin;
-      scrollbar-color: rgba(100, 116, 139, 0.28) transparent;
-
-      &::-webkit-scrollbar {
-        width: 6px;
-      }
-
-      &::-webkit-scrollbar-track {
-        background: transparent;
-      }
-
-      &::-webkit-scrollbar-thumb {
-        background-color: rgba(100, 116, 139, 0.24);
-        border-radius: 999px;
-
-        &:hover {
-          background-color: rgba(100, 116, 139, 0.38);
-        }
-      }
-
+      overflow: hidden;
       .medical-record-card,
       .prescription-card,
       .advice-card {
@@ -4289,23 +4377,9 @@
                 padding: 8px 0 8px 20px;
                 background-color: transparent;
               }
-
-              &.tcm-diagnosis-content {
-                display: grid;
-                grid-template-columns: minmax(0, 1fr) 96px minmax(0, 1fr);
-                align-items: stretch;
-                gap: 0;
-                padding: 0;
-
-                &:hover,
-                &:focus-within {
-                  background-color: transparent;
-                }
-              }
             }
 
-            .tcm-inspection-row,
-            .tcm-diagnosis-row {
+            .tcm-inspection-row {
               background-color: transparent;
             }
 
@@ -4323,28 +4397,6 @@
               }
             }
 
-            .tcm-inline-field {
-              min-width: 0;
-              border-radius: 4px;
-              background-color: var(--el-bg-color);
-              box-shadow: 0 0 0 1px var(--el-border-color-lighter) inset;
-              transition:
-                background-color 0.18s ease,
-                box-shadow 0.18s ease;
-
-              &:hover {
-                background-color: var(--el-color-primary-light-9);
-                box-shadow: 0 0 0 1px var(--el-color-primary) inset;
-              }
-
-              &:focus-within {
-                background-color: var(--el-bg-color);
-                box-shadow:
-                  0 0 0 1px var(--el-color-primary) inset,
-                  0 0 0 3px rgba(64, 158, 255, 0.16);
-              }
-            }
-
             @media (max-width: 1280px) {
               .tcm-single-content {
                 align-items: stretch;
@@ -4356,26 +4408,6 @@
                 justify-content: flex-end;
                 padding: 0;
               }
-            }
-
-            .tcm-inline-field {
-              display: flex;
-              align-items: center;
-              padding: 8px 20px;
-            }
-
-            .tcm-inline-label {
-              display: flex;
-              align-items: center;
-              justify-content: center;
-              min-height: 48px;
-              padding: 8px 16px;
-              border-right: 1px solid var(--el-border-color);
-              border-left: 1px solid var(--el-border-color);
-              background-color: var(--el-fill-color-light);
-              color: var(--el-text-color-primary);
-              font-size: 14px;
-              font-weight: 500;
             }
 
             // 体格检查行样式
@@ -4804,75 +4836,12 @@
         }
       }
     }
-
-    .bottom-actions {
-      position: sticky;
-      bottom: 0;
-      z-index: 30;
-      margin-top: auto;
-      background: var(--el-bg-color);
-      border-top: 1px solid var(--el-border-color-lighter);
-      box-shadow: 0 -6px 18px rgb(0 0 0 / 6%);
-      border-radius: 8px;
-      padding: 16px 20px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 20px;
-      flex-shrink: 0;
-
-      .action-buttons {
-        display: flex;
-        gap: 12px;
-      }
-
-      .total-amount {
-        display: flex;
-        align-items: center;
-        gap: 20px;
-
-        .amount-detail {
-          display: flex;
-          align-items: center;
-          gap: 4px;
-          font-size: 14px;
-
-          .label {
-            color: var(--el-text-color-secondary);
-          }
-
-          .value {
-            color: var(--el-text-color-primary);
-            font-weight: 500;
-          }
-        }
-
-        .amount-total {
-          display: flex;
-          align-items: center;
-          gap: 4px;
-          padding-left: 20px;
-          border-left: 1px solid var(--el-border-color);
-
-          .label {
-            font-size: 15px;
-            color: var(--el-text-color-primary);
-            font-weight: 500;
-          }
-
-          .value {
-            font-size: 18px;
-            color: var(--el-color-primary);
-            font-weight: 600;
-          }
-        }
-      }
-    }
   }
 
   // 手机端响应式样式 - 减少边距
   @media (max-width: 768px) {
     .medical-record-container {
+      --medical-content-inset: 0px;
       gap: 12px;
       padding: 0;
       margin: 0;
@@ -4955,32 +4924,6 @@
         }
       }
     }
-
-    .bottom-actions {
-      padding: 12px;
-      flex-direction: column;
-      gap: 12px;
-
-      .total-amount {
-        width: 100%;
-        flex-wrap: wrap;
-        gap: 12px;
-
-        .amount-total {
-          width: 100%;
-          padding-left: 0;
-          border-left: none;
-          border-top: 1px solid var(--el-border-color);
-          padding-top: 12px;
-          justify-content: space-between;
-        }
-      }
-
-      .action-buttons {
-        width: 100%;
-        justify-content: center;
-      }
-    }
   }
 
   // 响应式：小尺寸时日期选择器宽度自适应
@@ -5013,7 +4956,7 @@
     .drug-list {
       min-height: 200px;
       max-height: 400px;
-      overflow-y: auto;
+      overflow: hidden;
       border: 1px solid var(--el-border-color);
       border-radius: 4px;
 
@@ -5096,13 +5039,13 @@
   .quick-terms-floating-panel {
     position: fixed; // 改为fixed定位，不受滚动影响
     z-index: 9999;
-    overflow: hidden auto;
+    overflow: hidden;
     width: min(100%, calc(100vw - 32px));
     background: var(--el-fill-color-light);
     border: 1px solid var(--el-border-color);
     border-radius: 12px;
     box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
-    overflow-y: auto;
+    overflow: hidden;
 
     .quick-terms-content {
       padding: 10px 14px;
@@ -5170,22 +5113,6 @@
     }
 
     // 滚动条样式
-    &::-webkit-scrollbar {
-      width: 6px;
-    }
-
-    &::-webkit-scrollbar-track {
-      background: transparent;
-    }
-
-    &::-webkit-scrollbar-thumb {
-      background-color: rgba(100, 116, 139, 0.24);
-      border-radius: 999px;
-
-      &:hover {
-        background-color: rgba(100, 116, 139, 0.38);
-      }
-    }
   }
 
   .physical-exam-terms-panel {
@@ -5231,8 +5158,8 @@
       gap: 6px 18px;
       min-height: 56px;
       max-height: 118px;
-      padding: 12px 18px;
-      overflow-y: auto;
+      padding: 0;
+      overflow: hidden;
     }
 
     .pe-term-item {
@@ -5276,7 +5203,7 @@
     @media (max-width: 900px) {
       .pe-term-tabs {
         gap: 12px;
-        overflow-x: auto;
+        overflow: hidden;
       }
 
       .pe-term-content {
@@ -5285,7 +5212,7 @@
     }
   }
 
-  .add-patient-popover {
+  .patient-archive-popover {
     position: absolute;
     top: 0;
     left: 24px;
@@ -5298,7 +5225,7 @@
     overflow: hidden;
     box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12);
 
-    .add-patient-header {
+    .patient-archive-header {
       display: flex;
       align-items: center;
       justify-content: space-between;
@@ -5308,7 +5235,7 @@
       font-weight: 600;
     }
 
-    .add-patient-actions {
+    .patient-archive-actions {
       display: flex;
       gap: 6px;
 
@@ -5318,7 +5245,7 @@
       }
     }
 
-    .add-patient-form {
+    .patient-archive-form {
       width: 100%;
 
       .el-input,
@@ -5474,7 +5401,7 @@
     }
   }
 
-  :global(.add-patient-popper) {
+  :global(.patient-archive-popper) {
     z-index: 5001 !important;
   }
 
@@ -5500,24 +5427,6 @@
     font-size: 12px;
     font-weight: 600;
     line-height: 1;
-  }
-
-  :global(.quick-mobile-popover .panel-action-row) {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  :global(.quick-mobile-popover .panel-action-btn) {
-    width: 100%;
-    margin: 0;
-  }
-
-  :global(.quick-mobile-popover .panel-action-btn > span) {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
   }
 
   :global(.quick-mobile-popover .panel-grid) {
@@ -5561,7 +5470,7 @@
   :global(.patient-info-popover.el-popover) {
     padding: 0 !important;
     max-height: 70vh;
-    overflow-y: auto;
+    overflow: hidden;
   }
 
   :global(.patient-info-popover .pi-container) {

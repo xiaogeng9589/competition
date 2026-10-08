@@ -19,7 +19,11 @@
         >排班加载失败 <ElButton link type="primary" @click="initialize">重试</ElButton></template
       >
     </ElAlert>
-    <div v-loading="loading" class="week-table-wrap">
+    <ElScrollbar
+      v-loading="loading"
+      class="week-table-wrap app-scrollbar"
+      view-style="display: block"
+    >
       <table class="week-table" aria-label="问诊周排班">
         <thead>
           <tr>
@@ -88,41 +92,48 @@
           </tr>
         </tbody>
       </table>
-    </div>
+    </ElScrollbar>
     <ElDialog v-model="shiftsVisible" title="班次管理" width="min(600px, 94vw)" align-center>
-      <ElTable :data="shifts" border class="shift-table">
-        <ElTableColumn label="班次" min-width="150"
-          ><template #default="{ row }"
-            >{{ row.name }} <ElTag v-if="row.preset" type="info" size="small">预设</ElTag></template
-          ></ElTableColumn
-        >
-        <ElTableColumn label="时间" min-width="140"
-          ><template #default="{ row }">{{ row.start }} - {{ row.end }}</template></ElTableColumn
-        >
-        <ElTableColumn prop="quota" label="默认号源量" min-width="100" />
-        <ElTableColumn label="操作" width="100"
-          ><template #default="{ row }"
-            ><ElButton
-              v-if="canManage"
-              link
-              type="primary"
-              :disabled="saving"
-              @click="editShift(row)"
-              >编辑</ElButton
-            ><ElButton v-if="canManage && !row.preset" link type="danger" @click="deleteShift(row)"
-              >删除</ElButton
-            ></template
-          ></ElTableColumn
-        >
-      </ElTable>
-      <ElButton
-        v-if="canManage"
-        class="add-shift"
-        type="primary"
-        plain
-        :disabled="shifts.length >= 23"
-        @click="editShift()"
-        >新增</ElButton
+      <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+        ><ElTable :data="shifts" border class="shift-table">
+          <ElTableColumn label="班次" min-width="150"
+            ><template #default="{ row }"
+              >{{ row.name }}
+              <ElTag v-if="row.preset" type="info" size="small">预设</ElTag></template
+            ></ElTableColumn
+          >
+          <ElTableColumn label="时间" min-width="140"
+            ><template #default="{ row }">{{ row.start }} - {{ row.end }}</template></ElTableColumn
+          >
+          <ElTableColumn prop="quota" label="默认号源量" min-width="100" />
+          <ElTableColumn label="操作" width="100"
+            ><template #default="{ row }"
+              ><ElButton
+                v-if="canManage"
+                link
+                type="primary"
+                :disabled="saving"
+                @click="editShift(row)"
+                >编辑</ElButton
+              ><ElButton
+                v-if="canManage && !row.preset"
+                link
+                type="danger"
+                @click="deleteShift(row)"
+                >删除</ElButton
+              ></template
+            ></ElTableColumn
+          >
+        </ElTable>
+        <ElButton
+          v-if="canManage"
+          class="add-shift"
+          type="primary"
+          plain
+          :disabled="shifts.length >= 23"
+          @click="editShift()"
+          >新增</ElButton
+        ></ElScrollbar
       >
     </ElDialog>
     <ElDialog
@@ -130,35 +141,36 @@
       :title="shiftForm.id ? '编辑班次' : '新增班次'"
       width="min(420px, 94vw)"
     >
-      <ElForm label-position="top" :disabled="saving">
-        <ElFormItem label="班次名称" required
-          ><ElInput v-model="shiftForm.name" :disabled="shiftForm.preset" maxlength="30"
-        /></ElFormItem>
-        <ElFormItem label="所属时段"
-          ><ElSegmented
-            v-model="shiftForm.period"
-            :disabled="shiftForm.preset"
-            :options="periodOptions"
-        /></ElFormItem>
-        <ElFormItem label="时间" required
-          ><ElTimePicker
-            v-model="shiftForm.range"
-            :disabled="shiftForm.preset"
-            is-range
-            format="HH:mm"
-            value-format="HH:mm"
-            :clearable="false"
-            style="width: 100%"
-        /></ElFormItem>
-        <ElFormItem label="默认号源量" required
-          ><ElInputNumber
-            v-model="shiftForm.quota"
-            :min="1"
-            :max="100"
-            controls-position="right"
-            aria-label="默认号源量"
-        /></ElFormItem>
-      </ElForm>
+      <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+        ><ElForm label-position="top" :disabled="saving">
+          <ElFormItem label="班次名称" required
+            ><ElInput v-model="shiftForm.name" :disabled="shiftForm.preset" maxlength="30"
+          /></ElFormItem>
+          <ElFormItem label="所属时段"
+            ><ElSegmented
+              v-model="shiftForm.period"
+              :disabled="shiftForm.preset"
+              :options="periodOptions"
+          /></ElFormItem>
+          <ElFormItem label="时间" required
+            ><ElTimePicker
+              v-model="shiftForm.range"
+              :disabled="shiftForm.preset"
+              is-range
+              format="HH:mm"
+              value-format="HH:mm"
+              :clearable="false"
+              style="width: 100%"
+          /></ElFormItem>
+          <ElFormItem label="默认号源量" required
+            ><ElInputNumber
+              v-model="shiftForm.quota"
+              :min="1"
+              :max="100"
+              controls-position="right"
+              aria-label="默认号源量"
+          /></ElFormItem> </ElForm
+      ></ElScrollbar>
       <template #footer
         ><ElButton @click="shiftEditorVisible = false">取消</ElButton
         ><ElButton type="primary" :loading="saving" @click="saveShift">保存</ElButton></template
@@ -199,7 +211,7 @@
         >
       </div>
       <div v-else class="cell-editor">
-        <div class="cell-editor-scroll">
+        <ElScrollbar class="cell-editor-scroll app-scrollbar" view-style="display: block">
           <ElTable :data="dayRows" class="day-shift-table">
             <ElTableColumn label="班次" min-width="135"
               ><template #default="{ row }"
@@ -237,7 +249,7 @@
                   aria-label="班次诊室" /></template
             ></ElTableColumn>
           </ElTable>
-        </div>
+        </ElScrollbar>
         <div class="cell-editor-footer"
           ><ElButton :disabled="saving" @click="closeCell">取消</ElButton
           ><ElButton type="primary" :loading="saving" @click="saveDay">保存</ElButton></div
@@ -245,16 +257,20 @@
       </div>
     </ElPopover>
     <ElDialog v-model="copyVisible" title="复制上周排班" width="min(420px, 94vw)">
-      <ElForm label-position="top"
-        ><ElFormItem label="选择医生"
-          ><ElSelect v-model="copyDoctorId" style="width: 100%"
-            ><ElOption
-              v-for="doctor in doctors"
-              :key="doctor.id"
-              :value="doctor.id"
-              :label="doctor.real_name || doctor.username" /></ElSelect></ElFormItem
-      ></ElForm>
-      <p class="field-note">将上周排班复制到 {{ weekRange }}，覆盖该医生这一周的排班。</p>
+      <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+        ><ElForm label-position="top"
+          ><ElFormItem label="选择医生"
+            ><ElSelect v-model="copyDoctorId" style="width: 100%"
+              ><ElOption
+                v-for="doctor in doctors"
+                :key="doctor.id"
+                :value="doctor.id"
+                :label="doctor.real_name || doctor.username" /></ElSelect></ElFormItem
+        ></ElForm>
+        <p class="field-note"
+          >将上周排班复制到 {{ weekRange }}，覆盖该医生这一周的排班。</p
+        ></ElScrollbar
+      >
       <template #footer
         ><ElButton @click="copyVisible = false">取消</ElButton
         ><ElButton type="primary" :disabled="!copyDoctorId" :loading="saving" @click="copyWeek"
@@ -701,7 +717,7 @@
     margin-left: 0;
   }
   .week-table-wrap {
-    overflow-x: auto;
+    overflow: hidden;
     border: 1px solid var(--el-border-color-lighter);
     border-radius: 6px;
   }
@@ -812,7 +828,7 @@
     margin-left: 0;
   }
   .cell-editor-scroll {
-    overflow-x: auto;
+    overflow: hidden;
   }
   .day-shift-table {
     min-width: 500px;

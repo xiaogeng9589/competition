@@ -29,9 +29,14 @@ class DatabaseSeeder extends Seeder
             CompetitionDemoSeeder::class,
             PharmacyDemoSeeder::class,
             ServiceCatalogDemoSeeder::class,
+            PrescriptionCatalogDemoSeeder::class,
             SoleDoctorOwnershipSeeder::class,
             ClinicMediaDemoSeeder::class,
             VisitHistoryDemoSeeder::class,
+            PatientFollowUpDemoSeeder::class,
+            PatientFamilyDemoSeeder::class,
+            ExecutionPermissionSeeder::class,
+            ExecutionDemoSeeder::class,
         ]);
     }
 }

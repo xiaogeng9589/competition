@@ -7,353 +7,457 @@
     :close-on-click-modal="dialogType === 'view'"
     class="register-unified-dialog"
   >
-    <div class="register-dialog-layout">
-      <div class="register-card register-form-card">
-        <div class="register-card-toolbar">
-          <span v-if="dialogType === 'view'" class="register-card-title">就诊详情</span>
-          <ArtPillTabs
-            v-else
-            v-model="serviceMode"
-            class="registration-mode-tabs"
-            :items="serviceTabs"
-            aria-label="挂号或预约"
-          />
-          <div class="toolbar-right">
-            <ElButton v-if="dialogType !== 'view'" class="read-card-btn" round disabled>读卡</ElButton>
-            <ElButton class="close-btn" circle text @click="dialogVisible = false">
-              <el-icon :size="18"><Close /></el-icon>
-            </ElButton>
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+      ><div class="register-dialog-layout">
+        <div class="register-card register-form-card">
+          <div class="register-card-toolbar">
+            <span v-if="dialogType === 'view'" class="register-card-title">就诊详情</span>
+            <ArtPillTabs
+              v-else
+              v-model="serviceMode"
+              class="registration-mode-tabs"
+              :items="serviceTabs"
+              aria-label="挂号或预约"
+            />
+            <div class="toolbar-right">
+              <ElButton v-if="dialogType !== 'view'" class="read-card-btn" round disabled
+                >读卡</ElButton
+              >
+              <ElButton class="close-btn" circle text @click="dialogVisible = false">
+                <el-icon :size="18"><Close /></el-icon>
+              </ElButton>
+            </div>
           </div>
+
+          <ElForm
+            ref="formRef"
+            class="register-main-form"
+            :model="formData"
+            :rules="rules"
+            :validate-on-rule-change="false"
+            label-width="auto"
+            :disabled="dialogType === 'view'"
+          >
+            <ElFormItem class="patient-selector-item" prop="patient_id">
+              <template #label>患者</template>
+              <ElSelect
+                v-model="formData.patient_id"
+                filterable
+                remote
+                reserve-keyword
+                :remote-method="handlePatientSearch"
+                :loading="patientLoading"
+                placeholder="搜索患者姓名/手机号"
+                style="width: 100%"
+              >
+                <ElOption
+                  v-for="item in patientList"
+                  :key="item.id"
+                  :label="item.name"
+                  :value="item.id"
+                >
+                  <div class="patient-option">
+                    <span>{{ item.name }}</span>
+                    <span class="meta">
+                      {{ getPatientAge(item) != null ? `${getPatientAge(item)}岁` : '' }}
+                      {{ getGenderText(item.gender) }}
+                      {{ item.phone ? maskPhone(item.phone) : '' }}
+                    </span>
+                  </div>
+                </ElOption>
+              </ElSelect>
+            </ElFormItem>
+
+            <ElRow :gutter="12">
+              <ElCol :span="24">
+                <ElFormItem label="医生" prop="doctor_id">
+                  <span v-if="dialogType === 'view'" class="form-summary-text">
+                    {{ selectedDoctorName || '正在加载医生…' }}
+                  </span>
+                  <ElSelect
+                    v-else
+                    v-model="formData.doctor_id"
+                    placeholder="请选择或搜索医生（姓名/拼音/手机号/工号）"
+                    filterable
+                    :filter-method="handleDoctorFilter"
+                    style="width: 100%"
+                    clearable
+                  >
+                    <ElOption
+                      v-for="item in filteredDoctorList"
+                      :key="item.id"
+                      :label="item.real_name"
+                      :value="item.id"
+                    />
+                  </ElSelect>
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
+
+            <ElFormItem label="日期" prop="visit_date">
+              <ElDatePicker
+                v-model="formData.visit_date"
+                type="date"
+                value-format="YYYY-MM-DD"
+                format="MM-DD"
+                :clearable="false"
+                :disabled-date="(date: Date) => date < new Date(new Date().setHours(0, 0, 0, 0))"
+                @change="handleVisitDateChange"
+                class="visit-date-input"
+                :placeholder="serviceMode === 'appointment' ? '选择预约日期' : '选择就诊日期'"
+              />
+            </ElFormItem>
+
+            <ElFormItem :label="bookingMode === 'period' ? '班次' : '时间'" prop="time_period">
+              <ElSelect
+                v-model="selectedBookingSlot"
+                :placeholder="bookingMode === 'period' ? '选择班次' : '选择预约时间'"
+                :disabled="!bookingSlotOptions.length"
+                :loading="slotsLoading"
+                style="width: 100%"
+              >
+                <ElOption
+                  v-for="slot in bookingSlotOptions"
+                  :key="slot.key"
+                  :value="slot.key"
+                  :label="slot.label"
+                  :disabled="slot.remaining <= 0"
+                >
+                  <span>{{ slot.label }}</span>
+                  <span class="slot-remaining">{{
+                    slot.remaining > 0 ? `余${slot.remaining}` : '已满'
+                  }}</span>
+                </ElOption>
+              </ElSelect>
+              <span v-if="slotsEmptyReason && !slotsLoading" class="slots-hint">{{
+                slotsEmptyReason
+              }}</span>
+            </ElFormItem>
+
+            <div class="registration-summary">
+              <span
+                >挂号费 <strong>¥{{ Number(formData.fee).toFixed(2) }}</strong></span
+              >
+              <span>{{ formData.visit_kind }}</span>
+            </div>
+            <ElAlert
+              v-if="serviceMode === 'appointment' && settingsReady && !bookingEnabled"
+              title="诊所暂未开放预约"
+              type="info"
+              :closable="false"
+            />
+            <ElCollapse v-model="expandedDetails" class="registration-details">
+              <ElCollapseItem title="更多信息" name="details">
+                <ElRow :gutter="12">
+                  <ElCol :span="12">
+                    <ElFormItem label="费用" prop="fee">
+                      <ElInputNumber
+                        v-model="formData.fee"
+                        :min="0"
+                        :precision="2"
+                        :step="1"
+                        :controls="false"
+                        style="width: 100%"
+                      />
+                    </ElFormItem>
+                  </ElCol>
+                  <ElCol :span="12">
+                    <ElFormItem label="类型" prop="visit_kind">
+                      <ElSelect v-model="formData.visit_kind" style="width: 100%">
+                        <ElOption label="初诊" value="初诊" />
+                        <ElOption label="复诊" value="复诊" />
+                      </ElSelect>
+                    </ElFormItem>
+                  </ElCol>
+                </ElRow>
+                <ElFormItem label="备注" prop="remark">
+                  <ElInput v-model="formData.remark" placeholder="选填" />
+                </ElFormItem>
+                <ElFormItem label="预诊" prop="pre_diagnosis">
+                  <ElInput
+                    :model-value="preDiagnosisSummary"
+                    readonly
+                    placeholder="点击填写预诊"
+                    @click="openPreDiagnosisDialog"
+                  />
+                </ElFormItem>
+              </ElCollapseItem>
+            </ElCollapse>
+
+            <div class="form-actions" v-if="dialogType !== 'view'">
+              <ElButton
+                type="primary"
+                class="confirm-btn"
+                :loading="submitting"
+                :disabled="
+                  submitting ||
+                  !settingsReady ||
+                  slotsLoading ||
+                  historyLoading ||
+                  (serviceMode === 'appointment' && !bookingEnabled)
+                "
+                @click="handleSubmit"
+                >{{ serviceMode === 'appointment' ? '确认预约' : '确认挂号' }}</ElButton
+              >
+              <ElButton class="cancel-btn" :disabled="submitting" @click="dialogVisible = false"
+                >取消</ElButton
+              >
+            </div>
+          </ElForm>
         </div>
 
-        <ElForm
-          ref="formRef"
-          class="register-main-form"
-          :model="formData"
-          :rules="rules"
-          :validate-on-rule-change="false"
-          label-width="auto"
-          :disabled="dialogType === 'view'"
-        >
-          <ElFormItem class="patient-selector-item" prop="patient_id">
-            <template #label>患者</template>
-            <ElSelect
-              v-model="formData.patient_id"
-              filterable
-              remote
-              reserve-keyword
-              :remote-method="handlePatientSearch"
-              :loading="patientLoading"
-              placeholder="搜索患者姓名/手机号"
-              style="width: 100%"
-            >
-              <ElOption v-for="item in patientList" :key="item.id" :label="item.name" :value="item.id">
-                <div class="patient-option">
-                  <span>{{ item.name }}</span>
-                  <span class="meta">
-                    {{ getPatientAge(item) != null ? `${getPatientAge(item)}岁` : '' }}
-                    {{ getGenderText(item.gender) }}
-                    {{ item.phone ? maskPhone(item.phone) : '' }}
-                  </span>
-                </div>
-              </ElOption>
-            </ElSelect>
-          </ElFormItem>
-
-          <ElRow :gutter="12">
-            <ElCol :span="24">
-              <ElFormItem label="医生" prop="doctor_id">
-                <span v-if="doctorSelectDisabled || doctorList.length === 1" class="form-summary-text">
-                  {{ selectedDoctorName || '正在加载医生…' }}
-                </span>
-                <ElSelect
-                  v-else
-                  v-model="formData.doctor_id"
-                  placeholder="请选择或搜索医生（姓名/拼音/手机号/工号）"
-                  filterable
-                  :filter-method="handleDoctorFilter"
-                  :disabled="doctorSelectDisabled"
-                  style="width: 100%"
-                  clearable
-                >
-                  <ElOption
-                    v-for="item in filteredDoctorList"
-                    :key="item.id"
-                    :label="item.real_name"
-                    :value="item.id"
-                  />
-                </ElSelect>
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
-
-          <ElFormItem label="日期" prop="visit_date">
-            <ElDatePicker
-              v-model="formData.visit_date"
-              type="date"
-              value-format="YYYY-MM-DD"
-              format="MM-DD"
-              :clearable="false"
-              :disabled-date="(date: Date) => date < new Date(new Date().setHours(0, 0, 0, 0))"
-              @change="handleVisitDateChange"
-              class="visit-date-input"
-              :placeholder="serviceMode === 'appointment' ? '选择预约日期' : '选择就诊日期'"
-            />
-          </ElFormItem>
-
-          <ElFormItem :label="bookingMode === 'period' ? '班次' : '时间'" prop="time_period">
-            <ElSelect
-              v-model="selectedBookingSlot"
-              :placeholder="bookingMode === 'period' ? '选择班次' : '选择预约时间'"
-              :disabled="!bookingSlotOptions.length"
-              :loading="slotsLoading"
-              style="width: 100%"
-            >
-              <ElOption
-                v-for="slot in bookingSlotOptions"
-                :key="slot.key"
-                :value="slot.key"
-                :label="slot.label"
-                :disabled="slot.remaining <= 0"
+        <aside class="register-card patient-side-panel">
+          <div class="patient-side-header app-tab-header">
+            <div class="side-tabs">
+              <button
+                class="side-tab"
+                :class="{ active: sideActiveTab === 'profile' }"
+                type="button"
+                @click="sideActiveTab = 'profile'"
               >
-                <span>{{ slot.label }}</span>
-                <span class="slot-remaining">{{ slot.remaining > 0 ? `余${slot.remaining}` : '已满' }}</span>
-              </ElOption>
-            </ElSelect>
-            <span v-if="slotsEmptyReason && !slotsLoading" class="slots-hint">{{ slotsEmptyReason }}</span>
-          </ElFormItem>
-
-          <div class="registration-summary">
-            <span>挂号费 <strong>¥{{ Number(formData.fee).toFixed(2) }}</strong></span>
-            <span>{{ formData.visit_kind }}</span>
+                患者资料
+              </button>
+              <button
+                class="side-tab"
+                :class="{ active: sideActiveTab === 'history' }"
+                type="button"
+                @click="sideActiveTab = 'history'"
+              >
+                就诊历史
+              </button>
+            </div>
+            <div class="patient-side-actions" v-if="dialogType !== 'view'">
+              <ElButton
+                v-if="
+                  sideActiveTab === 'profile' && selectedPatientInfo && patientPanelMode === 'view'
+                "
+                size="small"
+                text
+                type="primary"
+                @click="startEditPatient"
+              >
+                编辑
+              </ElButton>
+              <ElButton
+                v-if="sideActiveTab === 'profile'"
+                size="small"
+                text
+                type="success"
+                @click="startCreatePatient"
+              >
+                新增
+              </ElButton>
+            </div>
           </div>
-          <ElAlert v-if="serviceMode === 'appointment' && settingsReady && !bookingEnabled" title="诊所暂未开放预约" type="info" :closable="false" />
-          <ElCollapse v-model="expandedDetails" class="registration-details">
-            <ElCollapseItem title="更多信息" name="details">
-              <ElRow :gutter="12">
-                <ElCol :span="12">
-                  <ElFormItem label="费用" prop="fee">
-                    <ElInputNumber v-model="formData.fee" :min="0" :precision="2" :step="1" :controls="false" style="width: 100%" />
-                  </ElFormItem>
-                </ElCol>
-                <ElCol :span="12">
-                  <ElFormItem label="类型" prop="visit_kind">
-                    <ElSelect v-model="formData.visit_kind" style="width: 100%">
-                      <ElOption label="初诊" value="初诊" />
-                      <ElOption label="复诊" value="复诊" />
-                    </ElSelect>
-                  </ElFormItem>
-                </ElCol>
-              </ElRow>
-              <ElFormItem label="备注" prop="remark">
-                <ElInput v-model="formData.remark" placeholder="选填" />
-              </ElFormItem>
-              <ElFormItem label="预诊" prop="pre_diagnosis">
-                <ElInput :model-value="preDiagnosisSummary" readonly placeholder="点击填写预诊" @click="openPreDiagnosisDialog" />
-              </ElFormItem>
-            </ElCollapseItem>
-          </ElCollapse>
 
-          <div class="form-actions" v-if="dialogType !== 'view'">
-            <ElButton type="primary" class="confirm-btn" :loading="submitting" :disabled="submitting || !settingsReady || slotsLoading || historyLoading || (serviceMode === 'appointment' && !bookingEnabled)" @click="handleSubmit">{{ serviceMode === 'appointment' ? '确认预约' : '确认挂号' }}</ElButton>
-            <ElButton class="cancel-btn" :disabled="submitting" @click="dialogVisible = false">取消</ElButton>
-          </div>
-        </ElForm>
+          <ElForm
+            v-if="sideActiveTab === 'profile' && patientPanelMode !== 'view'"
+            class="patient-profile-form"
+            label-position="top"
+            :disabled="dialogType === 'view'"
+          >
+            <ElRow :gutter="10">
+              <ElCol :span="12">
+                <ElFormItem label="姓名">
+                  <ElInput v-model="patientProfileForm.name" placeholder="请输入姓名" />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem label="性别">
+                  <ElSelect
+                    v-model="patientProfileForm.gender"
+                    placeholder="请选择性别"
+                    style="width: 100%"
+                  >
+                    <ElOption label="未知" :value="0" />
+                    <ElOption label="男" :value="1" />
+                    <ElOption label="女" :value="2" />
+                  </ElSelect>
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
+            <ElRow :gutter="10">
+              <ElCol :span="12">
+                <ElFormItem label="年龄">
+                  <ElInputNumber
+                    v-model="patientProfileForm.age"
+                    :min="0"
+                    :max="150"
+                    :precision="0"
+                    :step="1"
+                    style="width: 100%"
+                  />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem label="手机号">
+                  <ElInput
+                    v-model="patientProfileForm.phone"
+                    maxlength="20"
+                    placeholder="请输入手机号"
+                  />
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
+            <ElRow :gutter="10">
+              <ElCol :span="12">
+                <ElFormItem label="出生日期">
+                  <ElDatePicker
+                    v-model="patientProfileForm.birth_date"
+                    type="date"
+                    value-format="YYYY-MM-DD"
+                    style="width: 100%"
+                    placeholder="选填"
+                  />
+                </ElFormItem>
+              </ElCol>
+              <ElCol :span="12">
+                <ElFormItem label="身份证号">
+                  <ElInput v-model="patientProfileForm.id_card" maxlength="20" placeholder="选填" />
+                </ElFormItem>
+              </ElCol>
+            </ElRow>
+            <ElFormItem label="医保号">
+              <ElInput
+                v-model="patientProfileForm.insurance_no"
+                maxlength="50"
+                placeholder="选填"
+              />
+            </ElFormItem>
+            <ElFormItem label="地址">
+              <ElInput
+                v-model="patientProfileForm.address"
+                type="textarea"
+                :rows="2"
+                placeholder="选填"
+              />
+            </ElFormItem>
+            <ElFormItem label="过敏史">
+              <ElInput
+                v-model="patientProfileForm.allergy_history"
+                type="textarea"
+                :rows="2"
+                placeholder="选填"
+              />
+            </ElFormItem>
+            <ElFormItem label="既往病史">
+              <ElInput
+                v-model="patientProfileForm.past_history"
+                type="textarea"
+                :rows="2"
+                placeholder="选填"
+              />
+            </ElFormItem>
+            <div class="patient-profile-actions">
+              <ElButton @click="cancelPatientProfileEdit">取消</ElButton>
+              <ElButton type="primary" :loading="patientSaving" @click="savePatientProfile">
+                {{ patientPanelMode === 'create' ? '保存并选中' : '保存资料' }}
+              </ElButton>
+            </div>
+          </ElForm>
+
+          <template v-else-if="sideActiveTab === 'profile' && selectedPatientInfo">
+            <div class="patient-profile-card">
+              <div class="patient-avatar">{{ selectedPatientInfo.name?.slice(0, 1) || '患' }}</div>
+              <div class="patient-profile-main">
+                <div class="patient-name-line">
+                  <span>{{ selectedPatientInfo.name }}</span>
+                  <ElTag v-if="getGenderText(selectedPatientInfo.gender)" size="small" type="info">
+                    {{ getGenderText(selectedPatientInfo.gender) }}
+                  </ElTag>
+                </div>
+                <div class="patient-meta-line">
+                  <span v-if="getPatientAge(selectedPatientInfo) != null"
+                    >{{ getPatientAge(selectedPatientInfo) }}岁</span
+                  >
+                  <span v-if="selectedPatientInfo.phone">{{
+                    maskPhone(selectedPatientInfo.phone)
+                  }}</span>
+                </div>
+              </div>
+            </div>
+            <div class="patient-info-grid">
+              <div v-for="item in patientDisplayFields" :key="item.label" class="patient-info-item">
+                <span class="patient-info-label">{{ item.label }}</span>
+                <span class="patient-info-value">{{ item.value }}</span>
+              </div>
+            </div>
+          </template>
+
+          <template v-else-if="sideActiveTab === 'history' && selectedPatientInfo">
+            <div class="visit-history-list" v-loading="historyLoading">
+              <div v-if="visitHistoryList.length" class="visit-history-count">
+                门诊 {{ visitHistoryList.length }} 次，消费 ¥{{ historyTotalFee.toFixed(2) }}
+              </div>
+              <div v-for="record in visitHistoryList" :key="record.id" class="visit-history-card">
+                <div class="visit-history-head">
+                  <span>{{ formatHistoryDate(record.visit_time || record.created_at) }}</span>
+                  <ElTag size="small" type="info">{{ record.department?.name || '未分科' }}</ElTag>
+                </div>
+                <div class="visit-history-meta">
+                  {{ record.doctor?.real_name || record.doctor?.name || '未知医生' }}
+                  <span>¥{{ getVisitRecordFee(record).toFixed(2) }}</span>
+                </div>
+                <div class="visit-history-diagnosis">
+                  {{
+                    record.diagnosis || record.chief_complaint || record.complaint || '暂无诊疗摘要'
+                  }}
+                </div>
+              </div>
+              <ElEmpty
+                v-if="!historyLoading && !visitHistoryList.length"
+                description="暂无就诊历史"
+                :image-size="80"
+              />
+            </div>
+          </template>
+
+          <ElEmpty
+            v-else
+            :description="sideActiveTab === 'history' ? '选择患者后展示历史' : '选择患者后展示资料'"
+            :image-size="80"
+          />
+        </aside>
       </div>
 
-      <aside class="register-card patient-side-panel">
-        <div class="patient-side-header app-tab-header">
-          <div class="side-tabs">
-            <button
-              class="side-tab"
-              :class="{ active: sideActiveTab === 'profile' }"
-              type="button"
-              @click="sideActiveTab = 'profile'"
-            >
-              患者资料
-            </button>
-            <button
-              class="side-tab"
-              :class="{ active: sideActiveTab === 'history' }"
-              type="button"
-              @click="sideActiveTab = 'history'"
-            >
-              就诊历史
-            </button>
-          </div>
-          <div class="patient-side-actions" v-if="dialogType !== 'view'">
-            <ElButton
-              v-if="sideActiveTab === 'profile' && selectedPatientInfo && patientPanelMode === 'view'"
-              size="small"
-              text
-              type="primary"
-              @click="startEditPatient"
-            >
-              编辑
-            </ElButton>
-            <ElButton v-if="sideActiveTab === 'profile'" size="small" text type="success" @click="startCreatePatient">
-              新增
-            </ElButton>
-          </div>
-        </div>
-
-        <ElForm
-          v-if="sideActiveTab === 'profile' && patientPanelMode !== 'view'"
-          class="patient-profile-form"
-          label-position="top"
-          :disabled="dialogType === 'view'"
-        >
-          <ElRow :gutter="10">
-            <ElCol :span="12">
-              <ElFormItem label="姓名">
-                <ElInput v-model="patientProfileForm.name" placeholder="请输入姓名" />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="性别">
-                <ElSelect v-model="patientProfileForm.gender" placeholder="请选择性别" style="width: 100%">
-                  <ElOption label="未知" :value="0" />
-                  <ElOption label="男" :value="1" />
-                  <ElOption label="女" :value="2" />
-                </ElSelect>
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
-          <ElRow :gutter="10">
-            <ElCol :span="12">
-              <ElFormItem label="年龄">
-                <ElInputNumber
-                  v-model="patientProfileForm.age"
-                  :min="0"
-                  :max="150"
-                  :precision="0"
-                  :step="1"
-                  style="width: 100%"
-                />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="手机号">
-                <ElInput v-model="patientProfileForm.phone" maxlength="20" placeholder="请输入手机号" />
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
-          <ElRow :gutter="10">
-            <ElCol :span="12">
-              <ElFormItem label="出生日期">
+      <ElDialog
+        v-model="preDiagnosisVisible"
+        title="预诊"
+        width="520px"
+        class="pre-diagnosis-dialog"
+        append-to-body
+        align-center
+        :close-on-click-modal="false"
+      >
+        <ElScrollbar class="app-dialog-scroll" max-height="min(420px, calc(75dvh - 140px))"
+          ><div class="pre-diagnosis-panel">
+            <div v-for="row in preDiagnosisRows" :key="row.key" class="pre-diagnosis-row">
+              <div class="pre-diagnosis-label">{{ row.label }}</div>
+              <div class="pre-diagnosis-content">
                 <ElDatePicker
-                  v-model="patientProfileForm.birth_date"
+                  v-if="row.key === 'onset_date'"
+                  v-model="preDiagnosisForm.onset_date"
                   type="date"
                   value-format="YYYY-MM-DD"
                   style="width: 100%"
                   placeholder="选填"
                 />
-              </ElFormItem>
-            </ElCol>
-            <ElCol :span="12">
-              <ElFormItem label="身份证号">
-                <ElInput v-model="patientProfileForm.id_card" maxlength="20" placeholder="选填" />
-              </ElFormItem>
-            </ElCol>
-          </ElRow>
-          <ElFormItem label="医保号">
-            <ElInput v-model="patientProfileForm.insurance_no" maxlength="50" placeholder="选填" />
-          </ElFormItem>
-          <ElFormItem label="地址">
-            <ElInput v-model="patientProfileForm.address" type="textarea" :rows="2" placeholder="选填" />
-          </ElFormItem>
-          <ElFormItem label="过敏史">
-            <ElInput v-model="patientProfileForm.allergy_history" type="textarea" :rows="2" placeholder="选填" />
-          </ElFormItem>
-          <ElFormItem label="既往病史">
-            <ElInput v-model="patientProfileForm.past_history" type="textarea" :rows="2" placeholder="选填" />
-          </ElFormItem>
-          <div class="patient-profile-actions">
-            <ElButton @click="cancelPatientProfileEdit">取消</ElButton>
-            <ElButton type="primary" :loading="patientSaving" @click="savePatientProfile">
-              {{ patientPanelMode === 'create' ? '保存并选中' : '保存资料' }}
-            </ElButton>
-          </div>
-        </ElForm>
-
-        <template v-else-if="sideActiveTab === 'profile' && selectedPatientInfo">
-          <div class="patient-profile-card">
-            <div class="patient-avatar">{{ selectedPatientInfo.name?.slice(0, 1) || '患' }}</div>
-            <div class="patient-profile-main">
-              <div class="patient-name-line">
-                <span>{{ selectedPatientInfo.name }}</span>
-                <ElTag v-if="getGenderText(selectedPatientInfo.gender)" size="small" type="info">
-                  {{ getGenderText(selectedPatientInfo.gender) }}
-                </ElTag>
+                <ElInput
+                  v-else
+                  v-model="(preDiagnosisForm as any)[row.key]"
+                  type="textarea"
+                  :autosize="{ minRows: 1, maxRows: 3 }"
+                  placeholder=""
+                />
               </div>
-              <div class="patient-meta-line">
-                <span v-if="getPatientAge(selectedPatientInfo) != null">{{ getPatientAge(selectedPatientInfo) }}岁</span>
-                <span v-if="selectedPatientInfo.phone">{{ maskPhone(selectedPatientInfo.phone) }}</span>
-              </div>
-            </div>
-          </div>
-          <div class="patient-info-grid">
-            <div v-for="item in patientDisplayFields" :key="item.label" class="patient-info-item">
-              <span class="patient-info-label">{{ item.label }}</span>
-              <span class="patient-info-value">{{ item.value }}</span>
-            </div>
-          </div>
+            </div> </div
+        ></ElScrollbar>
+        <template #footer>
+          <ElButton @click="preDiagnosisVisible = false">取消</ElButton>
+          <ElButton type="primary" @click="confirmPreDiagnosis">确定</ElButton>
         </template>
-
-        <template v-else-if="sideActiveTab === 'history' && selectedPatientInfo">
-          <div class="visit-history-list" v-loading="historyLoading">
-            <div v-if="visitHistoryList.length" class="visit-history-count">
-              门诊 {{ visitHistoryList.length }} 次，消费 ¥{{ historyTotalFee.toFixed(2) }}
-            </div>
-            <div v-for="record in visitHistoryList" :key="record.id" class="visit-history-card">
-              <div class="visit-history-head">
-                <span>{{ formatHistoryDate(record.visit_time || record.created_at) }}</span>
-                <ElTag size="small" type="info">{{ record.department?.name || '未分科' }}</ElTag>
-              </div>
-              <div class="visit-history-meta">
-                {{ record.doctor?.real_name || record.doctor?.name || '未知医生' }}
-                <span>¥{{ getVisitRecordFee(record).toFixed(2) }}</span>
-              </div>
-              <div class="visit-history-diagnosis">
-                {{ record.diagnosis || record.chief_complaint || record.complaint || '暂无诊疗摘要' }}
-              </div>
-            </div>
-            <ElEmpty v-if="!historyLoading && !visitHistoryList.length" description="暂无就诊历史" :image-size="80" />
-          </div>
-        </template>
-
-        <ElEmpty v-else :description="sideActiveTab === 'history' ? '选择患者后展示历史' : '选择患者后展示资料'" :image-size="80" />
-      </aside>
-    </div>
-
-    <ElDialog v-model="preDiagnosisVisible" title="预诊" width="860px" align-center :close-on-click-modal="false">
-      <div class="pre-diagnosis-panel">
-        <div v-for="row in preDiagnosisRows" :key="row.key" class="pre-diagnosis-row">
-          <div class="pre-diagnosis-label">{{ row.label }}</div>
-          <div class="pre-diagnosis-content">
-            <ElDatePicker
-              v-if="row.key === 'onset_date'"
-              v-model="preDiagnosisForm.onset_date"
-              type="date"
-              value-format="YYYY-MM-DD"
-              style="width: 100%"
-              placeholder="选填"
-            />
-            <ElInput
-              v-else
-              v-model="(preDiagnosisForm as any)[row.key]"
-              type="textarea"
-              :rows="2"
-              placeholder=""
-            />
-          </div>
-        </div>
-      </div>
-      <template #footer>
-        <ElButton @click="preDiagnosisVisible = false">取消</ElButton>
-        <ElButton type="primary" @click="confirmPreDiagnosis">确定</ElButton>
-      </template>
-    </ElDialog>
+      </ElDialog></ElScrollbar
+    >
   </ElDialog>
 </template>
 
@@ -363,7 +467,12 @@
   import { Close } from '@element-plus/icons-vue'
   import type { FormInstance, FormRules } from 'element-plus'
   import { fetchAddRegister, fetchGetAvailableSlots } from '@/api/register'
-  import { fetchGetPatientList, fetchAddPatient, fetchUpdatePatient, fetchGetPatientVisitRecords } from '@/api/patient'
+  import {
+    fetchGetPatientList,
+    fetchAddPatient,
+    fetchUpdatePatient,
+    fetchGetPatientVisitRecords
+  } from '@/api/patient'
   import { fetchGetDepartmentList, fetchGetDepartmentDoctors } from '@/api/clinic'
   import { fetchClinicSettings } from '@/api/clinic-settings'
   import { useUserStore } from '@/store/modules/user'
@@ -378,6 +487,8 @@
     registerData?: Record<string, any>
     defaultServiceMode?: ServiceMode
     defaultVisitDate?: string
+    defaultDoctorId?: number
+    availableDoctors?: Array<{ id: number; real_name: string; departmentId?: number }>
   }
 
   interface Emits {
@@ -429,7 +540,7 @@
   })
   const dialogType = computed(() => props.type)
   const serviceMode = ref<ServiceMode>('register')
-  const serviceLabel = computed(() => serviceMode.value === 'appointment' ? '预约' : '挂号')
+  const serviceLabel = computed(() => (serviceMode.value === 'appointment' ? '预约' : '挂号'))
   const serviceTabs = computed(() => [
     { label: '挂号', value: 'register', disabled: submitting.value },
     { label: '预约', value: 'appointment', disabled: submitting.value }
@@ -439,14 +550,13 @@
   const bookingInterval = ref(30)
   const settingsReady = ref(false)
   const expandedDetails = ref<string[]>([])
-  const selectedDoctorName = computed(() => doctorList.value.find((doctor) => doctor.id === formData.doctor_id)?.real_name
-    || (props.registerData as any)?.doctor?.real_name)
+  const selectedDoctorName = computed(
+    () =>
+      doctorList.value.find((doctor) => doctor.id === formData.doctor_id)?.real_name ||
+      (props.registerData as any)?.doctor?.real_name
+  )
   let defaultRegistrationFee = 10
 
-  const isAdmin = computed(() => {
-    const roleCode = workspaceStore.role?.code || ''
-    return ['SUPER_ADMIN', 'CLINIC_ADMIN', 'ADMIN', 'R_SUPER', 'R_ADMIN'].includes(roleCode)
-  })
   const clinicId = computed(() => workspaceStore.current?.clinic_id ?? null)
   const currentUserId = computed(() => (userStore.info as any)?.id)
 
@@ -470,7 +580,16 @@
   const patientPanelMode = ref<PatientPanelMode>('view')
   const patientSaving = ref(false)
   const submitting = ref(false)
-  const slotOptions = ref<Array<{ period: string; label: string; time_range: string; max: number; used: number; remaining: number }>>([])
+  const slotOptions = ref<
+    Array<{
+      period: string
+      label: string
+      time_range: string
+      max: number
+      used: number
+      remaining: number
+    }>
+  >([])
   const slotsLoading = ref(false)
 
   const preDiagnosisVisible = ref(false)
@@ -576,14 +695,16 @@
       fee: [{ required: true, message: '请填写费用', trigger: 'blur' }],
       visit_kind: [{ required: true, message: '请选择就诊类型', trigger: 'change' }],
       visit_date: [{ required: true, message: '请选择就诊日期', trigger: 'change' }],
-      time_period: [{ required: true, message: bookingMode.value === 'period' ? '请选择班次' : '请选择预约时间', trigger: 'submit' }]
+      time_period: [
+        {
+          required: true,
+          message: bookingMode.value === 'period' ? '请选择班次' : '请选择预约时间',
+          trigger: 'submit'
+        }
+      ]
     }
 
     return baseRules
-  })
-
-  const doctorSelectDisabled = computed(() => {
-    return !isAdmin.value && !!currentUserId.value
   })
 
   const getTodayDate = () => {
@@ -606,7 +727,9 @@
     return Number(record?.fee || record?.register_fee || record?.register?.fee || 0)
   }
 
-  const historyTotalFee = computed(() => visitHistoryList.value.reduce((sum, record) => sum + getVisitRecordFee(record), 0))
+  const historyTotalFee = computed(() =>
+    visitHistoryList.value.reduce((sum, record) => sum + getVisitRecordFee(record), 0)
+  )
 
   const getGenderText = (gender?: number) => {
     if (gender === 1) return '男'
@@ -730,7 +853,8 @@
       return ElMessage.warning('请填写年龄')
     }
     if (!patientProfileForm.phone.trim()) return ElMessage.warning('请填写手机号')
-    if (!clinicId.value && patientPanelMode.value === 'create') return ElMessage.error('当前用户未绑定诊所')
+    if (!clinicId.value && patientPanelMode.value === 'create')
+      return ElMessage.error('当前用户未绑定诊所')
 
     patientSaving.value = true
     try {
@@ -866,7 +990,7 @@
         slotOptions.value = res.slots || []
         if (!slotOptions.value.length) {
           slotsEmptyReason.value = '该医生当天没有可用时段'
-        } else if (slotOptions.value.every(s => s.remaining <= 0)) {
+        } else if (slotOptions.value.every((s) => s.remaining <= 0)) {
           slotsEmptyReason.value = '该医生当天号源已全部约满'
         }
       } else {
@@ -875,7 +999,11 @@
         ElMessage.warning('该医生当天未排班，请选择其他日期或医生')
       }
       // 如果当前选中的时段不在可选列表中，清空
-      if (dialogType.value !== 'view' && formData.time_period && !slotOptions.value.find(s => s.period === formData.time_period && s.remaining > 0)) {
+      if (
+        dialogType.value !== 'view' &&
+        formData.time_period &&
+        !slotOptions.value.find((s) => s.period === formData.time_period && s.remaining > 0)
+      ) {
         formData.time_period = ''
         formData.visit_time = ''
       }
@@ -900,7 +1028,15 @@
   const bookingSlotOptions = computed(() => {
     return slotOptions.value.flatMap((slot) => {
       if (bookingMode.value === 'period') {
-        return [{ key: slot.period, period: slot.period, time: '', label: `${slot.label} ${slot.time_range}`, remaining: slot.remaining }]
+        return [
+          {
+            key: slot.period,
+            period: slot.period,
+            time: '',
+            label: `${slot.label} ${slot.time_range}`,
+            remaining: slot.remaining
+          }
+        ]
       }
       const [start, end] = slot.time_range.split('-').map((value) => {
         const [hour, minute] = value.trim().split(':').map(Number)
@@ -910,16 +1046,25 @@
       const options = []
       for (let minute = start; minute < end; minute += bookingInterval.value) {
         const time = `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
-        options.push({ key: `${slot.period}:${time}`, period: slot.period, time, label: `${slot.label} ${time}`, remaining: slot.remaining })
+        options.push({
+          key: `${slot.period}:${time}`,
+          period: slot.period,
+          time,
+          label: `${slot.label} ${time}`,
+          remaining: slot.remaining
+        })
       }
       return options
     })
   })
 
   const selectedBookingSlot = computed({
-    get: () => formData.time_period
-      ? bookingMode.value === 'period' ? formData.time_period : `${formData.time_period}:${formData.visit_time}`
-      : '',
+    get: () =>
+      formData.time_period
+        ? bookingMode.value === 'period'
+          ? formData.time_period
+          : `${formData.time_period}:${formData.visit_time}`
+        : '',
     set: (key: string) => {
       const slot = bookingSlotOptions.value.find((item) => item.key === key)
       formData.time_period = slot?.period || ''
@@ -1015,13 +1160,28 @@
 
   const applyCurrentDoctorDefault = () => {
     if (!formData.doctor_id) {
-      const doctorId = doctorList.value.length === 1 ? doctorList.value[0].id
-        : doctorSelectDisabled.value ? currentUserId.value : undefined
+      const currentDoctor = [props.defaultDoctorId, Number(currentUserId.value)].find((id) =>
+        doctorList.value.some((doctor) => doctor.id === id)
+      )
+      const doctorId =
+        currentDoctor ?? (doctorList.value.length === 1 ? doctorList.value[0].id : undefined)
       if (doctorId) {
         formData.doctor_id = doctorId
-        formData.dept_id = doctorDeptMap.value[doctorId]?.[0]
       }
     }
+    if (formData.doctor_id && !formData.dept_id) {
+      formData.dept_id = doctorDeptMap.value[formData.doctor_id]?.[0]
+    }
+  }
+
+  const preloadCurrentDoctors = () => {
+    if (!props.availableDoctors?.length) return
+    doctorList.value = props.availableDoctors.map((doctor) => ({ ...doctor }))
+    props.availableDoctors.forEach((doctor) => {
+      if (doctor.departmentId && !doctorDeptMap.value[doctor.id]?.length) {
+        doctorDeptMap.value[doctor.id] = [doctor.departmentId]
+      }
+    })
   }
 
   const initFormData = () => {
@@ -1031,7 +1191,9 @@
     expandedDetails.value = []
     settingsReady.value = false
     serviceMode.value = isView
-      ? props.registerData?.register_type === 'appointment' ? 'appointment' : 'register'
+      ? props.registerData?.register_type === 'appointment'
+        ? 'appointment'
+        : 'register'
       : props.defaultServiceMode || 'register'
 
     if (isView) {
@@ -1057,7 +1219,10 @@
       doctor_id: undefined,
       visit_kind: '初诊',
       fee: defaultRegistrationFee,
-      visit_date: props.defaultVisitDate && props.defaultVisitDate >= getTodayDate() ? props.defaultVisitDate : getTodayDate(),
+      visit_date:
+        props.defaultVisitDate && props.defaultVisitDate >= getTodayDate()
+          ? props.defaultVisitDate
+          : getTodayDate(),
       time_period: '',
       visit_time: '',
       remark: '',
@@ -1124,7 +1289,9 @@
     async ([visible]) => {
       if (!visible) return
       const seq = ++dialogOpenSeq
+      preloadCurrentDoctors()
       initFormData()
+      if (props.type !== 'view') applyCurrentDoctorDefault()
       nextTick(() => formRef.value?.clearValidate())
       try {
         const [, , settings] = await Promise.all([
@@ -1209,23 +1376,22 @@
 <style scoped>
   .register-dialog-layout {
     display: grid;
-    grid-template-columns: minmax(0, 540px) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 460px) minmax(0, 1fr);
     gap: 8px;
     min-height: 0;
-    max-height: calc(100vh - 110px);
-    overflow: hidden;
+    max-height: none;
+    overflow: visible;
   }
 
   .register-card {
     min-width: 0;
     min-height: 0;
-    overflow-y: auto;
+    overflow: hidden;
     overflow-x: hidden;
     background: #fff;
     border: 1px solid #ebeef5;
     border-radius: 12px;
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
-    scrollbar-width: thin;
   }
 
   .register-form-card {
@@ -1503,15 +1669,15 @@
   }
 
   .pre-diagnosis-panel {
-    border: 1px solid #ebeef5;
-    border-radius: 10px;
+    border: 1px solid var(--el-border-color-light);
+    border-radius: 8px;
     overflow: hidden;
   }
 
   .pre-diagnosis-row {
     display: grid;
-    grid-template-columns: 120px minmax(0, 1fr);
-    border-bottom: 1px solid #ebeef5;
+    grid-template-columns: 88px minmax(0, 1fr);
+    border-bottom: 1px solid var(--el-border-color-light);
   }
 
   .pre-diagnosis-row:last-child {
@@ -1519,19 +1685,26 @@
   }
 
   .pre-diagnosis-label {
-    padding: 12px 14px;
-    color: #606266;
-    background: #fafafa;
-    border-right: 1px solid #ebeef5;
+    padding: 8px 10px;
+    color: var(--el-text-color-regular);
+    background: var(--el-fill-color-extra-light);
+    border-right: 1px solid var(--el-border-color-light);
+    font-size: 13px;
+    line-height: 30px;
     font-weight: 500;
   }
 
   .pre-diagnosis-content {
-    padding: 10px 12px;
+    min-width: 0;
+    padding: 6px 8px;
   }
 
   .pre-diagnosis-content :deep(.el-textarea__inner) {
     background: transparent;
+  }
+
+  :global(.pre-diagnosis-dialog.el-dialog) {
+    max-width: calc(100vw - 32px);
   }
 
   :global(.register-unified-dialog.el-dialog) {
@@ -1559,7 +1732,7 @@
   @media (max-width: 900px) {
     .register-dialog-layout {
       grid-template-columns: minmax(0, 1fr);
-      overflow-y: auto;
+      overflow: visible;
     }
 
     .register-card {

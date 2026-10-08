@@ -11,7 +11,9 @@
     <ElCard class="art-table-card" shadow="never">
       <ArtTableHeader v-model:columns="columnChecks" :loading="loading" @refresh="refreshData">
         <template #left>
-          <ElButton v-auth="'DRUG_CATEGORY_CREATE'" @click="showDialog('add')" v-ripple>新增分类</ElButton>
+          <ElButton v-auth="'DRUG_CATEGORY_CREATE'" @click="showDialog('add')" v-ripple
+            >新增分类</ElButton
+          >
         </template>
       </ArtTableHeader>
 
@@ -35,52 +37,53 @@
       align-center
       :close-on-click-modal="false"
     >
-      <ElForm ref="formRef" :model="formData" :rules="formRules" label-width="100px">
-        <ElFormItem label="分类名称" prop="name">
-          <ElInput v-model="formData.name" placeholder="请输入分类名称" />
-        </ElFormItem>
-        <ElFormItem label="分类编码" prop="code">
-          <ElInput v-model="formData.code" placeholder="请输入分类编码" />
-        </ElFormItem>
-        <ElFormItem label="父级分类" prop="parent_id">
-          <ElTreeSelect
-            v-model="formData.parent_id"
-            :data="categoryOptions"
-            placeholder="请选择父级分类（可选）"
-            clearable
-            style="width: 100%"
-            :props="{ label: 'name', value: 'id', children: 'children', disabled: 'disabled' }"
-            check-strictly
-            node-key="id"
-          >
-            <template #default="{ node, data }">
-              <span>{{ data.name }}</span>
-            </template>
-          </ElTreeSelect>
-        </ElFormItem>
-        <ElFormItem label="排序" prop="sort">
-          <ElInputNumber
-            v-model="formData.sort"
-            :min="0"
-            placeholder="数字越小越靠前"
-            style="width: 100%"
-          />
-        </ElFormItem>
-        <ElFormItem label="状态" prop="status">
-          <ElRadioGroup v-model="formData.status">
-            <ElRadio :label="1">启用</ElRadio>
-            <ElRadio :label="0">禁用</ElRadio>
-          </ElRadioGroup>
-        </ElFormItem>
-        <ElFormItem label="描述" prop="description">
-          <ElInput
-            v-model="formData.description"
-            type="textarea"
-            :rows="3"
-            placeholder="请输入分类描述"
-          />
-        </ElFormItem>
-      </ElForm>
+      <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+        ><ElForm ref="formRef" :model="formData" :rules="formRules" label-width="100px">
+          <ElFormItem label="分类名称" prop="name">
+            <ElInput v-model="formData.name" placeholder="请输入分类名称" />
+          </ElFormItem>
+          <ElFormItem label="分类编码" prop="code">
+            <ElInput v-model="formData.code" placeholder="请输入分类编码" />
+          </ElFormItem>
+          <ElFormItem label="父级分类" prop="parent_id">
+            <ElTreeSelect
+              v-model="formData.parent_id"
+              :data="categoryOptions"
+              placeholder="请选择父级分类（可选）"
+              clearable
+              style="width: 100%"
+              :props="{ label: 'name', value: 'id', children: 'children', disabled: 'disabled' }"
+              check-strictly
+              node-key="id"
+            >
+              <template #default="{ node, data }">
+                <span>{{ data.name }}</span>
+              </template>
+            </ElTreeSelect>
+          </ElFormItem>
+          <ElFormItem label="排序" prop="sort">
+            <ElInputNumber
+              v-model="formData.sort"
+              :min="0"
+              placeholder="数字越小越靠前"
+              style="width: 100%"
+            />
+          </ElFormItem>
+          <ElFormItem label="状态" prop="status">
+            <ElRadioGroup v-model="formData.status">
+              <ElRadio :label="1">启用</ElRadio>
+              <ElRadio :label="0">禁用</ElRadio>
+            </ElRadioGroup>
+          </ElFormItem>
+          <ElFormItem label="描述" prop="description">
+            <ElInput
+              v-model="formData.description"
+              type="textarea"
+              :rows="3"
+              placeholder="请输入分类描述"
+            />
+          </ElFormItem> </ElForm
+      ></ElScrollbar>
       <template #footer>
         <ElButton @click="dialogVisible = false">取消</ElButton>
         <ElButton type="primary" :loading="submitLoading" @click="handleSubmit">提交</ElButton>

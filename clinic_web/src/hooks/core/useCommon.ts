@@ -42,7 +42,9 @@ export function useCommon() {
    * 查找主内容区域并将其滚动位置重置为顶部
    */
   const scrollToTop = () => {
-    const scrollContainer = document.getElementById('app-main')
+    const scrollContainer = document.querySelector<HTMLElement>(
+      '.art-page-body > .el-scrollbar__wrap'
+    )
     if (scrollContainer) {
       scrollContainer.scrollTop = 0
     }
@@ -53,7 +55,9 @@ export function useCommon() {
    * 使用 smooth 行为实现平滑滚动效果
    */
   const smoothScrollToTop = () => {
-    const scrollContainer = document.getElementById('app-main')
+    const scrollContainer = document.querySelector<HTMLElement>(
+      '.art-page-body > .el-scrollbar__wrap'
+    )
     if (scrollContainer) {
       scrollContainer.scrollTo({
         top: 0,
@@ -68,7 +72,9 @@ export function useCommon() {
    * @param smooth 是否使用平滑滚动
    */
   const scrollTo = (top: number, smooth: boolean = false) => {
-    const scrollContainer = document.getElementById('app-main')
+    const scrollContainer = document.querySelector<HTMLElement>(
+      '.art-page-body > .el-scrollbar__wrap'
+    )
     if (scrollContainer) {
       scrollContainer.scrollTo({
         top,

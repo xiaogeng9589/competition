@@ -6,106 +6,107 @@
     align-center
     :close-on-click-modal="false"
   >
-    <ElForm ref="formRef" :model="formData" :rules="rules" label-width="100px">
-      <ElRow :gutter="20">
-        <ElCol :span="12">
-          <ElFormItem label="药品名称" prop="name">
-            <ElInput v-model="formData.name" placeholder="请输入药品名称" />
-          </ElFormItem>
-        </ElCol>
-        <ElCol :span="12">
-          <ElFormItem label="规格" prop="spec">
-            <ElInput v-model="formData.spec" placeholder="请输入规格" />
-          </ElFormItem>
-        </ElCol>
-      </ElRow>
-      <ElRow :gutter="20">
-        <ElCol :span="12">
-          <ElFormItem label="生产厂家" prop="manufacturer">
-            <ElInput v-model="formData.manufacturer" placeholder="请输入生产厂家" />
-          </ElFormItem>
-        </ElCol>
-        <ElCol :span="12">
-          <ElFormItem label="批号" prop="batch_no">
-            <ElInput v-model="formData.batch_no" placeholder="请输入批号" />
-          </ElFormItem>
-        </ElCol>
-      </ElRow>
-      <ElRow :gutter="20">
-        <ElCol :span="12">
-          <ElFormItem label="有效期" prop="expiry_date">
-            <ElDatePicker v-model="formData.expiry_date" type="date" placeholder="请选择有效期" />
-          </ElFormItem>
-        </ElCol>
-        <ElCol :span="12">
-          <ElFormItem label="药品类型" prop="type">
-            <ElInput v-model="formData.type" placeholder="请输入药品类型" />
-          </ElFormItem>
-        </ElCol>
-      </ElRow>
-      <ElRow :gutter="20">
-        <ElCol :span="12">
-          <ElFormItem label="所属诊所" prop="clinic_id">
-            <ElSelect v-model="formData.clinic_id" placeholder="请选择诊所">
-              <ElOption
-                v-for="clinic in clinicList"
-                :key="clinic.id"
-                :value="clinic.id"
-                :label="clinic.name"
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+      ><ElForm ref="formRef" :model="formData" :rules="rules" label-width="100px">
+        <ElRow :gutter="20">
+          <ElCol :span="12">
+            <ElFormItem label="药品名称" prop="name">
+              <ElInput v-model="formData.name" placeholder="请输入药品名称" />
+            </ElFormItem>
+          </ElCol>
+          <ElCol :span="12">
+            <ElFormItem label="规格" prop="spec">
+              <ElInput v-model="formData.spec" placeholder="请输入规格" />
+            </ElFormItem>
+          </ElCol>
+        </ElRow>
+        <ElRow :gutter="20">
+          <ElCol :span="12">
+            <ElFormItem label="生产厂家" prop="manufacturer">
+              <ElInput v-model="formData.manufacturer" placeholder="请输入生产厂家" />
+            </ElFormItem>
+          </ElCol>
+          <ElCol :span="12">
+            <ElFormItem label="批号" prop="batch_no">
+              <ElInput v-model="formData.batch_no" placeholder="请输入批号" />
+            </ElFormItem>
+          </ElCol>
+        </ElRow>
+        <ElRow :gutter="20">
+          <ElCol :span="12">
+            <ElFormItem label="有效期" prop="expiry_date">
+              <ElDatePicker v-model="formData.expiry_date" type="date" placeholder="请选择有效期" />
+            </ElFormItem>
+          </ElCol>
+          <ElCol :span="12">
+            <ElFormItem label="药品类型" prop="type">
+              <ElInput v-model="formData.type" placeholder="请输入药品类型" />
+            </ElFormItem>
+          </ElCol>
+        </ElRow>
+        <ElRow :gutter="20">
+          <ElCol :span="12">
+            <ElFormItem label="所属诊所" prop="clinic_id">
+              <ElSelect v-model="formData.clinic_id" placeholder="请选择诊所">
+                <ElOption
+                  v-for="clinic in clinicList"
+                  :key="clinic.id"
+                  :value="clinic.id"
+                  :label="clinic.name"
+                />
+              </ElSelect>
+            </ElFormItem>
+          </ElCol>
+        </ElRow>
+        <ElRow :gutter="20">
+          <ElCol :span="12">
+            <ElFormItem label="进价" prop="purchase_price">
+              <ElInput
+                v-model.number="formData.purchase_price"
+                type="number"
+                placeholder="请输入进价"
+                min="0"
+                step="0.01"
               />
-            </ElSelect>
-          </ElFormItem>
-        </ElCol>
-      </ElRow>
-      <ElRow :gutter="20">
-        <ElCol :span="12">
-          <ElFormItem label="进价" prop="purchase_price">
-            <ElInput
-              v-model.number="formData.purchase_price"
-              type="number"
-              placeholder="请输入进价"
-              min="0"
-              step="0.01"
-            />
-          </ElFormItem>
-        </ElCol>
-        <ElCol :span="12">
-          <ElFormItem label="售价" prop="sell_price">
-            <ElInput
-              v-model.number="formData.sell_price"
-              type="number"
-              placeholder="请输入售价"
-              min="0"
-              step="0.01"
-            />
-          </ElFormItem>
-        </ElCol>
-      </ElRow>
-      <ElRow :gutter="20">
-        <ElCol :span="12">
-          <ElFormItem label="库存" prop="stock">
-            <ElInput
-              v-model.number="formData.stock"
-              type="number"
-              placeholder="请输入库存"
-              min="0"
-              step="1"
-            />
-          </ElFormItem>
-        </ElCol>
-        <ElCol :span="12">
-          <ElFormItem label="预警库存" prop="warning_stock">
-            <ElInput
-              v-model.number="formData.warning_stock"
-              type="number"
-              placeholder="请输入预警库存"
-              min="0"
-              step="1"
-            />
-          </ElFormItem>
-        </ElCol>
-      </ElRow>
-    </ElForm>
+            </ElFormItem>
+          </ElCol>
+          <ElCol :span="12">
+            <ElFormItem label="售价" prop="sell_price">
+              <ElInput
+                v-model.number="formData.sell_price"
+                type="number"
+                placeholder="请输入售价"
+                min="0"
+                step="0.01"
+              />
+            </ElFormItem>
+          </ElCol>
+        </ElRow>
+        <ElRow :gutter="20">
+          <ElCol :span="12">
+            <ElFormItem label="库存" prop="stock">
+              <ElInput
+                v-model.number="formData.stock"
+                type="number"
+                placeholder="请输入库存"
+                min="0"
+                step="1"
+              />
+            </ElFormItem>
+          </ElCol>
+          <ElCol :span="12">
+            <ElFormItem label="预警库存" prop="warning_stock">
+              <ElInput
+                v-model.number="formData.warning_stock"
+                type="number"
+                placeholder="请输入预警库存"
+                min="0"
+                step="1"
+              />
+            </ElFormItem>
+          </ElCol>
+        </ElRow> </ElForm
+    ></ElScrollbar>
     <template #footer>
       <div class="dialog-footer">
         <ElButton @click="dialogVisible = false">取消</ElButton>

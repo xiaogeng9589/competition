@@ -1,5 +1,5 @@
 <template>
-  <div class="notification-page art-full-height">
+  <ElScrollbar class="notification-page art-full-height app-scrollbar" view-style="display: grid">
     <section class="notification-editor art-card">
       <div class="panel-heading">
         <div
@@ -179,7 +179,7 @@
         @current-change="loadHistory"
       />
     </section>
-  </div>
+  </ElScrollbar>
 </template>
 
 <script setup lang="ts">
@@ -344,7 +344,7 @@
     display: grid;
     grid-template-columns: minmax(380px, 0.95fr) minmax(420px, 1.25fr);
     gap: 20px;
-    overflow: auto;
+    overflow: hidden;
     align-items: start;
     padding-bottom: 12px;
   }

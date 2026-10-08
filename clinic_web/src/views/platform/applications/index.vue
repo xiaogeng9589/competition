@@ -57,21 +57,22 @@
       v-model="visible"
       :title="action === 'approve' ? '通过入驻审核' : '驳回入驻申请'"
       width="520px"
-      ><ElForm label-width="90px"
-        ><ElFormItem label="诊所">{{ selected?.clinic_name }}</ElFormItem
-        ><ElFormItem v-if="action === 'approve'" label="试用期限"
-          ><ElRadioGroup v-model="trialMonths"
-            ><ElRadioButton :value="1">1 个月</ElRadioButton
-            ><ElRadioButton :value="2">2 个月</ElRadioButton
-            ><ElRadioButton :value="3">3 个月</ElRadioButton></ElRadioGroup
-          ></ElFormItem
-        ><ElFormItem label="审核说明" required
-          ><ElInput
-            v-model="remark"
-            type="textarea"
-            :rows="3"
-            maxlength="500"
-            show-word-limit /></ElFormItem></ElForm
+      ><ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+        ><ElForm label-width="90px"
+          ><ElFormItem label="诊所">{{ selected?.clinic_name }}</ElFormItem
+          ><ElFormItem v-if="action === 'approve'" label="试用期限"
+            ><ElRadioGroup v-model="trialMonths"
+              ><ElRadioButton :value="1">1 个月</ElRadioButton
+              ><ElRadioButton :value="2">2 个月</ElRadioButton
+              ><ElRadioButton :value="3">3 个月</ElRadioButton></ElRadioGroup
+            ></ElFormItem
+          ><ElFormItem label="审核说明" required
+            ><ElInput
+              v-model="remark"
+              type="textarea"
+              :rows="3"
+              maxlength="500"
+              show-word-limit /></ElFormItem></ElForm></ElScrollbar
       ><template #footer
         ><ElButton @click="visible = false">取消</ElButton
         ><ElButton type="primary" :loading="saving" @click="save">确认审核</ElButton></template

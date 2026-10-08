@@ -7,7 +7,6 @@
   min-height: 100vh;
   background: var(--app-shell-bg);
 
-  --app-shell-bg: var(--art-gray-200);
   --app-fullscreen-inset: 5px;
   --app-navigation-size: 60px;
   --app-sidebar-width: 80px;
@@ -37,6 +36,7 @@
     flex-shrink: 0;
     width: var(--app-sidebar-width);
     padding: 0 8px;
+    background: var(--app-shell-bg);
   }
 
   #app-system-sidebar {
@@ -63,7 +63,7 @@
         width: calc(100%);
         margin: auto;
 
-        &:not(.overflow-auto) {
+        &:not(.is-full-page) {
           padding: 12px;
           background: var(--default-box-color);
           border-radius: calc(var(--custom-radius) + 4px);

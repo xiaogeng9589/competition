@@ -6,47 +6,48 @@
     align-center
     :close-on-click-modal="false"
   >
-    <ElForm ref="formRef" :model="formData" :rules="rules" label-width="80px">
-      <ElFormItem label="用户名" prop="username">
-        <ElInput v-model="formData.username" placeholder="请输入用户名" />
-      </ElFormItem>
-      <ElFormItem label="真实姓名" prop="real_name">
-        <ElInput v-model="formData.real_name" placeholder="请输入真实姓名" />
-      </ElFormItem>
-      <ElFormItem label="手机号" prop="phone">
-        <ElInput v-model="formData.phone" placeholder="请输入手机号" />
-      </ElFormItem>
-      <ElFormItem label="性别" prop="gender">
-        <ElSelect v-model="formData.gender">
-          <ElOption label="未知" value="0" />
-          <ElOption label="男" value="1" />
-          <ElOption label="女" value="2" />
-        </ElSelect>
-      </ElFormItem>
-      <ElFormItem label="诊所" prop="clinic_id">
-        <ElSelect v-model="formData.clinic_id" placeholder="请选择诊所" clearable>
-          <ElOption :value="0" label="无" />
-          <ElOption
-            v-for="clinic in clinicList"
-            :key="clinic.id"
-            :value="clinic.id"
-            :label="clinic.name"
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+      ><ElForm ref="formRef" :model="formData" :rules="rules" label-width="80px">
+        <ElFormItem label="用户名" prop="username">
+          <ElInput v-model="formData.username" placeholder="请输入用户名" />
+        </ElFormItem>
+        <ElFormItem label="真实姓名" prop="real_name">
+          <ElInput v-model="formData.real_name" placeholder="请输入真实姓名" />
+        </ElFormItem>
+        <ElFormItem label="手机号" prop="phone">
+          <ElInput v-model="formData.phone" placeholder="请输入手机号" />
+        </ElFormItem>
+        <ElFormItem label="性别" prop="gender">
+          <ElSelect v-model="formData.gender">
+            <ElOption label="未知" value="0" />
+            <ElOption label="男" value="1" />
+            <ElOption label="女" value="2" />
+          </ElSelect>
+        </ElFormItem>
+        <ElFormItem label="诊所" prop="clinic_id">
+          <ElSelect v-model="formData.clinic_id" placeholder="请选择诊所" clearable>
+            <ElOption :value="0" label="无" />
+            <ElOption
+              v-for="clinic in clinicList"
+              :key="clinic.id"
+              :value="clinic.id"
+              :label="clinic.name"
+            />
+          </ElSelect>
+        </ElFormItem>
+        <ElFormItem label="角色" prop="role_id">
+          <ElSelect v-model="formData.role_id" placeholder="请选择角色" clearable>
+            <ElOption v-for="role in roleList" :key="role.id" :value="role.id" :label="role.name" />
+          </ElSelect>
+        </ElFormItem>
+        <ElFormItem label="密码" :prop="dialogType === 'add' ? 'password' : ''">
+          <ElInput
+            v-model="formData.password"
+            type="password"
+            :placeholder="dialogType === 'add' ? '请输入密码' : '请输入新密码（留空则不修改）'"
           />
-        </ElSelect>
-      </ElFormItem>
-      <ElFormItem label="角色" prop="role_id">
-        <ElSelect v-model="formData.role_id" placeholder="请选择角色" clearable>
-          <ElOption v-for="role in roleList" :key="role.id" :value="role.id" :label="role.name" />
-        </ElSelect>
-      </ElFormItem>
-      <ElFormItem label="密码" :prop="dialogType === 'add' ? 'password' : ''">
-        <ElInput
-          v-model="formData.password"
-          type="password"
-          :placeholder="dialogType === 'add' ? '请输入密码' : '请输入新密码（留空则不修改）'"
-        />
-      </ElFormItem>
-    </ElForm>
+        </ElFormItem> </ElForm
+    ></ElScrollbar>
     <template #footer>
       <div class="dialog-footer">
         <ElButton @click="dialogVisible = false">取消</ElButton>

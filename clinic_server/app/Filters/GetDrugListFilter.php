@@ -155,18 +155,26 @@ class GetDrugListFilter extends QueryFilter
             return $this->builder->whereHas('category', $herbal);
         }
         $this->builder->whereDoesntHave('category', $herbal);
+        // 药品目录展示全部成药，包含注射剂和外用药，不包含中药饮片。
+        if ($value === 'catalog') {
+            return $this->builder;
+        }
+        $infusion = function ($query) {
+            $query->where('name', 'like', '%注射%')
+                ->orWhere('name', 'like', '%输液%')
+                ->orWhereHas('medicine', fn ($medicine) => $medicine->where('dosage_form', 'like', '%注射%'));
+        };
+        $external = function ($query) {
+            $query->where('name', 'like', '%膏%')->orWhere('name', 'like', '%贴%')
+                ->orWhere('name', 'like', '%外用%')
+                ->orWhereHas('medicine', fn ($medicine) => $medicine->whereIn('dosage_form', ['乳膏剂', '软膏剂', '贴剂', '搽剂']));
+        };
         if ($value === 'infusion') {
-            $this->builder->where(function ($query) {
-                $query->where('name', 'like', '%注射%')
-                    ->orWhere('name', 'like', '%输液%')
-                    ->orWhereHas('medicine', fn ($medicine) => $medicine->where('dosage_form', 'like', '%注射%'));
-            });
+            $this->builder->where($infusion);
         } elseif ($value === 'external') {
-            $this->builder->where(function ($query) {
-                $query->where('name', 'like', '%膏%')->orWhere('name', 'like', '%贴%')
-                    ->orWhere('name', 'like', '%外用%')
-                    ->orWhereHas('medicine', fn ($medicine) => $medicine->whereIn('dosage_form', ['乳膏剂', '软膏剂', '贴剂', '搽剂']));
-            });
+            $this->builder->where($external);
+        } elseif ($value === 'western') {
+            $this->builder->whereNot($infusion)->whereNot($external);
         }
         return $this->builder;
     }

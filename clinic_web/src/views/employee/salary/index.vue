@@ -188,66 +188,67 @@
       align-center
       :close-on-click-modal="false"
     >
-      <ElForm :model="salaryForm" label-width="100px" :rules="salaryRules" ref="salaryFormRef">
-        <ElFormItem label="员工" prop="user_id">
-          <ElSelect
-            v-model="salaryForm.user_id"
-            placeholder="选择员工"
-            filterable
-            style="width: 100%"
-            :disabled="!!editingSalary"
-          >
-            <ElOption
-              v-for="emp in employeeOptions"
-              :key="emp.id"
-              :label="emp.real_name || emp.username"
-              :value="emp.id"
+      <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+        ><ElForm :model="salaryForm" label-width="100px" :rules="salaryRules" ref="salaryFormRef">
+          <ElFormItem label="员工" prop="user_id">
+            <ElSelect
+              v-model="salaryForm.user_id"
+              placeholder="选择员工"
+              filterable
+              style="width: 100%"
+              :disabled="!!editingSalary"
+            >
+              <ElOption
+                v-for="emp in employeeOptions"
+                :key="emp.id"
+                :label="emp.real_name || emp.username"
+                :value="emp.id"
+              />
+            </ElSelect>
+          </ElFormItem>
+          <ElFormItem label="工资月份" prop="month">
+            <ElDatePicker
+              v-model="salaryForm.month"
+              type="month"
+              placeholder="选择月份"
+              value-format="YYYY-MM"
+              style="width: 100%"
             />
-          </ElSelect>
-        </ElFormItem>
-        <ElFormItem label="工资月份" prop="month">
-          <ElDatePicker
-            v-model="salaryForm.month"
-            type="month"
-            placeholder="选择月份"
-            value-format="YYYY-MM"
-            style="width: 100%"
-          />
-        </ElFormItem>
-        <ElFormItem label="基本工资" prop="base_salary">
-          <ElInputNumber
-            v-model="salaryForm.base_salary"
-            :min="0"
-            :precision="2"
-            :step="500"
-            style="width: 100%"
-          />
-        </ElFormItem>
-        <ElFormItem label="奖金/补贴">
-          <ElInputNumber
-            v-model="salaryForm.bonus"
-            :min="0"
-            :precision="2"
-            :step="100"
-            style="width: 100%"
-          />
-        </ElFormItem>
-        <ElFormItem label="扣款">
-          <ElInputNumber
-            v-model="salaryForm.deduction"
-            :min="0"
-            :precision="2"
-            :step="50"
-            style="width: 100%"
-          />
-        </ElFormItem>
-        <ElFormItem label="实发工资">
-          <div class="actual-salary">¥{{ formatMoney(computedActualSalary) }}</div>
-        </ElFormItem>
-        <ElFormItem label="备注">
-          <ElInput v-model="salaryForm.remark" type="textarea" :rows="2" placeholder="可选备注" />
-        </ElFormItem>
-      </ElForm>
+          </ElFormItem>
+          <ElFormItem label="基本工资" prop="base_salary">
+            <ElInputNumber
+              v-model="salaryForm.base_salary"
+              :min="0"
+              :precision="2"
+              :step="500"
+              style="width: 100%"
+            />
+          </ElFormItem>
+          <ElFormItem label="奖金/补贴">
+            <ElInputNumber
+              v-model="salaryForm.bonus"
+              :min="0"
+              :precision="2"
+              :step="100"
+              style="width: 100%"
+            />
+          </ElFormItem>
+          <ElFormItem label="扣款">
+            <ElInputNumber
+              v-model="salaryForm.deduction"
+              :min="0"
+              :precision="2"
+              :step="50"
+              style="width: 100%"
+            />
+          </ElFormItem>
+          <ElFormItem label="实发工资">
+            <div class="actual-salary">¥{{ formatMoney(computedActualSalary) }}</div>
+          </ElFormItem>
+          <ElFormItem label="备注">
+            <ElInput v-model="salaryForm.remark" type="textarea" :rows="2" placeholder="可选备注" />
+          </ElFormItem> </ElForm
+      ></ElScrollbar>
       <template #footer>
         <ElButton @click="salaryDialogVisible = false">取消</ElButton>
         <ElButton type="primary" :loading="saving" @click="saveSalary">保存</ElButton>

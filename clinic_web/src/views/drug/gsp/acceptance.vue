@@ -45,57 +45,58 @@
 
     <!-- 验收弹窗 -->
     <ElDialog v-model="dialogVisible" title="药品验收" width="600px" destroy-on-close>
-      <ElForm :model="acceptForm" label-width="100px" v-if="currentRecord">
-        <ElFormItem label="药品名称">
-          <span>{{ currentRecord.drug?.name || '-' }}</span>
-        </ElFormItem>
-        <ElFormItem label="批次号">
-          <span>{{ currentRecord.batch_no || '-' }}</span>
-        </ElFormItem>
-        <ElFormItem label="数量">
-          <span>{{ currentRecord.quantity }}</span>
-        </ElFormItem>
-        <ElDivider content-position="left">检查项目</ElDivider>
-        <ElFormItem label="外观检查" required>
-          <ElRadioGroup v-model="acceptForm.appearance_check">
-            <ElRadio :value="1">合格</ElRadio>
-            <ElRadio :value="2">不合格</ElRadio>
-          </ElRadioGroup>
-        </ElFormItem>
-        <ElFormItem label="包装检查" required>
-          <ElRadioGroup v-model="acceptForm.package_check">
-            <ElRadio :value="1">合格</ElRadio>
-            <ElRadio :value="2">不合格</ElRadio>
-          </ElRadioGroup>
-        </ElFormItem>
-        <ElFormItem label="标签检查" required>
-          <ElRadioGroup v-model="acceptForm.label_check">
-            <ElRadio :value="1">合格</ElRadio>
-            <ElRadio :value="2">不合格</ElRadio>
-          </ElRadioGroup>
-        </ElFormItem>
-        <ElFormItem label="单据检查" required>
-          <ElRadioGroup v-model="acceptForm.document_check">
-            <ElRadio :value="1">合格</ElRadio>
-            <ElRadio :value="2">不合格</ElRadio>
-          </ElRadioGroup>
-        </ElFormItem>
-        <ElDivider content-position="left">附加信息</ElDivider>
-        <ElFormItem label="发票号">
-          <ElInput v-model="acceptForm.invoice_no" placeholder="请输入发票号" />
-        </ElFormItem>
-        <ElFormItem label="运输单号">
-          <ElInput v-model="acceptForm.transport_no" placeholder="请输入运输单号" />
-        </ElFormItem>
-        <ElFormItem label="验收备注">
-          <ElInput
-            v-model="acceptForm.acceptance_remark"
-            type="textarea"
-            :rows="2"
-            placeholder="请输入备注"
-          />
-        </ElFormItem>
-      </ElForm>
+      <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+        ><ElForm :model="acceptForm" label-width="100px" v-if="currentRecord">
+          <ElFormItem label="药品名称">
+            <span>{{ currentRecord.drug?.name || '-' }}</span>
+          </ElFormItem>
+          <ElFormItem label="批次号">
+            <span>{{ currentRecord.batch_no || '-' }}</span>
+          </ElFormItem>
+          <ElFormItem label="数量">
+            <span>{{ currentRecord.quantity }}</span>
+          </ElFormItem>
+          <ElDivider content-position="left">检查项目</ElDivider>
+          <ElFormItem label="外观检查" required>
+            <ElRadioGroup v-model="acceptForm.appearance_check">
+              <ElRadio :value="1">合格</ElRadio>
+              <ElRadio :value="2">不合格</ElRadio>
+            </ElRadioGroup>
+          </ElFormItem>
+          <ElFormItem label="包装检查" required>
+            <ElRadioGroup v-model="acceptForm.package_check">
+              <ElRadio :value="1">合格</ElRadio>
+              <ElRadio :value="2">不合格</ElRadio>
+            </ElRadioGroup>
+          </ElFormItem>
+          <ElFormItem label="标签检查" required>
+            <ElRadioGroup v-model="acceptForm.label_check">
+              <ElRadio :value="1">合格</ElRadio>
+              <ElRadio :value="2">不合格</ElRadio>
+            </ElRadioGroup>
+          </ElFormItem>
+          <ElFormItem label="单据检查" required>
+            <ElRadioGroup v-model="acceptForm.document_check">
+              <ElRadio :value="1">合格</ElRadio>
+              <ElRadio :value="2">不合格</ElRadio>
+            </ElRadioGroup>
+          </ElFormItem>
+          <ElDivider content-position="left">附加信息</ElDivider>
+          <ElFormItem label="发票号">
+            <ElInput v-model="acceptForm.invoice_no" placeholder="请输入发票号" />
+          </ElFormItem>
+          <ElFormItem label="运输单号">
+            <ElInput v-model="acceptForm.transport_no" placeholder="请输入运输单号" />
+          </ElFormItem>
+          <ElFormItem label="验收备注">
+            <ElInput
+              v-model="acceptForm.acceptance_remark"
+              type="textarea"
+              :rows="2"
+              placeholder="请输入备注"
+            />
+          </ElFormItem> </ElForm
+      ></ElScrollbar>
       <template #footer>
         <ElButton @click="dialogVisible = false">取消</ElButton>
         <ElButton type="primary" :loading="submitLoading" @click="handleSubmitAccept"

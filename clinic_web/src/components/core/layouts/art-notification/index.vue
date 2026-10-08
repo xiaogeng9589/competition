@@ -21,7 +21,7 @@
 
     <!-- 通知列表 -->
     <div class="w-full h-[calc(100%-65px)]">
-      <div class="h-[calc(100%-60px)] overflow-y-scroll scrollbar-thin">
+      <ElScrollbar class="h-[calc(100%-60px)]">
         <ul v-if="notificationStore.notifications.length > 0">
           <li
             v-for="item in notificationStore.notifications"
@@ -40,7 +40,10 @@
                 class="size-9 leading-9 text-center rounded-lg flex-cc"
                 :class="[getLevelStyle(item.level).iconClass]"
               >
-                <ArtSvgIcon class="text-lg !bg-transparent" :icon="getLevelStyle(item.level).icon" />
+                <ArtSvgIcon
+                  class="text-lg !bg-transparent"
+                  :icon="getLevelStyle(item.level).icon"
+                />
               </div>
             </div>
 
@@ -49,7 +52,9 @@
               <h4 class="text-sm font-normal leading-5.5 text-g-900 truncate">{{ item.title }}</h4>
               <p class="mt-0.5 text-xs text-g-500 line-clamp-1">{{ item.content }}</p>
               <div class="mt-1 flex items-center gap-2">
-                <span v-if="item.sender" class="text-xs text-g-400">{{ item.sender.real_name }}</span>
+                <span v-if="item.sender" class="text-xs text-g-400">{{
+                  item.sender.real_name
+                }}</span>
                 <span class="text-xs text-g-400">{{ formatTime(item.created_at) }}</span>
               </div>
             </div>
@@ -82,7 +87,7 @@
           <ArtSvgIcon icon="system-uicons:inbox" class="text-5xl" />
           <p class="mt-3.5 text-xs !bg-transparent">暂无通知</p>
         </div>
-      </div>
+      </ElScrollbar>
 
       <div class="relative box-border w-full px-3.5">
         <ElButton v-if="false" class="w-full mt-3" @click="handleViewAll" v-ripple>
@@ -103,40 +108,43 @@
     class="notification-detail-dialog"
     append-to-body
   >
-    <template v-if="currentNotification">
-      <div class="flex items-center gap-2 mb-4">
-        <div
-          class="size-8 leading-8 text-center rounded-lg flex-cc shrink-0"
-          :class="[getLevelStyle(currentNotification.level).iconClass]"
-        >
-          <ArtSvgIcon class="text-base !bg-transparent" :icon="getLevelStyle(currentNotification.level).icon" />
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+      ><template v-if="currentNotification">
+        <div class="flex items-center gap-2 mb-4">
+          <div
+            class="size-8 leading-8 text-center rounded-lg flex-cc shrink-0"
+            :class="[getLevelStyle(currentNotification.level).iconClass]"
+          >
+            <ArtSvgIcon
+              class="text-base !bg-transparent"
+              :icon="getLevelStyle(currentNotification.level).icon"
+            />
+          </div>
+          <ElTag :type="levelTagType(currentNotification.level)" size="small" effect="light">
+            {{ levelLabel(currentNotification.level) }}
+          </ElTag>
+          <span class="text-xs text-g-400 ml-auto">{{
+            formatTime(currentNotification.created_at)
+          }}</span>
         </div>
-        <ElTag
-          :type="levelTagType(currentNotification.level)"
-          size="small"
-          effect="light"
+
+        <div class="text-sm text-g-700 leading-6 whitespace-pre-wrap">
+          {{ currentNotification.content }}
+        </div>
+
+        <div
+          v-if="currentNotification.sender"
+          class="mt-4 pt-3 border-t border-g-200 flex items-center gap-2"
         >
-          {{ levelLabel(currentNotification.level) }}
-        </ElTag>
-        <span class="text-xs text-g-400 ml-auto">{{ formatTime(currentNotification.created_at) }}</span>
-      </div>
-
-      <div class="text-sm text-g-700 leading-6 whitespace-pre-wrap">
-        {{ currentNotification.content }}
-      </div>
-
-      <div v-if="currentNotification.sender" class="mt-4 pt-3 border-t border-g-200 flex items-center gap-2">
-        <ArtSvgIcon icon="ri:user-3-line" class="text-sm text-g-400" />
-        <span class="text-xs text-g-400">发送人：{{ currentNotification.sender.real_name }}</span>
-      </div>
-    </template>
+          <ArtSvgIcon icon="ri:user-3-line" class="text-sm text-g-400" />
+          <span class="text-xs text-g-400">发送人：{{ currentNotification.sender.real_name }}</span>
+        </div>
+      </template></ElScrollbar
+    >
 
     <template #footer>
       <div class="flex justify-end gap-2">
-        <ElButton
-          size="default"
-          @click="handleToggleReadFromDialog"
-        >
+        <ElButton size="default" @click="handleToggleReadFromDialog">
           {{ currentNotification?.is_read ? '标记为未读' : '标记为已读' }}
         </ElButton>
         <ElButton type="primary" @click="detailVisible = false">关闭</ElButton>
@@ -213,7 +221,10 @@
   /** 级别 → Tag 类型映射 */
   const levelTagType = (level: string): 'primary' | 'success' | 'warning' | 'danger' | 'info' => {
     const map: Record<string, 'primary' | 'success' | 'warning' | 'danger' | 'info'> = {
-      info: 'info', success: 'success', warning: 'warning', error: 'danger'
+      info: 'info',
+      success: 'success',
+      warning: 'warning',
+      error: 'danger'
     }
     return map[level] || 'info'
   }
@@ -221,7 +232,10 @@
   /** 级别 → 中文标签 */
   const levelLabel = (level: string): string => {
     const map: Record<string, string> = {
-      info: '通知', success: '成功', warning: '警告', error: '紧急'
+      info: '通知',
+      success: '成功',
+      warning: '警告',
+      error: '紧急'
     }
     return map[level] || '通知'
   }
@@ -307,17 +321,5 @@
     max-[640px]:right-0
     max-[640px]:w-full 
     max-[640px]:h-[80vh];
-  }
-
-  .scrollbar-thin::-webkit-scrollbar {
-    width: 5px !important;
-  }
-
-  .dark .scrollbar-thin::-webkit-scrollbar-track {
-    background-color: var(--default-box-color);
-  }
-
-  .dark .scrollbar-thin::-webkit-scrollbar-thumb {
-    background-color: #222 !important;
   }
 </style>

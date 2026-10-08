@@ -2,7 +2,7 @@
 <template>
   <div
     class="layout-content"
-    :class="{ 'overflow-auto': isFullPage, 'art-card': !isFullPage }"
+    :class="{ 'art-card': !isFullPage, 'is-full-page': isFullPage }"
     :style="containerStyle"
   >
     <div id="app-content-header">
@@ -18,7 +18,7 @@
       </div>
     </div>
 
-    <div class="art-page-body">
+    <ElScrollbar class="art-page-body app-scrollbar" view-style="height: 100%">
       <RouterView v-if="isRefresh" :key="workspaceKey" v-slot="{ Component, route }">
         <!-- 缓存路由动画 -->
         <Transition :name="showTransitionMask ? '' : actualTransition" mode="out-in" appear>
@@ -44,7 +44,7 @@
           />
         </Transition>
       </RouterView>
-    </div>
+    </ElScrollbar>
 
     <!-- 全屏页面切换过渡遮罩（用于提升页面切换视觉体验） -->
     <Teleport to="body">
@@ -168,6 +168,6 @@
   .art-page-body {
     flex: 1;
     min-height: 0;
-    overflow: auto;
+    overflow: hidden;
   }
 </style>

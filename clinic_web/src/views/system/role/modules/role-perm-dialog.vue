@@ -8,75 +8,77 @@
     class="el-dialog-border"
     @close="handleClose"
   >
-    <ElSkeleton :rows="8" animated :loading="isLoading" />
-    <div v-show="!isLoading">
-      <!-- 搜索框 -->
-      <ElInput
-        v-model="filterText"
-        placeholder="搜索权限名称..."
-        clearable
-        style="margin-bottom: 12px"
-        :prefix-icon="Search"
-      />
-      <!-- 权限模板选择 -->
-      <div style="margin-bottom: 12px; display: flex; gap: 8px; align-items: center">
-        <ElSelect
-          v-model="selectedTemplateId"
-          placeholder="从权限模板中选择"
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+      ><ElSkeleton :rows="8" animated :loading="isLoading" />
+      <div v-show="!isLoading">
+        <!-- 搜索框 -->
+        <ElInput
+          v-model="filterText"
+          placeholder="搜索权限名称..."
           clearable
-          style="flex: 1"
-        >
-          <ElOption
-            v-for="tmpl in templateList"
-            :key="tmpl.id"
-            :label="tmpl.name"
-            :value="tmpl.id"
-          />
-        </ElSelect>
-        <ElButton
-          type="primary"
-          plain
-          size="small"
-          @click="applyTemplatePermissions"
-          :disabled="!selectedTemplateId || isSaving"
-        >
-          应用模板
-        </ElButton>
-      </div>
-      <ElScrollbar height="60vh">
-        <ElTree
-          ref="treeRef"
-          :data="permissionTree"
-          show-checkbox
-          node-key="id"
-          :default-expand-all="isExpandAll"
-          :props="treeProps"
-          :check-strictly="false"
-          :filter-node-method="filterNode"
-          @check="handleTreeCheck"
-        >
-          <template #default="{ data }">
-            <div class="perm-node">
-              <span>{{ data.label }}</span>
-              <ElTag v-if="data.type === 1" size="small" type="primary" style="margin-left: 6px">
-                菜单
-              </ElTag>
-              <ElTag
-                v-else-if="data.type === 2"
-                size="small"
-                type="warning"
-                style="margin-left: 6px"
-              >
-                按钮
-              </ElTag>
-              <ElTag v-if="data.locked" size="small" type="info" style="margin-left: 6px">
-                升级后可用
-              </ElTag>
-            </div>
-          </template>
-        </ElTree>
-      </ElScrollbar>
-    </div>
+          style="margin-bottom: 12px"
+          :prefix-icon="Search"
+        />
+        <!-- 权限模板选择 -->
+        <div style="margin-bottom: 12px; display: flex; gap: 8px; align-items: center">
+          <ElSelect
+            v-model="selectedTemplateId"
+            placeholder="从权限模板中选择"
+            clearable
+            style="flex: 1"
+          >
+            <ElOption
+              v-for="tmpl in templateList"
+              :key="tmpl.id"
+              :label="tmpl.name"
+              :value="tmpl.id"
+            />
+          </ElSelect>
+          <ElButton
+            type="primary"
+            plain
+            size="small"
+            @click="applyTemplatePermissions"
+            :disabled="!selectedTemplateId || isSaving"
+          >
+            应用模板
+          </ElButton>
+        </div>
+        <ElScrollbar height="60vh">
+          <ElTree
+            ref="treeRef"
+            :data="permissionTree"
+            show-checkbox
+            node-key="id"
+            :default-expand-all="isExpandAll"
+            :props="treeProps"
+            :check-strictly="false"
+            :filter-node-method="filterNode"
+            @check="handleTreeCheck"
+          >
+            <template #default="{ data }">
+              <div class="perm-node">
+                <span>{{ data.label }}</span>
+                <ElTag v-if="data.type === 1" size="small" type="primary" style="margin-left: 6px">
+                  菜单
+                </ElTag>
+                <ElTag
+                  v-else-if="data.type === 2"
+                  size="small"
+                  type="warning"
+                  style="margin-left: 6px"
+                >
+                  按钮
+                </ElTag>
+                <ElTag v-if="data.locked" size="small" type="info" style="margin-left: 6px">
+                  升级后可用
+                </ElTag>
+              </div>
+            </template>
+          </ElTree>
+        </ElScrollbar>
+      </div></ElScrollbar
+    >
     <template #footer>
       <div style="display: flex; justify-content: space-between; align-items: center">
         <div>

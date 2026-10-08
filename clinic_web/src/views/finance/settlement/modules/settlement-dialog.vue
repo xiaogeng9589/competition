@@ -7,119 +7,123 @@
     :close-on-click-modal="false"
     @open="onOpen"
   >
-    <ElForm ref="formRef" :model="formData" :rules="rules" label-width="90px">
-      <ElFormItem label="患者" prop="patient_id">
-        <ElSelect
-          v-model="formData.patient_id"
-          placeholder="请选择患者"
-          filterable
-          style="width: 100%"
-          @change="handlePatientChange"
-        >
-          <ElOption
-            v-for="item in patientList"
-            :key="item.id"
-            :label="item.name"
-            :value="item.id"
-          />
-        </ElSelect>
-      </ElFormItem>
-      <ElFormItem v-if="props.type === 'cash'" label="收款金额" prop="received_amount">
-        <ElInputNumber
-          v-model="formData.received_amount"
-          :min="0"
-          :precision="2"
-          style="width: 100%"
-        />
-      </ElFormItem>
-      <ElFormItem v-if="props.type === 'insurance'" label="医保卡号" prop="insurance_no">
-        <ElInput v-model="formData.insurance_no" placeholder="读卡获取或输入医保卡号" />
-      </ElFormItem>
-      <!-- 医保预结算试算结果 -->
-      <div v-if="props.type === 'insurance' && preSettleInfo" class="medicare-breakdown mt-2 mb-4">
-        <div class="mb-title"
-          ><ElIcon style="vertical-align: middle; margin-right: 4px"><FirstAidKit /></ElIcon
-          >医保结算试算</div
-        >
-        <div class="mb-item">
-          <span>统筹支付：</span>
-          <span class="val">¥{{ preSettleInfo.medicare_fund_pay }}</span>
-        </div>
-        <div class="mb-item">
-          <span>账户支付：</span>
-          <span class="val">¥{{ preSettleInfo.medicare_acct_pay }}</span>
-        </div>
-        <div class="mb-item hl">
-          <span>需要自费：</span>
-          <span class="val">¥{{ preSettleInfo.self_cash_pay }}</span>
-        </div>
-
-        <ElFormItem
-          label="自费支付"
-          class="mt-2"
-          v-if="preSettleInfo.self_cash_pay > 0"
-          label-width="70px"
-        >
-          <ElRadioGroup v-model="formData.medicare_self_pay_method">
-            <ElRadio value="cash">现金</ElRadio>
-            <ElRadio value="wechat">微信</ElRadio>
-            <ElRadio value="alipay">支付宝</ElRadio>
-          </ElRadioGroup>
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+      ><ElForm ref="formRef" :model="formData" :rules="rules" label-width="90px">
+        <ElFormItem label="患者" prop="patient_id">
+          <ElSelect
+            v-model="formData.patient_id"
+            placeholder="请选择患者"
+            filterable
+            style="width: 100%"
+            @change="handlePatientChange"
+          >
+            <ElOption
+              v-for="item in patientList"
+              :key="item.id"
+              :label="item.name"
+              :value="item.id"
+            />
+          </ElSelect>
         </ElFormItem>
-      </div>
-      <ElFormItem v-if="props.type === 'online'" label="支付渠道" prop="pay_channel">
-        <ElSelect v-model="formData.pay_channel" placeholder="请选择" style="width: 100%">
-          <ElOption label="微信" value="微信" />
-          <ElOption label="支付宝" value="支付宝" />
-        </ElSelect>
-      </ElFormItem>
-      <ElFormItem v-if="props.type === 'online'" label="流水号" prop="pay_no">
-        <ElInput v-model="formData.pay_no" placeholder="请输入支付流水号" />
-      </ElFormItem>
-      <ElFormItem v-if="props.type === 'online'" label="支付时间" prop="pay_time">
-        <ElDatePicker
-          v-model="formData.pay_time"
-          type="datetime"
-          placeholder="请选择支付时间"
-          style="width: 100%"
-        />
-      </ElFormItem>
-    </ElForm>
-    <div v-if="feeList.length" class="mt-4">
-      <div style="font-size: 14px; font-weight: 500; margin-bottom: 8px">待结算费用</div>
-      <ElTable
-        ref="feeTableRef"
-        :data="feeList"
-        border
-        size="small"
-        @selection-change="handleSelectionChange"
-      >
-        <ElTableColumn type="selection" width="45" />
-        <ElTableColumn prop="type" label="费用类型" width="90" />
-        <ElTableColumn prop="amount" label="金额" width="90" align="right">
-          <template #default="{ row }">¥{{ row.amount }}</template>
-        </ElTableColumn>
-        <ElTableColumn prop="discount" label="减免" width="80" align="right">
-          <template #default="{ row }">¥{{ row.discount }}</template>
-        </ElTableColumn>
-        <ElTableColumn prop="actual_amount" label="实付" width="90" align="right">
-          <template #default="{ row }">
-            <span style="color: #f56c6c; font-weight: 600">¥{{ row.actual_amount }}</span>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn prop="created_at" label="创建时间" min-width="160" />
-      </ElTable>
-      <div style="margin-top: 12px; text-align: right; font-size: 15px">
-        合计：<span style="color: #f56c6c; font-weight: 600; font-size: 18px"
-          >¥{{ selectedTotal }}</span
+        <ElFormItem v-if="props.type === 'cash'" label="收款金额" prop="received_amount">
+          <ElInputNumber
+            v-model="formData.received_amount"
+            :min="0"
+            :precision="2"
+            style="width: 100%"
+          />
+        </ElFormItem>
+        <ElFormItem v-if="props.type === 'insurance'" label="医保卡号" prop="insurance_no">
+          <ElInput v-model="formData.insurance_no" placeholder="读卡获取或输入医保卡号" />
+        </ElFormItem>
+        <!-- 医保预结算试算结果 -->
+        <div
+          v-if="props.type === 'insurance' && preSettleInfo"
+          class="medicare-breakdown mt-2 mb-4"
         >
+          <div class="mb-title"
+            ><ElIcon style="vertical-align: middle; margin-right: 4px"><FirstAidKit /></ElIcon
+            >医保结算试算</div
+          >
+          <div class="mb-item">
+            <span>统筹支付：</span>
+            <span class="val">¥{{ preSettleInfo.medicare_fund_pay }}</span>
+          </div>
+          <div class="mb-item">
+            <span>账户支付：</span>
+            <span class="val">¥{{ preSettleInfo.medicare_acct_pay }}</span>
+          </div>
+          <div class="mb-item hl">
+            <span>需要自费：</span>
+            <span class="val">¥{{ preSettleInfo.self_cash_pay }}</span>
+          </div>
+
+          <ElFormItem
+            label="自费支付"
+            class="mt-2"
+            v-if="preSettleInfo.self_cash_pay > 0"
+            label-width="70px"
+          >
+            <ElRadioGroup v-model="formData.medicare_self_pay_method">
+              <ElRadio value="cash">现金</ElRadio>
+              <ElRadio value="wechat">微信</ElRadio>
+              <ElRadio value="alipay">支付宝</ElRadio>
+            </ElRadioGroup>
+          </ElFormItem>
+        </div>
+        <ElFormItem v-if="props.type === 'online'" label="支付渠道" prop="pay_channel">
+          <ElSelect v-model="formData.pay_channel" placeholder="请选择" style="width: 100%">
+            <ElOption label="微信" value="微信" />
+            <ElOption label="支付宝" value="支付宝" />
+          </ElSelect>
+        </ElFormItem>
+        <ElFormItem v-if="props.type === 'online'" label="流水号" prop="pay_no">
+          <ElInput v-model="formData.pay_no" placeholder="请输入支付流水号" />
+        </ElFormItem>
+        <ElFormItem v-if="props.type === 'online'" label="支付时间" prop="pay_time">
+          <ElDatePicker
+            v-model="formData.pay_time"
+            type="datetime"
+            placeholder="请选择支付时间"
+            style="width: 100%"
+          />
+        </ElFormItem>
+      </ElForm>
+      <div v-if="feeList.length" class="mt-4">
+        <div style="font-size: 14px; font-weight: 500; margin-bottom: 8px">待结算费用</div>
+        <ElTable
+          ref="feeTableRef"
+          :data="feeList"
+          border
+          size="small"
+          @selection-change="handleSelectionChange"
+        >
+          <ElTableColumn type="selection" width="45" />
+          <ElTableColumn prop="type" label="费用类型" width="90" />
+          <ElTableColumn prop="amount" label="金额" width="90" align="right">
+            <template #default="{ row }">¥{{ row.amount }}</template>
+          </ElTableColumn>
+          <ElTableColumn prop="discount" label="减免" width="80" align="right">
+            <template #default="{ row }">¥{{ row.discount }}</template>
+          </ElTableColumn>
+          <ElTableColumn prop="actual_amount" label="实付" width="90" align="right">
+            <template #default="{ row }">
+              <span style="color: #f56c6c; font-weight: 600">¥{{ row.actual_amount }}</span>
+            </template>
+          </ElTableColumn>
+          <ElTableColumn prop="created_at" label="创建时间" min-width="160" />
+        </ElTable>
+        <div style="margin-top: 12px; text-align: right; font-size: 15px">
+          合计：<span style="color: #f56c6c; font-weight: 600; font-size: 18px"
+            >¥{{ selectedTotal }}</span
+          >
+        </div>
       </div>
-    </div>
-    <ElEmpty
-      v-else-if="formData.patient_id && !feeLoading"
-      description="该患者暂无待结算费用"
-      :image-size="60"
-    />
+      <ElEmpty
+        v-else-if="formData.patient_id && !feeLoading"
+        description="该患者暂无待结算费用"
+        :image-size="60"
+    /></ElScrollbar>
     <template #footer>
       <ElButton @click="dialogVisible = false">取消</ElButton>
       <ElButton

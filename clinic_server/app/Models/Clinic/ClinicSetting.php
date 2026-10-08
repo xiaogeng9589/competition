@@ -8,7 +8,7 @@ class ClinicSetting extends BaseModel
 {
     protected $fillable = [
         'clinic_id', 'registration_fee', 'consultation_fee', 'morning_slots', 'afternoon_slots',
-        'evening_slots', 'rejection_reasons', 'expiry_warning_days',
+        'evening_slots', 'rejection_reasons', 'expiry_warning_days', 'inventory_options',
         'receipt_title', 'receipt_footer', 'receipt_paper',
         'doctor_price_edit', 'cashier_item_price_edit', 'cashier_total_edit', 'unpaid_auto_close', 'arrears_enabled', 'refund_return_drugs', 'fee_rounding', 'unpaid_close_hours',
         'booking_mode', 'booking_interval', 'booking_enabled', 'release_days',
@@ -31,6 +31,7 @@ class ClinicSetting extends BaseModel
         'evening_slots' => 'integer',
         'rejection_reasons' => 'array',
         'expiry_warning_days' => 'integer',
+        'inventory_options' => 'array',
         'booking_interval' => 'integer',
         'booking_enabled' => 'boolean',
         'release_days' => 'integer',
@@ -58,6 +59,7 @@ class ClinicSetting extends BaseModel
             'evening_slots' => 6,
             'rejection_reasons' => ['药品用量需核对', '过敏史需核对', '处方信息不完整'],
             'expiry_warning_days' => 30,
+            'inventory_options' => null,
             'receipt_title' => null,
             'receipt_footer' => '请妥善保管此凭证',
             'receipt_paper' => '80mm',

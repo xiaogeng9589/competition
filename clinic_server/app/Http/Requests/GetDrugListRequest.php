@@ -22,7 +22,7 @@ class GetDrugListRequest extends FormRequest
         return [
             'name' => 'nullable|string|max:100',
             'keyword' => 'nullable|string|max:100',
-            'prescription_kind' => 'nullable|string|in:western,herbal,infusion,external',
+            'prescription_kind' => 'nullable|string|in:western,herbal,infusion,external,catalog',
             'status' => 'nullable|integer|in:0,1',
             'category_id' => 'nullable|integer',
             'sort_by' => 'nullable|string|in:created_at,stock,sell_price,purchase_price,name',

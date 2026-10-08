@@ -2,41 +2,52 @@
   <div class="ai-assist-panel">
     <div class="panel-header">
       <div class="header-left">
-        <div class="ai-logo">
-          <ArtSvgIcon icon="ri:robot-2-line" />
-        </div>
-        <div class="header-info">
-          <span class="title">{{ $t('menus.outpatient.aiAssist.title') }}</span>
-          <ElDropdown trigger="click" @command="handleSwitchProvider">
-            <span class="model-selector">
-              {{ currentProviderLabel }}
-              <ArtSvgIcon icon="ri:arrow-drop-down-line" class="dropdown-arrow" />
-            </span>
-            <template #dropdown>
-              <ElDropdownMenu>
-                <ElDropdownItem
-                  v-for="p in providers"
-                  :key="p.key"
-                  :command="p.key"
-                  :class="{ 'is-active': currentProvider === p.key }"
-                >
-                  <div class="provider-option">
-                    <span class="provider-name">{{ p.name }}</span>
-                    <span class="provider-desc">{{ p.description }}</span>
-                  </div>
-                </ElDropdownItem>
-              </ElDropdownMenu>
-            </template>
-          </ElDropdown>
-        </div>
+        <img class="ai-logo" :src="baichuanLogo" alt="百川智能 BAICHUAN AI" />
+        <ElTag
+          size="small"
+          :type="errorMsg ? 'danger' : loading ? 'primary' : completed ? 'success' : 'info'"
+          >{{ statusLabel }}</ElTag
+        >
       </div>
-      <ElTag size="small" type="info">{{
-        isStreaming
-          ? $t('menus.outpatient.aiAssist.thinking')
-          : $t('menus.outpatient.aiAssist.ready')
-      }}</ElTag>
+      <div class="header-info">
+        <span class="title">{{ $t('menus.outpatient.aiAssist.title') }}</span>
+        <span class="model-selector">Baichuan-M3-Plus</span>
+      </div>
     </div>
-    <div ref="contentRef" class="content-container">
+    <ElScrollbar
+      ref="contentRef"
+      class="content-container app-scrollbar"
+      view-style="display: block"
+    >
+      <div class="context-section">
+        <div class="context-heading"
+          ><span>本次分析资料</span
+          ><span
+            >{{ contextChecks.filter((item) => item.passed).length }}/{{
+              contextChecks.length
+            }}</span
+          ></div
+        >
+        <div class="context-checks">
+          <div
+            v-for="item in contextChecks"
+            :key="item.label"
+            class="context-check"
+            :class="{ passed: item.passed }"
+          >
+            <ArtSvgIcon
+              :icon="item.passed ? 'ri:checkbox-circle-fill' : 'ri:checkbox-blank-circle-line'"
+            />
+            <span>{{ item.label }}</span>
+          </div>
+        </div>
+        <p v-if="!canGenerate">{{
+          patientId ? '填写主诉或现病史后即可分析' : '请先选择就诊患者'
+        }}</p>
+        <p v-else-if="contextChecks.some((item) => !item.passed)"
+          >补充病史和检查，有助于提高建议质量</p
+        >
+      </div>
       <!-- 中医模式配置区域 -->
       <div v-if="isTcmMode" class="tcm-config-section">
         <!-- 数据完整度检查 -->
@@ -107,12 +118,15 @@
         </div>
       </div>
 
-      <div v-if="!hasContent && !loading" class="welcome-section">
+      <div v-if="!hasContent && !loading && !errorMsg" class="welcome-section">
         <div class="welcome-icon">
           <ArtSvgIcon icon="ri:brain-line" />
         </div>
         <h3>{{ $t('menus.outpatient.aiAssist.welcomeTitle') }}</h3>
-        <p>{{ $t('menus.outpatient.aiAssist.welcomeDesc') }}</p>
+        <p>结合本次病历，提供问诊、诊断、检查与用药建议</p>
+        <div class="welcome-features"
+          ><span>专业分析</span><span>实时生成</span><span>医生确认后采纳</span></div
+        >
       </div>
       <!-- 思考过程 -->
       <div v-if="thinkingContent" class="thinking-section">
@@ -129,13 +143,15 @@
             class="toggle-icon"
           />
         </div>
-        <div
+        <ElScrollbar
           ref="thinkingRef"
-          class="thinking-content"
+          class="thinking-content app-scrollbar"
           :class="{ collapsed: !showThinking && !isStreaming }"
+          view-style="display: block"
+          :max-height="showThinking || isStreaming ? '400px' : '60px'"
         >
           <pre>{{ thinkingContent }}</pre>
-        </div>
+        </ElScrollbar>
       </div>
       <!-- 问诊补充建议 -->
       <div
@@ -162,21 +178,52 @@
             <ArtSvgIcon icon="ri:stethoscope-line" />
             <span>{{ $t('menus.outpatient.aiAssist.diagnosisSuggestion') }}</span>
           </div>
-          <ElButton type="primary" size="small" plain @click="handleAdopt('diagnosis')">{{
-            $t('menus.outpatient.aiAssist.adoptAll')
-          }}</ElButton>
+          <ElButton
+            type="primary"
+            size="small"
+            plain
+            :disabled="!canAdopt"
+            @click="handleAdopt('diagnosis')"
+            >{{ $t('menus.outpatient.aiAssist.adoptAll') }}</ElButton
+          >
         </div>
         <div class="section-content">
           <div v-for="(item, idx) in resultData.diagnosis" :key="idx" class="diagnosis-item">
-            <span class="item-name">{{ item.name || '-' }}</span>
+            <div class="diagnosis-detail">
+              <span class="item-name">{{ item.name || '-' }}</span>
+              <p v-if="item.basis" class="clinical-reason">{{ item.basis }}</p>
+            </div>
             <div class="item-right">
               <ElTag :type="getProbabilityType(item.probability)" size="small">{{
                 item.probability
               }}</ElTag>
-              <ElButton type="primary" size="small" text @click="handleAdoptSingleDiagnosis(idx)">{{
-                $t('menus.outpatient.aiAssist.adopt')
-              }}</ElButton>
+              <ElButton
+                type="primary"
+                size="small"
+                text
+                :disabled="!canAdopt"
+                @click="handleAdoptSingleDiagnosis(idx)"
+                >{{ $t('menus.outpatient.aiAssist.adopt') }}</ElButton
+              >
             </div>
+          </div>
+        </div>
+      </div>
+      <div v-if="resultData?.examination.length" class="result-section">
+        <div class="section-header">
+          <div class="section-title"
+            ><ArtSvgIcon icon="ri:test-tube-line" /><span>检查建议</span></div
+          >
+        </div>
+        <div class="section-content">
+          <div v-for="(item, idx) in resultData.examination" :key="idx" class="examination-item">
+            <div class="examination-heading"
+              ><span>{{ item.name }}</span
+              ><ElTag :type="item.priority === '必要' ? 'warning' : 'info'" size="small">{{
+                item.priority
+              }}</ElTag></div
+            >
+            <p v-if="item.reason" class="clinical-reason">{{ item.reason }}</p>
           </div>
         </div>
       </div>
@@ -197,6 +244,7 @@
               type="primary"
               size="small"
               plain
+              :disabled="!canAdopt"
               @click="handleAdopt('prescription', gIdx)"
               >{{ $t('menus.outpatient.aiAssist.adopt') }}</ElButton
             >
@@ -288,15 +336,23 @@
         </div>
       </template>
       <!-- 医嘱建议 -->
-      <div v-if="resultData && resultData.advice.medication" class="result-section">
+      <div
+        v-if="resultData && Object.values(resultData.advice).some(Boolean)"
+        class="result-section"
+      >
         <div class="section-header">
           <div class="section-title">
             <ArtSvgIcon icon="ri:file-list-3-line" />
             <span>{{ $t('menus.outpatient.aiAssist.adviceSuggestion') }}</span>
           </div>
-          <ElButton type="primary" size="small" plain @click="handleAdopt('advice')">{{
-            $t('menus.outpatient.aiAssist.adopt')
-          }}</ElButton>
+          <ElButton
+            type="primary"
+            size="small"
+            plain
+            :disabled="!canAdopt"
+            @click="handleAdopt('advice')"
+            >{{ $t('menus.outpatient.aiAssist.adopt') }}</ElButton
+          >
         </div>
         <div class="section-content advice-content">
           <div v-if="resultData.advice.medication" class="advice-item">
@@ -333,9 +389,14 @@
               <ArtSvgIcon icon="ri:stethoscope-line" />
               <span>诊断结果</span>
             </div>
-            <ElButton type="primary" size="small" plain @click="handleAdoptTcmDiagnosis">{{
-              $t('menus.outpatient.aiAssist.adopt')
-            }}</ElButton>
+            <ElButton
+              type="primary"
+              size="small"
+              plain
+              :disabled="!canAdopt"
+              @click="handleAdoptTcmDiagnosis"
+              >{{ $t('menus.outpatient.aiAssist.adopt') }}</ElButton
+            >
           </div>
           <div class="section-content tcm-syndrome-content">
             <div v-if="tcmResultData.diagnosis.tcmName" class="tcm-field">
@@ -367,9 +428,14 @@
               <ArtSvgIcon icon="ri:mental-health-line" />
               <span>{{ $t('menus.outpatient.aiAssist.tcm.result.syndromeAnalysis') }}</span>
             </div>
-            <ElButton type="primary" size="small" plain @click="handleAdoptTcmSyndrome">{{
-              $t('menus.outpatient.aiAssist.adopt')
-            }}</ElButton>
+            <ElButton
+              type="primary"
+              size="small"
+              plain
+              :disabled="!canAdopt"
+              @click="handleAdoptTcmSyndrome"
+              >{{ $t('menus.outpatient.aiAssist.adopt') }}</ElButton
+            >
           </div>
           <div class="section-content tcm-syndrome-content">
             <div v-if="tcmResultData.syndromeAnalysis.pathogenesis" class="tcm-field">
@@ -423,9 +489,14 @@
                 {{ tcmResultData.herbPrescription.formulaName }}
               </ElTag>
             </div>
-            <ElButton type="primary" size="small" plain @click="handleAdoptTcmPrescription">{{
-              $t('menus.outpatient.aiAssist.adopt')
-            }}</ElButton>
+            <ElButton
+              type="primary"
+              size="small"
+              plain
+              :disabled="!canAdopt"
+              @click="handleAdoptTcmPrescription"
+              >{{ $t('menus.outpatient.aiAssist.adopt') }}</ElButton
+            >
           </div>
           <div class="section-content">
             <div class="tcm-herb-grid">
@@ -687,9 +758,14 @@
               <ArtSvgIcon icon="ri:file-list-3-line" />
               <span>{{ $t('menus.outpatient.aiAssist.tcm.result.advice') }}</span>
             </div>
-            <ElButton type="primary" size="small" plain @click="handleAdoptTcmAdvice">{{
-              $t('menus.outpatient.aiAssist.adopt')
-            }}</ElButton>
+            <ElButton
+              type="primary"
+              size="small"
+              plain
+              :disabled="!canAdopt"
+              @click="handleAdoptTcmAdvice"
+              >{{ $t('menus.outpatient.aiAssist.adopt') }}</ElButton
+            >
           </div>
           <div class="section-content tcm-plan-content">
             <div v-if="tcmResultData.advice.diet" class="tcm-field">
@@ -741,44 +817,84 @@
         </div>
       </template>
 
+      <details v-if="resultContent" class="raw-result" :open="!resultData && !tcmResultData">
+        <summary>{{
+          resultData || tcmResultData ? '查看完整回复' : '诊疗建议 · 实时输出'
+        }}</summary>
+        <pre>{{ resultContent }}</pre>
+      </details>
+      <details v-if="evidence.length" class="raw-result evidence-result">
+        <summary>循证资料 · {{ evidence.length }} 条</summary>
+        <div v-for="item in evidence" :key="`${item.ref_num}-${item.id}`" class="evidence-item">
+          <a
+            v-if="safeEvidenceUrl(item.url)"
+            :href="safeEvidenceUrl(item.url)"
+            target="_blank"
+            rel="noopener noreferrer"
+            >[{{ item.ref_num }}] {{ item.title_zh || item.title || '参考资料' }}</a
+          >
+          <span v-else>[{{ item.ref_num }}] {{ item.title_zh || item.title || '参考资料' }}</span>
+          <small v-if="item.journal_name || item.publish_date">{{
+            [item.journal_name, item.publish_date].filter(Boolean).join(' · ')
+          }}</small>
+        </div>
+      </details>
       <!-- 加载和错误状态 -->
-      <div v-if="loading && !thinkingContent" class="loading-section">
+      <div v-if="loading && !thinkingContent && !resultContent" class="loading-section">
         <ElIcon class="loading-icon"><Loading /></ElIcon>
-        <span>{{ $t('menus.outpatient.aiAssist.connecting') }}</span>
+        <span>{{ analysisStage || $t('menus.outpatient.aiAssist.connecting') }}</span>
       </div>
       <div v-if="errorMsg" class="error-section">
         <ArtSvgIcon icon="ri:error-warning-line" />
         <span>{{ errorMsg }}</span>
       </div>
-    </div>
+    </ElScrollbar>
     <div class="panel-footer">
-      <ElButton type="primary" :loading="loading" :disabled="!canGenerate" @click="handleGenerate">
+      <p class="review-note">{{
+        staleResult ? '病历已修改，请重新分析后采纳' : '建议供医生参考，采纳前请核对病情与用药'
+      }}</p>
+      <ElButton v-if="loading" plain @click="handleCancel">停止生成</ElButton>
+      <ElButton v-if="!providerReady && !checkingProvider" type="primary" @click="checkProvider"
+        >重试连接</ElButton
+      >
+      <ElButton
+        v-else
+        type="primary"
+        :loading="loading"
+        :disabled="!canGenerate || !providerReady"
+        @click="handleGenerate"
+      >
         <ArtSvgIcon v-if="!loading" icon="ri:sparkling-line" />
         {{
           loading
             ? $t('menus.outpatient.aiAssist.analyzing')
             : isTcmMode
               ? $t('menus.outpatient.aiAssist.tcmAnalyze')
-              : $t('menus.outpatient.aiAssist.analyze')
+              : errorMsg || cancelled
+                ? '重新分析'
+                : completed
+                  ? '再次分析'
+                  : $t('menus.outpatient.aiAssist.analyze')
         }}
-        <span v-if="isTcmMode && !loading" class="btn-model-tag">{{ currentProviderLabel }}</span>
       </ElButton>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-  import { ref, computed, nextTick } from 'vue'
+  import { ref, computed, nextTick, watch, onMounted, onBeforeUnmount } from 'vue'
   import { useI18n } from 'vue-i18n'
   import { Loading } from '@element-plus/icons-vue'
   import { ElMessage } from 'element-plus'
   import {
     streamAiDiagnosis,
     type AiDiagnosisRequest,
-    type AiProvider,
+    fetchAiProviders,
+    type AiEvidence,
     type TcmResultData
   } from '@/api/ai'
   import { useUserStore } from '@/store/modules/user'
+  import baichuanLogo from '@/assets/images/baichuan-logo.png'
   import OutpatientDropdownArrow from './OutpatientDropdownArrow.vue'
 
   interface PrescriptionItem {
@@ -799,7 +915,7 @@
 
   interface ResultData {
     inquirySuggestions: string[]
-    diagnosis: Array<{ name: string; probability: string }>
+    diagnosis: Array<{ name: string; probability: string; basis?: string }>
     examination: Array<{ name: string; priority: string; reason?: string }>
     prescriptions: PrescriptionGroup[]
     advice: {
@@ -843,8 +959,8 @@
   const emit = defineEmits<{ (e: 'adopt', field: string, value: string): void }>()
 
   const userStore = useUserStore()
-  const contentRef = ref<HTMLElement>()
-  const thinkingRef = ref<HTMLElement>()
+  const contentRef = ref<import('element-plus').ScrollbarInstance>()
+  const thinkingRef = ref<import('element-plus').ScrollbarInstance>()
   const loading = ref(false)
   const isStreaming = ref(false)
   const showThinking = ref(true)
@@ -853,42 +969,123 @@
   const resultData = ref<ResultData | null>(null)
   const tcmResultData = ref<TcmResultData | null>(null)
   const errorMsg = ref('')
+  const evidence = ref<AiEvidence[]>([])
+  const analysisStage = ref('')
+  const safeEvidenceUrl = (url?: string) => {
+    if (!url) return undefined
+    try {
+      const parsed = new URL(url)
+      return ['https:', 'http:'].includes(parsed.protocol) ? parsed.href : undefined
+    } catch {
+      return undefined
+    }
+  }
   const expandedPanels = ref<Set<string>>(new Set())
 
-  // AI 模型提供商
-  const providers = ref<AiProvider[]>([
-    { key: 'baichuan', name: 'Baichuan4-Turbo', description: '百川智能' },
-    { key: 'baichuan_m3', name: 'Baichuan-M3 医疗模型', description: '百川智能 · 医疗专用' }
-  ])
-  const currentProvider = ref('baichuan')
-  const currentProviderLabel = computed(() => {
-    const p = providers.value.find((item) => item.key === currentProvider.value)
-    return p ? p.name : 'Baichuan4-Turbo'
-  })
-
-  const handleSwitchProvider = (provider: string) => {
-    if (loading.value) {
-      ElMessage.warning(t('menus.outpatient.aiAssist.waitForCompletion'))
-      return
-    }
-    currentProvider.value = provider
-    const p = providers.value.find((item) => item.key === provider)
-    ElMessage.success(t('menus.outpatient.aiAssist.switchedTo', { name: p?.name || provider }))
-  }
-
-  const hasContent = computed(
-    () => thinkingContent.value || resultData.value || tcmResultData.value
-  )
-  const canGenerate = computed(() => {
-    const result = props.patientId && props.medicalRecord?.chief_complaint
-    console.log('[AI Debug] canGenerate computed:', {
+  const providerReady = ref(false)
+  const checkingProvider = ref(false)
+  const completed = ref(false)
+  const cancelled = ref(false)
+  const analysisSnapshot = ref('')
+  let activeController: AbortController | null = null
+  const inputSnapshot = computed(() =>
+    JSON.stringify({
       patientId: props.patientId,
+      visitRecordId: props.visitRecordId,
+      patientAge: props.patientAge,
+      medicalTemplate: props.medicalTemplate,
       medicalRecord: props.medicalRecord,
-      chief_complaint: props.medicalRecord?.chief_complaint,
-      result
+      historyRecords: props.historyRecords
     })
-    return result
+  )
+  const staleResult = computed(
+    () => !!analysisSnapshot.value && analysisSnapshot.value !== inputSnapshot.value
+  )
+  const statusLabel = computed(() =>
+    errorMsg.value
+      ? '分析失败'
+      : loading.value
+        ? resultContent.value
+          ? '生成中'
+          : '分析中'
+        : cancelled.value
+          ? '已停止'
+          : completed.value
+            ? '已完成'
+            : providerReady.value
+              ? '就绪'
+              : '连接中'
+  )
+  const hasContent = computed(
+    () => thinkingContent.value || resultContent.value || resultData.value || tcmResultData.value
+  )
+  const canGenerate = computed(
+    () =>
+      !!props.patientId &&
+      !!(
+        props.medicalRecord?.chief_complaint?.trim() || props.medicalRecord?.present_illness?.trim()
+      )
+  )
+  const contextChecks = computed(() => {
+    const record = props.medicalRecord || {}
+    return [
+      {
+        label: '主诉 / 现病史',
+        passed: !!(record.chief_complaint?.trim() || record.present_illness?.trim())
+      },
+      { label: '既往史', passed: !!record.past_history?.trim() },
+      { label: '过敏史', passed: !!record.allergy_history?.trim() },
+      {
+        label: '体格 / 辅助检查',
+        passed: !!(
+          record.physical_exam?.trim() ||
+          record.auxiliary_exam?.trim() ||
+          record.tcm_diagnosis?.trim()
+        )
+      }
+    ]
   })
+  const checkProvider = async () => {
+    checkingProvider.value = true
+    errorMsg.value = ''
+    try {
+      const providers = await fetchAiProviders()
+      providerReady.value = providers.some(
+        (item) => item.key === 'baichuan_m3_plus' && item.configured
+      )
+      if (!providerReady.value) errorMsg.value = '尚未配置百川医疗服务，请联系管理员'
+    } catch {
+      errorMsg.value = '无法连接医疗服务，请重试连接'
+    } finally {
+      checkingProvider.value = false
+    }
+  }
+  onMounted(checkProvider)
+  const handleCancel = () => {
+    activeController?.abort()
+    cancelled.value = true
+    completed.value = false
+  }
+  watch(
+    () => [props.patientId, props.visitRecordId, props.medicalTemplate],
+    () => {
+      activeController?.abort()
+      activeController = null
+      loading.value = false
+      isStreaming.value = false
+      thinkingContent.value = ''
+      resultContent.value = ''
+      evidence.value = []
+      analysisStage.value = ''
+      resultData.value = null
+      tcmResultData.value = null
+      completed.value = false
+      cancelled.value = false
+      analysisSnapshot.value = ''
+      if (providerReady.value) errorMsg.value = ''
+    }
+  )
+  onBeforeUnmount(() => activeController?.abort())
 
   // 中医模式判断
   const isTcmMode = computed(() => props.medicalTemplate === 'chinese')
@@ -1002,11 +1199,15 @@
     // 诊断建议
     const diagMatch = content.match(/【诊断建议】([\s\S]*?)(?=【|$)/)
     if (diagMatch) {
-      const pipeLines = diagMatch[1].match(/([^|\n]+)\|(高|中|低)\|/g)
+      const pipeLines = diagMatch[1].match(/([^|\n]+)\|(高|中|低)\|([^\n]*)/g)
       pipeLines?.forEach((l) => {
         const parts = l.split('|')
         if (parts[0]?.trim() && parts[1]?.trim()) {
-          result.diagnosis.push({ name: parts[0].trim(), probability: parts[1].trim() })
+          result.diagnosis.push({
+            name: parts[0].trim(),
+            probability: parts[1].trim(),
+            basis: parts.slice(2).join('|').trim()
+          })
         }
       })
       if (!result.diagnosis.length) {
@@ -1480,75 +1681,84 @@
   }
 
   const handleGenerate = async () => {
-    console.log('[AI Debug] handleGenerate called', {
-      canGenerate: canGenerate.value,
-      patientId: props.patientId,
-      patientAge: props.patientAge,
-      visitRecordId: props.visitRecordId,
-      medicalRecord: props.medicalRecord,
-      historyRecords: props.historyRecords,
-      isTcmMode: isTcmMode.value
-    })
-    if (!canGenerate.value) {
-      ElMessage.warning(t('menus.outpatient.aiAssist.fillComplaintFirst'))
-      return
-    }
+    if (loading.value || !canGenerate.value || !providerReady.value) return
+    const controller = new AbortController()
+    activeController = controller
     loading.value = true
     isStreaming.value = true
+    completed.value = false
+    cancelled.value = false
     showThinking.value = true
     thinkingContent.value = ''
     resultContent.value = ''
+    evidence.value = []
+    analysisStage.value = ''
     resultData.value = null
     tcmResultData.value = null
     errorMsg.value = ''
     expandedPanels.value.clear()
-
+    analysisSnapshot.value = inputSnapshot.value
+    const tcmMode = isTcmMode.value
     const requestData: AiDiagnosisRequest = {
       patient_id: props.patientId!,
       patient_age: props.patientAge,
       visit_record_id: props.visitRecordId,
-      provider: currentProvider.value as 'baichuan' | 'baichuan_m3',
-      medical_record: props.medicalRecord || {},
-      history_records: props.historyRecords || [],
-      // 中医模式参数
-      ...(isTcmMode.value && {
-        mode: 'tcm' as const,
+      provider: 'baichuan_m3_plus',
+      medical_record: { ...props.medicalRecord },
+      history_records: props.historyRecords?.slice(0, 5) || [],
+      ...(tcmMode && {
+        mode: 'tcm',
         tcm_school: tcmSchool.value,
-        treatment_methods: treatmentMethods.value,
+        treatment_methods: [...treatmentMethods.value],
         herb_count_range: herbCountRange.value
       })
     }
-
+    let timedOut = false
+    const timeout = window.setTimeout(() => {
+      timedOut = true
+      controller.abort()
+    }, 270000)
     try {
-      const token = userStore.accessToken || ''
-      console.log('[AI Debug] Starting stream request', {
+      for await (const chunk of streamAiDiagnosis(
         requestData,
-        token: token ? 'exists' : 'missing'
-      })
-      for await (const chunk of streamAiDiagnosis(requestData, token)) {
-        console.log('[AI Debug] Received chunk', chunk)
-        if (chunk.error) {
-          errorMsg.value = chunk.error
-          break
+        userStore.accessToken || '',
+        controller.signal
+      )) {
+        if (activeController !== controller || controller.signal.aborted) return
+        if (chunk.error) throw new Error(chunk.error)
+        if (chunk.evidence) {
+          const merged = new Map(
+            evidence.value.map((item) => [`${item.ref_num}-${item.id || ''}`, item])
+          )
+          chunk.evidence.forEach((item) => merged.set(`${item.ref_num}-${item.id || ''}`, item))
+          evidence.value = [...merged.values()].sort((a, b) => a.ref_num - b.ref_num)
+        }
+        if (chunk.thinking) {
+          const stages: Record<string, string> = {
+            reasoning: '理解病历',
+            searching: '检索医疗证据',
+            build_diagnosis: '构建诊疗建议',
+            research_diagnosis: '核对诊断依据',
+            synthesizing: '整理循证资料'
+          }
+          const step = chunk.thinking.steps?.find((item) => item.status === 'in_progress')
+          analysisStage.value = step?.kind ? stages[step.kind] || '专业分析中' : '专业分析中'
+          if (chunk.thinking.summary) thinkingContent.value = chunk.thinking.summary
         }
         if (chunk.done) {
-          console.log('[AI Debug] Stream done')
+          completed.value = true
           break
         }
         if (chunk.reasoning) {
           thinkingContent.value += chunk.reasoning
-          nextTick(() => {
-            if (thinkingRef.value) {
-              thinkingRef.value.scrollTop = thinkingRef.value.scrollHeight
-            }
-          })
+          nextTick(() =>
+            thinkingRef.value?.setScrollTop(thinkingRef.value.wrapRef?.scrollHeight || 0)
+          )
         }
         if (chunk.content) {
           resultContent.value += chunk.content
-          console.log('[AI Debug] Content accumulated, length:', resultContent.value.length)
-          if (isTcmMode.value) {
+          if (tcmMode) {
             const parsed = parseTcmAiContent(resultContent.value)
-            console.log('[AI Debug] TCM parsed result', parsed)
             if (
               parsed.diagnosis.tcmName ||
               parsed.diagnosis.westernName ||
@@ -1556,63 +1766,51 @@
               parsed.syndromeAnalysis.syndromeType ||
               parsed.herbPrescription ||
               parsed.acupuncturePlan
-            ) {
+            )
               tcmResultData.value = parsed
-            }
           } else {
             const parsed = parseAiContent(resultContent.value)
-            console.log('[AI Debug] Western parsed result', parsed)
             if (
+              parsed.inquirySuggestions.length ||
               parsed.diagnosis.length ||
               parsed.examination.length ||
               parsed.prescriptions.length ||
-              parsed.advice.medication
-            ) {
+              Object.values(parsed.advice).some(Boolean)
+            )
               resultData.value = parsed
-            }
           }
         }
       }
-      console.log('[AI Debug] Stream finished', {
-        thinkingContent: thinkingContent.value.length,
-        resultContent: resultContent.value.length,
-        resultData: resultData.value,
-        tcmResultData: tcmResultData.value
-      })
-      if (!resultData.value && !tcmResultData.value && thinkingContent.value) {
-        if (isTcmMode.value) {
-          const parsed = parseTcmAiContent(thinkingContent.value)
-          if (
-            parsed.diagnosis.tcmName ||
-            parsed.diagnosis.westernName ||
-            parsed.syndromeAnalysis.pathogenesis ||
-            parsed.syndromeAnalysis.syndromeType
-          ) {
-            tcmResultData.value = parsed
-          }
-        } else {
-          const parsed = parseAiContent(thinkingContent.value)
-          if (
-            parsed.diagnosis.length ||
-            parsed.examination.length ||
-            parsed.prescriptions.length ||
-            parsed.advice.medication
-          ) {
-            resultData.value = parsed
-          }
-        }
-      }
-      if (thinkingContent.value && (resultData.value || tcmResultData.value))
-        showThinking.value = false
-    } catch (err: any) {
-      errorMsg.value = err.message || t('menus.outpatient.aiAssist.serviceFailed')
+      if (completed.value && !resultContent.value.trim())
+        throw new Error('模型未返回诊疗建议，请重新分析')
+      if (thinkingContent.value && completed.value) showThinking.value = false
+    } catch (err: unknown) {
+      if (activeController !== controller) return
+      completed.value = false
+      if (controller.signal.aborted && !timedOut) cancelled.value = true
+      else
+        errorMsg.value = timedOut
+          ? '分析超时，请稍后重试'
+          : err instanceof Error
+            ? err.message
+            : t('menus.outpatient.aiAssist.serviceFailed')
     } finally {
-      loading.value = false
-      isStreaming.value = false
+      window.clearTimeout(timeout)
+      if (activeController === controller) {
+        activeController = null
+        loading.value = false
+        isStreaming.value = false
+      }
     }
   }
 
+  const canAdopt = computed(
+    () =>
+      completed.value && !loading.value && !errorMsg.value && !staleResult.value && !cancelled.value
+  )
+
   const handleAdopt = (field: string, groupIdx?: number) => {
+    if (!canAdopt.value) return
     if (!resultData.value) return
     let value = ''
     if (field === 'diagnosis') {
@@ -1650,6 +1848,7 @@
 
   // 单独采纳某条诊断
   const handleAdoptSingleDiagnosis = (idx: number) => {
+    if (!canAdopt.value) return
     if (!resultData.value) return
     const item = resultData.value.diagnosis[idx]
     if (item?.name) {
@@ -1668,6 +1867,7 @@
 
   // 采纳中医诊断结果
   const handleAdoptTcmDiagnosis = () => {
+    if (!canAdopt.value) return
     if (!tcmResultData.value) return
     const { tcmName, westernName, icdCode, items } = tcmResultData.value.diagnosis
 
@@ -1702,6 +1902,7 @@
 
   // 采纳中医辨证分析（证型+治法）
   const handleAdoptTcmSyndrome = () => {
+    if (!canAdopt.value) return
     if (!tcmResultData.value) return
     const { syndromeType, treatmentPrinciple, westernDiagnosis, items } =
       tcmResultData.value.syndromeAnalysis
@@ -1750,6 +1951,7 @@
 
   // 采纳中医处方
   const handleAdoptTcmPrescription = () => {
+    if (!canAdopt.value) return
     if (!tcmResultData.value?.herbPrescription) return
     const { herbs, formulaName, decoction, course } = tcmResultData.value.herbPrescription
     const data = herbs.map((h) => ({
@@ -1768,6 +1970,7 @@
 
   // 采纳中医医嘱
   const handleAdoptTcmAdvice = () => {
+    if (!canAdopt.value) return
     if (!tcmResultData.value) return
     const a = tcmResultData.value.advice
     const parts: string[] = []
@@ -1784,66 +1987,57 @@
       ElMessage.success(t('menus.outpatient.aiAssist.adopted'))
     }
   }
-
 </script>
 
 <style scoped lang="scss">
   .ai-assist-panel {
     height: 100%;
+    min-width: 0;
+    min-height: 0;
     display: flex;
     flex-direction: column;
     background: var(--el-bg-color);
     .panel-header {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
+      flex-direction: column;
+      gap: 8px;
       padding: 12px 16px;
       border-bottom: 1px solid var(--el-border-color-lighter);
       .header-left {
         display: flex;
         align-items: center;
+        justify-content: space-between;
         gap: 10px;
         .ai-logo {
-          width: 36px;
-          height: 36px;
-          border-radius: 8px;
-          background: linear-gradient(135deg, #409eff 0%, #79bbff 100%);
-          display: flex;
-          align-items: center;
-          justify-content: center;
-          color: #fff;
-          font-size: 20px;
+          display: block;
+          width: 112px;
+          height: auto;
+          max-width: 100%;
+          object-fit: contain;
         }
-        .header-info {
-          display: flex;
-          flex-direction: column;
-          .title {
-            font-size: 15px;
-            font-weight: 600;
-          }
-          .model-selector {
-            display: inline-flex;
-            align-items: center;
-            gap: 2px;
-            font-size: 12px;
-            color: var(--el-color-primary);
-            cursor: pointer;
-            padding: 2px 6px;
-            border-radius: 4px;
-            transition: background 0.2s;
-            &:hover {
-              background: var(--el-fill-color);
-            }
-            .dropdown-arrow {
-              font-size: 14px;
-            }
-          }
+      }
+      .header-info {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 2px 8px;
+        .title {
+          font-size: 15px;
+          font-weight: 600;
+        }
+        .model-selector {
+          font-size: 12px;
+          color: var(--el-color-primary);
+        }
+        .model-caption {
+          flex-basis: 100%;
         }
       }
     }
     .content-container {
       flex: 1;
-      overflow-y: auto;
+      min-height: 0;
+      overflow: hidden;
       padding: 16px;
       .tcm-config-section {
         background: var(--el-fill-color-lighter);
@@ -1964,7 +2158,7 @@
         }
         .thinking-content {
           max-height: 400px;
-          overflow-y: auto;
+          overflow: hidden;
           transition: max-height 0.3s;
           margin-top: 8px;
           &.collapsed {
@@ -2362,7 +2556,9 @@
       padding: 12px 16px;
       border-top: 1px solid var(--el-border-color-lighter);
       display: flex;
-      justify-content: center;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
       .el-button {
         width: 100%;
         max-width: 240px;
@@ -2373,6 +2569,124 @@
         }
       }
     }
+  }
+  .model-caption {
+    font-size: 10px;
+    color: var(--el-text-color-secondary);
+    margin-top: 2px;
+  }
+  .context-section {
+    padding: 12px;
+    margin-bottom: 16px;
+    background: var(--el-fill-color-light);
+    border: 1px solid var(--art-card-border);
+    border-radius: 8px;
+  }
+  .context-heading {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--el-text-color-primary);
+    margin-bottom: 10px;
+  }
+  .context-checks {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 4px;
+  }
+  .context-check {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    color: var(--el-text-color-placeholder);
+    font-size: 11px;
+  }
+  .context-check.passed {
+    color: var(--el-color-primary);
+  }
+  .context-section p {
+    color: var(--el-text-color-secondary);
+    font-size: 11px;
+    margin: 10px 0 0;
+    line-height: 1.6;
+  }
+  .welcome-features {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 16px;
+  }
+  .welcome-features span {
+    padding: 4px 7px;
+    border-radius: 4px;
+    color: var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
+    font-size: 10px;
+  }
+  .raw-result {
+    margin: 12px 0;
+    border: 1px solid var(--art-card-border);
+    border-radius: 8px;
+    padding: 12px;
+    color: var(--el-text-color-regular);
+  }
+  .raw-result summary {
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--el-color-primary);
+  }
+  .raw-result pre {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    font: inherit;
+    font-size: 13px;
+    line-height: 1.8;
+    margin: 12px 0 0;
+  }
+  .review-note {
+    margin: 0;
+    color: var(--el-text-color-secondary);
+    font-size: 10px;
+    line-height: 1.6;
+    text-align: center;
+  }
+  .evidence-item {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-top: 12px;
+    font-size: 12px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+  .evidence-item a {
+    color: var(--el-color-primary);
+  }
+  .diagnosis-detail {
+    min-width: 0;
+    flex: 1;
+  }
+  .clinical-reason {
+    margin: 6px 0 0;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+  .examination-item + .examination-item {
+    margin-top: 12px;
+  }
+  .examination-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .evidence-item small {
+    color: var(--el-text-color-secondary);
   }
   // 下拉菜单中的提供商选项样式
   :deep(.provider-option) {

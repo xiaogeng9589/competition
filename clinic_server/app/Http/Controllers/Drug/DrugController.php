@@ -1,22 +1,22 @@
 <?php
 
 namespace App\Http\Controllers\Drug;
-use App\Http\Controllers\Controller;
 
+use App\Filters\GetDrugListFilter;
+use App\Http\Controllers\Controller;
+use App\Http\Requests\CreateDrugRequest;
+use App\Http\Requests\GetDrugListRequest;
+use App\Http\Requests\UpdateDrugRequest;
 use App\Models\Drug\DrugInfo;
 use App\Models\Drug\Medicine;
-use App\Http\Requests\CreateDrugRequest;
-use App\Http\Requests\UpdateDrugRequest;
-use App\Http\Requests\GetDrugListRequest;
-use App\Filters\GetDrugListFilter;
-use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class DrugController extends Controller
 {
     /**
      * 药品建档
-     * @param CreateDrugRequest $request
+     *
      * @return JsonResponse
      */
     public function createDrug(CreateDrugRequest $request)
@@ -27,7 +27,7 @@ class DrugController extends Controller
         $validated = $request->validated();
 
         // 验证权限（药剂师/药房管理员、库管/采购可以建档）
-        if (!$this->canManageDrugArchive($user)) {
+        if (! $this->canManageDrugArchive($user)) {
             return $this->error('无权限创建药品档案', [], 403);
         }
 
@@ -88,8 +88,7 @@ class DrugController extends Controller
 
     /**
      * 修改药品档案
-     * @param UpdateDrugRequest $request
-     * @param int $id
+     *
      * @return JsonResponse
      */
     public function updateDrug(UpdateDrugRequest $request, int $id)
@@ -99,17 +98,17 @@ class DrugController extends Controller
 
         // 查找药品
         $drug = DrugInfo::find($id);
-        if (!$drug) {
+        if (! $drug) {
             return $this->error('药品不存在', [], 404);
         }
 
         // 验证权限（药剂师/药房管理员、库管/采购可以修改）
-        if (!$this->canManageDrugArchive($user)) {
+        if (! $this->canManageDrugArchive($user)) {
             return $this->error('无权限修改药品档案', [], 403);
         }
 
         // 验证诊所所有权
-        if (!$user->isSuperAdmin() && $drug->clinic_id !== $user->clinic_id) {
+        if (! $user->isSuperAdmin() && $drug->clinic_id !== $user->clinic_id) {
             return $this->error('无法操作其他诊所的药品', [], 403);
         }
 
@@ -123,8 +122,7 @@ class DrugController extends Controller
 
     /**
      * 药品下架
-     * @param Request $request
-     * @param int $id
+     *
      * @return JsonResponse
      */
     public function offlineDrug(Request $request, int $id)
@@ -134,17 +132,17 @@ class DrugController extends Controller
 
         // 查找药品
         $drug = DrugInfo::find($id);
-        if (!$drug) {
+        if (! $drug) {
             return $this->error('药品不存在', [], 404);
         }
 
         // 验证权限（药剂师/药房管理员、库管/采购可以下架）
-        if (!$this->canManageDrugArchive($user)) {
+        if (! $this->canManageDrugArchive($user)) {
             return $this->error('无权限下架药品', [], 403);
         }
 
         // 验证诊所所有权
-        if (!$user->isSuperAdmin() && $drug->clinic_id !== $user->clinic_id) {
+        if (! $user->isSuperAdmin() && $drug->clinic_id !== $user->clinic_id) {
             return $this->error('无法操作其他诊所的药品', [], 403);
         }
 
@@ -156,8 +154,7 @@ class DrugController extends Controller
 
     /**
      * 药品上架
-     * @param Request $request
-     * @param int $id
+     *
      * @return JsonResponse
      */
     public function onlineDrug(Request $request, int $id)
@@ -167,17 +164,17 @@ class DrugController extends Controller
 
         // 查找药品
         $drug = DrugInfo::find($id);
-        if (!$drug) {
+        if (! $drug) {
             return $this->error('药品不存在', [], 404);
         }
 
         // 验证权限（药剂师/药房管理员、库管/采购可以上架）
-        if (!$this->canManageDrugArchive($user)) {
+        if (! $this->canManageDrugArchive($user)) {
             return $this->error('无权限上架药品', [], 403);
         }
 
         // 验证诊所所有权
-        if (!$user->isSuperAdmin() && $drug->clinic_id !== $user->clinic_id) {
+        if (! $user->isSuperAdmin() && $drug->clinic_id !== $user->clinic_id) {
             return $this->error('无法操作其他诊所的药品', [], 403);
         }
 
@@ -189,7 +186,7 @@ class DrugController extends Controller
 
     /**
      * 获取药品列表
-     * @param GetDrugListRequest $request
+     *
      * @return JsonResponse
      */
     public function getDrugList(GetDrugListRequest $request)
@@ -204,7 +201,7 @@ class DrugController extends Controller
         $query = DrugInfo::filter(new GetDrugListFilter(DrugInfo::query(), $request->all()));
 
         // 非超级管理员只能查看自己诊所的药品
-        if (!$user->isSuperAdmin()) {
+        if (! $user->isSuperAdmin()) {
             $query->where('clinic_id', $user->clinic_id);
         }
 
@@ -212,7 +209,7 @@ class DrugController extends Controller
         $sortBy = $request->input('sort_by', 'created_at');
         $sortOrder = $request->input('sort_order', 'desc');
         $allowedSorts = ['created_at', 'stock', 'sell_price', 'purchase_price', 'name'];
-        if (!in_array($sortBy, $allowedSorts)) {
+        if (! in_array($sortBy, $allowedSorts)) {
             $sortBy = 'created_at';
         }
         $sortOrder = $sortOrder === 'asc' ? 'asc' : 'desc';
@@ -224,14 +221,16 @@ class DrugController extends Controller
         }
         $drugs = $query->with(['category', 'medicine'])->orderBy($sortBy, $sortOrder)
             ->paginate($request->input('size', 20));
+        if ($request->filled('prescription_kind') && ! app(\App\Services\Inventory\InventorySettingsService::class)->settings((int) $user->clinic_id)['split_sale_enabled']) {
+            $drugs->getCollection()->each(fn ($drug) => $drug->setAttribute('allow_split_sale', 0));
+        }
 
         return $this->paginateData($drugs, '获取药品列表成功');
     }
 
     /**
      * 获取药品详情
-     * @param Request $request
-     * @param int $id
+     *
      * @return JsonResponse
      */
     public function getDrugDetail(Request $request, int $id)
@@ -241,12 +240,12 @@ class DrugController extends Controller
 
         // 查找药品
         $drug = DrugInfo::find($id);
-        if (!$drug) {
+        if (! $drug) {
             return $this->error('药品不存在', [], 404);
         }
 
         // 验证诊所所有权
-        if (!$user->isSuperAdmin() && $drug->clinic_id !== $user->clinic_id) {
+        if (! $user->isSuperAdmin() && $drug->clinic_id !== $user->clinic_id) {
             return $this->error('无法查看其他诊所的药品', [], 403);
         }
 
@@ -273,7 +272,7 @@ class DrugController extends Controller
             $seq = 1;
         }
 
-        return $prefix . $date . str_pad($seq, 4, '0', STR_PAD_LEFT);
+        return $prefix.$date.str_pad($seq, 4, '0', STR_PAD_LEFT);
     }
 
     private function canManageDrugArchive($user): bool

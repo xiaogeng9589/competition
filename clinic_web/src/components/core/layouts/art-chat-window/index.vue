@@ -1,24 +1,29 @@
 <!-- 系统聊天窗口 -->
 <template>
   <div>
-    <ElDrawer 
-      v-model="isDrawerVisible" 
-      :size="isMobile ? '100%' : '800px'" 
-      :with-header="false" 
+    <ElDrawer
+      v-model="isDrawerVisible"
+      :size="isMobile ? '100%' : '800px'"
+      :with-header="false"
       :body-style="{ padding: 0 }"
       @closed="handleDrawerClose"
     >
       <div class="flex h-full w-full bg-[var(--art-main-bg-color)]">
         <!-- 左侧会话列表 -->
-        <div 
-          class="w-full sm:w-64 border-r-d flex flex-col h-full shrink-0 bg-[var(--art-main-bg-color)]" 
+        <div
+          class="w-full sm:w-64 border-r-d flex flex-col h-full shrink-0 bg-[var(--art-main-bg-color)]"
           v-show="!isMobile || showFriendListOnMobile"
         >
           <div class="p-4 border-b-d flex flex-col gap-3 shrink-0">
             <div class="flex items-center justify-between">
               <span class="text-base font-medium">消息</span>
               <el-tooltip content="刷新消息" placement="bottom">
-                <el-button :icon="Refresh" circle size="small" @click="chatStore.getConversations()" />
+                <el-button
+                  :icon="Refresh"
+                  circle
+                  size="small"
+                  @click="chatStore.getConversations()"
+                />
               </el-tooltip>
             </div>
             <!-- 搜索框 -->
@@ -34,12 +39,16 @@
           </div>
 
           <!-- 会话/搜索列表区 -->
-          <div class="flex-1 overflow-y-auto custom-scrollbar">
+          <ElScrollbar class="flex-1 app-scrollbar">
             <!-- 搜索结果 -->
             <div v-if="isSearching" class="bg-[#f5f5f5]">
-              <div class="px-4 py-2 text-[11px] text-placeholder flex items-center justify-between border-b-d mb-1">
+              <div
+                class="px-4 py-2 text-[11px] text-placeholder flex items-center justify-between border-b-d mb-1"
+              >
                 <span>同事列表 ({{ filteredContacts.length }})</span>
-                <el-button link type="primary" size="small" @click="closeSearch">退出搜索</el-button>
+                <el-button link type="primary" size="small" @click="closeSearch"
+                  >退出搜索</el-button
+                >
               </div>
               <div
                 v-for="contact in filteredContacts"
@@ -55,7 +64,10 @@
                   <div class="text-[12px] text-placeholder truncate">@{{ contact.username }}</div>
                 </div>
               </div>
-              <div v-if="filteredContacts.length === 0" class="p-8 text-center text-placeholder text-xs">
+              <div
+                v-if="filteredContacts.length === 0"
+                class="p-8 text-center text-placeholder text-xs"
+              >
                 未找到匹配的同事
               </div>
               <div class="border-b-d my-2 mx-4"></div>
@@ -71,7 +83,11 @@
                 @click="selectFriend(friend)"
               >
                 <div class="relative shrink-0">
-                  <el-avatar :size="44" :src="friend.other_user.avatar" class="border-2 border-background">
+                  <el-avatar
+                    :size="44"
+                    :src="friend.other_user.avatar"
+                    class="border-2 border-background"
+                  >
                     {{ friend.other_user.name.charAt(0) }}
                   </el-avatar>
                   <!-- 未读角标 -->
@@ -84,25 +100,38 @@
                 </div>
                 <div class="flex-1 min-w-0">
                   <div class="flex items-center justify-between mb-1">
-                    <span class="font-medium text-[15px] truncate">{{ friend.other_user.name }}</span>
-                    <span class="text-[11px] text-placeholder">{{ friend.last_message?.time }}</span>
+                    <span class="font-medium text-[15px] truncate">{{
+                      friend.other_user.name
+                    }}</span>
+                    <span class="text-[11px] text-placeholder">{{
+                      friend.last_message?.time
+                    }}</span>
                   </div>
-                  <div class="text-[13px] text-secondary truncate pr-2 group-hover:text-primary transition-colors">
+                  <div
+                    class="text-[13px] text-secondary truncate pr-2 group-hover:text-primary transition-colors"
+                  >
                     {{ friend.last_message?.content || '[开始聊天吧]' }}
                   </div>
                 </div>
               </div>
 
               <!-- 无会话提示 -->
-              <div v-if="friendList.length === 0 && !isSearching" class="p-8 text-center text-placeholder text-sm">
+              <div
+                v-if="friendList.length === 0 && !isSearching"
+                class="p-8 text-center text-placeholder text-sm"
+              >
                 暂无会话，尝试搜索同事联系吧
               </div>
             </template>
-          </div>
+          </ElScrollbar>
         </div>
 
         <!-- 右侧：详情对话层 -->
-        <div v-if="currentFriend || pendingContact" class="flex-1 flex flex-col min-w-0 bg-background/50 overflow-hidden" v-show="!isMobile || !showFriendListOnMobile">
+        <div
+          v-if="currentFriend || pendingContact"
+          class="flex-1 flex flex-col min-w-0 bg-background/50 overflow-hidden"
+          v-show="!isMobile || !showFriendListOnMobile"
+        >
           <div class="p-4 border-b-d flex items-center gap-3 shrink-0 h-[68px]">
             <button
               v-if="isMobile"
@@ -115,7 +144,9 @@
               {{ (currentFriend?.other_user.name || pendingContact?.real_name || '').charAt(0) }}
             </el-avatar>
             <div class="flex-1 min-w-0">
-              <div class="font-semibold text-base truncate">{{ currentFriend?.other_user.name || pendingContact?.real_name }}</div>
+              <div class="font-semibold text-base truncate">{{
+                currentFriend?.other_user.name || pendingContact?.real_name
+              }}</div>
             </div>
             <ElIcon class="c-p hidden sm:block" :size="20" @click="closeChat">
               <Close />
@@ -123,7 +154,11 @@
           </div>
 
           <!-- 消息记录区域 -->
-          <div ref="messageContainer" class="flex-1 overflow-y-auto p-4 space-y-6 custom-scrollbar">
+          <ElScrollbar
+            ref="messageContainer"
+            class="flex-1 p-4 app-scrollbar"
+            view-class="space-y-6"
+          >
             <template v-if="currentMessages.length > 0">
               <div
                 v-for="item in currentMessages"
@@ -135,8 +170,21 @@
                   class="flex gap-2 max-w-[85%] relative group-msg"
                   :class="item.sender_id == userStore.info.id ? 'flex-row-reverse' : 'flex-row'"
                 >
-                  <el-avatar :size="36" :src="item.sender_id == userStore.info.id ? userStore.info.avatar : (item.sender?.avatar || currentFriend?.other_user.avatar)" class="shrink-0">
-                    {{ (item.sender_id == userStore.info.id ? (userStore.info.real_name || '我') : (item.sender?.name || currentFriend?.other_user.name || '')).charAt(0) }}
+                  <el-avatar
+                    :size="36"
+                    :src="
+                      item.sender_id == userStore.info.id
+                        ? userStore.info.avatar
+                        : item.sender?.avatar || currentFriend?.other_user.avatar
+                    "
+                    class="shrink-0"
+                  >
+                    {{
+                      (item.sender_id == userStore.info.id
+                        ? userStore.info.real_name || '我'
+                        : item.sender?.name || currentFriend?.other_user.name || ''
+                      ).charAt(0)
+                    }}
                   </el-avatar>
                   <div
                     class="p-3 rounded-2xl text-[14px] leading-relaxed shadow-sm break-all"
@@ -150,25 +198,26 @@
                   </div>
 
                   <!-- 状态图标 (发送者可见，位于消息气泡外侧) -->
-                  <div 
-                    v-if="item.sender_id == userStore.info.id && item.status && item.status !== 'success'" 
+                  <div
+                    v-if="
+                      item.sender_id == userStore.info.id &&
+                      item.status &&
+                      item.status !== 'success'
+                    "
                     class="flex items-center"
                   >
-                    <ArtSvgIcon 
-                      v-if="item.status === 'sending'" 
-                      icon="ri:loader-2-line" 
+                    <ArtSvgIcon
+                      v-if="item.status === 'sending'"
+                      icon="ri:loader-2-line"
                       class="animate-spin text-placeholder text-sm"
                     />
-                    <div 
-                      v-else-if="item.status === 'error'" 
+                    <div
+                      v-else-if="item.status === 'error'"
                       class="cursor-pointer hover:scale-110 transition-transform outline-none p-1"
                       @click.stop="handleResend(item)"
                     >
                       <el-tooltip content="发送失败，点击重试" placement="top">
-                        <ArtSvgIcon 
-                          icon="ri:error-warning-fill" 
-                          class="text-danger text-lg"
-                        />
+                        <ArtSvgIcon icon="ri:error-warning-fill" class="text-danger text-lg" />
                       </el-tooltip>
                     </div>
                   </div>
@@ -178,18 +227,30 @@
                 </span>
               </div>
             </template>
-            <div v-else class="h-full flex flex-col justify-center items-center text-placeholder gap-2 opacity-50">
+            <div
+              v-else
+              class="h-full flex flex-col justify-center items-center text-placeholder gap-2 opacity-50"
+            >
               <ArtSvgIcon icon="ri:chat-voice-line" class="text-4xl" />
               <p>在此发起对话</p>
             </div>
-          </div>
+          </ElScrollbar>
 
           <!-- 聊天输入区域 -->
           <div class="p-4 border-t-d shrink-0 bg-background">
             <div class="mb-3 flex items-center gap-4">
-              <ArtSvgIcon icon="ri:image-line" class="c-p text-placeholder text-lg hover:text-primary transition-colors" />
-              <ArtSvgIcon icon="ri:emotion-happy-line" class="c-p text-placeholder text-lg hover:text-primary transition-colors" />
-              <ArtSvgIcon icon="ri:file-list-3-line" class="c-p text-placeholder text-lg hover:text-primary transition-colors" />
+              <ArtSvgIcon
+                icon="ri:image-line"
+                class="c-p text-placeholder text-lg hover:text-primary transition-colors"
+              />
+              <ArtSvgIcon
+                icon="ri:emotion-happy-line"
+                class="c-p text-placeholder text-lg hover:text-primary transition-colors"
+              />
+              <ArtSvgIcon
+                icon="ri:file-list-3-line"
+                class="c-p text-placeholder text-lg hover:text-primary transition-colors"
+              />
             </div>
             <div class="flex gap-3 items-end">
               <el-input
@@ -208,9 +269,13 @@
             </div>
           </div>
         </div>
-        
+
         <!-- 空状态 -->
-        <div v-else class="flex-1 flex flex-col justify-center items-center text-placeholder gap-4 bg-background/50" v-show="!isMobile || !showFriendListOnMobile">
+        <div
+          v-else
+          class="flex-1 flex flex-col justify-center items-center text-placeholder gap-4 bg-background/50"
+          v-show="!isMobile || !showFriendListOnMobile"
+        >
           <ArtSvgIcon icon="ri:chat-smile-2-line" class="text-6xl opacity-20" />
           <p>请选择一个会话开始聊条</p>
         </div>
@@ -222,7 +287,12 @@
 <script setup lang="ts">
   import { nextTick, ref, computed, watch, onMounted, onUnmounted } from 'vue'
   import { useWindowSize } from '@vueuse/core'
-  import { useChatStore, type ChatConversation, type ChatContact, type ChatMessage } from '@/store/modules/chat'
+  import {
+    useChatStore,
+    type ChatConversation,
+    type ChatContact,
+    type ChatMessage
+  } from '@/store/modules/chat'
   import { useUserStore } from '@/store/modules/user'
   import { Close, Refresh, Search } from '@element-plus/icons-vue'
   import { mittBus } from '@/utils/sys'
@@ -246,8 +316,8 @@
   const isDrawerVisible = ref(false)
   const showFriendListOnMobile = ref(true)
   const messageText = ref('')
-  const messageContainer = ref<HTMLElement | null>(null)
-  
+  const messageContainer = ref<import('element-plus').ScrollbarInstance | null>(null)
+
   // 搜索相关状态
   const searchQuery = ref('')
   const isSearching = ref(false)
@@ -258,7 +328,7 @@
   const friendList = computed(() => chatStore.conversations)
   const currentConversationId = computed(() => chatStore.currentConversationId)
   const currentFriend = computed(() => {
-    return friendList.value.find(f => f.id === currentConversationId.value)
+    return friendList.value.find((f) => f.id === currentConversationId.value)
   })
 
   const currentMessages = computed(() => {
@@ -278,9 +348,8 @@
   const filteredContacts = computed(() => {
     const q = searchQuery.value.trim().toLowerCase()
     if (!q) return chatStore.contacts
-    return chatStore.contacts.filter(c => 
-      c.real_name.toLowerCase().includes(q) || 
-      c.username.toLowerCase().includes(q)
+    return chatStore.contacts.filter(
+      (c) => c.real_name.toLowerCase().includes(q) || c.username.toLowerCase().includes(q)
     )
   })
 
@@ -305,7 +374,7 @@
     if (!time) return ''
     const d = dayjs(time)
     const now = dayjs()
-    
+
     if (d.isSame(now, 'day')) {
       return `今天 ${d.format('HH:mm:ss')}`
     }
@@ -323,7 +392,7 @@
     nextTick(() => {
       setTimeout(() => {
         if (messageContainer.value) {
-          messageContainer.value.scrollTop = messageContainer.value.scrollHeight
+          messageContainer.value.setScrollTop(messageContainer.value.wrapRef?.scrollHeight || 0)
         }
       }, SCROLL_DELAY)
     })
@@ -335,11 +404,11 @@
     if (isMobile.value) {
       showFriendListOnMobile.value = false
     }
-    
+
     // 获取消息并标记已读
     await chatStore.getMessages(friend.id)
     await chatStore.markAsRead(friend.id)
-    
+
     scrollToBottom()
   }
 
@@ -387,9 +456,9 @@
   const sendMessage = async () => {
     const text = messageText.value.trim()
     if (!text) return
-    
+
     let receiverId: number | undefined
-    
+
     if (currentFriend.value) {
       receiverId = currentFriend.value.other_user.id
     } else if (pendingContact.value) {
@@ -399,7 +468,7 @@
     if (!receiverId) return
 
     messageText.value = '' // 先清空输入框提升体验
-    
+
     try {
       const msg = await chatStore.sendMessage(receiverId, text)
       // 发送成功后，如果是新会话，我们需要切换到新生成的会话ID
@@ -439,12 +508,9 @@
     if (isMobile.value) {
       showFriendListOnMobile.value = true
     }
-    
+
     // 获取最新会话列表和联系人列表
-    await Promise.all([
-      chatStore.getConversations(),
-      chatStore.getContacts()
-    ])
+    await Promise.all([chatStore.getConversations(), chatStore.getContacts()])
     scrollToBottom()
   }
 
@@ -463,19 +529,6 @@
 </script>
 
 <style scoped lang="scss">
-  .custom-scrollbar {
-    &::-webkit-scrollbar {
-      width: 4px;
-    }
-    &::-webkit-scrollbar-thumb {
-      background: var(--el-border-color-lighter);
-      border-radius: 10px;
-    }
-    &::-webkit-scrollbar-track {
-      background: transparent;
-    }
-  }
-
   .border-r-d {
     border-right: 1px solid var(--el-border-color-lighter);
   }

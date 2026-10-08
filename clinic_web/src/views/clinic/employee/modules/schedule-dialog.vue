@@ -5,56 +5,58 @@
     width="800px"
     destroy-on-close
   >
-    <div class="schedule-calendar" v-loading="loading">
-      <div class="schedule-header">
-        <h3 class="text-lg font-medium">本月排班</h3>
-        <div class="month-nav">
-          <ElButton text size="small" @click="changeMonth(-1)">
-            <ArtSvgIcon icon="ri:arrow-left-s-line" />
-          </ElButton>
-          <span class="month-label">{{ currentMonthLabel }}</span>
-          <ElButton text size="small" @click="changeMonth(1)">
-            <ArtSvgIcon icon="ri:arrow-right-s-line" />
-          </ElButton>
-        </div>
-      </div>
-
-      <div class="calendar-grid">
-        <div class="weekday-row">
-          <span v-for="d in weekdays" :key="d" class="weekday-cell">{{ d }}</span>
-        </div>
-        <div class="date-grid">
-          <div
-            v-for="(cell, idx) in calendarCells"
-            :key="idx"
-            class="date-cell"
-            :class="[
-              !cell.currentMonth ? 'other-month' : '',
-              cell.isToday ? 'is-today' : '',
-              cell.shift ? 'shift-bg-' + cell.shift.type : ''
-            ]"
-            @click="cell.currentMonth && toggleShift(cell)"
-          >
-            <span class="date-num">{{ cell.day }}</span>
-            <span class="shift-name" v-if="cell.shift">{{ cell.shift.label }}</span>
-            <span
-              v-if="cell.holiday"
-              class="holiday-tag"
-              :class="cell.holiday.isOffDay ? 'is-holiday' : 'is-workday'"
-              >{{ cell.holiday.isOffDay ? '休' : '班' }}</span
-            >
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+      ><div class="schedule-calendar" v-loading="loading">
+        <div class="schedule-header">
+          <h3 class="text-lg font-medium">本月排班</h3>
+          <div class="month-nav">
+            <ElButton text size="small" @click="changeMonth(-1)">
+              <ArtSvgIcon icon="ri:arrow-left-s-line" />
+            </ElButton>
+            <span class="month-label">{{ currentMonthLabel }}</span>
+            <ElButton text size="small" @click="changeMonth(1)">
+              <ArtSvgIcon icon="ri:arrow-right-s-line" />
+            </ElButton>
           </div>
         </div>
-      </div>
 
-      <div class="schedule-legend mt-4 text-center">
-        点击单元格切换排班：
-        <span class="legend-dot bg-full"></span>全天 ->
-        <span class="legend-dot bg-morning"></span>上午 ->
-        <span class="legend-dot bg-afternoon"></span>下午 ->
-        <span class="legend-dot bg-off"></span>休息
-      </div>
-    </div>
+        <div class="calendar-grid">
+          <div class="weekday-row">
+            <span v-for="d in weekdays" :key="d" class="weekday-cell">{{ d }}</span>
+          </div>
+          <div class="date-grid">
+            <div
+              v-for="(cell, idx) in calendarCells"
+              :key="idx"
+              class="date-cell"
+              :class="[
+                !cell.currentMonth ? 'other-month' : '',
+                cell.isToday ? 'is-today' : '',
+                cell.shift ? 'shift-bg-' + cell.shift.type : ''
+              ]"
+              @click="cell.currentMonth && toggleShift(cell)"
+            >
+              <span class="date-num">{{ cell.day }}</span>
+              <span class="shift-name" v-if="cell.shift">{{ cell.shift.label }}</span>
+              <span
+                v-if="cell.holiday"
+                class="holiday-tag"
+                :class="cell.holiday.isOffDay ? 'is-holiday' : 'is-workday'"
+                >{{ cell.holiday.isOffDay ? '休' : '班' }}</span
+              >
+            </div>
+          </div>
+        </div>
+
+        <div class="schedule-legend mt-4 text-center">
+          点击单元格切换排班：
+          <span class="legend-dot bg-full"></span>全天 ->
+          <span class="legend-dot bg-morning"></span>上午 ->
+          <span class="legend-dot bg-afternoon"></span>下午 ->
+          <span class="legend-dot bg-off"></span>休息
+        </div>
+      </div></ElScrollbar
+    >
 
     <template #footer>
       <ElButton @click="dialogVisible = false">取消</ElButton>

@@ -9,24 +9,26 @@
     class="menu-dialog"
     @closed="handleClosed"
   >
-    <ArtForm
-      ref="formRef"
-      v-model="form"
-      :items="formItems"
-      :rules="rules"
-      :span="width > 640 ? 12 : 24"
-      :gutter="20"
-      label-width="100px"
-      :show-reset="false"
-      :show-submit="false"
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+      ><ArtForm
+        ref="formRef"
+        v-model="form"
+        :items="formItems"
+        :rules="rules"
+        :span="width > 640 ? 12 : 24"
+        :gutter="20"
+        label-width="100px"
+        :show-reset="false"
+        :show-submit="false"
+      >
+        <template #menuType>
+          <ElRadioGroup v-model="form.menuType" :disabled="disableMenuType">
+            <ElRadioButton value="menu" label="menu">菜单</ElRadioButton>
+            <ElRadioButton value="button" label="button">按钮</ElRadioButton>
+          </ElRadioGroup>
+        </template>
+      </ArtForm></ElScrollbar
     >
-      <template #menuType>
-        <ElRadioGroup v-model="form.menuType" :disabled="disableMenuType">
-          <ElRadioButton value="menu" label="menu">菜单</ElRadioButton>
-          <ElRadioButton value="button" label="button">按钮</ElRadioButton>
-        </ElRadioGroup>
-      </template>
-    </ArtForm>
 
     <template #footer>
       <span class="dialog-footer">

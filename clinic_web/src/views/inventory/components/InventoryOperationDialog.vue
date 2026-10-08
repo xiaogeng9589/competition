@@ -6,153 +6,164 @@
     class="inventory-operation-dialog"
     destroy-on-close
   >
-    <ElAlert :title="description" type="info" :closable="false" show-icon />
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+      ><ElAlert :title="description" type="info" :closable="false" show-icon />
 
-    <ElForm ref="formRef" :model="form" :rules="rules" label-position="top" class="operation-form">
-      <div class="form-grid">
-        <ElFormItem v-if="operation === 'purchase'" label="供应商" prop="supplierId">
-          <ElSelect v-model="form.supplierId" filterable placeholder="请选择已启用供应商">
-            <ElOption
-              v-for="supplier in suppliers"
-              :key="supplier.id"
-              :label="supplier.supplier_name"
-              :value="supplier.id"
-            />
-          </ElSelect>
-        </ElFormItem>
-        <ElFormItem v-if="operation === 'outbound'" label="领用科室" prop="departmentName">
-          <ElInput v-model="form.departmentName" placeholder="例如：注射室" />
-        </ElFormItem>
-        <ElFormItem v-if="operation === 'damage'" label="报损原因" prop="remark">
-          <ElInput v-model="form.remark" placeholder="请说明报损原因" />
-        </ElFormItem>
-        <ElFormItem v-if="operation === 'check'" label="盘点说明">
-          <ElInput v-model="form.remark" placeholder="可填写盘点范围或说明" />
-        </ElFormItem>
-      </div>
-
-      <div class="line-header">
-        <div>
-          <h3>单据明细</h3>
-          <p>{{ lineHint }}</p>
+      <ElForm
+        ref="formRef"
+        :model="form"
+        :rules="rules"
+        label-position="top"
+        class="operation-form"
+      >
+        <div class="form-grid">
+          <ElFormItem v-if="operation === 'purchase'" label="供应商" prop="supplierId">
+            <ElSelect v-model="form.supplierId" filterable placeholder="请选择已启用供应商">
+              <ElOption
+                v-for="supplier in suppliers"
+                :key="supplier.id"
+                :label="supplier.supplier_name"
+                :value="supplier.id"
+              />
+            </ElSelect>
+          </ElFormItem>
+          <ElFormItem v-if="operation === 'outbound'" label="领用科室" prop="departmentName">
+            <ElInput v-model="form.departmentName" placeholder="例如：注射室" />
+          </ElFormItem>
+          <ElFormItem v-if="operation === 'damage'" label="报损原因" prop="remark">
+            <ElInput v-model="form.remark" placeholder="请说明报损原因" />
+          </ElFormItem>
+          <ElFormItem v-if="operation === 'check'" label="盘点说明">
+            <ElInput v-model="form.remark" placeholder="可填写盘点范围或说明" />
+          </ElFormItem>
         </div>
-        <ElButton @click="addLine"><ArtSvgIcon icon="ri:add-line" />添加明细</ElButton>
-      </div>
 
-      <ElTable :data="form.lines" border class="line-table">
-        <ElTableColumn :label="operation === 'check' ? '库存批次' : '库存档案'" min-width="210">
-          <template #default="{ row }">
-            <ElSelect
-              v-if="operation === 'check'"
-              v-model="row.batchId"
-              filterable
-              placeholder="选择待盘点批次"
-              @change="applyBatch(row)"
-            >
-              <ElOption
-                v-for="batch in batchStocks"
-                :key="batch.batch_id"
-                :label="`${batch.item_name} / ${batch.batch_no}（账面 ${batch.available_qty}${batch.minimum_unit}）`"
-                :value="batch.batch_id"
-              />
-            </ElSelect>
-            <ElSelect
-              v-else
-              v-model="row.inventoryItemId"
-              filterable
-              placeholder="选择药品或耗材"
-              @change="applyItem(row)"
-            >
-              <ElOption
-                v-for="item in items"
-                :key="item.id"
-                :label="`${item.name} ${item.specification || ''}（${item.minimum_unit}）`"
-                :value="item.id"
-              />
-            </ElSelect>
-          </template>
-        </ElTableColumn>
-        <ElTableColumn v-if="operation === 'purchase'" label="生产批号" width="145">
-          <template #default="{ row }"><ElInput v-model="row.batchNo" /></template>
-        </ElTableColumn>
-        <ElTableColumn v-if="operation === 'purchase'" label="有效期至" width="155">
-          <template #default="{ row }">
-            <ElDatePicker v-model="row.expiryDate" type="date" value-format="YYYY-MM-DD" />
-          </template>
-        </ElTableColumn>
-        <ElTableColumn :label="operation === 'check' ? '实盘数量' : '数量'" width="120">
-          <template #default="{ row }">
-            <ElInputNumber
-              v-if="operation !== 'check'"
-              v-model="row.quantity"
-              :min="0.0001"
-              :precision="4"
-              :step="1"
-              controls-position="right"
-            />
-            <ElInputNumber
-              v-else
-              v-model="row.actualQuantity"
-              :min="0"
-              :precision="4"
-              :step="1"
-              controls-position="right"
-            />
-          </template>
-        </ElTableColumn>
-        <ElTableColumn v-if="operation === 'purchase'" label="合格" width="105">
-          <template #default="{ row }"
-            ><ElInputNumber
-              v-model="row.qualifiedQuantity"
-              :min="0"
-              :precision="4"
-              controls-position="right"
-          /></template>
-        </ElTableColumn>
-        <ElTableColumn v-if="operation === 'purchase'" label="冻结待处理" width="115">
-          <template #default="{ row }"
-            ><ElInputNumber
-              v-model="row.pendingQuantity"
-              :min="0"
-              :precision="4"
-              controls-position="right"
-          /></template>
-        </ElTableColumn>
-        <ElTableColumn v-if="operation === 'purchase'" label="不合格" width="105">
-          <template #default="{ row }"
-            ><ElInputNumber
-              v-model="row.unqualifiedQuantity"
-              :min="0"
-              :precision="4"
-              controls-position="right"
-          /></template>
-        </ElTableColumn>
-        <ElTableColumn v-if="operation === 'purchase'" label="成本/最小单位" width="130">
-          <template #default="{ row }"
-            ><ElInputNumber
-              v-model="row.unitCost"
-              :min="0"
-              :precision="4"
-              controls-position="right"
-          /></template>
-        </ElTableColumn>
-        <ElTableColumn label="操作" width="70" align="center" fixed="right">
-          <template #default="{ $index }">
-            <ElButton
-              link
-              type="danger"
-              :disabled="form.lines.length === 1"
-              @click="removeLine($index)"
-              >删除</ElButton
-            >
-          </template>
-        </ElTableColumn>
-      </ElTable>
+        <div class="line-header">
+          <div>
+            <h3>单据明细</h3>
+            <p>{{ lineHint }}</p>
+          </div>
+          <ElButton @click="addLine"><ArtSvgIcon icon="ri:add-line" />添加明细</ElButton>
+        </div>
 
-      <ElFormItem v-if="!['damage', 'check'].includes(operation)" label="备注" class="remark-item">
-        <ElInput v-model="form.remark" type="textarea" :rows="2" placeholder="可填写补充说明" />
-      </ElFormItem>
-    </ElForm>
+        <ElTable :data="form.lines" border class="line-table">
+          <ElTableColumn :label="operation === 'check' ? '库存批次' : '库存档案'" min-width="210">
+            <template #default="{ row }">
+              <ElSelect
+                v-if="operation === 'check'"
+                v-model="row.batchId"
+                filterable
+                placeholder="选择待盘点批次"
+                @change="applyBatch(row)"
+              >
+                <ElOption
+                  v-for="batch in batchStocks"
+                  :key="batch.batch_id"
+                  :label="`${batch.item_name} / ${batch.batch_no}（账面 ${batch.available_qty}${batch.minimum_unit}）`"
+                  :value="batch.batch_id"
+                />
+              </ElSelect>
+              <ElSelect
+                v-else
+                v-model="row.inventoryItemId"
+                filterable
+                placeholder="选择药品或耗材"
+                @change="applyItem(row)"
+              >
+                <ElOption
+                  v-for="item in items"
+                  :key="item.id"
+                  :label="`${item.name} ${item.specification || ''}（${item.minimum_unit}）`"
+                  :value="item.id"
+                />
+              </ElSelect>
+            </template>
+          </ElTableColumn>
+          <ElTableColumn v-if="operation === 'purchase'" label="生产批号" width="145">
+            <template #default="{ row }"><ElInput v-model="row.batchNo" /></template>
+          </ElTableColumn>
+          <ElTableColumn v-if="operation === 'purchase'" label="有效期至" width="155">
+            <template #default="{ row }">
+              <ElDatePicker v-model="row.expiryDate" type="date" value-format="YYYY-MM-DD" />
+            </template>
+          </ElTableColumn>
+          <ElTableColumn :label="operation === 'check' ? '实盘数量' : '数量'" width="120">
+            <template #default="{ row }">
+              <ElInputNumber
+                v-if="operation !== 'check'"
+                v-model="row.quantity"
+                :min="0.0001"
+                :precision="4"
+                :step="1"
+                controls-position="right"
+              />
+              <ElInputNumber
+                v-else
+                v-model="row.actualQuantity"
+                :min="0"
+                :precision="4"
+                :step="1"
+                controls-position="right"
+              />
+            </template>
+          </ElTableColumn>
+          <ElTableColumn v-if="operation === 'purchase'" label="合格" width="105">
+            <template #default="{ row }"
+              ><ElInputNumber
+                v-model="row.qualifiedQuantity"
+                :min="0"
+                :precision="4"
+                controls-position="right"
+            /></template>
+          </ElTableColumn>
+          <ElTableColumn v-if="operation === 'purchase'" label="冻结待处理" width="115">
+            <template #default="{ row }"
+              ><ElInputNumber
+                v-model="row.pendingQuantity"
+                :min="0"
+                :precision="4"
+                controls-position="right"
+            /></template>
+          </ElTableColumn>
+          <ElTableColumn v-if="operation === 'purchase'" label="不合格" width="105">
+            <template #default="{ row }"
+              ><ElInputNumber
+                v-model="row.unqualifiedQuantity"
+                :min="0"
+                :precision="4"
+                controls-position="right"
+            /></template>
+          </ElTableColumn>
+          <ElTableColumn v-if="operation === 'purchase'" label="成本/最小单位" width="130">
+            <template #default="{ row }"
+              ><ElInputNumber
+                v-model="row.unitCost"
+                :min="0"
+                :precision="4"
+                controls-position="right"
+            /></template>
+          </ElTableColumn>
+          <ElTableColumn label="操作" width="70" align="center" fixed="right">
+            <template #default="{ $index }">
+              <ElButton
+                link
+                type="danger"
+                :disabled="form.lines.length === 1"
+                @click="removeLine($index)"
+                >删除</ElButton
+              >
+            </template>
+          </ElTableColumn>
+        </ElTable>
+
+        <ElFormItem
+          v-if="!['damage', 'check'].includes(operation)"
+          label="备注"
+          class="remark-item"
+        >
+          <ElInput v-model="form.remark" type="textarea" :rows="2" placeholder="可填写补充说明" />
+        </ElFormItem> </ElForm
+    ></ElScrollbar>
 
     <template #footer>
       <ElButton :disabled="submitting" @click="dialogVisible = false">取消</ElButton>

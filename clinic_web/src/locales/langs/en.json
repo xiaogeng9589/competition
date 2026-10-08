@@ -787,6 +787,7 @@
       "title": "Inventory",
       "workbench": "Inventory Workbench"
     },
+    "execution": { "title": "Execution", "workbench": "Execution" },
     "pharmacy": {
       "title": "Pharmacy",
       "workbench": "Pharmacy Workbench"

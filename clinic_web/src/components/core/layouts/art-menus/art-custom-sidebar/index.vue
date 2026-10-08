@@ -2,7 +2,10 @@
 <template>
   <div class="art-sidebar">
     <!-- 主导航 -->
-    <nav class="sidebar-nav-block">
+    <ElScrollbar
+      class="sidebar-nav-block app-scrollbar"
+      view-style="display: flex; position: relative"
+    >
       <!-- 方形选中背景（由 transform 驱动） -->
       <div class="active-indicator" :style="indicatorStyle" />
       <div
@@ -17,7 +20,7 @@
         <ArtSvgIcon :icon="item.meta.icon" class="nav-icon" />
         <span class="nav-label">{{ formatMenuTitle(item.meta.title) }}</span>
       </div>
-    </nav>
+    </ElScrollbar>
   </div>
 
   <!-- Tooltip（传送到 body，避免被父容器裁剪） -->
@@ -102,6 +105,7 @@
 
     // 主导航区（背景跟随主题：亮色白底，暗色深色底）
     .sidebar-nav-block {
+      height: 100%;
       position: relative;
       display: flex;
       flex-direction: column;
@@ -109,18 +113,13 @@
       align-items: center;
       width: 100%;
       padding: 0 0 6px;
-      overflow-y: auto;
+      overflow: hidden;
       border: none !important;
       border-radius: 20px;
       box-shadow: none;
-      scrollbar-width: none;
       transition:
         background 0.2s,
         box-shadow 0.2s;
-
-      &::-webkit-scrollbar {
-        display: none;
-      }
 
       // 滑动指示器（黑白主题：亮色用深灰黑，暗色用浅灰白）
       .active-indicator {

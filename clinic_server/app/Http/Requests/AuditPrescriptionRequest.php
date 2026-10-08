@@ -20,6 +20,7 @@ class AuditPrescriptionRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'review_staff_id' => 'nullable|integer|min:1',
             'audit_status' => 'required|integer|in:2,7',
             'remark' => 'required_if:audit_status,7|nullable|string|max:200',
         ];

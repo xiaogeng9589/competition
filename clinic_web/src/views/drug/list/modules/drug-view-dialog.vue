@@ -7,319 +7,330 @@
     :close-on-click-modal="false"
     @closed="handleClosed"
   >
-    <ElForm v-if="isAddMode" class="mb-4">
-      <ElFormItem label="药品档案">
-        <ElSelect
-          v-model="selectedMedicineId"
-          filterable
-          remote
-          reserve-keyword
-          placeholder="输入通用名/商品名/批准文号搜索"
-          :remote-method="handleMedicineSearch"
-          :loading="medicineLoading"
-          style="width: 100%"
-          @change="handleMedicineSelect"
-        >
-          <ElOption
-            v-for="item in medicineOptions"
-            :key="item.id"
-            :label="item.generic_name + '（' + item.manufacturer + ' ' + item.dosage_form + '）'"
-            :value="item.id"
-          />
-        </ElSelect>
-      </ElFormItem>
-      <ElAlert v-if="selectedMedicine" type="info" :closable="false" class="mb-2">
-        <template #title>
-          <span>已选档案：{{ selectedMedicine.generic_name }}</span>
-          <span v-if="selectedMedicine.trade_name"> / {{ selectedMedicine.trade_name }}</span>
-        </template>
-      </ElAlert>
-    </ElForm>
-    <ElDescriptions :column="2" border>
-      <ElDescriptionsItem label="药品编码">
-        <span v-if="isViewMode">{{ d.code || '-' }}</span>
-        <span v-else class="text-gray-400">{{ d.code || '自动生成' }}</span>
-      </ElDescriptionsItem>
-      <ElDescriptionsItem>
-        <template #label>医保编码</template>
-        <span v-if="isViewMode">{{ d.medicare_code || '-' }}</span>
-        <ElInput v-else v-model="formData.medicare_code" placeholder="国家医保编码" size="small" />
-      </ElDescriptionsItem>
-      <ElDescriptionsItem>
-        <template #label>医保类别</template>
-        <span v-if="isViewMode">
-          <ElTag v-if="d.medicare_type === 'A'" type="success" size="small">甲类</ElTag>
-          <ElTag v-else-if="d.medicare_type === 'B'" type="warning" size="small">乙类</ElTag>
-          <ElTag v-else-if="d.medicare_type === 'C'" type="info" size="small">丙类</ElTag>
-          <span v-else>-</span>
-        </span>
-        <ElSelect
-          v-else
-          v-model="formData.medicare_type"
-          placeholder="选择类别"
-          clearable
-          size="small"
-          style="width: 100%"
-        >
-          <ElOption label="甲类" value="A" />
-          <ElOption label="乙类" value="B" />
-          <ElOption label="丙类" value="C" />
-        </ElSelect>
-      </ElDescriptionsItem>
-      <ElDescriptionsItem>
-        <template #label>药品名称<span v-if="!isViewMode" class="required-star">*</span></template>
-        <span v-if="isViewMode">{{ d.name || '-' }}</span>
-        <ElInput v-else v-model="formData.name" placeholder="药品名称" size="small" />
-      </ElDescriptionsItem>
-      <ElDescriptionsItem>
-        <template #label>通用名<span v-if="!isViewMode" class="required-star">*</span></template>
-        <span v-if="isViewMode">{{ d.generic_name || '-' }}</span>
-        <ElInput v-else v-model="formData.generic_name" placeholder="通用名" size="small" />
-      </ElDescriptionsItem>
-      <ElDescriptionsItem>
-        <template #label>药品分类<span v-if="!isViewMode" class="required-star">*</span></template>
-        <span v-if="isViewMode">{{ d.category?.name || '-' }}</span>
-        <ElSelect
-          v-else
-          v-model="formData.category_id"
-          placeholder="选择分类"
-          clearable
-          size="small"
-          style="width: 100%"
-        >
-          <ElOption v-for="cat in categories" :key="cat.id" :label="cat.name" :value="cat.id" />
-        </ElSelect>
-      </ElDescriptionsItem>
-      <ElDescriptionsItem label="规格">
-        <span v-if="isViewMode">{{ d.spec || '-' }}</span>
-        <ElInput v-else v-model="formData.spec" placeholder="规格" size="small" />
-      </ElDescriptionsItem>
-      <ElDescriptionsItem>
-        <template #label>单位<span v-if="!isViewMode" class="required-star">*</span></template>
-        <span v-if="isViewMode">{{ d.unit || '-' }}</span>
-        <ElInput v-else v-model="formData.unit" placeholder="单位" size="small" />
-      </ElDescriptionsItem>
-      <ElDescriptionsItem label="药品类型">
-        <span v-if="isViewMode">{{ d.type || '-' }}</span>
-        <ElInput v-else v-model="formData.type" placeholder="处方药/非处方药" size="small" />
-      </ElDescriptionsItem>
-      <ElDescriptionsItem label="生产厂家">
-        <span v-if="isViewMode">{{ d.manufacturer || '-' }}</span>
-        <ElInput v-else v-model="formData.manufacturer" placeholder="生产厂家" size="small" />
-      </ElDescriptionsItem>
-      <ElDescriptionsItem label="状态">
-        <ElTag
-          :type="(props.drugData?.status ?? d.status) === 1 ? 'success' : 'danger'"
-          size="small"
-          >{{ (props.drugData?.status ?? d.status) === 1 ? '上架' : '下架' }}</ElTag
-        >
-      </ElDescriptionsItem>
-      <ElDescriptionsItem label="追溯码">
-        <ElTag
-          :type="
-            (props.drugData?.medicine?.trace_code_flag ?? d.medicine?.trace_code_flag) === 1
-              ? 'success'
-              : 'info'
-          "
-          size="small"
-          >{{
-            (props.drugData?.medicine?.trace_code_flag ?? d.medicine?.trace_code_flag) === 1
-              ? '有码'
-              : '无码'
-          }}</ElTag
-        >
-      </ElDescriptionsItem>
-    </ElDescriptions>
-    <ElDivider content-position="left">经营信息</ElDivider>
-    <ElDescriptions :column="2" border>
-      <ElDescriptionsItem label="进货价">
-        <span v-if="isViewMode">{{ priceText(d.purchase_price) }}</span>
-        <ElInputNumber
-          v-else
-          v-model="formData.purchase_price"
-          :min="0"
-          :precision="2"
-          size="small"
-          style="width: 100%"
-        />
-      </ElDescriptionsItem>
-      <ElDescriptionsItem>
-        <template #label>销售价<span v-if="!isViewMode" class="required-star">*</span></template>
-        <span v-if="isViewMode">{{ priceText(d.sell_price) }}</span>
-        <ElInputNumber
-          v-else
-          v-model="formData.sell_price"
-          :min="0"
-          :precision="2"
-          size="small"
-          style="width: 100%"
-        />
-      </ElDescriptionsItem>
-      <ElDescriptionsItem label="是否可拆售">
-        <span v-if="isViewMode">
-          <ElTag :type="d.allow_split_sale === 1 ? 'success' : 'info'" size="small"> </ElTag>
-        </span>
-        <ElSwitch
-          v-else
-          v-model="formData.allow_split_sale"
-          :active-value="1"
-          :inactive-value="0"
-        />
-      </ElDescriptionsItem>
-      <ElDescriptionsItem label="拆售单价">
-        <template v-if="isViewMode">
-          <span v-if="d.allow_split_sale === 1">{{ priceText(d.split_price) }}</span>
-          <span v-else class="text-gray-400">-</span>
-        </template>
-        <ElInputNumber
-          v-else
-          v-model="formData.split_price"
-          :min="0"
-          :precision="4"
-          :disabled="formData.allow_split_sale !== 1"
-          size="small"
-          style="width: 100%"
-          placeholder="拆售单价"
-        />
-      </ElDescriptionsItem>
-      <ElDescriptionsItem label="最小包装数量">
-        <template v-if="isViewMode">
-          <span v-if="d.allow_split_sale === 1">{{ d.min_pack_qty || '-' }}</span>
-          <span v-else class="text-gray-400">-</span>
-        </template>
-        <ElInputNumber
-          v-else
-          v-model="formData.min_pack_qty"
-          :min="1"
-          :disabled="formData.allow_split_sale !== 1"
-          size="small"
-          style="width: 100%"
-          placeholder="如：20"
-        />
-      </ElDescriptionsItem>
-      <ElDescriptionsItem label="拆售单位">
-        <template v-if="isViewMode">
-          <span v-if="d.allow_split_sale === 1">{{ d.min_pack_unit || '-' }}</span>
-          <span v-else class="text-gray-400">-</span>
-        </template>
-        <ElInput
-          v-else
-          v-model="formData.min_pack_unit"
-          :disabled="formData.allow_split_sale !== 1"
-          size="small"
-          placeholder="如：片、粒"
-        />
-      </ElDescriptionsItem>
-      <ElDescriptionsItem label="当前库存">
-        <span :class="{ 'text-red-500 font-semibold': isLowStock }"
-          >{{ props.drugData?.stock || d.stock || 0 }}
-          {{ props.drugData?.unit || d.unit || '' }}</span
-        >
-      </ElDescriptionsItem>
-      <ElDescriptionsItem label="预警库存">
-        <span v-if="isViewMode">{{ d.warning_stock || 0 }}</span>
-        <ElInputNumber
-          v-else
-          v-model="formData.warning_stock"
-          :min="0"
-          size="small"
-          style="width: 100%"
-        />
-      </ElDescriptionsItem>
-      <ElDescriptionsItem label="最小库存">
-        <span v-if="isViewMode">{{ d.min_stock || 0 }}</span>
-        <ElInputNumber
-          v-else
-          v-model="formData.min_stock"
-          :min="0"
-          size="small"
-          style="width: 100%"
-        />
-      </ElDescriptionsItem>
-      <ElDescriptionsItem label="最大库存">
-        <span v-if="isViewMode">{{ d.max_stock || 0 }}</span>
-        <ElInputNumber
-          v-else
-          v-model="formData.max_stock"
-          :min="0"
-          size="small"
-          style="width: 100%"
-        />
-      </ElDescriptionsItem>
-    </ElDescriptions>
-    <ElDivider content-position="left">储存条件</ElDivider>
-    <ElDescriptions :column="2" border>
-      <ElDescriptionsItem label="储存条件">
-        <span v-if="isViewMode">{{ d.storage_condition || '-' }}</span>
-        <ElSelect
-          v-else
-          v-model="formData.storage_condition"
-          placeholder="选择储存条件"
-          clearable
-          size="small"
-          style="width: 100%"
-        >
-          <ElOption label="常温" value="常温" />
-          <ElOption label="阴凉" value="阴凉" />
-          <ElOption label="冷藏" value="冷藏" />
-          <ElOption label="冷冻" value="冷冻" />
-        </ElSelect>
-      </ElDescriptionsItem>
-      <ElDescriptionsItem label="避光">
-        <span v-if="isViewMode">{{ d.is_light_sensitive ? '是' : '否' }}</span>
-        <ElSwitch v-else v-model="formData.is_light_sensitive" />
-      </ElDescriptionsItem>
-      <ElDescriptionsItem label="温度范围">
-        <span v-if="isViewMode">{{
-          d.temperature_min != null ? d.temperature_min + '℃ ~ ' + d.temperature_max + '℃' : '-'
-        }}</span>
-        <div v-else class="flex items-center gap-1">
-          <ElInputNumber v-model="formData.temperature_min" size="small" style="width: 80px" />
-          <span>~</span>
-          <ElInputNumber v-model="formData.temperature_max" size="small" style="width: 80px" />
-          <span>℃</span>
-        </div>
-      </ElDescriptionsItem>
-      <ElDescriptionsItem label="湿度范围">
-        <span v-if="isViewMode">{{
-          d.humidity_min != null ? d.humidity_min + '% ~ ' + d.humidity_max + '%' : '-'
-        }}</span>
-        <div v-else class="flex items-center gap-1">
-          <ElInputNumber v-model="formData.humidity_min" size="small" style="width: 80px" />
-          <span>~</span>
-          <ElInputNumber v-model="formData.humidity_max" size="small" style="width: 80px" />
-          <span>%</span>
-        </div>
-      </ElDescriptionsItem>
-      <ElDescriptionsItem label="特殊药品">
-        <span v-if="isViewMode">{{
-          d.is_special_drug ? '是（' + (d.special_drug_type || '') + '）' : '否'
-        }}</span>
-        <div v-else class="flex items-center gap-2">
-          <ElSwitch v-model="formData.is_special_drug" />
-          <ElInput
-            v-if="formData.is_special_drug"
-            v-model="formData.special_drug_type"
-            placeholder="类型"
-            size="small"
-            style="width: 120px"
-          />
-        </div>
-      </ElDescriptionsItem>
-      <ElDescriptionsItem label="供应商">
-        <span v-if="isViewMode">{{ d.supplier_name || '-' }}</span>
-        <ElInput v-else v-model="formData.supplier_name" placeholder="供应商名称" size="small" />
-      </ElDescriptionsItem>
-    </ElDescriptions>
-    <template v-if="isViewMode">
-      <ElDivider content-position="left">档案信息</ElDivider>
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+      ><ElForm v-if="isAddMode" class="mb-4">
+        <ElFormItem label="药品档案">
+          <ElSelect
+            v-model="selectedMedicineId"
+            filterable
+            remote
+            reserve-keyword
+            placeholder="输入通用名/商品名/批准文号搜索"
+            :remote-method="handleMedicineSearch"
+            :loading="medicineLoading"
+            style="width: 100%"
+            @change="handleMedicineSelect"
+          >
+            <ElOption
+              v-for="item in medicineOptions"
+              :key="item.id"
+              :label="item.generic_name + '（' + item.manufacturer + ' ' + item.dosage_form + '）'"
+              :value="item.id"
+            />
+          </ElSelect>
+        </ElFormItem>
+        <ElAlert v-if="selectedMedicine" type="info" :closable="false" class="mb-2">
+          <template #title>
+            <span>已选档案：{{ selectedMedicine.generic_name }}</span>
+            <span v-if="selectedMedicine.trade_name"> / {{ selectedMedicine.trade_name }}</span>
+          </template>
+        </ElAlert>
+      </ElForm>
       <ElDescriptions :column="2" border>
-        <ElDescriptionsItem label="创建时间">{{ d.created_at || '-' }}</ElDescriptionsItem>
-        <ElDescriptionsItem label="更新时间">{{ d.updated_at || '-' }}</ElDescriptionsItem>
-        <ElDescriptionsItem label="关联档案ID">{{ d.medicine_id || '-' }}</ElDescriptionsItem>
-        <ElDescriptionsItem label="诊所ID">{{ d.clinic_id || '-' }}</ElDescriptionsItem>
+        <ElDescriptionsItem label="药品编码">
+          <span v-if="isViewMode">{{ d.code || '-' }}</span>
+          <span v-else class="text-gray-400">{{ d.code || '自动生成' }}</span>
+        </ElDescriptionsItem>
+        <ElDescriptionsItem>
+          <template #label>医保编码</template>
+          <span v-if="isViewMode">{{ d.medicare_code || '-' }}</span>
+          <ElInput
+            v-else
+            v-model="formData.medicare_code"
+            placeholder="国家医保编码"
+            size="small"
+          />
+        </ElDescriptionsItem>
+        <ElDescriptionsItem>
+          <template #label>医保类别</template>
+          <span v-if="isViewMode">
+            <ElTag v-if="d.medicare_type === 'A'" type="success" size="small">甲类</ElTag>
+            <ElTag v-else-if="d.medicare_type === 'B'" type="warning" size="small">乙类</ElTag>
+            <ElTag v-else-if="d.medicare_type === 'C'" type="info" size="small">丙类</ElTag>
+            <span v-else>-</span>
+          </span>
+          <ElSelect
+            v-else
+            v-model="formData.medicare_type"
+            placeholder="选择类别"
+            clearable
+            size="small"
+            style="width: 100%"
+          >
+            <ElOption label="甲类" value="A" />
+            <ElOption label="乙类" value="B" />
+            <ElOption label="丙类" value="C" />
+          </ElSelect>
+        </ElDescriptionsItem>
+        <ElDescriptionsItem>
+          <template #label
+            >药品名称<span v-if="!isViewMode" class="required-star">*</span></template
+          >
+          <span v-if="isViewMode">{{ d.name || '-' }}</span>
+          <ElInput v-else v-model="formData.name" placeholder="药品名称" size="small" />
+        </ElDescriptionsItem>
+        <ElDescriptionsItem>
+          <template #label>通用名<span v-if="!isViewMode" class="required-star">*</span></template>
+          <span v-if="isViewMode">{{ d.generic_name || '-' }}</span>
+          <ElInput v-else v-model="formData.generic_name" placeholder="通用名" size="small" />
+        </ElDescriptionsItem>
+        <ElDescriptionsItem>
+          <template #label
+            >药品分类<span v-if="!isViewMode" class="required-star">*</span></template
+          >
+          <span v-if="isViewMode">{{ d.category?.name || '-' }}</span>
+          <ElSelect
+            v-else
+            v-model="formData.category_id"
+            placeholder="选择分类"
+            clearable
+            size="small"
+            style="width: 100%"
+          >
+            <ElOption v-for="cat in categories" :key="cat.id" :label="cat.name" :value="cat.id" />
+          </ElSelect>
+        </ElDescriptionsItem>
+        <ElDescriptionsItem label="规格">
+          <span v-if="isViewMode">{{ d.spec || '-' }}</span>
+          <ElInput v-else v-model="formData.spec" placeholder="规格" size="small" />
+        </ElDescriptionsItem>
+        <ElDescriptionsItem>
+          <template #label>单位<span v-if="!isViewMode" class="required-star">*</span></template>
+          <span v-if="isViewMode">{{ d.unit || '-' }}</span>
+          <ElInput v-else v-model="formData.unit" placeholder="单位" size="small" />
+        </ElDescriptionsItem>
+        <ElDescriptionsItem label="药品类型">
+          <span v-if="isViewMode">{{ d.type || '-' }}</span>
+          <ElInput v-else v-model="formData.type" placeholder="处方药/非处方药" size="small" />
+        </ElDescriptionsItem>
+        <ElDescriptionsItem label="生产厂家">
+          <span v-if="isViewMode">{{ d.manufacturer || '-' }}</span>
+          <ElInput v-else v-model="formData.manufacturer" placeholder="生产厂家" size="small" />
+        </ElDescriptionsItem>
+        <ElDescriptionsItem label="状态">
+          <ElTag
+            :type="(props.drugData?.status ?? d.status) === 1 ? 'success' : 'danger'"
+            size="small"
+            >{{ (props.drugData?.status ?? d.status) === 1 ? '上架' : '下架' }}</ElTag
+          >
+        </ElDescriptionsItem>
+        <ElDescriptionsItem label="追溯码">
+          <ElTag
+            :type="
+              (props.drugData?.medicine?.trace_code_flag ?? d.medicine?.trace_code_flag) === 1
+                ? 'success'
+                : 'info'
+            "
+            size="small"
+            >{{
+              (props.drugData?.medicine?.trace_code_flag ?? d.medicine?.trace_code_flag) === 1
+                ? '有码'
+                : '无码'
+            }}</ElTag
+          >
+        </ElDescriptionsItem>
       </ElDescriptions>
-    </template>
+      <ElDivider content-position="left">经营信息</ElDivider>
+      <ElDescriptions :column="2" border>
+        <ElDescriptionsItem label="进货价">
+          <span v-if="isViewMode">{{ priceText(d.purchase_price) }}</span>
+          <ElInputNumber
+            v-else
+            v-model="formData.purchase_price"
+            :min="0"
+            :precision="2"
+            size="small"
+            style="width: 100%"
+          />
+        </ElDescriptionsItem>
+        <ElDescriptionsItem>
+          <template #label>销售价<span v-if="!isViewMode" class="required-star">*</span></template>
+          <span v-if="isViewMode">{{ priceText(d.sell_price) }}</span>
+          <ElInputNumber
+            v-else
+            v-model="formData.sell_price"
+            :min="0"
+            :precision="2"
+            size="small"
+            style="width: 100%"
+          />
+        </ElDescriptionsItem>
+        <ElDescriptionsItem label="是否可拆售">
+          <span v-if="isViewMode">
+            <ElTag :type="d.allow_split_sale === 1 ? 'success' : 'info'" size="small"> </ElTag>
+          </span>
+          <ElSwitch
+            v-else
+            v-model="formData.allow_split_sale"
+            :active-value="1"
+            :inactive-value="0"
+          />
+        </ElDescriptionsItem>
+        <ElDescriptionsItem label="拆售单价">
+          <template v-if="isViewMode">
+            <span v-if="d.allow_split_sale === 1">{{ priceText(d.split_price) }}</span>
+            <span v-else class="text-gray-400">-</span>
+          </template>
+          <ElInputNumber
+            v-else
+            v-model="formData.split_price"
+            :min="0"
+            :precision="4"
+            :disabled="formData.allow_split_sale !== 1"
+            size="small"
+            style="width: 100%"
+            placeholder="拆售单价"
+          />
+        </ElDescriptionsItem>
+        <ElDescriptionsItem label="最小包装数量">
+          <template v-if="isViewMode">
+            <span v-if="d.allow_split_sale === 1">{{ d.min_pack_qty || '-' }}</span>
+            <span v-else class="text-gray-400">-</span>
+          </template>
+          <ElInputNumber
+            v-else
+            v-model="formData.min_pack_qty"
+            :min="1"
+            :disabled="formData.allow_split_sale !== 1"
+            size="small"
+            style="width: 100%"
+            placeholder="如：20"
+          />
+        </ElDescriptionsItem>
+        <ElDescriptionsItem label="拆售单位">
+          <template v-if="isViewMode">
+            <span v-if="d.allow_split_sale === 1">{{ d.min_pack_unit || '-' }}</span>
+            <span v-else class="text-gray-400">-</span>
+          </template>
+          <ElInput
+            v-else
+            v-model="formData.min_pack_unit"
+            :disabled="formData.allow_split_sale !== 1"
+            size="small"
+            placeholder="如：片、粒"
+          />
+        </ElDescriptionsItem>
+        <ElDescriptionsItem label="当前库存">
+          <span :class="{ 'text-red-500 font-semibold': isLowStock }"
+            >{{ props.drugData?.stock || d.stock || 0 }}
+            {{ props.drugData?.unit || d.unit || '' }}</span
+          >
+        </ElDescriptionsItem>
+        <ElDescriptionsItem label="预警库存">
+          <span v-if="isViewMode">{{ d.warning_stock || 0 }}</span>
+          <ElInputNumber
+            v-else
+            v-model="formData.warning_stock"
+            :min="0"
+            size="small"
+            style="width: 100%"
+          />
+        </ElDescriptionsItem>
+        <ElDescriptionsItem label="最小库存">
+          <span v-if="isViewMode">{{ d.min_stock || 0 }}</span>
+          <ElInputNumber
+            v-else
+            v-model="formData.min_stock"
+            :min="0"
+            size="small"
+            style="width: 100%"
+          />
+        </ElDescriptionsItem>
+        <ElDescriptionsItem label="最大库存">
+          <span v-if="isViewMode">{{ d.max_stock || 0 }}</span>
+          <ElInputNumber
+            v-else
+            v-model="formData.max_stock"
+            :min="0"
+            size="small"
+            style="width: 100%"
+          />
+        </ElDescriptionsItem>
+      </ElDescriptions>
+      <ElDivider content-position="left">储存条件</ElDivider>
+      <ElDescriptions :column="2" border>
+        <ElDescriptionsItem label="储存条件">
+          <span v-if="isViewMode">{{ d.storage_condition || '-' }}</span>
+          <ElSelect
+            v-else
+            v-model="formData.storage_condition"
+            placeholder="选择储存条件"
+            clearable
+            size="small"
+            style="width: 100%"
+          >
+            <ElOption label="常温" value="常温" />
+            <ElOption label="阴凉" value="阴凉" />
+            <ElOption label="冷藏" value="冷藏" />
+            <ElOption label="冷冻" value="冷冻" />
+          </ElSelect>
+        </ElDescriptionsItem>
+        <ElDescriptionsItem label="避光">
+          <span v-if="isViewMode">{{ d.is_light_sensitive ? '是' : '否' }}</span>
+          <ElSwitch v-else v-model="formData.is_light_sensitive" />
+        </ElDescriptionsItem>
+        <ElDescriptionsItem label="温度范围">
+          <span v-if="isViewMode">{{
+            d.temperature_min != null ? d.temperature_min + '℃ ~ ' + d.temperature_max + '℃' : '-'
+          }}</span>
+          <div v-else class="flex items-center gap-1">
+            <ElInputNumber v-model="formData.temperature_min" size="small" style="width: 80px" />
+            <span>~</span>
+            <ElInputNumber v-model="formData.temperature_max" size="small" style="width: 80px" />
+            <span>℃</span>
+          </div>
+        </ElDescriptionsItem>
+        <ElDescriptionsItem label="湿度范围">
+          <span v-if="isViewMode">{{
+            d.humidity_min != null ? d.humidity_min + '% ~ ' + d.humidity_max + '%' : '-'
+          }}</span>
+          <div v-else class="flex items-center gap-1">
+            <ElInputNumber v-model="formData.humidity_min" size="small" style="width: 80px" />
+            <span>~</span>
+            <ElInputNumber v-model="formData.humidity_max" size="small" style="width: 80px" />
+            <span>%</span>
+          </div>
+        </ElDescriptionsItem>
+        <ElDescriptionsItem label="特殊药品">
+          <span v-if="isViewMode">{{
+            d.is_special_drug ? '是（' + (d.special_drug_type || '') + '）' : '否'
+          }}</span>
+          <div v-else class="flex items-center gap-2">
+            <ElSwitch v-model="formData.is_special_drug" />
+            <ElInput
+              v-if="formData.is_special_drug"
+              v-model="formData.special_drug_type"
+              placeholder="类型"
+              size="small"
+              style="width: 120px"
+            />
+          </div>
+        </ElDescriptionsItem>
+        <ElDescriptionsItem label="供应商">
+          <span v-if="isViewMode">{{ d.supplier_name || '-' }}</span>
+          <ElInput v-else v-model="formData.supplier_name" placeholder="供应商名称" size="small" />
+        </ElDescriptionsItem>
+      </ElDescriptions>
+      <template v-if="isViewMode">
+        <ElDivider content-position="left">档案信息</ElDivider>
+        <ElDescriptions :column="2" border>
+          <ElDescriptionsItem label="创建时间">{{ d.created_at || '-' }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="更新时间">{{ d.updated_at || '-' }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="关联档案ID">{{ d.medicine_id || '-' }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="诊所ID">{{ d.clinic_id || '-' }}</ElDescriptionsItem>
+        </ElDescriptions>
+      </template></ElScrollbar
+    >
     <template #footer>
       <span v-if="!isViewMode" class="dialog-footer">
         <ElButton @click="dialogVisible = false">取消</ElButton>

@@ -11,6 +11,9 @@ class InventoryQueryService
     public function dashboard(object $user): array
     {
         $clinicId = $this->ledger->clinicId($user);
+        $policyService = app(InventorySettingsService::class);
+        $policy = $policyService->settings($clinicId);
+        $threshold = $policyService->thresholdExpression($clinicId);
         $base = DB::table('inventory_balances as b')
             ->join('inventory_batches as batch', 'batch.id', '=', 'b.batch_id')
             ->where('b.clinic_id', $clinicId)
@@ -22,22 +25,36 @@ class InventoryQueryService
              COALESCE(SUM((b.available_qty + b.frozen_qty) * batch.unit_cost),0) as inventory_value'
         )->first();
 
+        $warningMeasure = "COALESCE(SUM(CASE WHEN low_batch.quality_status = 'qualified' AND low_batch.is_frozen = 0 AND low_batch.deleted_at IS NULL AND (low_batch.expiry_date IS NULL OR low_batch.expiry_date >= ?) THEN GREATEST(b.available_qty - b.reserved_qty, 0) ELSE 0 END), 0)";
+        $warningBindings = [today()->toDateString()];
+        if ($policy['stock_warning_mode'] === 'turnover') {
+            $warningMeasure .= " / NULLIF((SELECT SUM(-m.quantity_delta) / 30 FROM inventory_movements m WHERE m.inventory_item_id = i.id AND m.clinic_id = $clinicId AND m.movement_type IN ('issue', 'dispense') AND m.quantity_delta < 0 AND m.occurred_at >= ? AND m.occurred_at <= ?), 0)";
+            $warningBindings[] = now()->subDays(30)->toDateTimeString();
+            $warningBindings[] = now()->toDateTimeString();
+        }
         $lowStockCount = DB::query()->fromSub(
             DB::table('inventory_items as i')
+                ->leftJoin('drug_infos as d', 'd.id', '=', 'i.drug_id')
                 ->leftJoin('inventory_balances as b', 'b.inventory_item_id', '=', 'i.id')
+                ->leftJoin('inventory_batches as low_batch', 'low_batch.id', '=', 'b.batch_id')
                 ->where('i.clinic_id', $clinicId)
                 ->whereNull('i.deleted_at')
-                ->where('i.enabled', true)
+                ->when(! $policy['stock_warning_include_disabled'], fn ($q) => $q->where('i.enabled', true))
+                ->when(! $policy['stock_warning_enabled'], fn ($q) => $q->whereRaw('1 = 0'))
                 ->groupBy('i.id', 'i.warning_quantity')
-                ->havingRaw('COALESCE(SUM(b.available_qty - b.reserved_qty),0) <= i.warning_quantity')
+                ->havingRaw("$warningMeasure <= MAX($threshold)", $warningBindings)
                 ->select('i.id'),
             'low_items'
         )->count();
 
         $expiryCount = (clone $base)
+            ->join('inventory_items as i', 'i.id', '=', 'b.inventory_item_id')
+            ->whereNull('i.deleted_at')
+            ->when(! $policy['expiry_warning_include_disabled'], fn ($q) => $q->where('i.enabled', true))
+            ->when(! $policy['expiry_warning_enabled'], fn ($q) => $q->whereRaw('1 = 0'))
             ->where('b.available_qty', '>', 0)
             ->whereNotNull('batch.expiry_date')
-            ->whereDate('batch.expiry_date', '<=', now()->addDays((int) config('inventory.expiry_alert_days', 90))->toDateString())
+            ->whereDate('batch.expiry_date', '<=', now()->addDays($policy['expiry_warning_days'])->toDateString())
             ->count();
         $pendingCounts = DB::table('inventory_documents')
             ->where('clinic_id', $clinicId)
@@ -103,6 +120,9 @@ class InventoryQueryService
     public function stocks(object $user, array $filters): array
     {
         $clinicId = $this->ledger->clinicId($user);
+        $policyService = app(InventorySettingsService::class);
+        $policy = $policyService->settings($clinicId);
+        $threshold = $policyService->thresholdExpression($clinicId);
         $balances = DB::table('inventory_balances as b')
             ->join('inventory_batches as batch', 'batch.id', '=', 'b.batch_id')
             ->where('b.clinic_id', $clinicId)->where('batch.clinic_id', $clinicId)
@@ -149,14 +169,21 @@ class InventoryQueryService
             });
         $warning = $filters['warning'] ?? null;
         if ($warning === 'low_stock') {
-            $query->whereRaw('COALESCE(stock.saleable_qty, 0) <= i.warning_quantity');
+            $measure = $policy['stock_warning_mode'] === 'turnover'
+                ? 'COALESCE(stock.saleable_qty, 0) / NULLIF(usage.daily_consumption, 0)'
+                : 'COALESCE(stock.saleable_qty, 0)';
+            $query->whereRaw("$measure <= $threshold")
+                ->when(! $policy['stock_warning_include_disabled'], fn ($q) => $q->where('i.enabled', true))
+                ->when(! $policy['stock_warning_enabled'], fn ($q) => $q->whereRaw('1 = 0'));
         } elseif ($warning === 'expiry') {
-            $query->where('stock.nearest_expiry_date', '<=', now()->addDays((int) config('inventory.expiry_alert_days', 90))->toDateString());
+            $query->where('stock.nearest_expiry_date', '<=', now()->addDays($policy['expiry_warning_days'])->toDateString())
+                ->when(! $policy['expiry_warning_include_disabled'], fn ($q) => $q->where('i.enabled', true))
+                ->when(! $policy['expiry_warning_enabled'], fn ($q) => $q->whereRaw('1 = 0'));
         } elseif ($warning === 'expired') {
             $query->where('stock.nearest_expiry_date', '<', now()->toDateString());
         }
         $query->selectRaw("i.id, i.drug_id, i.enabled, i.item_code, i.name, i.item_type, i.specification,
-            i.minimum_unit, i.manufacturer, i.warning_quantity, i.reference_cost,
+            i.minimum_unit, i.manufacturer, $threshold as warning_quantity, i.reference_cost,
             CASE WHEN i.item_type = 'consumable' THEN '医疗耗材' ELSE COALESCE(d.type, '药品') END as type_label,
             COALESCE(stock.available_qty, 0) as available_qty, COALESCE(stock.reserved_qty, 0) as reserved_qty,
             COALESCE(stock.frozen_qty, 0) as frozen_qty, COALESCE(stock.total_qty, 0) as total_qty,
@@ -194,6 +221,7 @@ class InventoryQueryService
         $clinicId = $this->ledger->clinicId($user);
         $item = \App\Models\Inventory\InventoryItem::where('clinic_id', $clinicId)->with('units')->findOrFail($id);
         $drug = $item->drug_id ? \App\Models\Drug\DrugInfo::where('clinic_id', $clinicId)->with('medicine')->find($item->drug_id) : null;
+
         return ['item' => $item->toArray(), 'drug' => $drug?->toArray(), 'medicine' => $drug?->medicine?->toArray()];
     }
 
@@ -222,14 +250,25 @@ class InventoryQueryService
     public function alerts(object $user, array $filters): array
     {
         $clinicId = $this->ledger->clinicId($user);
-        $days = (int) ($filters['expiry_days'] ?? config('inventory.expiry_alert_days', 90));
+        $policy = app(InventorySettingsService::class)->settings($clinicId);
+        $days = (int) ($filters['expiry_days'] ?? $policy['expiry_warning_days']);
         $stocks = collect($this->stocks($user, ['page' => 1, 'size' => 1000])['list']);
-        $low = $stocks->filter(fn ($row) => (float) $row->available_qty - (float) $row->reserved_qty <= (float) $row->warning_quantity)
+        $low = $stocks->filter(function ($row) use ($policy) {
+            $quantity = $policy['stock_warning_mode'] === 'turnover'
+                ? ((float) $row->daily_consumption > 0 ? (float) $row->saleable_qty / (float) $row->daily_consumption : null)
+                : $row->saleable_qty;
+
+            return $policy['stock_warning_enabled'] && ($policy['stock_warning_include_disabled'] || $row->enabled)
+                && $quantity !== null && (float) $quantity <= (float) $row->warning_quantity;
+        })
             ->map(fn ($row) => ['alert_type' => 'low_stock', 'level' => (float) $row->available_qty <= 0 ? 'critical' : 'warning', 'item_id' => $row->id, 'item_name' => $row->name, 'message' => '可用库存低于预警线', 'quantity' => (float) $row->available_qty, 'date' => null]);
         $expiry = DB::table('inventory_balances as b')
             ->join('inventory_batches as batch', 'batch.id', '=', 'b.batch_id')
             ->join('inventory_items as i', 'i.id', '=', 'b.inventory_item_id')
             ->where('b.clinic_id', $clinicId)
+            ->whereNull('i.deleted_at')
+            ->when(! $policy['expiry_warning_include_disabled'], fn ($q) => $q->where('i.enabled', true))
+            ->when(! $policy['expiry_warning_enabled'], fn ($q) => $q->whereRaw('1 = 0'))
             ->where('b.available_qty', '>', 0)
             ->whereNotNull('batch.expiry_date')
             ->whereDate('batch.expiry_date', '<=', now()->addDays($days)->toDateString())

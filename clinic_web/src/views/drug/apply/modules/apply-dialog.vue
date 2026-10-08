@@ -7,168 +7,182 @@
     :close-on-click-modal="false"
   >
     <!-- 查看详情模式 -->
-    <div v-if="dialogType === 'view'" class="apply-detail">
-      <ElDescriptions :column="2" border>
-        <ElDescriptionsItem label="申请单号">{{ applyDetail.id || '-' }}</ElDescriptionsItem>
-        <ElDescriptionsItem label="申请人">{{
-          applyDetail.applicant?.real_name || '-'
-        }}</ElDescriptionsItem>
-        <ElDescriptionsItem label="申请时间">{{
-          applyDetail.apply_time || '-'
-        }}</ElDescriptionsItem>
-        <ElDescriptionsItem label="状态">
-          <ElTag :type="getStatusType(applyDetail.status)">{{
-            getStatusText(applyDetail.status)
-          }}</ElTag>
-        </ElDescriptionsItem>
-        <ElDescriptionsItem label="标题" :span="2">{{
-          applyDetail.title || '-'
-        }}</ElDescriptionsItem>
-        <ElDescriptionsItem label="备注" :span="2">{{
-          applyDetail.remark || '-'
-        }}</ElDescriptionsItem>
-        <ElDescriptionsItem v-if="applyDetail.auditor" label="审核人">{{
-          applyDetail.auditor?.real_name || '-'
-        }}</ElDescriptionsItem>
-        <ElDescriptionsItem v-if="applyDetail.audit_time" label="审核时间">{{
-          applyDetail.audit_time || '-'
-        }}</ElDescriptionsItem>
-        <ElDescriptionsItem v-if="applyDetail.reject_reason" label="拒绝原因" :span="2">{{
-          applyDetail.reject_reason || '-'
-        }}</ElDescriptionsItem>
-      </ElDescriptions>
-      <ElDivider content-position="left">申请明细</ElDivider>
-      <ElTable :data="applyDetail.items || []" border>
-        <ElTableColumn type="index" label="序号" width="60" />
-        <ElTableColumn prop="drug.name" label="药品名称" min-width="150" />
-        <ElTableColumn prop="drug.spec" label="规格" width="120" />
-        <ElTableColumn prop="apply_quantity" label="申请数量" width="100" />
-        <ElTableColumn prop="actual_quantity" label="实际数量" width="100" />
-        <ElTableColumn prop="purpose" label="用途" min-width="150" show-overflow-tooltip />
-      </ElTable>
-    </div>
-
-    <!-- 新增模式 -->
-    <div v-else class="apply-create-layout">
-      <!-- 顶部表单 -->
-      <ElForm ref="formRef" :model="formData" :rules="rules" label-width="60px" class="top-form">
-        <div style="display: flex; gap: 16px">
-          <ElFormItem label="标题" prop="title" style="flex: 1">
-            <ElInput v-model="formData.title" placeholder="请输入申请标题" />
-          </ElFormItem>
-          <ElFormItem label="备注" style="flex: 1">
-            <ElInput v-model="formData.remark" placeholder="选填" />
-          </ElFormItem>
-        </div>
-      </ElForm>
-
-      <!-- 药品选择区域 -->
-      <div class="drug-picker-area">
-        <!-- 左侧：分类 + 药品列表 -->
-        <div class="picker-left">
-          <div class="picker-header">
-            <ElInput
-              v-model="drugKeyword"
-              placeholder="搜索药品名称"
-              clearable
-              size="small"
-              @input="filterDrugs"
-            >
-              <template #prefix>
-                <ElIcon><Search /></ElIcon>
-              </template>
-            </ElInput>
-          </div>
-          <!-- 分类标签 -->
-          <div class="category-tabs app-tab-header">
-            <span
-              class="cat-tag"
-              :class="{ active: activeCategoryId === null }"
-              @click="selectCategory(null)"
-              >全部</span
-            >
-            <span
-              v-for="cat in categoryList"
-              :key="cat.id"
-              class="cat-tag"
-              :class="{ active: activeCategoryId === cat.id }"
-              @click="selectCategory(cat.id)"
-              >{{ cat.name }}</span
-            >
-          </div>
-          <!-- 药品列表 -->
-          <div class="drug-list-scroll" v-loading="loadingDrugs">
-            <div
-              v-for="drug in filteredDrugList"
-              :key="drug.id"
-              class="drug-row"
-              :class="{ disabled: (drug.stock || 0) <= 0, selected: selectedMap.has(drug.id) }"
-              @click="addDrug(drug)"
-            >
-              <div class="drug-main">
-                <span class="drug-name">{{ drug.name }}</span>
-                <ElTag v-if="drug.category?.name" size="small" type="info">{{
-                  drug.category.name
-                }}</ElTag>
-              </div>
-              <div class="drug-meta">
-                <span class="drug-spec">{{ drug.spec }}</span>
-                <span
-                  class="drug-stock"
-                  :class="{ warn: (drug.stock || 0) <= (drug.min_stock || 0) }"
-                >
-                  库存: {{ drug.stock || 0 }}{{ drug.unit }}
-                </span>
-              </div>
-            </div>
-            <ElEmpty
-              v-if="!filteredDrugList.length && !loadingDrugs"
-              description="暂无药品"
-              :image-size="40"
-            />
-          </div>
-        </div>
-
-        <!-- 右侧：已选清单 -->
-        <div class="picker-right">
-          <div class="picker-header">
-            <span class="selected-title">已选药品 ({{ selectedItems.length }})</span>
-            <ElButton v-if="selectedItems.length" text size="small" type="danger" @click="clearAll"
-              >清空</ElButton
-            >
-          </div>
-          <div class="selected-list-scroll">
-            <div v-for="(item, idx) in selectedItems" :key="item.drug_id" class="selected-item">
-              <div class="item-top">
-                <span class="item-name">{{ item.name }}</span>
-                <ElButton text size="small" type="danger" @click="removeItem(idx)">
-                  <ElIcon><Close /></ElIcon>
-                </ElButton>
-              </div>
-              <div class="item-spec">{{ item.spec }}</div>
-              <div class="item-bottom">
-                <ElInputNumber
-                  v-model="item.quantity"
-                  :min="1"
-                  :max="999"
-                  size="small"
-                  controls-position="right"
-                  style="width: 100px"
-                />
-                <span class="item-unit">{{ item.unit }}</span>
-                <ElInput
-                  v-model="item.purpose"
-                  placeholder="用途"
-                  size="small"
-                  style="flex: 1; margin-left: 8px"
-                />
-              </div>
-            </div>
-            <ElEmpty v-if="!selectedItems.length" description="点击左侧药品添加" :image-size="40" />
-          </div>
-        </div>
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+      ><div v-if="dialogType === 'view'" class="apply-detail">
+        <ElDescriptions :column="2" border>
+          <ElDescriptionsItem label="申请单号">{{ applyDetail.id || '-' }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="申请人">{{
+            applyDetail.applicant?.real_name || '-'
+          }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="申请时间">{{
+            applyDetail.apply_time || '-'
+          }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="状态">
+            <ElTag :type="getStatusType(applyDetail.status)">{{
+              getStatusText(applyDetail.status)
+            }}</ElTag>
+          </ElDescriptionsItem>
+          <ElDescriptionsItem label="标题" :span="2">{{
+            applyDetail.title || '-'
+          }}</ElDescriptionsItem>
+          <ElDescriptionsItem label="备注" :span="2">{{
+            applyDetail.remark || '-'
+          }}</ElDescriptionsItem>
+          <ElDescriptionsItem v-if="applyDetail.auditor" label="审核人">{{
+            applyDetail.auditor?.real_name || '-'
+          }}</ElDescriptionsItem>
+          <ElDescriptionsItem v-if="applyDetail.audit_time" label="审核时间">{{
+            applyDetail.audit_time || '-'
+          }}</ElDescriptionsItem>
+          <ElDescriptionsItem v-if="applyDetail.reject_reason" label="拒绝原因" :span="2">{{
+            applyDetail.reject_reason || '-'
+          }}</ElDescriptionsItem>
+        </ElDescriptions>
+        <ElDivider content-position="left">申请明细</ElDivider>
+        <ElTable :data="applyDetail.items || []" border>
+          <ElTableColumn type="index" label="序号" width="60" />
+          <ElTableColumn prop="drug.name" label="药品名称" min-width="150" />
+          <ElTableColumn prop="drug.spec" label="规格" width="120" />
+          <ElTableColumn prop="apply_quantity" label="申请数量" width="100" />
+          <ElTableColumn prop="actual_quantity" label="实际数量" width="100" />
+          <ElTableColumn prop="purpose" label="用途" min-width="150" show-overflow-tooltip />
+        </ElTable>
       </div>
-    </div>
+
+      <!-- 新增模式 -->
+      <div v-else class="apply-create-layout">
+        <!-- 顶部表单 -->
+        <ElForm ref="formRef" :model="formData" :rules="rules" label-width="60px" class="top-form">
+          <div style="display: flex; gap: 16px">
+            <ElFormItem label="标题" prop="title" style="flex: 1">
+              <ElInput v-model="formData.title" placeholder="请输入申请标题" />
+            </ElFormItem>
+            <ElFormItem label="备注" style="flex: 1">
+              <ElInput v-model="formData.remark" placeholder="选填" />
+            </ElFormItem>
+          </div>
+        </ElForm>
+
+        <!-- 药品选择区域 -->
+        <div class="drug-picker-area">
+          <!-- 左侧：分类 + 药品列表 -->
+          <div class="picker-left">
+            <div class="picker-header">
+              <ElInput
+                v-model="drugKeyword"
+                placeholder="搜索药品名称"
+                clearable
+                size="small"
+                @input="filterDrugs"
+              >
+                <template #prefix>
+                  <ElIcon><Search /></ElIcon>
+                </template>
+              </ElInput>
+            </div>
+            <!-- 分类标签 -->
+            <div class="category-tabs app-tab-header">
+              <span
+                class="cat-tag"
+                :class="{ active: activeCategoryId === null }"
+                @click="selectCategory(null)"
+                >全部</span
+              >
+              <span
+                v-for="cat in categoryList"
+                :key="cat.id"
+                class="cat-tag"
+                :class="{ active: activeCategoryId === cat.id }"
+                @click="selectCategory(cat.id)"
+                >{{ cat.name }}</span
+              >
+            </div>
+            <!-- 药品列表 -->
+            <ElScrollbar
+              class="drug-list-scroll app-scrollbar"
+              v-loading="loadingDrugs"
+              view-style="display: block"
+            >
+              <div
+                v-for="drug in filteredDrugList"
+                :key="drug.id"
+                class="drug-row"
+                :class="{ disabled: (drug.stock || 0) <= 0, selected: selectedMap.has(drug.id) }"
+                @click="addDrug(drug)"
+              >
+                <div class="drug-main">
+                  <span class="drug-name">{{ drug.name }}</span>
+                  <ElTag v-if="drug.category?.name" size="small" type="info">{{
+                    drug.category.name
+                  }}</ElTag>
+                </div>
+                <div class="drug-meta">
+                  <span class="drug-spec">{{ drug.spec }}</span>
+                  <span
+                    class="drug-stock"
+                    :class="{ warn: (drug.stock || 0) <= (drug.min_stock || 0) }"
+                  >
+                    库存: {{ drug.stock || 0 }}{{ drug.unit }}
+                  </span>
+                </div>
+              </div>
+              <ElEmpty
+                v-if="!filteredDrugList.length && !loadingDrugs"
+                description="暂无药品"
+                :image-size="40"
+              />
+            </ElScrollbar>
+          </div>
+
+          <!-- 右侧：已选清单 -->
+          <div class="picker-right">
+            <div class="picker-header">
+              <span class="selected-title">已选药品 ({{ selectedItems.length }})</span>
+              <ElButton
+                v-if="selectedItems.length"
+                text
+                size="small"
+                type="danger"
+                @click="clearAll"
+                >清空</ElButton
+              >
+            </div>
+            <ElScrollbar class="selected-list-scroll app-scrollbar" view-style="display: block">
+              <div v-for="(item, idx) in selectedItems" :key="item.drug_id" class="selected-item">
+                <div class="item-top">
+                  <span class="item-name">{{ item.name }}</span>
+                  <ElButton text size="small" type="danger" @click="removeItem(idx)">
+                    <ElIcon><Close /></ElIcon>
+                  </ElButton>
+                </div>
+                <div class="item-spec">{{ item.spec }}</div>
+                <div class="item-bottom">
+                  <ElInputNumber
+                    v-model="item.quantity"
+                    :min="1"
+                    :max="999"
+                    size="small"
+                    controls-position="right"
+                    style="width: 100px"
+                  />
+                  <span class="item-unit">{{ item.unit }}</span>
+                  <ElInput
+                    v-model="item.purpose"
+                    placeholder="用途"
+                    size="small"
+                    style="flex: 1; margin-left: 8px"
+                  />
+                </div>
+              </div>
+              <ElEmpty
+                v-if="!selectedItems.length"
+                description="点击左侧药品添加"
+                :image-size="40"
+              />
+            </ElScrollbar>
+          </div>
+        </div> </div
+    ></ElScrollbar>
 
     <template #footer v-if="dialogType !== 'view'">
       <ElButton @click="dialogVisible = false">取消</ElButton>
@@ -440,7 +454,7 @@
 
       .drug-list-scroll {
         flex: 1;
-        overflow-y: auto;
+        overflow: hidden;
         padding: 4px 0;
       }
 
@@ -502,7 +516,7 @@
 
       .selected-list-scroll {
         flex: 1;
-        overflow-y: auto;
+        overflow: hidden;
         padding: 4px 12px;
       }
 

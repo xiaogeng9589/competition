@@ -7,36 +7,36 @@
     :close-on-click-modal="false"
     @close="handleClose"
   >
-    <ElAlert
-      :title="t('identity.codeHint')"
-      type="info"
-      :closable="false"
-      show-icon
-      class="identity-hint"
-    />
-    <ElForm ref="formRef" :model="form" :rules="rules" label-width="100px">
-      <ElFormItem :label="t('identity.clinic')" prop="clinic_id">
-        <ElSelect v-model="form.clinic_id" :placeholder="t('identity.selectClinic')" filterable>
-          <ElOption
-            v-for="clinic in clinicOptions"
-            :key="clinic.id"
-            :label="clinic.name"
-            :value="clinic.id"
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+      ><ElAlert
+        :title="t('identity.codeHint')"
+        type="info"
+        :closable="false"
+        show-icon
+        class="identity-hint" />
+      <ElForm ref="formRef" :model="form" :rules="rules" label-width="100px">
+        <ElFormItem :label="t('identity.clinic')" prop="clinic_id">
+          <ElSelect v-model="form.clinic_id" :placeholder="t('identity.selectClinic')" filterable>
+            <ElOption
+              v-for="clinic in clinicOptions"
+              :key="clinic.id"
+              :label="clinic.name"
+              :value="clinic.id"
+            />
+          </ElSelect>
+        </ElFormItem>
+        <ElFormItem :label="t('identity.name')" prop="name">
+          <ElInput v-model.trim="form.name" :placeholder="t('identity.namePlaceholder')" />
+        </ElFormItem>
+        <ElFormItem :label="t('identity.description')" prop="description">
+          <ElInput
+            v-model.trim="form.description"
+            type="textarea"
+            :rows="3"
+            :placeholder="t('identity.descriptionPlaceholder')"
           />
-        </ElSelect>
-      </ElFormItem>
-      <ElFormItem :label="t('identity.name')" prop="name">
-        <ElInput v-model.trim="form.name" :placeholder="t('identity.namePlaceholder')" />
-      </ElFormItem>
-      <ElFormItem :label="t('identity.description')" prop="description">
-        <ElInput
-          v-model.trim="form.description"
-          type="textarea"
-          :rows="3"
-          :placeholder="t('identity.descriptionPlaceholder')"
-        />
-      </ElFormItem>
-    </ElForm>
+        </ElFormItem> </ElForm
+    ></ElScrollbar>
     <template #footer>
       <ElButton @click="handleClose">{{ t('identity.cancel') }}</ElButton>
       <ElButton type="primary" @click="handleSubmit">{{ t('identity.save') }}</ElButton>

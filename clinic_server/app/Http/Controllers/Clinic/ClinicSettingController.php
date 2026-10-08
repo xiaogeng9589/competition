@@ -20,12 +20,14 @@ class ClinicSettingController extends Controller
         $request->validate(['file' => 'required|image|mimes:jpg,jpeg,png,bmp|max:10240']);
         $path = $request->file('file')->store("clinic-photos/{$clinicId}", 'public');
         abort_unless($path, 500, '诊所照片上传失败');
+
         return $this->success('诊所照片已上传', ['url' => '/storage/'.$path]);
     }
 
     public function consultationFees(): JsonResponse
     {
         $context = app(WorkspaceContext::class);
+
         return $this->success('诊查费获取成功', [
             ...app(\App\Services\DoctorConsultationFeeService::class)->list($this->clinicId($context)),
             'can_edit' => $this->canEdit($context),
@@ -42,6 +44,7 @@ class ClinicSettingController extends Controller
             'insurance_code' => ['nullable', 'string', 'max:64'],
         ]);
         app(\App\Services\DoctorConsultationFeeService::class)->save($this->clinicId($context), $doctorId, $data);
+
         return $this->success('医生诊查费已保存');
     }
 
@@ -83,16 +86,18 @@ class ClinicSettingController extends Controller
             ]);
             $clinic = ClinicInfo::query()->findOrFail($clinicId);
             $types = array_column($data['clinic_photos'], 'type');
-            if (!in_array('front', $types, true) || !in_array('interior', $types, true)) {
+            if (! in_array('front', $types, true) || ! in_array('interior', $types, true)) {
                 throw \Illuminate\Validation\ValidationException::withMessages(['clinic_photos' => '请至少提供一张门面照片和一张室内照片']);
             }
             $existingUrls = array_column($clinic->clinic_photos ?? [], 'url');
             foreach ($data['clinic_photos'] as $photo) {
-                if (in_array($photo['url'], $existingUrls, true)) continue;
+                if (in_array($photo['url'], $existingUrls, true)) {
+                    continue;
+                }
                 $prefix = "/storage/clinic-photos/{$clinicId}/";
                 $filename = str_starts_with($photo['url'], $prefix) ? substr($photo['url'], strlen($prefix)) : '';
-                if (!preg_match('/\A[a-zA-Z0-9]+\.(jpg|jpeg|png|bmp)\z/i', $filename)
-                    || !\Illuminate\Support\Facades\Storage::disk('public')->exists("clinic-photos/{$clinicId}/{$filename}")) {
+                if (! preg_match('/\A[a-zA-Z0-9]+\.(jpg|jpeg|png|bmp)\z/i', $filename)
+                    || ! \Illuminate\Support\Facades\Storage::disk('public')->exists("clinic-photos/{$clinicId}/{$filename}")) {
                     throw \Illuminate\Validation\ValidationException::withMessages(['clinic_photos' => '请上传本诊所的照片']);
                 }
             }
@@ -150,8 +155,22 @@ class ClinicSettingController extends Controller
         } elseif ($section === 'inventory') {
             $data = $request->validate([
                 'expiry_warning_days' => ['required', 'integer', 'min:1', 'max:365'],
+                'stock_warning_enabled' => ['sometimes', 'boolean'],
+                'stock_warning_mode' => ['sometimes', 'in:quantity,turnover'],
+                'stock_warning_include_disabled' => ['sometimes', 'boolean'],
+                'expiry_warning_enabled' => ['sometimes', 'boolean'],
+                'expiry_warning_include_disabled' => ['sometimes', 'boolean'],
+                'split_sale_enabled' => ['sometimes', 'boolean'],
+                'thresholds' => ['sometimes', 'array:western,herbal,granule,product,consumable'],
+                'thresholds.*' => ['required', 'numeric', 'min:0', 'max:1000000'],
             ]);
-            ClinicSetting::query()->updateOrCreate(['clinic_id' => $clinicId], $data);
+            $days = $data['expiry_warning_days'];
+            unset($data['expiry_warning_days']);
+            $existing = ClinicSetting::valuesForClinic($clinicId)['inventory_options'] ?? [];
+            ClinicSetting::query()->updateOrCreate(['clinic_id' => $clinicId], [
+                'expiry_warning_days' => $days,
+                'inventory_options' => $data ? array_replace_recursive($existing, $data) : ($existing ?: null),
+            ]);
             $result = $this->inventory($clinicId);
         } elseif ($section === 'printing') {
             $data = $request->validate([
@@ -177,6 +196,7 @@ class ClinicSettingController extends Controller
         $ids = DB::table('clinic_infos')->where('organization_id', $context->organizationId)
             ->whereNull('deleted_at')->pluck('id');
         abort_unless($ids->count() === 1, 422, '当前管理空间需要且仅支持一家诊所');
+
         return (int) $ids->first();
     }
 
@@ -201,7 +221,7 @@ class ClinicSettingController extends Controller
 
     private function inventory(int $clinicId): array
     {
-        return collect(ClinicSetting::valuesForClinic($clinicId))->only(['expiry_warning_days'])->all();
+        return app(\App\Services\Inventory\InventorySettingsService::class)->settings($clinicId);
     }
 
     private function printing(int $clinicId): array

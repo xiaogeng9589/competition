@@ -60,55 +60,61 @@
 
     <!-- 新增养护记录弹窗 -->
     <ElDialog v-model="dialogVisible" title="新增养护记录" width="600px" destroy-on-close>
-      <ElForm :model="form" label-width="100px">
-        <ElFormItem label="药品" required>
-          <ElSelect v-model="form.drug_id" filterable placeholder="请选择药品" style="width: 100%">
-            <ElOption
-              v-for="d in drugOptions"
-              :key="d.id"
-              :label="`${d.name} (${d.spec})`"
-              :value="d.id"
+      <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+        ><ElForm :model="form" label-width="100px">
+          <ElFormItem label="药品" required>
+            <ElSelect
+              v-model="form.drug_id"
+              filterable
+              placeholder="请选择药品"
+              style="width: 100%"
+            >
+              <ElOption
+                v-for="d in drugOptions"
+                :key="d.id"
+                :label="`${d.name} (${d.spec})`"
+                :value="d.id"
+              />
+            </ElSelect>
+          </ElFormItem>
+          <ElFormItem label="养护类型" required>
+            <ElSelect v-model="form.maintenance_type" placeholder="请选择" style="width: 100%">
+              <ElOption label="日常养护" value="daily" />
+              <ElOption label="专项养护" value="special" />
+              <ElOption label="应急养护" value="emergency" />
+            </ElSelect>
+          </ElFormItem>
+          <ElFormItem label="养护内容" required>
+            <ElInput
+              v-model="form.maintenance_content"
+              type="textarea"
+              :rows="3"
+              placeholder="请输入养护内容"
             />
-          </ElSelect>
-        </ElFormItem>
-        <ElFormItem label="养护类型" required>
-          <ElSelect v-model="form.maintenance_type" placeholder="请选择" style="width: 100%">
-            <ElOption label="日常养护" value="daily" />
-            <ElOption label="专项养护" value="special" />
-            <ElOption label="应急养护" value="emergency" />
-          </ElSelect>
-        </ElFormItem>
-        <ElFormItem label="养护内容" required>
-          <ElInput
-            v-model="form.maintenance_content"
-            type="textarea"
-            :rows="3"
-            placeholder="请输入养护内容"
-          />
-        </ElFormItem>
-        <ElFormItem label="养护结论" required>
-          <ElRadioGroup v-model="form.maintenance_result">
-            <ElRadio value="normal">正常</ElRadio>
-            <ElRadio value="abnormal">异常</ElRadio>
-          </ElRadioGroup>
-        </ElFormItem>
-        <ElFormItem label="问题描述" v-if="form.maintenance_result === 'abnormal'">
-          <ElInput
-            v-model="form.problem_description"
-            type="textarea"
-            :rows="2"
-            placeholder="请描述发现的问题"
-          />
-        </ElFormItem>
-        <ElFormItem label="处理措施" v-if="form.maintenance_result === 'abnormal'">
-          <ElInput
-            v-model="form.treatment_measures"
-            type="textarea"
-            :rows="2"
-            placeholder="请输入处理措施"
-          />
-        </ElFormItem>
-      </ElForm>
+          </ElFormItem>
+          <ElFormItem label="养护结论" required>
+            <ElRadioGroup v-model="form.maintenance_result">
+              <ElRadio value="normal">正常</ElRadio>
+              <ElRadio value="abnormal">异常</ElRadio>
+            </ElRadioGroup>
+          </ElFormItem>
+          <ElFormItem label="问题描述" v-if="form.maintenance_result === 'abnormal'">
+            <ElInput
+              v-model="form.problem_description"
+              type="textarea"
+              :rows="2"
+              placeholder="请描述发现的问题"
+            />
+          </ElFormItem>
+          <ElFormItem label="处理措施" v-if="form.maintenance_result === 'abnormal'">
+            <ElInput
+              v-model="form.treatment_measures"
+              type="textarea"
+              :rows="2"
+              placeholder="请输入处理措施"
+            />
+          </ElFormItem> </ElForm
+      ></ElScrollbar>
       <template #footer>
         <ElButton @click="dialogVisible = false">取消</ElButton>
         <ElButton type="primary" :loading="submitLoading" @click="handleSubmit">确认</ElButton>

@@ -7,7 +7,7 @@
       </div>
     </div>
 
-    <div class="h-[calc(100%-40px)] overflow-auto">
+    <div class="h-[calc(100%-40px)] overflow-hidden">
       <ElScrollbar>
         <div
           class="flex-cb h-17.5 border-b border-g-300 text-sm last:border-b-0"

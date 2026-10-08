@@ -14,6 +14,7 @@ class DispensePrescriptionRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'dispense_staff_id' => ['nullable', 'integer', 'min:1'],
             'prescription_id' => ['required', 'integer'],
             'idempotency_key' => ['nullable', 'string', 'max:160'],
             'remark' => ['nullable', 'string', 'max:500'],

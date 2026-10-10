@@ -31,7 +31,9 @@
             <div class="pi-divider"></div>
             <div class="pi-section-header">
               <span>患者资料</span>
-              <button class="pi-action-btn" type="button" @click="openPatientArchiveDialog">编辑</button>
+              <button class="pi-action-btn" type="button" @click="openPatientArchiveDialog"
+                >编辑</button
+              >
             </div>
             <div class="pi-grid">
               <div
@@ -243,191 +245,140 @@
         <div class="card-header">
           <span class="card-title">{{ $t('menus.outpatient.medicalRecord.title') }}</span>
           <div class="header-actions">
-            <ArtPillTabs
+            <MedicalFormatPicker
               :model-value="currentTemplate"
-              :items="[
-                { label: '西医', value: 'western', disabled: isReadOnly || submittingVisit },
-                { label: '中医', value: 'chinese', disabled: isReadOnly || submittingVisit }
-              ]"
-              size="small"
-              @change="handleTemplateChange"
+              :fields="fieldEnabledState"
+              :disabled="isReadOnly || submittingVisit"
+              @update:model-value="handleTemplateChange"
+              @toggle="toggleFormatField"
             />
           </div>
         </div>
         <div class="card-content">
           <div class="editable-table">
-            <template v-if="currentTemplate === 'chinese'">
-              <div
-                v-for="field in chinesePrimaryRows"
-                :key="field.key"
-                class="table-row"
-                :class="{
-                  'allergy-highlight': field.key === 'allergyHistory' && medicalRecord[field.key]
-                }"
-              >
-                <div class="row-label">
-                  <ElIcon
-                    v-if="field.key === 'allergyHistory' && medicalRecord[field.key]"
-                    class="allergy-icon"
-                    :size="16"
-                  >
-                    <Warning />
-                  </ElIcon>
-                  {{ field.label }}
-                  <span v-if="field.required" class="required-mark">*</span>
-                </div>
-                <div class="row-content" @click="handleFieldClick(field.key, $event)">
-                  <ElInput
-                    v-model="medicalRecord[field.key]"
-                    type="textarea"
-                    :autosize="{ minRows: 1, maxRows: 6 }"
-                    :placeholder="field.placeholder"
-                    :disabled="isReadOnly"
-                    class="borderless-input auto-height-input"
-                    @focus="handleFieldFocus(field.key, $event)"
-                  />
-                </div>
-              </div>
-
-              <div v-if="tcmInspectionFields.length > 0" class="table-row tcm-inspection-row">
-                <div class="row-label">望闻问切</div>
-                <div
-                  class="row-content tcm-single-content"
-                  @click="handleFieldClick(TCM_INSPECTION_FIELD_KEY, $event)"
-                >
-                  <ElInput
-                    v-model="tcmInspectionValue"
-                    type="textarea"
-                    :autosize="{ minRows: 1, maxRows: 4 }"
-                    placeholder="请输入或选择望闻问切内容"
-                    :disabled="isReadOnly"
-                    class="borderless-input auto-height-input"
-                    @focus="handleFieldFocus(TCM_INSPECTION_FIELD_KEY, $event)"
-                  />
-                  <div class="tcm-inline-actions">
-                    <ElButton size="small" text @click.stop="openTcmTermPanel($event)">
-                      <ArtSvgIcon icon="ri:camera-line" class="mr-1" />
-                      舌面拍照
-                    </ElButton>
-                    <ElButton size="small" text @click.stop="openTcmTermPanel($event)">
-                      <ArtSvgIcon icon="ri:pulse-line" class="mr-1" />
-                      脉象选择
-                    </ElButton>
-                  </div>
-                </div>
-              </div>
-            </template>
-
-            <template v-else>
-              <div
-                v-for="field in enabledFields"
-                :key="field.key"
-                class="table-row"
-                :class="{
-                  'allergy-highlight': field.key === 'allergyHistory' && medicalRecord[field.key]
-                }"
-              >
-                <div class="row-label">
-                  <ElIcon
-                    v-if="field.key === 'allergyHistory' && medicalRecord[field.key]"
-                    class="allergy-icon"
-                    :size="16"
-                  >
-                    <Warning />
-                  </ElIcon>
-                  {{ field.label }}
-                  <span v-if="field.required" class="required-mark">*</span>
-                </div>
-                <div class="row-content" @click="handleFieldClick(field.key, $event)">
-                  <ElInput
-                    v-model="medicalRecord[field.key]"
-                    type="textarea"
-                    :autosize="{ minRows: 1, maxRows: 6 }"
-                    :placeholder="field.placeholder"
-                    :disabled="isReadOnly"
-                    class="borderless-input auto-height-input"
-                    @focus="handleFieldFocus(field.key, $event)"
-                  />
-                </div>
-              </div>
-            </template>
-
             <div
-              v-if="currentTemplate !== 'chinese' && differentialDiagnosisField?.enabled"
+              v-for="field in medicalRows"
+              :key="field.key"
               class="table-row"
+              :class="{
+                'allergy-highlight': field.key === 'allergyHistory' && medicalRecord[field.key],
+                'tcm-inspection-row': field.key === TCM_INSPECTION_FIELD_KEY,
+                'pe-row-container': field.key === 'physicalExamination'
+              }"
             >
-              <div class="row-label">{{ differentialDiagnosisField.label }}</div>
-              <div class="row-content" @click="handleFieldClick('differentialDiagnosis', $event)">
+              <div class="row-label">
+                <ElIcon
+                  v-if="field.key === 'allergyHistory' && medicalRecord[field.key]"
+                  class="allergy-icon"
+                  :size="16"
+                  ><Warning
+                /></ElIcon>
+                {{ field.label }}<span v-if="field.required" class="required-mark">*</span>
+              </div>
+              <div
+                v-if="field.key === 'chiefComplaint'"
+                class="row-content chief-complaint-content"
+                @click="handleFieldClick(field.key, $event)"
+              >
                 <ElInput
-                  v-model="medicalRecord.differentialDiagnosis"
+                  v-model="medicalRecord.chiefComplaint"
                   type="textarea"
                   :autosize="{ minRows: 1, maxRows: 6 }"
-                  :placeholder="differentialDiagnosisField.placeholder"
+                  :placeholder="field.placeholder"
+                  :aria-label="field.label"
+                  :disabled="isReadOnly"
+                  class="borderless-input auto-height-input chief-complaint-input"
+                  @focus="handleFieldFocus(field.key, $event)"
+                />
+                <div
+                  v-if="fieldEnabledState.onsetDate"
+                  class="chief-complaint-onset"
+                  @pointerdown.capture="activeQuickTermField = null"
+                  @focusin.stop="activeQuickTermField = null"
+                  @click.stop="activeQuickTermField = null"
+                >
+                  <span class="onset-date-label">发病日期：</span>
+                  <ElDatePicker
+                    v-model="medicalRecord.onsetDate"
+                    type="date"
+                    format="YYYY-MM-DD"
+                    value-format="YYYY-MM-DD"
+                    placeholder="请选择日期"
+                    aria-label="发病日期"
+                    placement="bottom-end"
+                    popper-class="onset-date-popper"
+                    :shortcuts="[{ text: '今天', value: () => new Date() }]"
+                    :show-confirm="false"
+                    :clearable="false"
+                    :disabled-date="isFutureOnsetDate"
+                    :disabled="isReadOnly"
+                    class="borderless-input onset-date-picker"
+                  />
+                </div>
+              </div>
+              <div
+                v-else-if="field.key === TCM_INSPECTION_FIELD_KEY"
+                class="row-content tcm-single-content"
+                @click="handleFieldClick(TCM_INSPECTION_FIELD_KEY, $event)"
+              >
+                <ElInput
+                  v-model="tcmInspectionValue"
+                  type="textarea"
+                  :autosize="{ minRows: 1, maxRows: 4 }"
+                  placeholder="请输入或选择望闻问切内容"
+                  aria-label="望闻问切"
                   :disabled="isReadOnly"
                   class="borderless-input auto-height-input"
-                  @focus="handleFieldFocus('differentialDiagnosis', $event)"
+                  @focus="handleFieldFocus(TCM_INSPECTION_FIELD_KEY, $event)"
                 />
+                <div class="tcm-inline-actions">
+                  <ElButton
+                    size="small"
+                    text
+                    :disabled="isReadOnly"
+                    @click.stop="openTcmTermPanel($event)"
+                  >
+                    <ArtSvgIcon icon="ri:camera-line" class="mr-1" />舌面拍照
+                  </ElButton>
+                  <ElButton
+                    size="small"
+                    text
+                    :disabled="isReadOnly"
+                    @click.stop="openTcmTermPanel($event)"
+                  >
+                    <ArtSvgIcon icon="ri:pulse-line" class="mr-1" />脉象选择
+                  </ElButton>
+                </div>
               </div>
-            </div>
-
-            <!-- 体格检查行 -->
-            <div v-if="isPhysicalExamEnabled" class="table-row pe-row-container">
-              <div class="row-label">{{ $t('menus.outpatient.medicalRecord.physicalExam') }}</div>
-              <div class="row-content pe-single-content" @click="handlePhysicalExamClick($event)">
+              <div
+                v-else-if="field.key === 'physicalExamination'"
+                class="row-content pe-single-content"
+                @click="handlePhysicalExamClick($event)"
+              >
                 <ElInput
                   v-model="physicalExamText"
                   type="textarea"
                   :autosize="{ minRows: 1, maxRows: 4 }"
                   placeholder="请输入或选择体格检查"
+                  aria-label="体格检查"
                   :disabled="isReadOnly"
                   class="borderless-input auto-height-input"
                   @focus="handlePhysicalExamClick($event)"
                 />
               </div>
-            </div>
-
-            <!-- 诊断结果行（西医） -->
-            <div
-              v-if="currentTemplate !== 'chinese' && isDiagnosisEnabled && diagnosisField"
-              class="table-row"
-            >
-              <div class="row-label">
-                {{ diagnosisField!.label }}
-                <span v-if="diagnosisField!.required" class="required-mark">*</span>
-              </div>
-              <div class="row-content" @click="handleFieldClick(diagnosisField!.key, $event)">
+              <div v-else class="row-content" @click="handleFieldClick(field.key, $event)">
                 <ElInput
-                  v-model="medicalRecord[diagnosisField!.key]"
+                  v-model="medicalRecord[field.key]"
                   type="textarea"
                   :autosize="{ minRows: 1, maxRows: 6 }"
-                  :placeholder="diagnosisField!.placeholder"
+                  :placeholder="field.placeholder"
+                  :aria-label="field.label"
                   :disabled="isReadOnly"
                   class="borderless-input auto-height-input"
-                  @focus="handleFieldFocus(diagnosisField!.key, $event)"
+                  @focus="handleFieldFocus(field.key, $event)"
                 />
               </div>
             </div>
-
-            <!-- 中医病名、证型与治法分别录入，按诊断顺序连续排列。 -->
-            <template v-if="currentTemplate === 'chinese'">
-              <div v-for="field in tcmAssessmentRows" :key="field.key" class="table-row">
-                <div class="row-label"
-                  >{{ field.label }}<span v-if="field.required" class="required-mark">*</span></div
-                >
-                <div class="row-content" @click="handleFieldClick(field.key, $event)">
-                  <ElInput
-                    v-model="medicalRecord[field.key]"
-                    type="textarea"
-                    :autosize="{ minRows: 1, maxRows: 6 }"
-                    :placeholder="field.placeholder"
-                    :aria-label="field.label"
-                    :disabled="isReadOnly"
-                    class="borderless-input auto-height-input"
-                    @focus="handleFieldFocus(field.key, $event)"
-                  />
-                </div>
-              </div>
-            </template>
           </div>
         </div>
       </div>
@@ -492,11 +443,11 @@
       </PrescriptionEditor>
 
       <!-- 医嘱建议卡片 -->
-      <div class="advice-card art-card-xs">
+      <div class="advice-card art-card-xs" aria-label="医嘱">
         <div class="card-content">
           <div class="editable-table">
             <div class="table-row">
-              <div class="row-label">医嘱事项</div>
+              <div class="row-label">医嘱</div>
               <div class="row-content" @click="handleFieldClick('advice', $event)">
                 <ElInput
                   v-model="adviceRecord.advice"
@@ -549,7 +500,7 @@
           ><ElInputNumber
             :model-value="registerFee"
             :min="0"
-            :precision="2"
+            :precision="3"
             :controls="false"
             :disabled="!isQuickMode"
             aria-label="挂号费用"
@@ -645,44 +596,13 @@
       @close="closeAdviceTerms"
     />
     <!-- 快捷词条浮动面板 -->
-    <Teleport to="body">
-      <ElScrollbar
-        v-if="activeQuickTermField && activeQuickTermField !== 'advice'"
-        class="quick-terms-floating-panel app-scrollbar"
-        :style="{
-          top: quickTermPanelPosition.top + 'px',
-          left: quickTermPanelPosition.left + 'px',
-          width: quickTermPanelPosition.width + 'px',
-          maxHeight: quickTermPanelPosition.maxHeight + 'px'
-        }"
-        @mousedown.prevent
-        view-style="display: block"
-        :max-height="quickTermPanelPosition.maxHeight + 'px'"
-      >
-        <div v-if="getCurrentQuickTerms.length > 0" class="quick-terms-content">
-          <div
-            v-for="(group, groupIndex) in getCurrentQuickTerms"
-            :key="groupIndex"
-            class="term-group"
-          >
-            <div class="group-label">{{ group.label }}</div>
-            <div class="term-items">
-              <span
-                v-for="(term, termIndex) in group.terms"
-                :key="termIndex"
-                class="term-item"
-                @click="handleQuickTermClick(term)"
-              >
-                {{ term }}
-              </span>
-            </div>
-          </div>
-        </div>
-        <div v-else class="quick-terms-empty">
-          <span>{{ $t('menus.outpatient.medicalRecord.noQuickTerms') }}</span>
-        </div>
-      </ElScrollbar>
-    </Teleport>
+    <QuickTermsPicker
+      :open="!!activeQuickTermField && activeQuickTermField !== 'advice' && !isReadOnly"
+      :position="quickTermPanelPosition"
+      :storage-key="`medical_quick_terms_${workspaceStore.type}_${workspaceStore.id}_${userStore.info.id}_${activeQuickTermField}`"
+      :default-groups="getCurrentQuickTerms"
+      @select="handleQuickTermClick"
+    />
 
     <!-- 体格检查词条面板 -->
     <Teleport to="body">
@@ -761,12 +681,21 @@
   import PatientHeaderBar from './PatientHeaderBar.vue'
   import PrescriptionEditor from './PrescriptionEditor.vue'
   import AdviceTermsEditor from './AdviceTermsEditor.vue'
-  import ArtPillTabs from '@/components/core/forms/art-pill-tabs/index.vue'
+  import QuickTermsPicker from './QuickTermsPicker.vue'
+  import MedicalFormatPicker from './MedicalFormatPicker.vue'
+  import {
+    medicalFormatOptions,
+    getDefaultMedicalFields,
+    extraMedicalFieldKeys,
+    tcmInspectionKeys,
+    isMedicalTemplate,
+    type MedicalTemplate
+  } from '../config/medicalRecordFormat'
   import type { PrescriptionLine, PrescriptionService, HerbalRegimen } from './prescriptionTypes'
   import { prescriptionKind } from './prescriptionTypes'
   import { fetchAddFee } from '@/api/finance'
 
-  const { t } = useI18n()
+  const { t, te } = useI18n()
 
   interface Props {
     patient: any
@@ -904,7 +833,7 @@
 
   const quickForm = ref({
     name: '',
-    gender: 1,
+    gender: null as number | null,
     birthDate: null as string | null,
     phone: '',
     idCard: '',
@@ -960,6 +889,7 @@
   const quickMonthInput = computed<number | undefined>({
     get: () => quickAgeParts.value?.months ?? undefined,
     set: (months) => {
+      if (months == null && quickAgeParts.value == null) return
       setQuickBirthDateFromAge(quickAgeParts.value?.years ?? 0, Number(months) || 0)
     }
   })
@@ -968,6 +898,38 @@
   const patientSearchLoading = ref(false)
   const patientSearchResults = ref<any[]>([])
   const selectedExistingPatient = ref<any>(null)
+  watch(
+    () => quickForm.value.name,
+    (name) => {
+      if (!selectedExistingPatient.value || name.trim() === selectedExistingPatient.value.name)
+        return
+      selectedExistingPatient.value = null
+      quickForm.value.gender = null
+      quickForm.value.birthDate = null
+      quickForm.value.phone = ''
+      quickForm.value.idCard = ''
+    },
+    { flush: 'sync' }
+  )
+  const quickPatientValidationAttempted = ref(false)
+  const isNewQuickPatient = computed(
+    () => isQuickMode.value && !getPatientId(selectedExistingPatient.value)
+  )
+  const missingQuickPatientFields = computed(() => {
+    const missing: string[] = []
+    if (!quickForm.value.name.trim()) missing.push('姓名')
+    if (![1, 2].includes(quickForm.value.gender as number)) missing.push('性别')
+    if (!quickAgeParts.value) missing.push('年龄或月龄')
+    if (!quickForm.value.phone.trim()) missing.push('手机号')
+    return missing
+  })
+  const validateQuickPatient = () => {
+    if (!isNewQuickPatient.value) return true
+    quickPatientValidationAttempted.value = true
+    if (!missingQuickPatientFields.value.length) return true
+    ElMessage.warning(`请补充新患者资料：${missingQuickPatientFields.value.join('、')}`)
+    return false
+  }
 
   // ========== 患者信息悬浮面板 ==========
   const patientInfoData = ref<any>(null)
@@ -1093,7 +1055,6 @@
 
   // ElAutocomplete 的 fetch-suggestions 回调
   const searchPatientsForAutocomplete = (query: string, cb: (results: any[]) => void) => {
-    selectedExistingPatient.value = null
     const name = query.trim()
 
     if (!name) {
@@ -1121,6 +1082,7 @@
   const handlePatientSelect = (item: any) => {
     console.log('选择患者档案:', { id: item.id, name: item.name, phone: item.phone })
     selectedExistingPatient.value = item
+    quickPatientValidationAttempted.value = false
     quickForm.value.name = item.name
     quickForm.value.gender = item.gender ?? 1
     quickForm.value.birthDate = item.birth_date || null
@@ -1160,6 +1122,7 @@
   }
 
   const createQuickPatient = async () => {
+    if (!validateQuickPatient()) return null
     const name = quickForm.value.name.trim()
     const phone = quickForm.value.phone.trim()
     const clinicId = workspaceStore.current?.clinic_id
@@ -1180,7 +1143,8 @@
     const submitData: any = {
       name,
       gender: quickForm.value.gender,
-      age: quickAgeParts.value?.years ?? 0,
+      age: quickAgeParts.value!.years,
+      age_months: quickAgeParts.value!.months,
       birth_date: quickForm.value.birthDate || undefined,
       phone,
       id_card: quickForm.value.idCard || undefined,
@@ -1493,10 +1457,11 @@
   const enterQuickMode = async () => {
     const currentUser = userStore.info as any
     isQuickMode.value = true
+    medicalRecord.value.onsetDate = getTodayOnsetDate()
     // 重置表单
     quickForm.value = {
       name: '',
-      gender: 1,
+      gender: null,
       birthDate: null,
       phone: '',
       idCard: '',
@@ -1509,6 +1474,7 @@
     // 重置搜索状态
     patientSearchResults.value = []
     selectedExistingPatient.value = null
+    quickPatientValidationAttempted.value = false
     // 加载科室列表
     await loadDepartments()
 
@@ -1580,250 +1546,72 @@
     return t('menus.outpatient.medicalRecord.genderUnknown')
   }
 
-  // 当前模板
-  const currentTemplate = ref<'western' | 'chinese'>('western')
-
-  // 字段启用状态 - 独立的响应式状态，不受 computed 重新计算影响
-  const fieldEnabledState = ref<Record<string, boolean>>({
-    chiefComplaint: true,
-    presentIllness: true,
-    pastHistory: true,
-    allergyHistory: true,
-    familyHistory: false,
-    personalHistory: false,
-    lookDiagnosis: false,
-    listenDiagnosis: false,
-    askDiagnosis: false,
-    pulseDiagnosis: false,
-    syndrome: false,
-    treatment: false,
-    physicalExamination: true,
-    diagnosis: true,
-    differentialDiagnosis: false
+  // 问诊模式与逐项格式设置。
+  const currentTemplate = ref<MedicalTemplate>('western')
+  const fieldEnabledState = ref<Record<string, boolean>>(getDefaultMedicalFields('western'))
+  const templateFieldSettings: Partial<Record<MedicalTemplate, Record<string, boolean>>> = {}
+  const formatSettingsKey = computed(
+    () => `medical_record_settings_${workspaceStore.type}_${workspaceStore.id}_${userStore.info.id}`
+  )
+  const availableFields = computed(() => {
+    const definitions = [
+      ...medicalFormatOptions.filter((option) => !['tcmInspection', 'advice'].includes(option.key)),
+      { key: 'familyHistory', label: '家族史' },
+      { key: 'differentialDiagnosis', label: '鉴别诊断' },
+      { key: 'lookDiagnosis', label: '望诊' },
+      { key: 'listenDiagnosis', label: '闻诊' },
+      { key: 'askDiagnosis', label: '问诊' },
+      { key: 'pulseDiagnosis', label: '切诊' }
+    ]
+    return definitions.map((definition) => {
+      const labelKey = `menus.outpatient.medicalRecord.${definition.key === 'physicalExamination' ? 'physicalExam' : definition.key}`
+      const placeholderKey = `menus.outpatient.medicalRecord.placeholders.${definition.key}`
+      const label =
+        definition.key === 'diagnosis'
+          ? currentTemplate.value === 'chinese'
+            ? '病名诊断'
+            : '诊断结果'
+          : definition.key === 'syndrome'
+            ? '证型'
+            : te(labelKey)
+              ? t(labelKey)
+              : definition.label
+      return {
+        key: definition.key,
+        label,
+        get enabled() {
+          return Boolean(fieldEnabledState.value[definition.key])
+        },
+        required: 'required' in definition && Boolean(definition.required),
+        placeholder:
+          definition.key === 'diagnosis' && currentTemplate.value === 'chinese'
+            ? '请输入病名（必填），与下方证型分开填写'
+            : te(placeholderKey)
+              ? t(placeholderKey)
+              : `请输入${label}${'required' in definition && definition.required ? '（必填）' : ''}`,
+        category: ['syndrome', 'treatment', ...tcmInspectionKeys].includes(definition.key)
+          ? 'chinese'
+          : 'common',
+        isSpecial: definition.key === 'physicalExamination'
+      }
+    })
   })
 
-  // 所有可用字段定义 - 使用 computed 以支持国际化，enabled 从独立 ref 读取
-  const availableFields = computed(() => [
-    // 西医字段
-    {
-      key: 'chiefComplaint',
-      label: t('menus.outpatient.medicalRecord.chiefComplaint'),
-      get enabled() {
-        return fieldEnabledState.value.chiefComplaint
-      },
-      set enabled(v: boolean) {
-        fieldEnabledState.value.chiefComplaint = v
-      },
-      required: true,
-      placeholder: t('menus.outpatient.medicalRecord.placeholders.chiefComplaint'),
-      category: 'western',
-      isTextarea: false
-    },
-    {
-      key: 'presentIllness',
-      label: t('menus.outpatient.medicalRecord.presentIllness'),
-      get enabled() {
-        return fieldEnabledState.value.presentIllness
-      },
-      set enabled(v: boolean) {
-        fieldEnabledState.value.presentIllness = v
-      },
-      required: false,
-      placeholder: t('menus.outpatient.medicalRecord.placeholders.presentIllness'),
-      category: 'western',
-      isTextarea: false
-    },
-    {
-      key: 'pastHistory',
-      label: t('menus.outpatient.medicalRecord.pastHistory'),
-      get enabled() {
-        return fieldEnabledState.value.pastHistory
-      },
-      set enabled(v: boolean) {
-        fieldEnabledState.value.pastHistory = v
-      },
-      required: false,
-      placeholder: t('menus.outpatient.medicalRecord.placeholders.pastHistory'),
-      category: 'western',
-      isTextarea: false
-    },
-    {
-      key: 'allergyHistory',
-      label: t('menus.outpatient.medicalRecord.allergyHistory'),
-      get enabled() {
-        return fieldEnabledState.value.allergyHistory
-      },
-      set enabled(v: boolean) {
-        fieldEnabledState.value.allergyHistory = v
-      },
-      required: false,
-      placeholder: t('menus.outpatient.medicalRecord.placeholders.allergyHistory'),
-      category: 'western',
-      isTextarea: false
-    },
-    {
-      key: 'familyHistory',
-      label: t('menus.outpatient.medicalRecord.familyHistory'),
-      get enabled() {
-        return fieldEnabledState.value.familyHistory
-      },
-      set enabled(v: boolean) {
-        fieldEnabledState.value.familyHistory = v
-      },
-      required: false,
-      placeholder: t('menus.outpatient.medicalRecord.placeholders.familyHistory'),
-      category: 'western',
-      isTextarea: false
-    },
-    {
-      key: 'personalHistory',
-      label: t('menus.outpatient.medicalRecord.personalHistory'),
-      get enabled() {
-        return fieldEnabledState.value.personalHistory
-      },
-      set enabled(v: boolean) {
-        fieldEnabledState.value.personalHistory = v
-      },
-      required: false,
-      placeholder: t('menus.outpatient.medicalRecord.placeholders.personalHistory'),
-      category: 'western',
-      isTextarea: false
-    },
-
-    // 中医字段 - 望闻问切分为四个独立字段
-    {
-      key: 'lookDiagnosis',
-      label: t('menus.outpatient.medicalRecord.lookDiagnosis'),
-      get enabled() {
-        return fieldEnabledState.value.lookDiagnosis
-      },
-      set enabled(v: boolean) {
-        fieldEnabledState.value.lookDiagnosis = v
-      },
-      required: false,
-      placeholder: t('menus.outpatient.medicalRecord.placeholders.lookDiagnosis'),
-      category: 'chinese',
-      isTextarea: false
-    },
-    {
-      key: 'listenDiagnosis',
-      label: t('menus.outpatient.medicalRecord.listenDiagnosis'),
-      get enabled() {
-        return fieldEnabledState.value.listenDiagnosis
-      },
-      set enabled(v: boolean) {
-        fieldEnabledState.value.listenDiagnosis = v
-      },
-      required: false,
-      placeholder: t('menus.outpatient.medicalRecord.placeholders.listenDiagnosis'),
-      category: 'chinese',
-      isTextarea: false
-    },
-    {
-      key: 'askDiagnosis',
-      label: t('menus.outpatient.medicalRecord.askDiagnosis'),
-      get enabled() {
-        return fieldEnabledState.value.askDiagnosis
-      },
-      set enabled(v: boolean) {
-        fieldEnabledState.value.askDiagnosis = v
-      },
-      required: false,
-      placeholder: t('menus.outpatient.medicalRecord.placeholders.askDiagnosis'),
-      category: 'chinese',
-      isTextarea: false
-    },
-    {
-      key: 'pulseDiagnosis',
-      label: t('menus.outpatient.medicalRecord.pulseDiagnosis'),
-      get enabled() {
-        return fieldEnabledState.value.pulseDiagnosis
-      },
-      set enabled(v: boolean) {
-        fieldEnabledState.value.pulseDiagnosis = v
-      },
-      required: false,
-      placeholder: t('menus.outpatient.medicalRecord.placeholders.pulseDiagnosis'),
-      category: 'chinese',
-      isTextarea: false
-    },
-    {
-      key: 'syndrome',
-      label: t('menus.outpatient.medicalRecord.syndrome'),
-      get enabled() {
-        return fieldEnabledState.value.syndrome
-      },
-      set enabled(v: boolean) {
-        fieldEnabledState.value.syndrome = v
-      },
-      required: false,
-      placeholder: t('menus.outpatient.medicalRecord.placeholders.syndrome'),
-      category: 'chinese',
-      isTextarea: false
-    },
-    {
-      key: 'treatment',
-      label: t('menus.outpatient.medicalRecord.treatment'),
-      get enabled() {
-        return fieldEnabledState.value.treatment
-      },
-      set enabled(v: boolean) {
-        fieldEnabledState.value.treatment = v
-      },
-      required: false,
-      placeholder: t('menus.outpatient.medicalRecord.placeholders.treatment'),
-      category: 'chinese',
-      isTextarea: false
-    },
-
-    // 通用字段
-    {
-      key: 'physicalExamination',
-      label: t('menus.outpatient.medicalRecord.physicalExam'),
-      get enabled() {
-        return fieldEnabledState.value.physicalExamination
-      },
-      set enabled(v: boolean) {
-        fieldEnabledState.value.physicalExamination = v
-      },
-      required: false,
-      placeholder: '',
-      category: 'common',
-      isTextarea: false,
-      isSpecial: true // 标记为特殊字段，不使用普通输入框
-    },
-    {
-      key: 'diagnosis',
-      label: t('menus.outpatient.medicalRecord.diagnosis'),
-      get enabled() {
-        return fieldEnabledState.value.diagnosis
-      },
-      set enabled(v: boolean) {
-        fieldEnabledState.value.diagnosis = v
-      },
-      required: true,
-      placeholder: t('menus.outpatient.medicalRecord.placeholders.diagnosis'),
-      category: 'common',
-      isTextarea: false
-    },
-    {
-      key: 'differentialDiagnosis',
-      label: t('menus.outpatient.medicalRecord.differentialDiagnosis'),
-      get enabled() {
-        return fieldEnabledState.value.differentialDiagnosis
-      },
-      set enabled(v: boolean) {
-        fieldEnabledState.value.differentialDiagnosis = v
-      },
-      required: false,
-      placeholder: t('menus.outpatient.medicalRecord.placeholders.differentialDiagnosis'),
-      category: 'common',
-      isTextarea: true
-    }
-  ])
-
   // 病历数据
-  const medicalRecord = ref<Record<string, string>>({})
+  const getTodayOnsetDate = () => {
+    const today = new Date()
+    return `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`
+  }
+  const createEmptyMedicalRecord = (): Record<string, string> => ({
+    onsetDate: getTodayOnsetDate()
+  })
+  const medicalRecord = ref<Record<string, string>>(createEmptyMedicalRecord())
+
+  const isFutureOnsetDate = (date: Date) => {
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    return date.getTime() > today.getTime()
+  }
 
   const TCM_INSPECTION_FIELD_KEY = 'tcmInspection'
   const tcmInspectionFieldKeys = [
@@ -2324,8 +2112,11 @@
     handleFieldClick(TCM_INSPECTION_FIELD_KEY, event)
   }
 
-  const getTcmTermTargetKey = (term: string) => {
-    const matchedGroup = tcmInspectionTermGroups.find((group) => group.terms.includes(term))
+  const getTcmTermTargetKey = (term: string, groupIndex?: number) => {
+    const matchedGroup =
+      groupIndex === undefined
+        ? tcmInspectionTermGroups.find((group) => group.terms.includes(term))
+        : tcmInspectionTermGroups[groupIndex]
     return matchedGroup?.targetKey || 'lookDiagnosis'
   }
 
@@ -2425,11 +2216,11 @@
   }
 
   // 点击快捷词条
-  const handleQuickTermClick = (term: string) => {
+  const handleQuickTermClick = (term: string, groupIndex?: number) => {
     if (!activeQuickTermField.value) return
 
     if (activeQuickTermField.value === TCM_INSPECTION_FIELD_KEY) {
-      const targetKey = getTcmTermTargetKey(term)
+      const targetKey = getTcmTermTargetKey(term, groupIndex)
       const parts = splitMedicalTerms(medicalRecord.value[targetKey] || '')
       const index = parts.indexOf(term)
 
@@ -2548,12 +2339,6 @@
     return result
   })
 
-  // 判断体格检查是否启用
-  const isPhysicalExamEnabled = computed(() => {
-    const field = availableFields.value.find((f) => f.key === 'physicalExamination')
-    return field?.enabled ?? true
-  })
-
   // 判断诊断结果是否启用
   const isDiagnosisEnabled = computed(() => {
     const field = availableFields.value.find((f) => f.key === 'diagnosis')
@@ -2569,142 +2354,144 @@
     return availableFields.value.find((field) => field.key === key)
   }
 
-  const tcmAssessmentRows = computed(() => {
-    const descriptions = {
-      diagnosis: { label: '病名诊断', placeholder: '请输入病名（必填），与下方证型分开填写' },
-      syndrome: { label: '证型', placeholder: '请输入辨证得出的证型，或选择常见证型' },
-      treatment: { label: '治法治则', placeholder: '请输入治法、治则或方义，或选择常见治法' }
-    }
-    return (['diagnosis', 'syndrome', 'treatment'] as const)
-      .map((key) => {
-        const field = getAvailableField(key)
-        return {
-          key,
-          ...descriptions[key],
-          enabled: field?.enabled ?? false,
-          required: field?.required ?? false
-        }
-      })
-      .filter((field) => field.enabled)
-  })
-  const differentialDiagnosisField = computed(() => getAvailableField('differentialDiagnosis'))
-
-  const chinesePrimaryRows = computed<any[]>(() => {
-    return ['chiefComplaint', 'presentIllness', 'pastHistory', 'allergyHistory']
-      .map((key) => getAvailableField(key))
-      .filter((field): field is any => Boolean(field?.enabled))
-  })
-
-  const tcmInspectionFields = computed<any[]>(() => {
-    const labels: Record<string, string> = {
-      lookDiagnosis: '望诊',
-      listenDiagnosis: '闻诊',
-      askDiagnosis: '问诊',
-      pulseDiagnosis: '切诊'
-    }
-
-    return ['lookDiagnosis', 'listenDiagnosis', 'askDiagnosis', 'pulseDiagnosis']
-      .map((key) => {
-        const field = getAvailableField(key)
-        return field ? { ...field, shortLabel: labels[key] || field.label } : null
-      })
-      .filter((field): field is any => Boolean(field?.enabled))
-  })
-
-  // 应用模板
-  const applyTemplate = (template: 'western' | 'chinese') => {
-    currentTemplate.value = template
-
-    // 定义各模板启用的字段
-    const westernFields = [
+  const medicalRows = computed(() => {
+    const keys = [
       'chiefComplaint',
       'presentIllness',
       'pastHistory',
+      'personalHistory',
       'allergyHistory',
+      'menstrualHistory',
+      'epidemiologicalHistory',
+      'familyHistory',
+      TCM_INSPECTION_FIELD_KEY,
       'physicalExamination',
-      'diagnosis'
-    ]
-    const chineseFields = [
-      'chiefComplaint',
-      'presentIllness',
-      'pastHistory',
-      'allergyHistory',
-      'lookDiagnosis',
-      'listenDiagnosis',
-      'askDiagnosis',
-      'pulseDiagnosis',
-      'physicalExamination',
+      'auxiliaryExamination',
+      'differentialDiagnosis',
+      'diagnosis',
       'syndrome',
       'treatment',
-      'diagnosis'
+      'formula',
+      'disposition'
     ]
+    return keys.flatMap((key) => {
+      if (key === TCM_INSPECTION_FIELD_KEY) {
+        return tcmInspectionKeys.some((field) => fieldEnabledState.value[field])
+          ? [{ key, label: '望闻问切', required: false, placeholder: '' }]
+          : []
+      }
+      const field = getAvailableField(key)
+      return field?.enabled ? [field] : []
+    })
+  })
 
-    const targetFields = template === 'western' ? westernFields : chineseFields
-
-    // 直接修改独立的启用状态
-    for (const key of Object.keys(fieldEnabledState.value)) {
-      fieldEnabledState.value[key] = targetFields.includes(key)
+  const normalizeFormatFields = (source: Record<string, unknown>, mode: MedicalTemplate) => {
+    const fields = getDefaultMedicalFields(mode)
+    for (const key of Object.keys(fields)) {
+      if (typeof source[key] === 'boolean') fields[key] = source[key] as boolean
     }
-
-    if (template === 'western') {
-      ElMessage.success(t('menus.outpatient.medicalRecord.appliedWestern'))
-    } else {
-      ElMessage.success(t('menus.outpatient.medicalRecord.appliedChinese'))
+    fields.chiefComplaint = true
+    fields.diagnosis = true
+    return fields
+  }
+  const saveSettingsToLocal = () => {
+    templateFieldSettings[currentTemplate.value] = { ...fieldEnabledState.value }
+    try {
+      localStorage.setItem(
+        formatSettingsKey.value,
+        JSON.stringify({
+          currentTemplate: currentTemplate.value,
+          templateFields: templateFieldSettings
+        })
+      )
+    } catch {
+      /* 本机设置存储不可用时仍可继续编辑病历。 */
     }
-
-    // 保存设置到本地
+  }
+  const applyTemplate = (template: MedicalTemplate) => {
+    templateFieldSettings[currentTemplate.value] = { ...fieldEnabledState.value }
+    currentTemplate.value = template
+    fieldEnabledState.value = normalizeFormatFields(templateFieldSettings[template] || {}, template)
+    closeAdviceTerms()
+    closePhysicalExamPanel()
     saveSettingsToLocal()
   }
-
-  // 模板变化处理
-  const handleTemplateChange = (value: string | number | boolean | undefined) => {
-    if (value === 'western' || value === 'chinese') {
+  const handleTemplateChange = (value: MedicalTemplate) => {
+    if (!isReadOnly.value && !submittingVisit.value && isMedicalTemplate(value))
       applyTemplate(value)
-    }
   }
-
-  // 保存设置到本地存储
-  const saveSettingsToLocal = () => {
-    const settings = {
-      currentTemplate: currentTemplate.value,
-      enabledFields: availableFields.value.map((f) => ({ key: f.key, enabled: f.enabled }))
+  const toggleFormatField = (key: string, enabled: boolean) => {
+    if (isReadOnly.value || submittingVisit.value || ['chiefComplaint', 'diagnosis'].includes(key))
+      return
+    if (key === 'tcmInspection') {
+      for (const field of tcmInspectionKeys) fieldEnabledState.value[field] = enabled
+    } else if (key in fieldEnabledState.value) {
+      fieldEnabledState.value[key] = enabled
     }
-    localStorage.setItem('medical_record_settings', JSON.stringify(settings))
+    closeAdviceTerms()
+    closePhysicalExamPanel()
   }
-
-  // 从本地存储加载设置
   const loadSettingsFromLocal = () => {
     try {
-      const saved = localStorage.getItem('medical_record_settings')
-      if (saved) {
-        const settings = JSON.parse(saved)
-        currentTemplate.value = settings.currentTemplate || 'western'
-        if (settings.enabledFields) {
-          settings.enabledFields.forEach((saved: { key: string; enabled: boolean }) => {
-            if (saved.key in fieldEnabledState.value) {
-              fieldEnabledState.value[saved.key] = saved.enabled
-            }
-          })
-        }
+      const raw =
+        localStorage.getItem(formatSettingsKey.value) ||
+        localStorage.getItem('medical_record_settings')
+      if (!raw) return
+      const saved = JSON.parse(raw)
+      const mode: MedicalTemplate = isMedicalTemplate(saved.currentTemplate)
+        ? saved.currentTemplate
+        : 'western'
+      for (const template of ['western', 'chinese'] as const) {
+        if (saved.templateFields?.[template])
+          templateFieldSettings[template] = normalizeFormatFields(
+            saved.templateFields[template],
+            template
+          )
       }
-    } catch (e) {
-      console.error('加载病历设置失败:', e)
+      // 兼容原来的两种模板设置；治法默认收起。
+      const legacy = Array.isArray(saved.enabledFields)
+        ? Object.fromEntries(
+            saved.enabledFields
+              .filter(
+                (field: any) => typeof field?.key === 'string' && typeof field.enabled === 'boolean'
+              )
+              .map((field: any) => [field.key, field.enabled])
+          )
+        : {}
+      if (!saved.templateFields) legacy.treatment = false
+      currentTemplate.value = mode
+      fieldEnabledState.value = normalizeFormatFields(templateFieldSettings[mode] || legacy, mode)
+    } catch {
+      /* 设置格式无效时沿用默认布局。 */
     }
   }
-
-  // 监听字段启用状态变化，自动保存
-  watch(
-    fieldEnabledState,
-    () => {
-      saveSettingsToLocal()
-    },
-    { deep: true }
-  )
-
-  // 组件挂载时加载设置
-  onMounted(() => {
-    loadSettingsFromLocal()
+  const getRecordFormat = () => ({
+    enabled_fields: { ...fieldEnabledState.value },
+    fields: Object.fromEntries(
+      extraMedicalFieldKeys.map((key) => [key, medicalRecord.value[key] || null])
+    )
   })
+  const restoreRecordFormat = (record: any) => {
+    const mode = isMedicalTemplate(record.template_type) ? record.template_type : 'western'
+    currentTemplate.value = mode
+    fieldEnabledState.value = normalizeFormatFields(
+      record.record_format?.enabled_fields ||
+        Object.fromEntries(
+          availableFields.value
+            .filter((field) => medicalRecord.value[field.key])
+            .map((field) => [field.key, true])
+        ),
+      mode
+    )
+    for (const key of extraMedicalFieldKeys) {
+      medicalRecord.value[key] =
+        typeof record.record_format?.fields?.[key] === 'string'
+          ? record.record_format.fields[key]
+          : ''
+    }
+  }
+  watch(fieldEnabledState, saveSettingsToLocal, { deep: true })
+  onMounted(loadSettingsFromLocal)
 
   // 当前就诊记录ID（保存病历后会更新）
   const currentVisitId = ref<number | null>(null)
@@ -2714,6 +2501,7 @@
   const prescriptionServices = ref<PrescriptionService[]>([])
   const defaultHerbalRegimen = (): HerbalRegimen => ({
     doses: 1,
+    dailyDoses: 1,
     form: '饮片',
     processing: false,
     usage: '煎服',
@@ -2842,7 +2630,7 @@
       patientInfoData.value = null
       loadedPatientInfoId.value = null
       // 清空表单数据
-      medicalRecord.value = {}
+      medicalRecord.value = createEmptyMedicalRecord()
       resetPhysicalExam()
       prescriptionList.value = []
       prescriptionServices.value = []
@@ -2918,6 +2706,8 @@
         diagnosis: matchedRecord.diagnosis || ''
       }
 
+      restoreRecordFormat(matchedRecord)
+
       // 回填体格检查
       if (matchedRecord.pe_temperature)
         physicalExam.value.temperature = matchedRecord.pe_temperature
@@ -2945,6 +2735,8 @@
           dosage: String(item.dosage || ''),
           dosageUnit: item.dosage_unit || item.unit || '',
           groupNo: item.group_no || 0,
+          dropRate: item.drop_rate || '',
+          skinTest: item.skin_test || '',
           remark: item.remark || '',
           frequency: item.frequency || '',
           days: item.course || 3
@@ -3019,6 +2811,8 @@
         diagnosis: matchedRecord.diagnosis || ''
       }
 
+      restoreRecordFormat(matchedRecord)
+
       // 回填体格检查数据
       physicalExam.value = {
         temperature: matchedRecord.pe_temperature ?? null,
@@ -3032,11 +2826,6 @@
 
       // 回填医嘱建议
       setAdviceRecord(matchedRecord)
-
-      // 回填模板类型
-      if (matchedRecord.template_type) {
-        currentTemplate.value = matchedRecord.template_type
-      }
 
       // 从诊断单回填诊断（仅当就诊记录中没有诊断时）
       const diagnoses = matchedRecord.diagnosis_orders || []
@@ -3067,6 +2856,8 @@
                 dosage: item.dosage || '',
                 dosageUnit: item.dosage_unit || item.unit || '',
                 groupNo: item.group_no || 0,
+                dropRate: item.drop_rate || '',
+                skinTest: item.skin_test || '',
                 remark: item.remark || '',
                 frequency: item.frequency || '',
                 days: item.course || item.days || 3,
@@ -3101,6 +2892,7 @@
       if (newRecord) {
         // 填充病历数据
         medicalRecord.value = {
+          onsetDate: medicalRecord.value.onsetDate || getTodayOnsetDate(),
           chiefComplaint: newRecord.complaint || '',
           presentIllness: newRecord.presentIllness || '',
           pastHistory: newRecord.pastHistory || '',
@@ -3119,6 +2911,8 @@
             dosage: item.dosage || '',
             dosageUnit: item.dosageUnit || item.dosage_unit || item.unit || '',
             groupNo: item.groupNo || item.group_no || 0,
+            dropRate: item.dropRate || item.drop_rate || '',
+            skinTest: item.skinTest || item.skin_test || '',
             remark: item.remark || '',
             frequency: item.frequency || '',
             days: item.days || 3,
@@ -3475,6 +3269,7 @@
 
   // 保存病历（保存到数据库并本地暂存）
   const handleSaveRecord = async () => {
+    if (!validateQuickPatient()) return
     if (!props.patient) {
       ElMessage.warning(t('menus.outpatient.medicalRecord.selectPatientFirst'))
       return
@@ -3528,6 +3323,7 @@
         advice_precautions: getAdviceText() || '',
         // 模板类型
         template_type: currentTemplate.value,
+        record_format: getRecordFormat(),
         prescription_editor: getPrescriptionEditorState()
       }
 
@@ -3549,6 +3345,8 @@
       const storageKey = `medical_record_draft_${registerId}`
       const draftData = {
         medicalRecord: { ...medicalRecord.value },
+        template_type: currentTemplate.value,
+        record_format: getRecordFormat(),
         prescriptionList: [...prescriptionList.value],
         prescriptionServices: [...prescriptionServices.value],
         herbalRegimen: { ...herbalRegimen.value },
@@ -3587,6 +3385,8 @@
         if (draftData.medicalRecord) {
           Object.assign(medicalRecord.value, draftData.medicalRecord)
         }
+        if (draftData.record_format) restoreRecordFormat(draftData)
+        if (!medicalRecord.value.onsetDate) medicalRecord.value.onsetDate = getTodayOnsetDate()
         if (draftData.prescriptionList) {
           prescriptionList.value = draftData.prescriptionList
         }
@@ -3608,6 +3408,7 @@
 
   // 提交表单（完成就诊）
   const handleSubmit = async () => {
+    if (!validateQuickPatient()) return
     // 验证必填字段（包括诊断结果）
     const requiredFields = enabledFields.value.filter((f) => f.required)
     const missingFields = requiredFields.filter((f) => !medicalRecord.value[f.key])
@@ -3630,22 +3431,8 @@
       const activePatient = await ensureVisitPatient()
       if (!activePatient) return
 
-      // 收集提交数据
-      const submitData = enabledFields.value.reduce(
-        (acc, field) => {
-          const value = medicalRecord.value[field.key]
-          if (value) {
-            acc[field.key] = value
-          }
-          return acc
-        },
-        {} as Record<string, string>
-      )
-
-      // 诊断结果字段单独处理（enabledFields 中排除了 diagnosis）
-      if (isDiagnosisEnabled.value && medicalRecord.value.diagnosis) {
-        submitData.diagnosis = medicalRecord.value.diagnosis
-      }
+      // 隐藏格式项目只改变显示，保留已填写的病历内容。
+      const submitData = { ...medicalRecord.value }
 
       // 获取或创建就诊记录
       let visitId =
@@ -3698,6 +3485,7 @@
           advice_follow_up_date: null,
           advice_precautions: getAdviceText() || null,
           template_type: currentTemplate.value,
+          record_format: getRecordFormat(),
           prescription_editor: getPrescriptionEditorState()
         }
 
@@ -3732,7 +3520,7 @@
       if (prescriptionList.value.some((item) => prescriptionKind(item) === 'herbal')) {
         const regimen = herbalRegimen.value
         planParts.push(
-          `中药用法：${regimen.form}，${regimen.processing ? '加工，' : ''}共${regimen.doses}剂，${regimen.usage}，1日1剂，${regimen.frequency}，每次${regimen.volume}ml`
+          `中药用法：${regimen.form}，${regimen.processing ? '加工，' : ''}共${regimen.doses}剂，${regimen.usage}，1日${regimen.dailyDoses || 1}剂，${regimen.frequency}，每次${regimen.volume}ml`
         )
       }
 
@@ -3799,6 +3587,7 @@
           advice_follow_up_date: null,
           advice_precautions: getAdviceText() || null,
           template_type: currentTemplate.value,
+          record_format: getRecordFormat(),
           prescription_editor: getPrescriptionEditorState()
         }
         await fetchUpdateVisitRecord(visitId, supplementData)
@@ -3817,6 +3606,8 @@
             dosage_unit: item.dosageUnit || undefined,
             usage: item.usage || undefined,
             group_no: item.groupNo || 0,
+            drop_rate: item.dropRate || undefined,
+            skin_test: item.skinTest || undefined,
             remark: item.remark || undefined,
             unit: item.isSplitSale ? item.minPackUnit : item.unit || '盒',
             frequency:
@@ -3911,6 +3702,19 @@
       allergy_history: medicalRecord.value.allergyHistory || '',
       physical_exam: peText || medicalRecord.value.physicalExamination || '',
       tcm_diagnosis: tcmParts.join('\n') || '',
+      onset_date: medicalRecord.value.onsetDate || '',
+      personal_history: medicalRecord.value.personalHistory || '',
+      family_history: medicalRecord.value.familyHistory || '',
+      menstrual_history: medicalRecord.value.menstrualHistory || '',
+      epidemiological_history: medicalRecord.value.epidemiologicalHistory || '',
+      auxiliary_exam: medicalRecord.value.auxiliaryExamination || '',
+      diagnosis: medicalRecord.value.diagnosis || '',
+      differential_diagnosis: medicalRecord.value.differentialDiagnosis || '',
+      syndrome: medicalRecord.value.syndrome || '',
+      treatment: medicalRecord.value.treatment || '',
+      formula: medicalRecord.value.formula || '',
+      disposition: medicalRecord.value.disposition || '',
+      advice: adviceRecord.value.advice || '',
       // 体格检查详细数据
       temperature: physicalExam.value.temperature,
       blood_pressure:
@@ -4225,6 +4029,16 @@
     }
   }
 
+  .quick-patient-required {
+    flex-shrink: 0;
+    margin: -8px 0;
+    color: var(--el-text-color-secondary);
+    font-size: 12px;
+    line-height: 18px;
+    &.has-errors {
+      color: var(--el-color-danger);
+    }
+  }
   .medical-record-container {
     --medical-content-inset: 16px;
     position: relative;
@@ -4333,7 +4147,7 @@
               display: flex;
               align-items: center;
               justify-content: flex-start;
-              border-radius: 4px;
+              border-radius: 0;
               transition:
                 background-color 0.18s ease,
                 box-shadow 0.18s ease;
@@ -4345,9 +4159,7 @@
 
               &:focus-within {
                 background-color: var(--el-bg-color);
-                box-shadow:
-                  0 0 0 1px var(--el-color-primary) inset,
-                  0 0 0 3px rgba(64, 158, 255, 0.16);
+                box-shadow: 0 0 0 1px var(--el-color-primary) inset;
               }
 
               .borderless-input {
@@ -4365,6 +4177,54 @@
                   background-color: transparent;
                   border: none;
                   resize: none;
+                }
+              }
+
+              &.chief-complaint-content {
+                min-width: 0;
+                gap: 12px;
+
+                .chief-complaint-input {
+                  flex: 1;
+                  min-width: 0;
+                }
+
+                .chief-complaint-onset {
+                  display: flex;
+                  flex: 0 0 auto;
+                  align-items: center;
+                  color: var(--el-text-color-regular);
+                  font-size: 13px;
+                  white-space: nowrap;
+                }
+
+                :deep(.onset-date-picker) {
+                  width: 100px;
+                }
+
+                :deep(.onset-date-picker .el-input__wrapper) {
+                  padding: 0;
+                  background-color: transparent;
+                  box-shadow: none;
+                }
+
+                :deep(.onset-date-picker .el-input__prefix) {
+                  order: 2;
+                  margin-left: 3px;
+                }
+
+                :deep(.onset-date-picker .el-input__prefix-inner > :last-child) {
+                  margin-right: 0;
+                }
+
+                :deep(.onset-date-picker .el-input__inner) {
+                  font-size: 13px;
+                }
+
+                :deep(.onset-date-picker:not(.is-disabled) .el-input__wrapper),
+                :deep(.onset-date-picker:not(.is-disabled) .el-input__inner),
+                :deep(.onset-date-picker:not(.is-disabled) .el-input__icon) {
+                  cursor: pointer;
                 }
               }
 
@@ -4784,7 +4644,7 @@
               display: flex;
               align-items: center;
               min-width: 0;
-              border-radius: 4px;
+              border-radius: 0;
               transition:
                 background-color 0.18s ease,
                 box-shadow 0.18s ease;
@@ -4796,9 +4656,7 @@
 
               &:focus-within {
                 background-color: var(--el-bg-color);
-                box-shadow:
-                  0 0 0 1px var(--el-color-primary) inset,
-                  0 0 0 3px rgba(64, 158, 255, 0.16);
+                box-shadow: 0 0 0 1px var(--el-color-primary) inset;
               }
 
               .borderless-input {
@@ -4945,6 +4803,31 @@
     }
   }
 
+  :global(.onset-date-popper .el-picker-panel.has-sidebar) {
+    width: 322px;
+    padding-bottom: 40px;
+  }
+
+  :global(.onset-date-popper .el-picker-panel__body-wrapper .el-picker-panel__body) {
+    margin-left: 0;
+  }
+
+  :global(.onset-date-popper .el-picker-panel__sidebar) {
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    height: 40px;
+    padding-top: 0;
+    border-top: 1px solid var(--el-border-color-light);
+    border-right: none;
+  }
+
+  :global(.onset-date-popper .el-picker-panel__shortcut) {
+    height: 100%;
+    text-align: center;
+    color: var(--el-color-primary);
+  }
+
   // 药品选择对话框样式
   .drug-dialog-content {
     .search-bar {
@@ -5033,86 +4916,6 @@
         }
       }
     }
-  }
-
-  // 快捷词条浮动面板
-  .quick-terms-floating-panel {
-    position: fixed; // 改为fixed定位，不受滚动影响
-    z-index: 9999;
-    overflow: hidden;
-    width: min(100%, calc(100vw - 32px));
-    background: var(--el-fill-color-light);
-    border: 1px solid var(--el-border-color);
-    border-radius: 12px;
-    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
-    overflow: hidden;
-
-    .quick-terms-content {
-      padding: 10px 14px;
-
-      .term-group {
-        display: grid;
-        grid-template-columns: 64px minmax(0, 1fr);
-        align-items: start;
-        gap: 10px;
-        margin-bottom: 6px;
-        padding-bottom: 6px;
-        border-bottom: 1px dashed var(--el-border-color-lighter);
-
-        &:last-child {
-          margin-bottom: 0;
-          border-bottom: none;
-        }
-
-        .group-label {
-          margin-bottom: 0;
-          padding-bottom: 0;
-          border-bottom: none;
-          color: var(--el-text-color-primary);
-          font-size: 13px;
-          font-weight: 600;
-          line-height: 22px;
-        }
-
-        .term-items {
-          display: flex;
-          flex-wrap: wrap;
-          gap: 3px 14px;
-
-          .term-item {
-            display: inline-block;
-            padding: 0;
-            background-color: transparent;
-            border: none;
-            border-radius: 4px;
-            font-size: 13px;
-            line-height: 22px;
-            color: var(--el-text-color-regular);
-            cursor: pointer;
-            transition: all 0.2s;
-            user-select: none;
-
-            &:hover {
-              background-color: transparent;
-              color: var(--el-color-primary);
-            }
-
-            &:active {
-              transform: none;
-            }
-          }
-        }
-      }
-    }
-
-    .quick-terms-empty {
-      padding: 16px;
-      text-align: center;
-      color: var(--el-text-color-secondary);
-      font-size: 13px;
-    }
-
-    // 滚动条样式
   }
 
   .physical-exam-terms-panel {

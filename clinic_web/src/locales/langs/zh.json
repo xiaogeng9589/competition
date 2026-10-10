@@ -1243,6 +1243,12 @@
       "unknown": "未知"
     },
     "patient": "患者",
+    "patientName": "患者姓名",
+    "gender": "性别",
+    "phone": "手机号",
+    "consultationFee": "诊查费",
+    "visitTime": "就诊时间",
+    "seen": "已诊",
     "queueNumber": "排队号",
     "channel": "渠道",
     "statusLabel": "状态",

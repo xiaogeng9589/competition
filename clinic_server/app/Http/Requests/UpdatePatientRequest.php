@@ -33,6 +33,7 @@ class UpdatePatientRequest extends FormRequest
             'name' => 'sometimes|string|max:50',
             'gender' => 'sometimes|integer|in:0,1,2',
             'age' => 'sometimes|integer|min:0|max:150',
+            'age_months' => 'nullable|integer|min:0|max:11',
             'id_card' => 'nullable|string|max:20|unique:patient_infos,id_card,' . $patientId . ',id,deleted_at,NULL',
             'archive_no' => 'nullable|string|max:50',
             'source' => 'nullable|string|max:50',

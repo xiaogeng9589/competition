@@ -53,12 +53,14 @@ class PatientVisitRecord extends BaseModel
         'advice_precautions',
         'template_type',
         'prescription_editor',
+        'record_format',
         'nursing_record',
         'status'
     ];
 
     protected $casts = [
         'prescription_editor' => 'array',
+        'record_format' => 'array',
         'clinic_id' => 'integer',
         'patient_id' => 'integer',
         'register_id' => 'integer',

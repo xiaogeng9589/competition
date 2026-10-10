@@ -87,3 +87,56 @@ test('unconfigured providers never advertise credentials', function () {
     expect($providers[0]['configured'])->toBeFalse()->and($providers[0]['key'])->toBe('baichuan_m3_plus')
         ->and(array_key_exists('api_key', $providers[0]))->toBeFalse();
 });
+
+test('both medical modes deliver every formatted field to the model prompt', function (string $mode) {
+    $payload = medicalAiPatient();
+    $payload['mode'] = $mode;
+    $fields = [
+        'chief_complaint', 'present_illness', 'past_history', 'allergy_history', 'personal_history',
+        'menstrual_history', 'epidemiological_history', 'physical_exam', 'tcm_diagnosis',
+        'auxiliary_exam', 'diagnosis', 'syndrome', 'treatment', 'formula', 'disposition', 'advice',
+        'family_history', 'differential_diagnosis',
+    ];
+    foreach ($fields as $field) {
+        $payload['medical_record'][$field] = "field-value-{$field}";
+    }
+    $payload['medical_record']['onset_date'] = today()->subDay()->toDateString();
+    $payload['history_records'] = [['diagnosis' => '历史诊断', 'visitDate' => '2026-10-01', 'complaint' => '历史主诉标记']];
+    $stream = 'data: '.json_encode(['choices' => [['delta' => ['content' => '【诊断结果】待查'], 'finish_reason' => 'stop']]], JSON_UNESCAPED_UNICODE)."\n\ndata: [DONE]\n\n";
+    Http::fake(['api.baichuan-ai.com/*' => Http::response($stream, 200, ['Content-Type' => 'text/event-stream'])]);
+    $this->postJson('/api/ai/diagnosis/stream', $payload)->assertOk()->streamedContent();
+    Http::assertSent(function ($request) use ($payload) {
+        $prompt = $request->data()['messages'][0]['content'];
+        foreach ($payload['medical_record'] as $value) {
+            if (! str_contains($prompt, $value)) {
+                return false;
+            }
+        }
+
+        return str_contains($prompt, '发病日期: '.$payload['medical_record']['onset_date'])
+            && str_contains($prompt, '医生录入方药（供参考）: field-value-formula')
+            && str_contains($prompt, '流行病史: field-value-epidemiological_history')
+            && str_contains($prompt, '未提供的字段表示未知')
+            && str_contains($prompt, '未包含开处方编辑器的药品明细')
+            && str_contains($prompt, '历史主诉标记');
+    });
+})->with(['western', 'tcm']);
+
+test('missing clinical fields are explicit unknowns and future onset dates are rejected', function () {
+    $payload = medicalAiPatient();
+    $payload['medical_record']['onset_date'] = today()->addDay()->toDateString();
+    $this->postJson('/api/ai/diagnosis/stream', $payload)->assertUnprocessable()
+        ->assertJsonValidationErrors('medical_record.onset_date');
+    Http::assertNothingSent();
+    unset($payload['medical_record']['onset_date']);
+    $stream = 'data: '.json_encode(['choices' => [['delta' => ['content' => '补充病史'], 'finish_reason' => 'stop']]], JSON_UNESCAPED_UNICODE)."\n\ndata: [DONE]\n\n";
+    Http::fake(['api.baichuan-ai.com/*' => Http::response($stream, 200, ['Content-Type' => 'text/event-stream'])]);
+    $this->postJson('/api/ai/diagnosis/stream', $payload)->assertOk()->streamedContent();
+    Http::assertSent(function ($request) {
+        $prompt = $request->data()['messages'][0]['content'];
+
+        return str_contains($prompt, '发病日期: 未提供')
+            && str_contains($prompt, '辅助检查: 未提供')
+            && str_contains($prompt, '医生录入方药（供参考）: 未提供');
+    });
+});

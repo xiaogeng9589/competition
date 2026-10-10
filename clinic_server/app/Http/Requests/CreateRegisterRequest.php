@@ -32,6 +32,7 @@ class CreateRegisterRequest extends FormRequest
             'visit_date' => 'required|date',
             'time_period' => 'required|string|in:am,pm,night',
             'visit_time' => 'nullable|string',
+            'occupies_slot' => 'sometimes|boolean',
         ];
     }
 

@@ -78,6 +78,7 @@ class PatientController extends Controller
             'name' => $validated['name'],
             'gender' => $validated['gender'],
             'age' => $validated['age'],
+            'age_months' => $validated['age_months'] ?? null,
             'birth_date' => $validated['birth_date'] ?? null,
             'id_card' => $validated['id_card'] ?? null,
             'phone' => $validated['phone'],
@@ -133,7 +134,7 @@ class PatientController extends Controller
         // 过滤更新数据：允许 nullable 字段设置为 null
         $updateData = [];
         $nullableFields = array_merge(
-            ['id_card', 'address', 'past_history', 'allergy_history', 'insurance_no', 'birth_date'],
+            ['id_card', 'address', 'past_history', 'allergy_history', 'insurance_no', 'birth_date', 'age_months'],
             self::OPTIONAL_PROFILE_FIELDS
         );
         foreach ($validated as $key => $value) {

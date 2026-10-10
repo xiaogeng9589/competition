@@ -9,6 +9,8 @@
         :fetch-suggestions="fetchSuggestions"
         :trigger-on-focus="false"
         :placeholder="namePlaceholder"
+        maxlength="50"
+        aria-label="患者姓名"
         size="default"
         style="width: 100%; height: 100%"
         @update:model-value="updateFormField('name', $event)"
@@ -30,6 +32,8 @@
       :model-value="form.gender"
       size="default"
       class="quick-gender-select"
+      placeholder="性别"
+      aria-label="患者性别"
       :suffix-icon="OutpatientDropdownArrow"
       @update:model-value="updateFormField('gender', $event)"
     >
@@ -44,6 +48,7 @@
       :controls="false"
       size="default"
       class="quick-age-input"
+      aria-label="患者年龄"
       @update:model-value="emit('update:age', $event)"
     />
     <span class="quick-unit">岁</span>
@@ -54,6 +59,7 @@
       :controls="false"
       size="default"
       class="quick-month-input"
+      aria-label="患者月龄"
       @update:model-value="emit('update:month', $event)"
     />
     <span class="quick-unit">月</span>
@@ -61,6 +67,7 @@
     <ElInput
       :model-value="form.phone"
       placeholder="手机号"
+      aria-label="患者手机号"
       size="default"
       maxlength="11"
       class="quick-phone-input"
@@ -129,6 +136,8 @@
         :fetch-suggestions="fetchSuggestions"
         :trigger-on-focus="false"
         :placeholder="namePlaceholder"
+        maxlength="50"
+        aria-label="患者姓名"
         size="default"
         style="width: 100%; height: 100%"
         @update:model-value="updateFormField('name', $event)"
@@ -150,6 +159,8 @@
       :model-value="form.gender"
       size="default"
       class="quick-gender-select"
+      placeholder="性别"
+      aria-label="患者性别"
       :suffix-icon="OutpatientDropdownArrow"
       @update:model-value="updateFormField('gender', $event)"
     >
@@ -164,6 +175,7 @@
       :controls="false"
       size="default"
       class="quick-age-input"
+      aria-label="患者年龄"
       @update:model-value="emit('update:age', $event)"
     />
     <span class="quick-unit">岁</span>
@@ -174,6 +186,7 @@
       :controls="false"
       size="default"
       class="quick-month-input"
+      aria-label="患者月龄"
       @update:model-value="emit('update:month', $event)"
     />
     <span class="quick-unit">月</span>

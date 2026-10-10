@@ -122,7 +122,7 @@
     // 同步更新病历模板
     const tplRaw: any = medicalRecordRef.value?.currentTemplate
     const tpl: 'western' | 'chinese' =
-      (typeof tplRaw === 'string' ? tplRaw : tplRaw?.value) || 'western'
+      (typeof tplRaw === 'string' ? tplRaw : tplRaw?.value) === 'chinese' ? 'chinese' : 'western'
     if (tpl !== currentMedicalTemplate.value) {
       currentMedicalTemplate.value = tpl
       console.log('[AI Debug] Medical template updated:', tpl)

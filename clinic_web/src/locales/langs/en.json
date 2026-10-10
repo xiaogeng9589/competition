@@ -1242,6 +1242,12 @@
       "unknown": "Unknown"
     },
     "patient": "Patient",
+    "patientName": "Patient Name",
+    "gender": "Gender",
+    "phone": "Phone",
+    "consultationFee": "Consultation Fee",
+    "visitTime": "Visit Time",
+    "seen": "Seen",
     "queueNumber": "Queue No.",
     "channel": "Channel",
     "statusLabel": "Status",

@@ -19,58 +19,40 @@
       class="content-container app-scrollbar"
       view-style="display: block"
     >
-      <div class="context-section">
-        <div class="context-heading"
-          ><span>本次分析资料</span
-          ><span
-            >{{ contextChecks.filter((item) => item.passed).length }}/{{
-              contextChecks.length
-            }}</span
-          ></div
+      <div class="analysis-context">
+        <span class="analysis-context-status">{{ contextSummary }}</span>
+        <ElPopover
+          trigger="click"
+          placement="bottom-end"
+          :width="360"
+          :disabled="!filledClinicalInputs.length"
+          popper-class="ai-clinical-input-popover"
         >
-        <div class="context-checks">
-          <div
-            v-for="item in contextChecks"
-            :key="item.label"
-            class="context-check"
-            :class="{ passed: item.passed }"
+          <template #reference>
+            <ElButton size="small" text :disabled="!filledClinicalInputs.length">查看病历</ElButton>
+          </template>
+          <div class="clinical-input-heading">本次分析使用的病历</div>
+          <ElScrollbar max-height="320px">
+            <div v-for="item in filledClinicalInputs" :key="item.key" class="clinical-input-row">
+              <span class="clinical-input-label">{{ item.label }}</span>
+              <span class="clinical-input-value">{{ item.value }}</span>
+            </div>
+          </ElScrollbar>
+          <p class="clinical-input-note"
+            >未填写的资料视为未知。此处包含方药文本，不包含处方药品明细。</p
           >
-            <ArtSvgIcon
-              :icon="item.passed ? 'ri:checkbox-circle-fill' : 'ri:checkbox-blank-circle-line'"
-            />
-            <span>{{ item.label }}</span>
-          </div>
-        </div>
-        <p v-if="!canGenerate">{{
-          patientId ? '填写主诉或现病史后即可分析' : '请先选择就诊患者'
-        }}</p>
-        <p v-else-if="contextChecks.some((item) => !item.passed)"
-          >补充病史和检查，有助于提高建议质量</p
-        >
+        </ElPopover>
       </div>
       <!-- 中医模式配置区域 -->
       <div v-if="isTcmMode" class="tcm-config-section">
-        <!-- 数据完整度检查 -->
-        <div class="completeness-checks">
-          <div
-            v-for="(check, idx) in completenessChecks"
-            :key="idx"
-            class="check-item"
-            :class="{ passed: check.passed }"
-          >
-            <span class="check-label">{{ check.label }}</span>
-            <ArtSvgIcon
-              :icon="check.passed ? 'ri:checkbox-circle-fill' : 'ri:checkbox-blank-circle-line'"
-              class="check-icon"
-            />
-          </div>
-        </div>
+        <div class="analysis-settings-title">中医分析设置</div>
 
         <!-- 中医流派选择 -->
         <div class="tcm-config-row">
-          <span class="config-label">{{ $t('menus.outpatient.aiAssist.tcm.modelLabel') }}</span>
+          <span class="config-label">流派</span>
           <ElSelect
             v-model="tcmSchool"
+            aria-label="中医流派"
             size="small"
             style="flex: 1"
             :suffix-icon="OutpatientDropdownArrow"
@@ -86,7 +68,7 @@
 
         <!-- 治疗方式多选 -->
         <div class="tcm-config-row">
-          <span class="config-label">{{ $t('menus.outpatient.aiAssist.tcm.treatmentLabel') }}</span>
+          <span class="config-label">治疗</span>
           <div class="treatment-tags">
             <ElCheckboxGroup v-model="treatmentMethods" size="small">
               <ElCheckbox
@@ -101,9 +83,10 @@
 
         <!-- 药味数量选择（仅当选择了中药时显示） -->
         <div v-if="hasHerbsTreatment" class="tcm-config-row">
-          <span class="config-label">{{ $t('menus.outpatient.aiAssist.tcm.herbCountLabel') }}</span>
+          <span class="config-label">药味</span>
           <ElSelect
             v-model="herbCountRange"
+            aria-label="药味数量"
             size="small"
             style="flex: 1"
             :suffix-icon="OutpatientDropdownArrow"
@@ -118,15 +101,9 @@
         </div>
       </div>
 
-      <div v-if="!hasContent && !loading && !errorMsg" class="welcome-section">
-        <div class="welcome-icon">
-          <ArtSvgIcon icon="ri:brain-line" />
-        </div>
-        <h3>{{ $t('menus.outpatient.aiAssist.welcomeTitle') }}</h3>
-        <p>结合本次病历，提供问诊、诊断、检查与用药建议</p>
-        <div class="welcome-features"
-          ><span>专业分析</span><span>实时生成</span><span>医生确认后采纳</span></div
-        >
+      <div v-if="!hasContent && !loading && !errorMsg" class="analysis-empty">
+        <ArtSvgIcon icon="ri:chat-ai-line" />
+        <span>分析结果将在这里显示</span>
       </div>
       <!-- 思考过程 -->
       <div v-if="thinkingContent" class="thinking-section">
@@ -868,13 +845,9 @@
         {{
           loading
             ? $t('menus.outpatient.aiAssist.analyzing')
-            : isTcmMode
-              ? $t('menus.outpatient.aiAssist.tcmAnalyze')
-              : errorMsg || cancelled
-                ? '重新分析'
-                : completed
-                  ? '再次分析'
-                  : $t('menus.outpatient.aiAssist.analyze')
+            : errorMsg || cancelled || completed
+              ? '重新分析'
+              : '开始分析'
         }}
       </ElButton>
     </div>
@@ -932,27 +905,7 @@
     patientAge?: number
     visitRecordId?: number
     medicalTemplate?: 'western' | 'chinese'
-    medicalRecord?: {
-      chief_complaint?: string
-      present_illness?: string
-      past_history?: string
-      allergy_history?: string
-      physical_exam?: string
-      tcm_diagnosis?: string
-      syndrome?: string
-      treatment?: string
-      family_history?: string
-      personal_history?: string
-      surgical_history?: string
-      menstrual_history?: string
-      pregnancy_info?: string
-      gestational_week?: string
-      marital_history?: string
-      vaccination_history?: string
-      auxiliary_exam?: string
-      treatment_plan?: string
-      differential_diagnosis?: string
-    }
+    medicalRecord?: AiDiagnosisRequest['medical_record']
     historyRecords?: Array<{ diagnosis?: string; visitDate?: string; complaint?: string }>
   }>()
 
@@ -1026,25 +979,37 @@
         props.medicalRecord?.chief_complaint?.trim() || props.medicalRecord?.present_illness?.trim()
       )
   )
-  const contextChecks = computed(() => {
-    const record = props.medicalRecord || {}
-    return [
-      {
-        label: '主诉 / 现病史',
-        passed: !!(record.chief_complaint?.trim() || record.present_illness?.trim())
-      },
-      { label: '既往史', passed: !!record.past_history?.trim() },
-      { label: '过敏史', passed: !!record.allergy_history?.trim() },
-      {
-        label: '体格 / 辅助检查',
-        passed: !!(
-          record.physical_exam?.trim() ||
-          record.auxiliary_exam?.trim() ||
-          record.tcm_diagnosis?.trim()
-        )
-      }
-    ]
+  const contextSummary = computed(() => {
+    if (!props.patientId) return '请选择就诊患者'
+    if (!canGenerate.value) return '填写主诉或现病史后可分析'
+    return '已读取当前病历'
   })
+  const clinicalInputs = computed(() => {
+    const record = props.medicalRecord || {}
+    const fields: { key: keyof AiDiagnosisRequest['medical_record']; label: string }[] = [
+      { key: 'chief_complaint', label: '主诉' },
+      { key: 'onset_date', label: '发病日期' },
+      { key: 'present_illness', label: '现病史' },
+      { key: 'past_history', label: '既往史' },
+      { key: 'personal_history', label: '个人史' },
+      { key: 'allergy_history', label: '过敏史' },
+      { key: 'menstrual_history', label: '月经婚育史' },
+      { key: 'epidemiological_history', label: '流行病史' },
+      { key: 'physical_exam', label: '体格检查' },
+      { key: 'tcm_diagnosis', label: '望闻问切' },
+      { key: 'auxiliary_exam', label: '辅助检查' },
+      { key: 'diagnosis', label: '诊断' },
+      { key: 'syndrome', label: '辨证' },
+      { key: 'treatment', label: '治法' },
+      { key: 'formula', label: '方药' },
+      { key: 'disposition', label: '处置' },
+      { key: 'advice', label: '诊疗意见' },
+      { key: 'family_history', label: '家族史' },
+      { key: 'differential_diagnosis', label: '鉴别诊断' }
+    ]
+    return fields.map((item) => ({ ...item, value: record[item.key]?.trim() || '' }))
+  })
+  const filledClinicalInputs = computed(() => clinicalInputs.value.filter((item) => item.value))
   const checkProvider = async () => {
     checkingProvider.value = true
     errorMsg.value = ''
@@ -1124,25 +1089,6 @@
 
   // 是否选择了中药治疗
   const hasHerbsTreatment = computed(() => treatmentMethods.value.includes('herbs'))
-
-  // 数据完整度检查
-  const completenessChecks = computed(() => {
-    const record = props.medicalRecord || {}
-    return [
-      {
-        label: t('menus.outpatient.aiAssist.tcm.completeness.demographics'),
-        passed: !!(props.patientId && props.patientAge)
-      },
-      {
-        label: t('menus.outpatient.aiAssist.tcm.completeness.history'),
-        passed: !!(record.chief_complaint && record.present_illness)
-      },
-      {
-        label: t('menus.outpatient.aiAssist.tcm.completeness.examination'),
-        passed: !!(record.tcm_diagnosis || record.physical_exam)
-      }
-    ]
-  })
 
   const toggleExpand = (key: string) => {
     if (expandedPanels.value.has(key)) {
@@ -2040,46 +1986,19 @@
       overflow: hidden;
       padding: 16px;
       .tcm-config-section {
-        background: var(--el-fill-color-lighter);
-        border: 1px solid var(--el-border-color-lighter);
+        background: var(--el-bg-color);
+        border: 1px solid var(--el-border-color-light);
         border-radius: 8px;
-        padding: 14px;
-        margin-bottom: 16px;
+        padding: 12px;
+        margin-bottom: 12px;
         display: flex;
         flex-direction: column;
-        gap: 12px;
+        gap: 10px;
 
-        .completeness-checks {
-          display: flex;
-          flex-direction: column;
-          gap: 6px;
-          padding-bottom: 10px;
-          border-bottom: 1px solid var(--el-border-color-lighter);
-
-          .check-item {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            font-size: 13px;
-            color: var(--el-text-color-secondary);
-            padding: 4px 8px;
-            border-left: 3px solid var(--el-border-color);
-            border-radius: 2px;
-
-            &.passed {
-              color: var(--el-text-color-primary);
-              border-left-color: var(--el-color-success);
-            }
-
-            .check-icon {
-              font-size: 18px;
-              color: var(--el-border-color);
-            }
-
-            &.passed .check-icon {
-              color: var(--el-color-success);
-            }
-          }
+        .analysis-settings-title {
+          font-size: 13px;
+          font-weight: 500;
+          color: var(--el-text-color-primary);
         }
 
         .tcm-config-row {
@@ -2097,10 +2016,11 @@
 
           .treatment-tags {
             flex: 1;
+            min-width: 0;
             :deep(.el-checkbox-group) {
-              display: flex;
-              flex-wrap: wrap;
-              gap: 4px;
+              display: grid;
+              grid-template-columns: repeat(3, minmax(0, 1fr));
+              gap: 2px 8px;
             }
             :deep(.el-checkbox) {
               margin-right: 0;
@@ -2108,26 +2028,17 @@
           }
         }
       }
-      .welcome-section {
+      .analysis-empty {
         display: flex;
-        flex-direction: column;
         align-items: center;
-        padding: 40px 20px;
-        text-align: center;
-        .welcome-icon {
-          font-size: 48px;
-          color: var(--el-color-primary);
-          margin-bottom: 16px;
-          opacity: 0.6;
-        }
-        h3 {
-          font-size: 18px;
-          margin: 0 0 8px;
-        }
-        p {
-          font-size: 14px;
-          color: var(--el-text-color-secondary);
-          margin: 0;
+        justify-content: center;
+        gap: 8px;
+        padding: 48px 0;
+        font-size: 12px;
+        color: var(--el-text-color-placeholder);
+
+        .art-svg-icon {
+          font-size: 22px;
         }
       }
       .thinking-section {
@@ -2575,56 +2486,62 @@
     color: var(--el-text-color-secondary);
     margin-top: 2px;
   }
-  .context-section {
-    padding: 12px;
-    margin-bottom: 16px;
-    background: var(--el-fill-color-light);
-    border: 1px solid var(--art-card-border);
-    border-radius: 8px;
-  }
-  .context-heading {
-    display: flex;
-    justify-content: space-between;
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--el-text-color-primary);
-    margin-bottom: 10px;
-  }
-  .context-checks {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px 4px;
-  }
-  .context-check {
+  .analysis-context {
     display: flex;
     align-items: center;
-    gap: 4px;
-    color: var(--el-text-color-placeholder);
-    font-size: 11px;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 14px;
   }
-  .context-check.passed {
-    color: var(--el-color-primary);
-  }
-  .context-section p {
-    color: var(--el-text-color-secondary);
-    font-size: 11px;
-    margin: 10px 0 0;
+
+  .analysis-context-status {
+    min-width: 0;
+    font-size: 12px;
     line-height: 1.6;
+    color: var(--el-text-color-secondary);
   }
-  .welcome-features {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: 6px;
-    margin-top: 16px;
-  }
-  .welcome-features span {
-    padding: 4px 7px;
-    border-radius: 4px;
+
+  .analysis-context :deep(.el-button) {
+    flex-shrink: 0;
+    padding: 4px 0;
     color: var(--el-color-primary);
-    background: var(--el-color-primary-light-9);
-    font-size: 10px;
   }
+
+  .clinical-input-heading {
+    margin-bottom: 10px;
+    font-size: 13px;
+    font-weight: 500;
+  }
+
+  .clinical-input-note {
+    margin: 10px 0 0;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--el-text-color-secondary);
+  }
+
+  :global(.ai-clinical-input-popover) {
+    max-width: calc(100vw - 32px);
+  }
+
+  .clinical-input-row {
+    display: flex;
+    gap: 8px;
+    padding: 5px 0;
+    font-size: 12px;
+  }
+
+  .clinical-input-label {
+    flex: 0 0 72px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .clinical-input-value {
+    min-width: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
   .raw-result {
     margin: 12px 0;
     border: 1px solid var(--art-card-border);

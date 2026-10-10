@@ -72,7 +72,14 @@ class RegisterRecordController extends Controller
             return $this->error('无权限操作该患者的挂号记录', [], 403);
         }
 
-        $deptId = $validated['dept_id'] ?? $this->resolveDeptForDoctor((int) $patient->clinic_id, (int) $validated['doctor_id']);
+        $doctorDeptId = $this->resolveDeptForDoctor((int) $patient->clinic_id, (int) $validated['doctor_id']);
+        $deptId = $validated['dept_id'] ?? $doctorDeptId;
+        if (!$doctorDeptId || !DeptDoctorRelation::where('doctor_id', $validated['doctor_id'])
+            ->where('dept_id', $deptId)->whereNull('deleted_at')
+            ->whereHas('department', fn ($query) => $query->where('clinic_id', $patient->clinic_id)->whereNull('deleted_at'))
+            ->exists()) {
+            return $this->error('请选择本诊所科室内的医生', [], 400);
+        }
         if (!$deptId) {
             return $this->error('该医生未关联科室，无法挂号', [], 400);
         }
@@ -84,73 +91,95 @@ class RegisterRecordController extends Controller
             (string) $validated['visit_date']
         );
 
-        if (!$schedule || (int) $schedule['status'] !== 1) {
-            return $this->error('该医生当天休息停诊，无法挂号', [], 400);
-        }
-
-        // 验证所选时段是否有排班
         $timePeriod = $validated['time_period'];
-        $periodScheduled = match ($timePeriod) {
-            'am' => !empty($schedule['am_start']) && !empty($schedule['am_end']),
-            'pm' => !empty($schedule['pm_start']) && !empty($schedule['pm_end']),
-            'night' => !empty($schedule['night_start']) && !empty($schedule['night_end']),
-            default => false,
-        };
+        $isAppointment = ($validated['register_type'] ?? 'register') === 'appointment';
+        $hasSchedule = $schedule && (int) $schedule['status'] === 1
+            && collect(['am', 'pm', 'night'])->contains(
+                fn ($period) => !empty($schedule[$period . '_start']) && !empty($schedule[$period . '_end'])
+            );
 
-        if (!$periodScheduled) {
-            $periodLabel = match ($timePeriod) { 'am' => '上午', 'pm' => '下午', 'night' => '晚上', default => '' };
-            return $this->error("该医生{$periodLabel}没有排班，无法挂号", [], 400);
-        }
-
-        $clinicSettings = ClinicSetting::valuesForClinic((int) $patient->clinic_id);
-        if (($validated['register_type'] ?? 'register') === 'appointment') {
-            if (! $clinicSettings['booking_enabled']) {
-                return $this->error('诊所暂未开放预约', [], 400);
-            }
-            $releaseAt = Carbon::parse($validated['visit_date'])
-                ->subDays((int) $clinicSettings['release_days'])
-                ->setTimeFromTimeString($clinicSettings['release_time']);
-            if (now()->lt($releaseAt)) {
-                return $this->error('该日期尚未放号', [], 400);
-            }
-            $periodEnd = $schedule[$timePeriod . '_end'];
-            $deadline = Carbon::parse($validated['visit_date'] . ' ' . $periodEnd)
-                ->subMinutes((int) $clinicSettings['expiry_minutes']);
-            if (now()->gte($deadline)) {
-                return $this->error('该时段已停止预约', [], 400);
-            }
-            if ($clinicSettings['booking_mode'] === 'interval') {
-                $visitTime = $validated['visit_time'] ?? null;
-                if (! $visitTime || ! preg_match('/^\d{2}:\d{2}$/', $visitTime)) {
-                    return $this->error('请选择有效的预约时间', [], 400);
-                }
-                $start = Carbon::parse($validated['visit_date'] . ' ' . $schedule[$timePeriod . '_start']);
-                $selected = Carbon::parse($validated['visit_date'] . ' ' . $visitTime);
-                $minutes = $start->diffInMinutes($selected, false);
-                if ($minutes < 0 || $selected->gte(Carbon::parse($validated['visit_date'] . ' ' . $periodEnd))
-                    || $minutes % (int) $clinicSettings['booking_interval'] !== 0) {
-                    return $this->error('预约时间不在可选时段内', [], 400);
-                }
+        // 现场挂号可直接记录未排班就诊；预约继续校验排班和号源。
+        $occupiesSlot = $isAppointment || (bool) ($validated['occupies_slot'] ?? $hasSchedule);
+        if (!$isAppointment && !$occupiesSlot) {
+            $periodEnd = ['am' => '12:00', 'pm' => '18:00', 'night' => '23:59'][$timePeriod];
+            if (now()->gte(Carbon::parse($validated['visit_date'] . ' ' . $periodEnd))) {
+                return $this->error('该就诊时段已结束，请选择其他时段', [], 400);
             }
         }
-        // 号源上限以诊所设置为准
-        $maxSlots = $schedule['shift_details'][$timePeriod]['quota'] ?? match ($timePeriod) {
-            'am' => $schedule['shift_details']['am']['quota'] ?? $clinicSettings['morning_slots'],
-            'pm' => $schedule['shift_details']['pm']['quota'] ?? $clinicSettings['afternoon_slots'],
-            'night' => $schedule['shift_details']['night']['quota'] ?? $clinicSettings['evening_slots'],
-            default => 0,
-        };
 
-        // 查询该医生当天该时段已挂号数（排除已取消的）
-        $usedSlots = RegisterRecord::where('doctor_id', $validated['doctor_id'])
-            ->whereDate('visit_date', $validated['visit_date'])
-            ->where('time_period', $timePeriod)
-            ->whereNotIn('status', [4]) // 排除已取消
-            ->count();
+        if ($occupiesSlot) {
+            if (!$schedule || (int) $schedule['status'] !== 1) {
+                return $this->error('该医生当天休息停诊，无法挂号', [], 400);
+            }
 
-        if ($usedSlots >= $maxSlots) {
-            $periodLabel = match ($timePeriod) { 'am' => '上午', 'pm' => '下午', 'night' => '晚上', default => '' };
-            return $this->error("该医生{$periodLabel}号源已满（{$maxSlots}个），请选择其他时段", [], 400);
+            // 验证所选时段是否有排班
+            $periodScheduled = match ($timePeriod) {
+                'am' => !empty($schedule['am_start']) && !empty($schedule['am_end']),
+                'pm' => !empty($schedule['pm_start']) && !empty($schedule['pm_end']),
+                'night' => !empty($schedule['night_start']) && !empty($schedule['night_end']),
+                default => false,
+            };
+
+            if (!$periodScheduled) {
+                $periodLabel = match ($timePeriod) { 'am' => '上午', 'pm' => '下午', 'night' => '晚上', default => '' };
+                return $this->error("该医生{$periodLabel}没有排班，无法挂号", [], 400);
+            }
+
+            if (now()->gte(Carbon::parse($validated['visit_date'] . ' ' . $schedule[$timePeriod . '_end']))) {
+                return $this->error('该就诊时段已结束，请选择其他时段', [], 400);
+            }
+
+            $clinicSettings = ClinicSetting::valuesForClinic((int) $patient->clinic_id);
+            if (($validated['register_type'] ?? 'register') === 'appointment') {
+                if (! $clinicSettings['booking_enabled']) {
+                    return $this->error('诊所暂未开放预约', [], 400);
+                }
+                $releaseAt = Carbon::parse($validated['visit_date'])
+                    ->subDays((int) $clinicSettings['release_days'])
+                    ->setTimeFromTimeString($clinicSettings['release_time']);
+                if (now()->lt($releaseAt)) {
+                    return $this->error('该日期尚未放号', [], 400);
+                }
+                $periodEnd = $schedule[$timePeriod . '_end'];
+                $deadline = Carbon::parse($validated['visit_date'] . ' ' . $periodEnd)
+                    ->subMinutes((int) $clinicSettings['expiry_minutes']);
+                if (now()->gte($deadline)) {
+                    return $this->error('该时段已停止预约', [], 400);
+                }
+                if ($clinicSettings['booking_mode'] === 'interval') {
+                    $visitTime = $validated['visit_time'] ?? null;
+                    if (! $visitTime || ! preg_match('/^\d{2}:\d{2}$/', $visitTime)) {
+                        return $this->error('请选择有效的预约时间', [], 400);
+                    }
+                    $start = Carbon::parse($validated['visit_date'] . ' ' . $schedule[$timePeriod . '_start']);
+                    $selected = Carbon::parse($validated['visit_date'] . ' ' . $visitTime);
+                    $minutes = $start->diffInMinutes($selected, false);
+                    if ($minutes < 0 || $selected->gte(Carbon::parse($validated['visit_date'] . ' ' . $periodEnd))
+                        || $minutes % (int) $clinicSettings['booking_interval'] !== 0) {
+                        return $this->error('预约时间不在可选时段内', [], 400);
+                    }
+                }
+            }
+            // 号源上限以诊所设置为准
+            $maxSlots = $schedule['shift_details'][$timePeriod]['quota'] ?? match ($timePeriod) {
+                'am' => $schedule['shift_details']['am']['quota'] ?? $clinicSettings['morning_slots'],
+                'pm' => $schedule['shift_details']['pm']['quota'] ?? $clinicSettings['afternoon_slots'],
+                'night' => $schedule['shift_details']['night']['quota'] ?? $clinicSettings['evening_slots'],
+                default => 0,
+            };
+
+            // 查询该医生当天该时段已挂号数（排除已取消的）
+            $usedSlots = RegisterRecord::where('doctor_id', $validated['doctor_id'])
+                ->whereDate('visit_date', $validated['visit_date'])
+                ->where('time_period', $timePeriod)
+                ->where('occupies_slot', true)
+                ->whereNotIn('status', [4]) // 排除已取消
+                ->count();
+
+            if ($usedSlots >= $maxSlots) {
+                $periodLabel = match ($timePeriod) { 'am' => '上午', 'pm' => '下午', 'night' => '晚上', default => '' };
+                return $this->error("该医生{$periodLabel}号源已满（{$maxSlots}个），请选择其他时段", [], 400);
+            }
         }
 
         // 生成排队号（当天该诊所的序号）
@@ -173,6 +202,7 @@ class RegisterRecordController extends Controller
             'visit_date' => $validated['visit_date'],
             'time_period' => $timePeriod,
             'visit_time' => $validated['visit_time'] ?? null,
+            'occupies_slot' => $occupiesSlot,
             'queue_no' => $queueNo,
             'status' => 1, // 默认待就诊
             'cancel_reason' => null
@@ -235,6 +265,7 @@ class RegisterRecordController extends Controller
 
         // 查询已用号源
         $usedCounts = RegisterRecord::where('doctor_id', $doctorId)
+            ->where('occupies_slot', true)
             ->whereDate('visit_date', $visitDate)
             ->whereNotIn('status', [4])
             ->selectRaw("time_period, COUNT(*) as used")

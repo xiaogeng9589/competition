@@ -241,8 +241,9 @@
   .grouped .drug-group {
     background: color-mix(in srgb, var(--el-color-primary) 6%, var(--el-bg-color));
   }
-  .prescription-drug-row:hover .drug-group {
-    box-shadow: inset 0 0 0 1px var(--el-color-primary);
+  .drug-cell:hover,
+  .drug-cell:focus-within {
+    background: var(--el-color-primary-light-9);
   }
   .drug-group :deep(.el-select__wrapper) {
     border-radius: 0;
@@ -274,6 +275,12 @@
   .drug-cell .el-select {
     min-width: 0;
     width: 100%;
+  }
+  .drug-cell > .el-select,
+  .drug-cell > .el-input-number,
+  .drug-cell > .el-input {
+    height: auto;
+    align-self: stretch;
   }
   .drug-cell :deep(.el-select__wrapper),
   .drug-cell :deep(.el-input__wrapper) {

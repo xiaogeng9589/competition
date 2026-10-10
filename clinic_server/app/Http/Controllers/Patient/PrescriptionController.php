@@ -108,6 +108,8 @@ class PrescriptionController extends Controller
                 'usage' => $item['usage'] ?? null,
                 'group_no' => ($item['group_no'] ?? 0) ?: null,
                 'remark' => $item['remark'] ?? null,
+                'drop_rate' => $item['drop_rate'] ?? null,
+                'skin_test' => $item['skin_test'] ?? null,
                 'unit' => $item['unit'],
                 'frequency' => $item['frequency'],
                 'course' => $item['course'],

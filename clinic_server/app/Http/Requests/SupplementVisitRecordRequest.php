@@ -43,7 +43,8 @@ class SupplementVisitRecordRequest extends FormRequest
             'advice_lifestyle' => 'nullable|string',
             'advice_follow_up_date' => 'nullable|date',
             'advice_precautions' => 'nullable|string',
-            'template_type' => 'nullable|string|in:western,chinese',
+            'template_type' => 'nullable|string|in:western,chinese,dental',
+            ...\App\Support\MedicalRecordFormat::rules(),
             'prescription_editor' => 'nullable|array:items,services,regimen',
             'prescription_editor.items' => 'sometimes|array|max:200',
             'prescription_editor.services' => 'sometimes|array|max:100',
@@ -55,6 +56,7 @@ class SupplementVisitRecordRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'record_format.fields.onsetDate.before_or_equal' => '发病日期不能晚于今天',
             'advice_follow_up_date.date' => '复诊日期格式无效，请选择正确的日期',
             'status.integer' => '状态必须是整数',
             'status.in' => '状态值无效，只能是1、2或3',

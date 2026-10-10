@@ -194,6 +194,7 @@ class PatientVisitRecordController extends Controller
                 'advice_precautions' => $validated['advice_precautions'] ?? null,
                 'template_type' => $validated['template_type'] ?? 'western',
                 'prescription_editor' => $validated['prescription_editor'] ?? null,
+                'record_format' => $validated['record_format'] ?? null,
                 'status' => $validated['status'] ?? 1,
             ]);
 
@@ -343,6 +344,7 @@ class PatientVisitRecordController extends Controller
             'advice_precautions',
             'template_type',
             'prescription_editor',
+            'record_format',
             'status',
         ];
 

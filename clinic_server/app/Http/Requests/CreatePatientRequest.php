@@ -23,6 +23,7 @@ class CreatePatientRequest extends FormRequest
             'name' => 'required|string|max:50',
             'gender' => 'required|integer|in:0,1,2',
             'age' => 'required|integer|min:0|max:150',
+            'age_months' => 'nullable|integer|min:0|max:11',
             'id_card' => 'nullable|string|max:20|unique:patient_infos,id_card,NULL,id,deleted_at,NULL',
             'archive_no' => 'nullable|string|max:50',
             'source' => 'nullable|string|max:50',

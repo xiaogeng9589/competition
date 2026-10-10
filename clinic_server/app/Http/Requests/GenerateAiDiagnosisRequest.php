@@ -22,6 +22,7 @@ class GenerateAiDiagnosisRequest extends FormRequest
             'medical_record' => 'required|array',
             'medical_record.chief_complaint' => 'required_without:medical_record.present_illness|nullable|string|max:500',
             'medical_record.present_illness' => 'required_without:medical_record.chief_complaint|nullable|string|max:2000',
+            'medical_record.onset_date' => 'nullable|date_format:Y-m-d|before_or_equal:today',
             'history_records' => 'nullable|array|max:5',
             'history_records.*' => 'array',
             'history_records.*.diagnosis' => 'nullable|string|max:1000',
@@ -35,7 +36,7 @@ class GenerateAiDiagnosisRequest extends FormRequest
             'treatment_methods.*' => 'string|in:herbs,acupuncture,moxibustion,cupping,scraping,plaster',
             'herb_count_range' => 'nullable|string|in:5-8,10-15,15-20',
         ];
-        foreach (['past_history', 'allergy_history', 'physical_exam', 'tcm_diagnosis', 'syndrome', 'treatment', 'family_history', 'personal_history', 'surgical_history', 'menstrual_history', 'pregnancy_info', 'gestational_week', 'marital_history', 'vaccination_history', 'auxiliary_exam', 'treatment_plan', 'differential_diagnosis'] as $field) {
+        foreach (['past_history', 'allergy_history', 'physical_exam', 'tcm_diagnosis', 'syndrome', 'treatment', 'family_history', 'personal_history', 'surgical_history', 'menstrual_history', 'pregnancy_info', 'gestational_week', 'marital_history', 'vaccination_history', 'auxiliary_exam', 'treatment_plan', 'differential_diagnosis', 'epidemiological_history', 'diagnosis', 'formula', 'disposition', 'advice'] as $field) {
             $rules["medical_record.$field"] = 'nullable|string|max:2000';
         }
 
@@ -47,6 +48,7 @@ class GenerateAiDiagnosisRequest extends FormRequest
         return [
             'medical_record.chief_complaint.required_without' => '请至少填写主诉或现病史',
             'medical_record.present_illness.required_without' => '请至少填写主诉或现病史',
+            'medical_record.onset_date.before_or_equal' => '发病日期不能晚于今天',
             'patient_id.exists' => '当前诊所无法访问该患者',
             'visit_record_id.exists' => '就诊记录与当前患者不匹配',
         ];

@@ -28,6 +28,8 @@ class CreatePrescriptionRequest extends FormRequest
             'drug_items.*.dosage' => 'required|numeric|min:0',
             'drug_items.*.dosage_unit' => 'nullable|string|max:20',
             'drug_items.*.usage' => 'nullable|string|max:50',
+            'drug_items.*.drop_rate' => 'nullable|string|max:50',
+            'drug_items.*.skin_test' => 'nullable|string|in:需皮试,免皮试,续用,阴性,阳性',
             'drug_items.*.group_no' => 'nullable|integer|between:0,99',
             'drug_items.*.remark' => 'nullable|string|max:200',
             'drug_items.*.unit' => 'required|string|max:20',

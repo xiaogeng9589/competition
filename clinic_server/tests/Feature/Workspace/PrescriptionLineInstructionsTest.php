@@ -57,3 +57,18 @@ test('invalid group or oversized notes cannot create a prescription', function (
         ->assertJsonValidationErrors(['drug_items.0.group_no', 'drug_items.0.remark']);
     expect(PrescriptionOrder::count())->toBe($count);
 });
+
+
+test('infusion rate and skin test survive prescription reload', function (string $skinTest) {
+    $user = User::where('username', 'admin')->firstOrFail();
+    Sanctum::actingAs($user);
+    $payload = instructionPrescriptionPayload($user);
+    $payload['drug_items'][0]['usage'] = '静脉滴注';
+    $payload['drug_items'][0]['drop_rate'] = '60 滴/分钟';
+    $payload['drug_items'][0]['skin_test'] = $skinTest;
+    $response = $this->postJson('/api/prescriptions', $payload)->assertCreated();
+    $id = $response->json('data.id');
+    $this->getJson("/api/prescriptions/{$id}")->assertOk()
+        ->assertJsonPath('data.drug_items.0.drop_rate', '60 滴/分钟')
+        ->assertJsonPath('data.drug_items.0.skin_test', $skinTest);
+})->with(['阴性', '续用']);

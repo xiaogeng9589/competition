@@ -203,84 +203,110 @@
             </ElSelect>
           </div>
 
-          <ElScrollbar
+          <ElTable
             v-if="viewMode === 'list'"
-            class="patient-list-view app-scrollbar"
             v-loading="loading"
-            view-style="display: flex"
+            :data="registerRows"
+            row-key="id"
+            border
+            height="100%"
+            highlight-current-row
+            :current-row-key="selectedRegisterId"
+            class="registration-table"
+            @row-click="(row) => (selectedRegisterId = row.id)"
           >
-            <div class="registration-list-header">
-              <span>{{ t('registerWorkbench.patient') }}</span>
-              <div class="registration-visit-info">
-                <span>{{ t('registerWorkbench.queueNumber') }}</span>
-                <span>{{ t('registerWorkbench.department') }}</span>
-                <span>{{ t('registerWorkbench.doctor') }}</span>
-                <span>{{ t('registerWorkbench.expectedTime') }}</span>
-              </div>
-              <span>{{ t('registerWorkbench.statusLabel') }}</span>
-              <span class="registration-actions-heading">{{ t('registerWorkbench.actions') }}</span>
-            </div>
-            <article
-              v-for="row in registerRows"
-              :key="row.id"
-              class="registration-patient-card"
-              :class="{
-                active: selectedRegisterId === row.id,
-                female: row.patient?.gender === 2
-              }"
-              @click="selectedRegisterId = row.id"
-            >
-              <div class="registration-patient-identity">
-                <div class="registration-patient-icon">
-                  <ArtSvgIcon icon="ri:user-3-line" />
-                </div>
-                <div class="registration-patient-main">
-                  <strong>{{ row.patient?.name || '--' }}</strong>
-                  <small>{{ formatPatientMeta(row.patient) }}</small>
-                </div>
-              </div>
-
-              <div class="registration-visit-info">
-                <span class="registration-queue-no">{{ row.queue_no || '--' }}</span>
-                <span>{{ row.department?.name || '--' }}</span>
-                <span>{{ row.doctor?.real_name || '--' }}</span>
-                <span>{{ formatVisitTime(row) }}</span>
-              </div>
-
-              <span class="registration-status" :class="`status-${row.status}`">
-                {{ statusConfig(row.status).text }}
-              </span>
-
-              <div class="registration-row-actions" @click.stop>
-                <ElButton text @click="showDialog('view', row)">
-                  {{ t('registerWorkbench.details') }}
-                </ElButton>
+            <ElTableColumn :label="t('registerWorkbench.patientName')" min-width="150" fixed="left">
+              <template #default="{ row }">
                 <ElButton
-                  v-if="row.status === 1 && hasAuth('REGISTER_CALL')"
+                  link
                   type="primary"
-                  size="small"
-                  :loading="callingIds.has(row.id)"
-                  @click="handleCall(row)"
+                  class="registration-patient-link"
+                  @click.stop="showDialog('view', row)"
                 >
-                  {{ t('registerWorkbench.call') }}
+                  <ArtSvgIcon icon="ri:user-3-fill" />
+                  <span>{{ row.patient?.name || '--' }}</span>
                 </ElButton>
-                <ElButton
-                  v-if="[1, 2].includes(row.status) && hasAuth('REGISTER_CANCEL')"
-                  type="danger"
-                  plain
-                  size="small"
-                  @click="handleCancel(row)"
-                >
-                  {{ t('common.cancel') }}
-                </ElButton>
-              </div>
-            </article>
-
-            <ElEmpty
-              v-if="!loading && !registerRows.length"
-              :description="t('registerWorkbench.noRecords')"
-            />
-          </ElScrollbar>
+              </template>
+            </ElTableColumn>
+            <ElTableColumn :label="t('registerWorkbench.gender')" width="64">
+              <template #default="{ row }">{{ formatGender(row.patient?.gender) }}</template>
+            </ElTableColumn>
+            <ElTableColumn :label="t('registerWorkbench.phone')" min-width="125">
+              <template #default="{ row }">{{ formatPhone(row.patient?.phone) }}</template>
+            </ElTableColumn>
+            <ElTableColumn :label="t('registerWorkbench.statusLabel')" width="90">
+              <template #default="{ row }">
+                <span class="registration-status" :class="`status-${row.status}`">
+                  <i />{{
+                    row.status === 3 ? t('registerWorkbench.seen') : statusConfig(row.status).text
+                  }}
+                </span>
+              </template>
+            </ElTableColumn>
+            <ElTableColumn :label="t('registerWorkbench.channel')" width="75">
+              <template #default="{ row }">{{
+                row.register_type === 'appointment'
+                  ? t('registerWorkbench.appointment')
+                  : t('registerWorkbench.walkIn')
+              }}</template>
+            </ElTableColumn>
+            <ElTableColumn
+              :label="t('registerWorkbench.doctor')"
+              min-width="90"
+              show-overflow-tooltip
+            >
+              <template #default="{ row }">{{ row.doctor?.real_name || '--' }}</template>
+            </ElTableColumn>
+            <ElTableColumn
+              :label="t('registerWorkbench.department')"
+              min-width="85"
+              show-overflow-tooltip
+            >
+              <template #default="{ row }">{{ row.department?.name || '--' }}</template>
+            </ElTableColumn>
+            <ElTableColumn :label="t('registerWorkbench.queueNumber')" min-width="85">
+              <template #default="{ row }">{{ formatQueueNumber(row) }}</template>
+            </ElTableColumn>
+            <ElTableColumn :label="t('registerWorkbench.consultationFee')" min-width="80">
+              <template #default="{ row }">{{ Number(row.fee || 0).toFixed(2) }}</template>
+            </ElTableColumn>
+            <ElTableColumn :label="t('registerWorkbench.visitType')" width="75">
+              <template #default="{ row }">{{ row.visit_kind || '--' }}</template>
+            </ElTableColumn>
+            <ElTableColumn :label="t('registerWorkbench.visitTime')" min-width="180">
+              <template #default="{ row }">{{ formatVisitTime(row) }}</template>
+            </ElTableColumn>
+            <ElTableColumn :label="t('registerWorkbench.actions')" width="170" fixed="right">
+              <template #default="{ row }">
+                <div class="registration-row-actions" @click.stop>
+                  <ElButton text @click="showDialog('view', row)">
+                    {{ t('registerWorkbench.details') }}
+                  </ElButton>
+                  <ElButton
+                    v-if="row.status === 1 && hasAuth('REGISTER_CALL')"
+                    type="primary"
+                    size="small"
+                    :loading="callingIds.has(row.id)"
+                    @click="handleCall(row)"
+                  >
+                    {{ t('registerWorkbench.call') }}
+                  </ElButton>
+                  <ElButton
+                    v-if="[1, 2].includes(row.status) && hasAuth('REGISTER_CANCEL')"
+                    type="danger"
+                    plain
+                    size="small"
+                    @click="handleCancel(row)"
+                  >
+                    {{ t('common.cancel') }}
+                  </ElButton>
+                </div>
+              </template>
+            </ElTableColumn>
+            <template #empty
+              ><ElEmpty :description="t('registerWorkbench.noRecords')" :image-size="64"
+            /></template>
+          </ElTable>
 
           <ElScrollbar
             v-else
@@ -433,13 +459,6 @@
     t('registerWorkbench.weekdays.fri'),
     t('registerWorkbench.weekdays.sat')
   ])
-  const workflowSteps = computed(() => [
-    t('registerWorkbench.workflow.appointment'),
-    t('registerWorkbench.workflow.confirm'),
-    t('registerWorkbench.workflow.checkin'),
-    t('registerWorkbench.workflow.triage'),
-    t('registerWorkbench.workflow.call')
-  ])
   const calendarTitle = computed(() =>
     new Intl.DateTimeFormat(locale.value.startsWith('zh') ? 'zh-CN' : 'en-US', {
       year: 'numeric',
@@ -523,36 +542,37 @@
     return map[status] || { text: t('registerWorkbench.status.unknown'), type: 'info' as const }
   }
 
+  const periodLabel = (period: string) =>
+    ['am', 'pm', 'night'].includes(period) ? t(`registerWorkbench.period.${period}`) : ''
+
+  const formatQueueNumber = (row: any) =>
+    row.queue_no ? `${periodLabel(row.time_period)}${row.queue_no}` : '--'
+
   const formatVisitTime = (row: any) => {
-    const period = {
-      am: t('registerWorkbench.period.am'),
-      pm: t('registerWorkbench.period.pm'),
-      night: t('registerWorkbench.period.night')
-    }[row.time_period as 'am' | 'pm' | 'night']
+    const date = String(row.visit_date || row.register_time || '').slice(0, 10)
     const time = row.visit_time ? String(row.visit_time).slice(0, 5) : ''
-    return [period, time].filter(Boolean).join(' ') || '--'
+    const ranges: Record<string, [string, string]> = {
+      am: ['06:00', '12:00'],
+      pm: ['12:00', '18:00'],
+      night: ['18:00', '23:59']
+    }
+    const range = ranges[row.time_period]
+    const display =
+      row.occupies_slot === false && range
+        ? `${time || range[0]}-${range[1]}`
+        : time || periodLabel(row.time_period)
+    return [date, display].filter(Boolean).join(' ') || '--'
   }
 
-  const maskPhone = (phone?: string) => {
-    if (!phone) return t('registerWorkbench.noPhone')
-    return String(phone).replace(/(\d{3})\d+(\d{4})/, '$1****$2')
-  }
+  const formatPhone = (phone?: string) =>
+    phone ? String(phone).replace(/^(\d{3})(\d{4})(\d{4})$/, '$1 $2 $3') : '--'
 
-  const formatPatientMeta = (patient?: Record<string, any>) => {
-    if (!patient) return '--'
-    const gender =
-      patient.gender === 1
-        ? t('registerWorkbench.male')
-        : patient.gender === 2
-          ? t('registerWorkbench.female')
-          : t('registerWorkbench.genderUnknown')
-    const age = patient.real_time_age ?? patient.age
-    const ageLabel =
-      age === undefined || age === null || age === ''
-        ? t('registerWorkbench.ageUnknown')
-        : t('registerWorkbench.ageYears', { age })
-    return [gender, ageLabel, maskPhone(patient.phone)].join(' · ')
-  }
+  const formatGender = (gender?: number) =>
+    gender === 1
+      ? t('registerWorkbench.male')
+      : gender === 2
+        ? t('registerWorkbench.female')
+        : t('registerWorkbench.genderUnknown')
 
   const { data, loading, pagination, getData, searchParams, handleCurrentChange, refreshData } =
     useTable<typeof fetchSearchRegisters>({
@@ -695,19 +715,31 @@
       return
     }
     const header = [
-      t('registerWorkbench.patient'),
-      t('registerWorkbench.queueNumber'),
-      t('registerWorkbench.department'),
-      t('registerWorkbench.doctor'),
-      t('registerWorkbench.statusLabel'),
-      t('registerWorkbench.expectedTime')
-    ]
+      'patientName',
+      'gender',
+      'phone',
+      'statusLabel',
+      'channel',
+      'doctor',
+      'department',
+      'queueNumber',
+      'consultationFee',
+      'visitType',
+      'visitTime'
+    ].map((key) => t(`registerWorkbench.${key}`))
     const rows = data.value.map((row: any) => [
       row.patient?.name || '',
-      row.queue_no || '',
-      row.department?.name || '',
+      formatGender(row.patient?.gender),
+      formatPhone(row.patient?.phone),
+      row.status === 3 ? t('registerWorkbench.seen') : statusConfig(row.status).text,
+      row.register_type === 'appointment'
+        ? t('registerWorkbench.appointment')
+        : t('registerWorkbench.walkIn'),
       row.doctor?.real_name || '',
-      statusConfig(row.status).text,
+      row.department?.name || '',
+      formatQueueNumber(row),
+      Number(row.fee || 0).toFixed(2),
+      row.visit_kind || '',
       formatVisitTime(row)
     ])
     const csv = [header, ...rows]
@@ -1264,141 +1296,48 @@
     width: 145px;
   }
 
-  .patient-list-view {
-    display: flex;
+  .registration-table {
     flex: 1;
-    flex-direction: column;
     min-height: 0;
-    overflow: hidden;
+    width: 100%;
+    --el-table-header-bg-color: var(--el-fill-color-light);
   }
-
-  .registration-list-header,
-  .registration-patient-card {
-    display: grid;
-    grid-template-columns: minmax(190px, 1.2fr) minmax(330px, 2.5fr) 74px 180px;
-    column-gap: 12px;
-    align-items: center;
-    min-width: 834px;
-    padding: 0 12px;
-  }
-
-  .registration-list-header {
-    position: sticky;
-    top: 0;
-    z-index: 1;
-    flex: 0 0 38px;
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--el-text-color-placeholder);
-    background: var(--el-bg-color);
-    border-bottom: 1px solid var(--el-border-color-lighter);
-  }
-
-  .registration-actions-heading {
-    text-align: right;
-  }
-
-  .registration-patient-card {
-    flex: 0 0 66px;
-    color: var(--el-text-color-primary);
-    cursor: pointer;
-    border-bottom: 1px solid var(--el-border-color-extra-light);
-
-    &:hover:not(.active) {
-      background: var(--el-fill-color-light);
-    }
-
-    &.active {
-      background: var(--el-color-primary-light-9);
-      box-shadow: inset 3px 0 var(--el-color-primary);
-    }
-  }
-
-  .registration-patient-identity {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    min-width: 0;
-  }
-
-  .registration-patient-icon {
-    display: grid;
-    flex: 0 0 38px;
-    place-items: center;
-    width: 38px;
-    height: 38px;
-    font-size: 19px;
-    color: var(--el-color-primary);
-    background: var(--el-color-primary-light-9);
-    border-radius: 50%;
-  }
-
-  .registration-patient-card.female .registration-patient-icon {
-    color: var(--el-color-danger);
-    background: var(--el-color-danger-light-9);
-  }
-
-  .registration-patient-main {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    min-width: 0;
-
-    strong,
-    small {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    strong {
-      font-size: 14px;
-      line-height: 20px;
-    }
-
-    small {
-      font-size: 12px;
-      line-height: 18px;
-      color: var(--el-text-color-secondary);
-    }
-  }
-
-  .registration-visit-info {
-    display: grid;
-    grid-template-columns: 52px minmax(80px, 1fr) minmax(72px, 1fr) minmax(86px, 1fr);
-    gap: 12px;
-    align-items: center;
-    min-width: 0;
+  .registration-table :deep(.el-table__cell) {
+    padding: 9px 0;
     font-size: 12px;
+  }
+  .registration-table :deep(.el-table__header .cell) {
+    font-size: 13px;
+    font-weight: 400;
     color: var(--el-text-color-secondary);
-
-    span {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+  }
+  .registration-patient-link {
+    display: inline-flex;
+    gap: 6px;
+    font-weight: 400;
+    font-size: 13px;
+    .art-svg-icon {
+      font-size: 16px;
     }
   }
-
-  .registration-list-header .registration-visit-info {
-    font-size: inherit;
-    color: inherit;
-  }
-
-  .registration-queue-no {
-    font-weight: 700;
-    color: var(--el-color-primary);
-  }
-
   .registration-status {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    gap: 5px;
     padding: 3px 7px;
     font-size: 11px;
     font-weight: 600;
     color: var(--el-text-color-secondary);
     background: var(--el-fill-color);
     border-radius: 5px;
+
+    i {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: currentColor;
+    }
 
     &.status-1,
     &.status-5 {

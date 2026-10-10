@@ -21,6 +21,7 @@ class PatientInfo extends BaseModel
         'name',
         'gender',
         'age',
+        'age_months',
         'birth_date',
         'id_card',
         'archive_no',
@@ -51,7 +52,8 @@ class PatientInfo extends BaseModel
         'family_members' => 'array',
         'clinic_id' => 'integer',
         'gender' => 'integer',
-        'age' => 'integer'
+        'age' => 'integer',
+        'age_months' => 'integer'
     ];
 
     /**

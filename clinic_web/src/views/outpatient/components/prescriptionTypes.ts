@@ -33,6 +33,8 @@ export interface PrescriptionLine {
   usage?: string
   dosage?: string
   dosageUnit?: string
+  dropRate?: string
+  skinTest?: string
   groupNo?: number
   remark?: string
   frequency?: string
@@ -53,8 +55,10 @@ export interface PrescriptionService extends ClinicServiceItem {
   quantity: number
   feeId?: number
 }
+export type InfusionRegimen = Pick<PrescriptionLine, 'usage' | 'dropRate' | 'frequency' | 'days'>
 export interface HerbalRegimen {
   doses: number
+  dailyDoses?: number
   form: string
   processing: boolean
   usage: string

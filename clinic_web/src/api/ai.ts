@@ -9,6 +9,7 @@ export interface AiDiagnosisRequest {
   provider?: 'baichuan_m3_plus'
   medical_record: {
     chief_complaint?: string
+    onset_date?: string
     present_illness?: string
     past_history?: string
     allergy_history?: string
@@ -27,6 +28,11 @@ export interface AiDiagnosisRequest {
     auxiliary_exam?: string
     treatment_plan?: string
     differential_diagnosis?: string
+    epidemiological_history?: string
+    diagnosis?: string
+    formula?: string
+    disposition?: string
+    advice?: string
   }
   history_records?: Array<{
     diagnosis?: string

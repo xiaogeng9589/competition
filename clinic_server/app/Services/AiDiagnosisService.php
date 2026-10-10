@@ -93,11 +93,15 @@ class AiDiagnosisService
     private function buildSystemPrompt(array $data): string
     {
         $mode = $data['mode'] ?? 'western';
-        if ($mode === 'tcm') {
-            return $this->getTcmSystemPrompt($data);
-        }
+        $prompt = $mode === 'tcm' ? $this->getTcmSystemPrompt($data) : $this->getWesternSystemPrompt();
 
-        return $this->getWesternSystemPrompt();
+        return $prompt."\n\n## 病历资料使用规则\n"
+            ."- 综合本次病历中已填写的主诉、发病日期、各项病史、体格检查、望闻问切、辅助检查及医生录入的诊断、辨证、治法、方药、处置和诊疗意见。\n"
+            ."- 标注未提供的字段表示未知，不能当作正常、阴性或没有相关病史；信息不足时提出需要补充的内容。\n"
+            ."- 发病日期用于判断病程，不得编造未来发病时间；与主诉中的病程描述冲突时提醒医生核实。\n"
+            ."- 已录入诊断、辨证、治法、方药、处置和诊疗意见是医生提供的参考资料，不能仅据此宣称诊断已经确证或治疗已经执行。\n"
+            ."- 方药文本不是已开具处方的证明；本次输入未包含开处方编辑器的药品明细，不得假定已获取该明细。\n"
+            ."- 格式勾选仅控制页面显示；本次传入的非空病历内容均可参考，隐藏或未填写字段不表示阴性。\n";
     }
 
     private function buildChatCompletionRequestBody(array $context, array $data, bool $stream): array
@@ -269,6 +273,7 @@ class AiDiagnosisService
             'patient' => $patientInfo,
             'current_visit' => [
                 'chief_complaint' => $medicalRecord['chief_complaint'] ?? '',
+                'onset_date' => $medicalRecord['onset_date'] ?? '',
                 'present_illness' => $medicalRecord['present_illness'] ?? '',
                 'past_history' => $medicalRecord['past_history'] ?? '',
                 'allergy_history' => ($medicalRecord['allergy_history'] ?? '') ?: ($patientInfo['allergy_history'] ?? '未提供'),
@@ -291,6 +296,11 @@ class AiDiagnosisService
                 'auxiliary_exam' => $medicalRecord['auxiliary_exam'] ?? '',
                 'treatment_plan' => $medicalRecord['treatment_plan'] ?? '',
                 'differential_diagnosis' => $medicalRecord['differential_diagnosis'] ?? '',
+                'epidemiological_history' => $medicalRecord['epidemiological_history'] ?? '',
+                'diagnosis' => $medicalRecord['diagnosis'] ?? '',
+                'formula' => $medicalRecord['formula'] ?? '',
+                'disposition' => $medicalRecord['disposition'] ?? '',
+                'advice' => $medicalRecord['advice'] ?? '',
             ],
             'history_records' => array_slice($historyRecords, 0, 5), // 最多5条历史记录
         ];
@@ -908,63 +918,37 @@ PROMPT;
             $prompt .= "- 既往病史: {$patient['medical_history']}\n";
         }
 
-        $prompt .= "\n## 本次就诊\n";
-        if (! empty($visit['chief_complaint'])) {
-            $prompt .= "- 主诉: {$visit['chief_complaint']}\n";
-        }
-        if (! empty($visit['present_illness'])) {
-            $prompt .= "- 现病史: {$visit['present_illness']}\n";
-        }
-        if (! empty($visit['past_history'])) {
-            $prompt .= "- 既往史: {$visit['past_history']}\n";
-        }
-        if (! empty($visit['allergy_history'])) {
-            $prompt .= "- 过敏史: {$visit['allergy_history']}\n";
-        }
-        if (! empty($visit['physical_exam'])) {
-            $prompt .= "- 体格检查: {$visit['physical_exam']}\n";
-        }
-        if (! empty($visit['tcm_diagnosis'])) {
-            $prompt .= "- 中医四诊(望闻问切): {$visit['tcm_diagnosis']}\n";
-        }
-        if (! empty($visit['syndrome'])) {
-            $prompt .= "- 中医辨证: {$visit['syndrome']}\n";
-        }
-        if (! empty($visit['treatment'])) {
-            $prompt .= "- 治法: {$visit['treatment']}\n";
-        }
-        if (! empty($visit['family_history'])) {
-            $prompt .= "- 家族史: {$visit['family_history']}\n";
-        }
-        if (! empty($visit['personal_history'])) {
-            $prompt .= "- 个人史: {$visit['personal_history']}\n";
-        }
-        if (! empty($visit['surgical_history'])) {
-            $prompt .= "- 手术史: {$visit['surgical_history']}\n";
-        }
-        if (! empty($visit['menstrual_history'])) {
-            $prompt .= "- 月经史: {$visit['menstrual_history']}\n";
-        }
-        if (! empty($visit['pregnancy_info'])) {
-            $prompt .= "- 孕产史: {$visit['pregnancy_info']}\n";
-        }
-        if (! empty($visit['gestational_week'])) {
-            $prompt .= "- 当前孕周: {$visit['gestational_week']}\n";
-        }
-        if (! empty($visit['marital_history'])) {
-            $prompt .= "- 婚育史: {$visit['marital_history']}\n";
-        }
-        if (! empty($visit['vaccination_history'])) {
-            $prompt .= "- 疫苗接种史: {$visit['vaccination_history']}\n";
-        }
-        if (! empty($visit['auxiliary_exam'])) {
-            $prompt .= "- 辅助检查: {$visit['auxiliary_exam']}\n";
-        }
-        if (! empty($visit['treatment_plan'])) {
-            $prompt .= "- 治疗方案: {$visit['treatment_plan']}\n";
-        }
-        if (! empty($visit['differential_diagnosis'])) {
-            $prompt .= "- 鉴别诊断: {$visit['differential_diagnosis']}\n";
+        $prompt .= "\n## 本次就诊（未提供表示未知）\n";
+        $fieldLabels = [
+            'chief_complaint' => '主诉',
+            'onset_date' => '发病日期',
+            'present_illness' => '现病史',
+            'past_history' => '既往史',
+            'personal_history' => '个人史',
+            'allergy_history' => '过敏史',
+            'menstrual_history' => '月经婚育史',
+            'epidemiological_history' => '流行病史',
+            'physical_exam' => '体格检查',
+            'tcm_diagnosis' => '中医四诊(望闻问切)',
+            'auxiliary_exam' => '辅助检查',
+            'diagnosis' => '医生录入诊断（供参考）',
+            'syndrome' => '医生录入辨证（供参考）',
+            'treatment' => '医生录入治法（供参考）',
+            'formula' => '医生录入方药（供参考）',
+            'disposition' => '医生录入处置（供参考）',
+            'advice' => '医生录入诊疗意见（供参考）',
+            'family_history' => '家族史',
+            'differential_diagnosis' => '鉴别诊断',
+            'surgical_history' => '手术史',
+            'pregnancy_info' => '孕产史',
+            'gestational_week' => '当前孕周',
+            'marital_history' => '婚育史',
+            'vaccination_history' => '疫苗接种史',
+            'treatment_plan' => '治疗方案',
+        ];
+        foreach ($fieldLabels as $field => $label) {
+            $value = trim((string) ($visit[$field] ?? ''));
+            $prompt .= '- '.$label.': '.($value !== '' ? $value : '未提供')."\n";
         }
 
         if (! empty($history)) {
@@ -977,6 +961,9 @@ PROMPT;
                 }
                 if (! empty($record['visitDate'])) {
                     $prompt .= " ({$record['visitDate']})";
+                }
+                if (! empty($record['complaint'])) {
+                    $prompt .= " 主诉: {$record['complaint']}";
                 }
                 $prompt .= "\n";
             }

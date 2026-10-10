@@ -25,6 +25,8 @@ class PrescriptionDrugItem extends BaseModel
         'dosage_unit',
         'usage',
         'group_no',
+        'drop_rate',
+        'skin_test',
         'remark',
         'unit',
         'frequency',

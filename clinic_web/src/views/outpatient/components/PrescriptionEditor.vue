@@ -85,15 +85,50 @@
       <slot v-if="kind.key === 'herbal'" name="herbal-details" />
 
       <PrescriptionDrugRows
-        v-if="!['herbal', 'service'].includes(kind.key) && sectionLines(kind.key).length"
+        v-if="
+          !['herbal', 'service', 'infusion'].includes(kind.key) && sectionLines(kind.key).length
+        "
         v-model="items"
         :kind="kind.key"
         :readonly="readonly"
       />
 
+      <InfusionPrescriptionRows v-if="kind.key === 'infusion'" v-model="items" :readonly="readonly">
+        <template #search="{ group, regimen: groupRegimen }">
+          <div
+            class="rx-search infusion-search"
+            :class="{ active: activeSearch === 'infusion' && infusionGroup === group }"
+          >
+            <ElInput
+              :model-value="activeSearch === 'infusion' && infusionGroup === group ? keyword : ''"
+              placeholder="请输入药品名称、药品编码或医保码搜索"
+              :aria-label="`第${group}组药品搜索`"
+              @focus="searchInfusionGroup(group, groupRegimen, $event)"
+              @click="searchInfusionGroup(group, groupRegimen, $event)"
+              @update:model-value="searchChanged"
+              @keydown.down.prevent="moveHighlight(1)"
+              @keydown.up.prevent="moveHighlight(-1)"
+              @keydown.enter.prevent="selectHighlighted"
+              @keydown.esc="closeSearch()"
+            >
+              <template #prefix><ArtSvgIcon icon="ri:search-line" /></template>
+            </ElInput>
+          </div>
+        </template>
+        <template #total>
+          <span class="section-amount"
+            >¥{{
+              sectionLines('infusion')
+                .reduce((sum, item) => sum + linePrice(item), 0)
+                .toFixed(2)
+            }}</span
+          >
+        </template>
+      </InfusionPrescriptionRows>
+
       <div
         v-if="kind.key === 'herbal' && sectionLines(kind.key).length"
-        :class="['rx-lines', { 'herb-lines': kind.key === 'herbal' }]"
+        class="rx-lines herb-lines"
       >
         <div v-for="item in sectionLines(kind.key)" :key="items.indexOf(item)" class="rx-line">
           <div class="line-name"
@@ -120,7 +155,8 @@
             :max="9999"
             size="small"
             controls-position="right"
-            :controls="kind.key !== 'herbal'"
+            :controls="false"
+            placeholder="用量"
             :disabled="readonly"
             :aria-label="`${item.name}数量`"
           />
@@ -166,6 +202,38 @@
         </div>
       </div>
 
+      <div v-if="kind.key === 'herbal'" class="herbal-regimen">
+        <label
+          >共
+          <ElInputNumber
+            v-model="regimen.doses"
+            :min="1"
+            :max="99"
+            :controls="false"
+            :disabled="readonly"
+            aria-label="中药剂数"
+          />
+          剂</label
+        >
+        <ElSelect v-model="regimen.usage" :disabled="readonly" aria-label="中药用法"
+          ><ElOption v-for="v in ['煎服', '冲服', '外用']" :key="v" :label="v" :value="v"
+        /></ElSelect>
+        <ElSelect v-model="regimen.dailyDoses" :disabled="readonly" aria-label="每日中药剂数"
+          ><ElOption v-for="v in [1, 2]" :key="v" :label="`1日${v}剂`" :value="v"
+        /></ElSelect>
+        <ElSelect v-model="regimen.frequency" :disabled="readonly" aria-label="中药频次"
+          ><ElOption v-for="v in ['1日1次', '1日2次', '1日3次']" :key="v" :label="v" :value="v"
+        /></ElSelect>
+        <ElSelect
+          v-model="regimen.volume"
+          :disabled="readonly"
+          aria-label="每次毫升数"
+          class="herbal-volume"
+          ><ElOption v-for="v in volumeOptions" :key="v" :label="`每次${v}ml`" :value="v"
+        /></ElSelect>
+        <span class="herbal-total">总克数 {{ herbWeight }} g</span>
+      </div>
+
       <ElPopover
         v-if="!readonly"
         :visible="activeSearch === kind.key"
@@ -174,9 +242,11 @@
         trigger="click"
         :show-arrow="false"
         popper-class="rx-search-popper"
+        :virtual-triggering="kind.key === 'infusion'"
+        :virtual-ref="kind.key === 'infusion' ? infusionSearchElement : undefined"
         @after-leave="searchError = ''"
       >
-        <template #reference>
+        <template v-if="kind.key !== 'infusion'" #reference>
           <div
             class="rx-search"
             :class="{ active: activeSearch === kind.key }"
@@ -194,7 +264,11 @@
             <ElInput
               :model-value="activeSearch === kind.key ? keyword : ''"
               :placeholder="
-                kind.key === 'service' ? '请输入诊疗项目名称搜索' : '请输入药品名称、编码搜索'
+                kind.key === 'service'
+                  ? '请输入诊疗项目名称搜索'
+                  : kind.key === 'herbal'
+                    ? '药品名称 | 药品编码 | 医保码'
+                    : '请输入药品名称、编码搜索'
               "
               @focus="openSearch(kind.key)"
               @click="openSearch(kind.key)"
@@ -202,15 +276,16 @@
               @keydown.down.prevent="moveHighlight(1)"
               @keydown.up.prevent="moveHighlight(-1)"
               @keydown.enter.prevent="selectHighlighted"
-              @keydown.esc="closeSearch"
+              @keydown.esc="closeSearch()"
             >
               <template #prefix><ArtSvgIcon icon="ri:search-line" /></template>
             </ElInput>
-            <span v-if="!['herbal', 'service'].includes(kind.key)" class="section-amount">
+            <span v-if="kind.key !== 'service'" class="section-amount">
               ¥{{
-                sectionLines(kind.key)
-                  .reduce((sum, item) => sum + linePrice(item), 0)
-                  .toFixed(2)
+                (kind.key === 'herbal'
+                  ? herbalAmount
+                  : sectionLines(kind.key).reduce((sum, item) => sum + linePrice(item), 0)
+                ).toFixed(2)
               }}
             </span>
           </div>
@@ -284,41 +359,9 @@
           />
         </div>
       </ElPopover>
-      <div v-if="kind.key === 'herbal'" class="herbal-regimen">
-        <label
-          >共
-          <ElInputNumber
-            v-model="regimen.doses"
-            :min="1"
-            :max="99"
-            :controls="false"
-            :disabled="readonly"
-            aria-label="中药剂数"
-          />
-          剂</label
-        >
-        <ElSelect v-model="regimen.usage" :disabled="readonly" aria-label="中药用法"
-          ><ElOption v-for="v in ['煎服', '冲服', '外用']" :key="v" :label="v" :value="v"
-        /></ElSelect>
-        <span class="daily-dose">1日1剂</span>
-        <ElSelect v-model="regimen.frequency" :disabled="readonly" aria-label="中药频次"
-          ><ElOption v-for="v in ['1日1次', '1日2次', '1日3次']" :key="v" :label="v" :value="v"
-        /></ElSelect>
-        <label
-          >每次
-          <ElInputNumber
-            v-model="regimen.volume"
-            :min="1"
-            :max="1000"
-            :controls="false"
-            :disabled="readonly"
-            aria-label="每次毫升数"
-          />
-          ml</label
-        >
-        <span class="herbal-total">总克数 {{ herbWeight }} g</span>
+      <div v-if="readonly && kind.key === 'herbal'" class="herbal-readonly-total">
+        ¥{{ herbalAmount.toFixed(2) }}
       </div>
-      <div v-if="kind.key === 'herbal'" class="herbal-amount">¥{{ herbalAmount.toFixed(2) }}</div>
     </article>
 
     <DrugCatalogDialog
@@ -359,6 +402,7 @@
   import { fetchClinicServiceItems } from '@/api/clinic-service-items'
   import DrugCatalogDialog from './DrugCatalogDialog.vue'
   import PrescriptionDrugRows from './PrescriptionDrugRows.vue'
+  import InfusionPrescriptionRows from './InfusionPrescriptionRows.vue'
   import { useWorkspaceStore } from '@/store/modules/workspace'
   import {
     prescriptionKind,
@@ -366,6 +410,7 @@
     type PrescriptionLine,
     type PrescriptionService,
     type HerbalRegimen,
+    type InfusionRegimen,
     type DrugResult
   } from './prescriptionTypes'
 
@@ -410,6 +455,9 @@
   )
   const sectionLines = (kind: PrescriptionKind) =>
     items.value.filter((item) => prescriptionKind(item) === kind)
+  const volumeOptions = computed(() =>
+    [...new Set([50, 100, 150, 200, 250, 300, regimen.value.volume])].sort((a, b) => a - b)
+  )
   const herbWeight = computed(() =>
     sectionLines('herbal').reduce((sum, item) => sum + (item.quantity || 0), 0)
   )
@@ -448,6 +496,21 @@
     if (kind) addSection(kind.key)
   }
 
+  const infusionGroup = ref(1)
+  const infusionSearchElement = ref<HTMLElement>()
+  const infusionRegimen = ref<InfusionRegimen>({})
+  function searchInfusionGroup(group: number, regimen: InfusionRegimen, event: Event) {
+    if (props.readonly) return
+    const element =
+      event.target instanceof Element ? event.target.closest<HTMLElement>('.rx-search') : null
+    if (!element) return
+    if (activeSearch.value === 'infusion' && infusionGroup.value !== group) closeSearch(false)
+    infusionSearchElement.value = element
+    searchElements.set('infusion', element)
+    infusionGroup.value = group
+    infusionRegimen.value = { ...regimen }
+    openSearch('infusion')
+  }
   const activeSearch = ref<PrescriptionKind | null>(null)
   const keyword = ref(''),
     searchError = ref('')
@@ -467,11 +530,11 @@
   let disposed = false
   let searchTimer: ReturnType<typeof setTimeout> | undefined
   let leaveSearchTimer: ReturnType<typeof setTimeout> | undefined
-  function closeSearch() {
+  function closeSearch(blur = true) {
     clearTimeout(leaveSearchTimer)
     leaveSearchTimer = undefined
     const focused = document.activeElement
-    if (focused instanceof HTMLElement && focused.closest('.rx-search')) focused.blur()
+    if (blur && focused instanceof HTMLElement && focused.closest('.rx-search')) focused.blur()
     activeSearch.value = null
     requestId++
     clearTimeout(searchTimer)
@@ -562,13 +625,15 @@
       stock: Number(drug.stock || 0),
       categoryName: herbal ? '中草药' : drug.category?.name,
       prescriptionKind: kind,
-      usage: drug.usage || '',
+      usage: kind === 'infusion' ? '静脉滴注' : drug.usage || '',
       dosage: drug.dosage || '',
       dosageUnit: drug.min_pack_unit || drug.unit || '',
-      groupNo: 0,
+      groupNo: kind === 'infusion' ? infusionGroup.value : 0,
+      dropRate: kind === 'infusion' ? '60 滴/分钟' : undefined,
+      skinTest: '',
       remark: '',
-      frequency: drug.frequency || '',
-      days: 3,
+      frequency: kind === 'infusion' ? '每天1次' : drug.frequency || '',
+      days: kind === 'infusion' ? 1 : 3,
       medicare_type: drug.medicare_type,
       allowSplitSale: drug.allow_split_sale === 1,
       splitPrice: Number(drug.split_price || 0),
@@ -585,9 +650,30 @@
       services.value = [...services.value, { ...drug.service, quantity: 1 }]
     } else {
       if (Number(drug.stock || 0) <= 0) return ElMessage.warning('该药品暂无库存')
-      if (items.value.some((item) => item.drugId === drug.id))
+      if (
+        items.value.some(
+          (item) =>
+            item.drugId === drug.id &&
+            (activeSearch.value !== 'infusion' ||
+              (prescriptionKind(item) === 'infusion' &&
+                (item.groupNo || 1) === infusionGroup.value))
+        )
+      )
         return ElMessage.info('已添加该药品，请调整数量')
-      items.value = [...items.value, toLine(drug, activeSearch.value)]
+      const line = toLine(drug, activeSearch.value)
+      if (activeSearch.value === 'infusion') {
+        const first = sectionLines('infusion').find(
+          (item) => (item.groupNo || 1) === infusionGroup.value
+        )
+        const groupRegimen = first || infusionRegimen.value
+        Object.assign(line, {
+          usage: groupRegimen.usage || '静脉滴注',
+          frequency: groupRegimen.frequency || '每天1次',
+          days: groupRegimen.days || 1,
+          dropRate: groupRegimen.dropRate || '60 滴/分钟'
+        })
+      }
+      items.value = [...items.value, line]
     }
     closeSearch()
   }
@@ -686,6 +772,8 @@
             dosage: line.dosage,
             dosageUnit: line.dosageUnit,
             groupNo: line.groupNo,
+            dropRate: line.dropRate,
+            skinTest: line.skinTest,
             remark: line.remark,
             frequency: line.frequency,
             days: line.days
@@ -801,6 +889,27 @@
     overflow: visible;
     background: var(--el-bg-color);
   }
+  // 处方表格由单元格绘制边界，控件不再叠加独立的边框或焦点描边。
+  .rx-section :deep(.el-input__wrapper),
+  .rx-section :deep(.el-select__wrapper) {
+    box-sizing: border-box;
+    height: 100%;
+    min-height: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    outline: none !important;
+    box-shadow: none !important;
+    background: transparent;
+  }
+  .rx-section :deep(.el-input__wrapper:hover),
+  .rx-section :deep(.el-input__wrapper.is-focus),
+  .rx-section :deep(.el-select__wrapper:hover),
+  .rx-section :deep(.el-select__wrapper.is-focused) {
+    background: var(--el-color-primary-light-9);
+  }
+  .rx-section :deep(.el-input-number .el-input) {
+    height: 100%;
+  }
   .rx-section-header {
     display: flex;
     align-items: center;
@@ -823,8 +932,8 @@
     color: var(--el-text-color-secondary);
   }
   .herb-form {
-    width: 74px;
-    margin: 0 8px;
+    width: 64px;
+    margin: 0 6px;
   }
   .herbal-regimen {
     display: flex;
@@ -832,11 +941,9 @@
     flex-wrap: wrap;
     min-height: 40px;
     border-bottom: 1px solid var(--el-border-color-lighter);
-    border-top: 1px solid var(--el-border-color-lighter);
     font-size: 13px;
   }
-  .herbal-regimen > label,
-  .daily-dose {
+  .herbal-regimen > label {
     display: flex;
     align-items: center;
     padding: 0 12px;
@@ -844,15 +951,21 @@
   }
   .herbal-regimen > .el-select {
     width: 92px;
+    height: 40px;
     border-right: 1px solid var(--el-border-color-lighter);
   }
   .herbal-regimen :deep(.el-select__wrapper) {
     min-height: 39px;
+    padding: 0 8px;
+    gap: 4px;
+    font-size: 12px;
     box-shadow: none;
     background: transparent;
   }
   .herbal-regimen .el-input-number {
     width: 42px;
+    height: auto;
+    align-self: stretch;
   }
   .herbal-regimen :deep(.el-input-number.is-without-controls .el-input__wrapper) {
     padding: 0 2px;
@@ -871,6 +984,14 @@
     min-height: 39px;
     border-radius: 0 0 8px 8px;
     overflow: hidden;
+  }
+  .rx-search > .el-input {
+    height: auto;
+    align-self: stretch;
+  }
+  .infusion-search {
+    width: 100%;
+    border-radius: 0;
   }
   .section-amount {
     align-self: center;
@@ -905,7 +1026,6 @@
   }
   .rx-search.active :deep(.el-input__wrapper),
   .rx-search :deep(.el-input__wrapper:hover) {
-    box-shadow: inset 0 0 0 1px var(--el-color-primary);
     background: var(--el-color-primary-light-9);
   }
   .rx-lines {
@@ -945,7 +1065,9 @@
       flex-shrink: 0;
     }
     .el-input-number {
-      width: 42px;
+      width: 48px;
+      height: auto;
+      align-self: stretch;
     }
     :deep(.el-input__wrapper) {
       padding: 0 2px;
@@ -972,13 +1094,32 @@
     flex-shrink: 0;
     color: var(--el-color-warning);
   }
-  .herbal-amount {
+  .herbal-section .rx-search > .el-input {
+    flex: 0 1 76%;
+    min-width: 0;
+  }
+  .herbal-section .section-amount {
+    margin-left: auto;
+  }
+  .herbal-readonly-total {
     padding: 10px 12px;
     text-align: right;
-    font-size: 13px;
+    font-size: 12px;
     color: var(--el-text-color-secondary);
   }
-  @container (max-width: 700px) {
+  .herbal-regimen > .herbal-volume {
+    width: 116px;
+  }
+  .herbal-regimen > label {
+    padding: 0 10px;
+  }
+  .herbal-regimen > .el-select:not(.herbal-volume) {
+    width: 84px;
+  }
+  @container (max-width: 640px) {
+    .herbal-section .rx-search > .el-input {
+      flex: 1;
+    }
     .herb-lines {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

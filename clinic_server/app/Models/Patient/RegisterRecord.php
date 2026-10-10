@@ -21,10 +21,11 @@ class RegisterRecord extends BaseModel
     use BelongsToClinic, HasFactory, SoftDeletes;
 
     protected $fillable = [
-        'clinic_id', 'patient_id', 'dept_id', 'doctor_id', 'type', 'register_type', 'visit_kind', 'fee', 'register_time', 'visit_date', 'time_period', 'visit_time', 'queue_no', 'status', 'cancel_reason'
+        'clinic_id', 'patient_id', 'dept_id', 'doctor_id', 'type', 'register_type', 'visit_kind', 'fee', 'register_time', 'visit_date', 'time_period', 'visit_time', 'occupies_slot', 'queue_no', 'status', 'cancel_reason'
     ];
 
     protected $casts = [
+        'occupies_slot' => 'boolean',
         'clinic_id' => 'integer',
         'patient_id' => 'integer',
         'dept_id' => 'integer',

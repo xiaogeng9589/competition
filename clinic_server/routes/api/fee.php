@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Route;
 Route::middleware(['auth:sanctum'])->group(function () {
     Route::prefix('fees')->middleware('workspace:clinic')->group(function () {
         Route::post('/', [FeeController::class, 'createFeeItem']);
+        Route::put('/workbench-action', [FeeController::class, 'workbenchAction']);
         Route::put('/{id}', [FeeController::class, 'updateFeeItem']);
         Route::put('/{id}/line-price', [FeeController::class, 'updateLine']);
         Route::put('/{id}/discount', [FeeController::class, 'discountFeeItem']);

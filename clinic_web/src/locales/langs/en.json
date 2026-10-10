@@ -793,9 +793,9 @@
       "workbench": "Pharmacy Workbench"
     },
     "finance": {
-      "title": "Finance",
-      "fee": "Fee",
-      "settlement": "Settlement"
+      "title": "Charges",
+      "fee": "Outpatient Charges",
+      "settlement": "Settlement Records"
     },
     "report": {
       "title": "Report",

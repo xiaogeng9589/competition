@@ -1,424 +1,390 @@
-<!-- 费用管理 - 左侧患者费用列表 -->
 <template>
   <div class="patient-fee-list">
-    <!-- 顶部搜索栏 -->
     <div class="search-bar">
       <ElInput
         v-model="searchName"
-        placeholder="搜索患者"
+        placeholder="搜索患者姓名"
         clearable
-        style="flex: 1"
-        @clear="handleManualRefresh"
-        @keyup.enter="handleManualRefresh"
+        aria-label="搜索收费单"
+        @input="queueSearch"
       >
         <template #prefix
           ><ElIcon><Search /></ElIcon
         ></template>
       </ElInput>
-      <ElButton type="primary" @click="handleManualRefresh">搜索</ElButton>
+      <ElButton type="success" :icon="Plus" @click="emit('create')">收费</ElButton>
     </div>
-    <div class="search-bar">
-      <ElSelect
-        v-model="statusFilter"
-        placeholder="状态"
-        style="width: 100px"
-        @change="handleManualRefresh"
-      >
-        <ElOption :label="statusOptionLabels.all" value="all" />
-        <ElOption :label="statusOptionLabels.paid" value="paid" />
-        <ElOption :label="statusOptionLabels.unpaid" value="unpaid" />
-      </ElSelect>
-      <ElDatePicker
-        v-model="filterDate"
-        type="date"
-        placeholder="选择日期"
-        value-format="YYYY-MM-DD"
-        style="flex: 1"
-        clearable
-        @change="handleDateChange"
-      />
-    </div>
-    <!-- 标签页 -->
-    <div class="tab-bar app-tab-header">
-      <div
-        v-for="tab in tabItems"
+    <div class="queue-tabs">
+      <button
+        v-for="tab in tabs"
         :key="tab.key"
-        :class="['tab-item', { active: activeTab === tab.key }]"
+        :class="{ active: activeTab === tab.key }"
         @click="switchTab(tab.key)"
+        >{{ tab.label }}<sup>{{ counts[tab.key] || 0 }}</sup></button
       >
-        {{ tab.label }}
-      </div>
+      <ElPopover trigger="click" width="230" placement="bottom-end">
+        <template #reference
+          ><ElButton link type="primary" class="filter-button">筛选</ElButton></template
+        >
+        <div class="filter-form"
+          ><span>收费日期</span
+          ><ElDatePicker
+            v-model="filterDate"
+            type="date"
+            value-format="YYYY-MM-DD"
+            placeholder="全部日期"
+            clearable
+            @change="refresh"
+          /><ElButton link type="primary" @click="filterToday">今天</ElButton></div
+        >
+      </ElPopover>
     </div>
-    <!-- 患者列表 -->
-    <ElScrollbar
-      class="patient-items app-scrollbar"
-      v-loading="loading"
-      view-style="display: block"
-    >
-      <ElEmpty v-if="!loading && list.length === 0" description="暂无费用记录" :image-size="60" />
-      <div
+    <ElScrollbar class="patient-items" v-loading="loading">
+      <div v-if="failed" class="list-error"
+        ><span>收费单加载失败</span
+        ><ElButton link type="primary" @click="refresh">重新加载</ElButton></div
+      >
+      <ElEmpty v-else-if="!loading && !list.length" description="暂无收费单" :image-size="52" />
+      <button
         v-for="item in list"
         :key="item.patient_id"
-        :class="['patient-card', { active: selectedId === item.patient_id }]"
-        @click="selectPatient(item)"
+        class="patient-card"
+        :class="{ active: selectedId === item.patient_id }"
+        @click="selectPatient(item, true)"
       >
-        <div class="patient-avatar">
-          <ElAvatar :size="40" :icon="User" />
-        </div>
-        <div class="patient-info">
-          <div class="info-top">
-            <span class="patient-name">{{ item.patient_name }}</span>
-            <ElTag :type="getStatusType(item)" size="small" effect="plain" class="status-tag">
-              {{ getStatusText(item) }}
-            </ElTag>
-          </div>
-          <div class="info-bottom">
-            <span class="patient-time">{{ formatTime(item.latest_time) }}</span>
-            <span class="patient-amount">¥{{ item.total_amount }}</span>
-          </div>
-        </div>
-      </div>
+        <ElIcon class="patient-avatar" :class="{ female: item.gender === 2 }"><UserFilled /></ElIcon
+        ><span class="patient-name">{{ item.patient_name }}</span
+        ><span class="patient-time">{{ time(item.latest_time) }}</span
+        ><span class="patient-status">{{
+          activeTab === 'history'
+            ? '历史'
+            : item.has_arrears
+              ? '欠费'
+              : item.has_held
+                ? '挂单'
+                : '待收'
+        }}</span>
+      </button>
     </ElScrollbar>
+    <div class="queue-tools">
+      <div class="tools-title"
+        ><span>小工具</span
+        ><button :class="{ active: activeTab === 'history' }" @click="switchTab('history')"
+          >收费历史</button
+        ></div
+      >
+      <button :disabled="!selectedId" @click="emit('history')"
+        ><ElIcon><Clock /></ElIcon>就诊收费历史<ElIcon><ArrowRight /></ElIcon
+      ></button>
+      <button @click="emit('settlements')"
+        ><ElIcon><Tickets /></ElIcon>结算记录<ElIcon><ArrowRight /></ElIcon
+      ></button>
+      <button @click="refresh"
+        ><ElIcon><Refresh /></ElIcon>刷新收费单<ElIcon><ArrowRight /></ElIcon
+      ></button>
+    </div>
   </div>
 </template>
-
 <script setup lang="ts">
-  import { ref, onMounted, onUnmounted } from 'vue'
-  import { Search, User } from '@element-plus/icons-vue'
-  import { fetchGetPatientFeeList } from '@/api/finance'
+  import { ref, onMounted, onUnmounted, onActivated, onDeactivated } from 'vue'
+  import {
+    Search,
+    Plus,
+    UserFilled,
+    Clock,
+    Tickets,
+    Refresh,
+    ArrowRight
+  } from '@element-plus/icons-vue'
+  import { fetchGetPatientFeeList, type PatientFeeSummary } from '@/api/finance'
   import { useWorkspaceStore } from '@/store/modules/workspace'
   import echo from '@/utils/echo'
-
-  const props = defineProps<{
-    pauseRefresh?: boolean
+  const props = defineProps<{ pauseRefresh?: boolean }>()
+  const emit = defineEmits<{
+    select: [patient: PatientFeeSummary | null]
+    create: []
+    history: []
+    settlements: []
   }>()
-
-  const emit = defineEmits<{ (e: 'select', patient: any): void }>()
   const workspaceStore = useWorkspaceStore()
-
-  const loading = ref(false)
-  const list = ref<any[]>([])
+  const list = ref<PatientFeeSummary[]>([])
   const selectedId = ref<number | null>(null)
+  const loading = ref(false)
+  const failed = ref(false)
   const searchName = ref('')
-  const activeTab = ref('charge')
-  let listRequesting = false
-
-  interface LoadListOptions {
-    silent?: boolean
-  }
-
-  // 获取本地日期字符串（避免时区问题）
-  const getTodayStr = () => {
-    const now = new Date()
-    const year = now.getFullYear()
-    const month = String(now.getMonth() + 1).padStart(2, '0')
-    const day = String(now.getDate()).padStart(2, '0')
-    return `${year}-${month}-${day}`
-  }
-  const filterDate = ref<string | null>(getTodayStr()) // 默认今天
-  const statusFilter = ref('all')
-  const statusOptionLabels = {
-    all: '全部',
-    paid: '已付款',
-    unpaid: '待付款'
-  }
-
-  const tabItems = [
-    { key: 'retail', label: '零售' },
-    { key: 'charge', label: '收费' },
-    { key: 'refund', label: '退费' },
-    { key: 'repay', label: '还款' }
+  const activeTab = ref('pending')
+  const counts = ref<Record<string, number>>({})
+  const tabs = [
+    { key: 'pending', label: '待收' },
+    { key: 'held', label: '挂单' },
+    { key: 'repay', label: '欠费' }
   ]
-
-  const handleDateChange = () => {
-    loadList()
+  const today = () => {
+    const now = new Date()
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
   }
-
-  const handleManualRefresh = () => {
-    loadList()
+  const filterDate = ref<string | null>(today())
+  const time = (value: string) => value?.replace('T', ' ').slice(11, 16) || '--:--'
+  let requestId = 0
+  let timer: ReturnType<typeof setInterval> | undefined
+  let searchTimer: ReturnType<typeof setTimeout> | undefined
+  let active = true
+  let channel = ''
+  const selectPatient = (item: PatientFeeSummary | null, openHistory = false) => {
+    selectedId.value = item?.patient_id ?? null
+    emit('select', item)
+    if (openHistory && item && activeTab.value === 'history') emit('history')
   }
-
-  const switchTab = (key: string) => {
-    activeTab.value = key
-    selectedId.value = null
-    loadList()
-  }
-
-  // 获取状态类型
-  const getStatusType = (item: any): 'warning' | 'success' | 'danger' => {
-    if (item.has_arrears) return 'danger'
-    if (item.has_unpaid) return 'warning'
-    return 'success'
-  }
-
-  // 获取状态文本
-  const getStatusText = (item: any): string => {
-    if (item.has_arrears) return '欠费'
-    if (item.has_unpaid) return '待付款'
-    return '已付款'
-  }
-
-  const padTime = (value: unknown) => String(value ?? 0).padStart(2, '0')
-
-  const normalizeTime = (time: unknown): string => {
-    if (!time) return ''
-    if (typeof time === 'string') return time
-
-    if (typeof time === 'number' || time instanceof Date) {
-      const date = new Date(time)
-      if (Number.isNaN(date.getTime())) return ''
-      const year = date.getFullYear()
-      const month = padTime(date.getMonth() + 1)
-      const day = padTime(date.getDate())
-      const hour = padTime(date.getHours())
-      const minute = padTime(date.getMinutes())
-      return `${year}-${month}-${day} ${hour}:${minute}`
-    }
-
-    if (typeof time === 'object') {
-      const raw = time as Record<string, any>
-      const candidate = raw.date ?? raw.formatted ?? raw.datetime ?? raw.value
-      if (candidate) return normalizeTime(candidate)
-      if (raw.year && raw.month && raw.day) {
-        return `${raw.year}-${padTime(raw.month)}-${padTime(raw.day)} ${padTime(raw.hour)}:${padTime(raw.minute)}`
-      }
-    }
-
-    return ''
-  }
-
-  // 格式化时间
-  const formatTime = (time: unknown) => {
-    return normalizeTime(time).replace('T', ' ').substring(5, 16)
-  }
-
-  const loadList = async (options: LoadListOptions = {}) => {
-    if (listRequesting) return
-
-    const silent = options.silent === true
-    listRequesting = true
+  const loadList = async (silent = false) => {
+    if (silent && (loading.value || failed.value || props.pauseRefresh || !active)) return
+    const id = ++requestId
     if (!silent) loading.value = true
     try {
-      const params: Record<string, any> = { tab: activeTab.value }
-
-      // 日期筛选
-      if (filterDate.value) {
-        params.date = filterDate.value
+      const result = await fetchGetPatientFeeList(
+        {
+          tab: activeTab.value,
+          date: filterDate.value || undefined,
+          patient_name: searchName.value.trim() || undefined
+        },
+        { showErrorMessage: !silent }
+      )
+      if (id !== requestId) return
+      list.value = result.list || []
+      counts.value = result.tabs || {}
+      failed.value = false
+      selectPatient(
+        list.value.find((item) => item.patient_id === selectedId.value) || list.value[0] || null
+      )
+    } catch {
+      if (id === requestId && !silent) {
+        list.value = []
+        failed.value = true
+        selectPatient(null)
       }
-
-      // 状态筛选
-      if (statusFilter.value !== 'all') {
-        params.status_filter = statusFilter.value
-      }
-
-      if (searchName.value) params.patient_name = searchName.value
-      const res: any = await fetchGetPatientFeeList(params, { showErrorMessage: !silent })
-      if (res?.list !== undefined) {
-        list.value = Array.isArray(res.list) ? res.list : []
-      } else {
-        list.value = Array.isArray(res) ? res : []
-      }
-      if (list.value.length > 0 && !selectedId.value) {
-        selectPatient(list.value[0])
-      }
-    } catch (e) {
-      if (silent) console.warn('静默刷新患者费用列表失败:', e)
-      else console.error('获取患者费用列表失败:', e)
     } finally {
-      listRequesting = false
-      if (!silent) loading.value = false
+      if (id === requestId) loading.value = false
     }
   }
-
-  const selectPatient = (item: any) => {
-    selectedId.value = item.patient_id
-    emit('select', item)
-  }
-
   const refresh = () => loadList()
-  defineExpose({ refresh })
-
-  // 实时更新定时器
-  let refreshTimer: ReturnType<typeof setInterval> | null = null
-  let registerRefreshTimer: ReturnType<typeof setTimeout> | null = null
-
-  const queueSilentRefresh = () => {
-    if (registerRefreshTimer) clearTimeout(registerRefreshTimer)
-    registerRefreshTimer = setTimeout(() => {
-      loadList({ silent: true })
-      registerRefreshTimer = null
-    }, 800)
+  const filterToday = () => {
+    filterDate.value = today()
+    refresh()
   }
-
-  const handleRegisterUpdate = (data: any) => {
-    if (data?.action === 'completed' || data?.register?.status === 3) {
-      queueSilentRefresh()
-    }
+  const focusPatient = (id: number) => {
+    activeTab.value = 'pending'
+    filterDate.value = today()
+    searchName.value = ''
+    selectedId.value = id
+    return refresh()
   }
-
-  const initWebSocket = () => {
-    const clinicId = workspaceStore.current?.clinic_id
-    if (!clinicId) return
-
-    echo
-      .private(`workspace.clinic.${clinicId}.registers`)
-      .listen('.register.updated', handleRegisterUpdate)
+  const switchTab = (key: string) => {
+    activeTab.value = key
+    selectPatient(null)
+    refresh()
   }
-
-  const cleanupWebSocket = () => {
-    const clinicId = workspaceStore.current?.clinic_id
-    if (clinicId) echo.leave(`workspace.clinic.${clinicId}.registers`)
-    if (registerRefreshTimer) {
-      clearTimeout(registerRefreshTimer)
-      registerRefreshTimer = null
-    }
+  const queueSearch = () => {
+    if (searchTimer) clearTimeout(searchTimer)
+    searchTimer = setTimeout(refresh, 300)
   }
-
+  const registerUpdated = (data: { action?: string; register?: { status?: number } }) => {
+    if (data.action === 'completed' || data.register?.status === 3) loadList(true)
+  }
   onMounted(() => {
-    loadList()
-    initWebSocket()
-    // 每10秒自动刷新
-    refreshTimer = setInterval(() => {
-      if (!props.pauseRefresh) {
-        loadList({ silent: true })
-      }
-    }, 10000)
-  })
-
-  onUnmounted(() => {
-    cleanupWebSocket()
-    if (refreshTimer) {
-      clearInterval(refreshTimer)
-      refreshTimer = null
+    refresh()
+    timer = setInterval(() => loadList(true), 10000)
+    const clinicId = workspaceStore.current?.clinic_id
+    if (clinicId) {
+      channel = `workspace.clinic.${clinicId}.registers`
+      echo.private(channel).listen('.register.updated', registerUpdated)
     }
   })
+  onActivated(() => {
+    active = true
+  })
+  onDeactivated(() => {
+    active = false
+  })
+  onUnmounted(() => {
+    ++requestId
+    if (timer) clearInterval(timer)
+    if (searchTimer) clearTimeout(searchTimer)
+    if (channel) echo.private(channel).stopListening('.register.updated', registerUpdated)
+  })
+  defineExpose({ refresh, focusPatient })
 </script>
-
 <style scoped lang="scss">
   .patient-fee-list {
-    height: 100%;
     display: flex;
     flex-direction: column;
+    height: 100%;
+    min-height: 0;
+  }
+  .search-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 12px;
+    min-height: 60px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+  }
+  .search-bar .el-input {
+    min-width: 0;
+  }
+  .search-bar .el-button {
+    margin: 0;
+    padding: 0 12px;
+  }
+  .queue-tabs {
+    display: flex;
+    align-items: center;
+    padding: 0 12px;
+    gap: 18px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+  }
+  .queue-tabs > button {
+    position: relative;
+    padding: 12px 0;
+    border: 0;
     background: transparent;
-    border-radius: var(--finance-card-radius, calc(var(--custom-radius) / 2 + 2px));
+    cursor: pointer;
+    white-space: nowrap;
+    color: var(--el-text-color-regular);
+  }
+  .queue-tabs > button.active {
+    color: var(--el-text-color-primary);
+    font-weight: 600;
+  }
+  .queue-tabs > button.active::after {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: var(--el-color-primary);
+  }
+  .queue-tabs sup {
+    margin-left: 2px;
+    color: var(--el-color-danger);
+    font-size: 10px;
+  }
+  .filter-button {
+    margin-left: auto;
+  }
+  .filter-form {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+  .filter-form :deep(.el-date-editor) {
+    width: 100%;
+  }
+  .patient-items {
+    flex: 1;
+    min-height: 0;
+  }
+  .patient-card {
+    display: flex;
+    width: calc(100% - 16px);
+    align-items: center;
+    gap: 8px;
+    margin: 3px 8px;
+    min-height: 45px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    cursor: pointer;
+    color: var(--el-text-color-primary);
+    text-align: left;
+    font-size: 13px;
+  }
+  .patient-card:hover {
+    background: var(--el-fill-color-light);
+  }
+  .patient-card.active {
+    background: var(--el-color-primary);
+    color: var(--el-color-white);
+  }
+  .patient-avatar {
+    padding: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    color: var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
+  }
+  .patient-avatar.female {
+    color: var(--el-color-danger);
+    background: var(--el-color-danger-light-9);
+  }
+  .patient-name {
+    flex: 1;
+    min-width: 0;
     overflow: hidden;
-
-    .search-bar {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 12px;
-      border-bottom: 1px solid var(--el-border-color-lighter);
-
-      .btn-today {
-        min-width: 56px;
-        font-weight: 500;
-      }
-    }
-
-    .tab-bar {
-      display: flex;
-      align-items: center;
-      border-bottom: 1px solid var(--el-border-color-lighter);
-
-      .tab-item {
-        flex: 1;
-        text-align: center;
-        padding: 9px 0;
-        font-size: 13px;
-        cursor: pointer;
-        color: var(--el-text-color-regular);
-        border-bottom: 2px solid transparent;
-        transition: all 0.2s;
-        white-space: nowrap;
-
-        &:hover {
-          color: var(--el-color-primary);
-        }
-        &.active {
-          color: var(--el-color-primary);
-          border-bottom-color: var(--el-color-primary);
-          font-weight: 500;
-        }
-      }
-    }
-
-    .patient-items {
-      flex: 1;
-      overflow: hidden;
-      padding: 4px 0;
-
-      .patient-card {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 12px 16px;
-        cursor: pointer;
-        transition: background 0.15s;
-        border-left: 3px solid transparent;
-
-        &:hover {
-          background: var(--el-fill-color-light);
-        }
-        &.active {
-          background: var(--el-color-primary-light-9);
-          border-left-color: var(--el-color-primary);
-        }
-
-        .patient-avatar {
-          flex-shrink: 0;
-
-          :deep(.el-avatar) {
-            background: var(--el-color-primary-light-7);
-            color: var(--el-color-primary);
-          }
-        }
-
-        .patient-info {
-          flex: 1;
-          min-width: 0;
-          display: flex;
-          flex-direction: column;
-          gap: 4px;
-
-          .info-top {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-
-            .patient-name {
-              font-size: 14px;
-              font-weight: 500;
-              color: var(--el-text-color-primary);
-              overflow: hidden;
-              text-overflow: ellipsis;
-              white-space: nowrap;
-            }
-
-            .status-tag {
-              flex-shrink: 0;
-            }
-          }
-
-          .info-bottom {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-
-            .patient-time {
-              font-size: 12px;
-              color: var(--el-text-color-secondary);
-            }
-
-            .patient-amount {
-              font-size: 14px;
-              font-weight: 600;
-              color: var(--el-color-danger);
-            }
-          }
-        }
-      }
-    }
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .patient-time {
+    font-size: 11px;
+  }
+  .patient-status {
+    font-size: 12px;
+    color: var(--el-color-primary);
+  }
+  .patient-card.active .patient-status {
+    color: inherit;
+  }
+  .queue-tools {
+    border-top: 1px solid var(--el-border-color-lighter);
+    padding: 0 12px 10px;
+  }
+  .tools-title {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 12px 0 8px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .tools-title > button {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+    font-size: 12px;
+    color: var(--el-text-color-regular);
+  }
+  .tools-title > button.active {
+    color: var(--el-color-primary);
+  }
+  .queue-tools > button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 11px 0;
+    border: 0;
+    border-top: 1px solid var(--el-border-color-lighter);
+    background: transparent;
+    color: var(--el-text-color-regular);
+    cursor: pointer;
+    text-align: left;
+  }
+  .queue-tools > button .el-icon:last-child {
+    margin-left: auto;
+  }
+  .queue-tools > button:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  .list-error {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    align-items: center;
+    padding: 40px 12px;
+    color: var(--el-text-color-secondary);
   }
 </style>

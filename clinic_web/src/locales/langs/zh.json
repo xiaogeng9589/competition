@@ -794,9 +794,9 @@
       "workbench": "药台"
     },
     "finance": {
-      "title": "财务",
-      "fee": "费用",
-      "settlement": "结算"
+      "title": "收费",
+      "fee": "门诊收费",
+      "settlement": "结算记录"
     },
     "report": {
       "title": "报表",

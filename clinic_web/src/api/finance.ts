@@ -1,5 +1,67 @@
 import request from '@/utils/http'
 
+export interface PatientFeeSummary {
+  patient_id: number
+  patient_name: string
+  gender: number
+  total_amount: number | string
+  latest_time: string
+  has_unpaid: boolean
+  has_arrears: boolean
+  has_held: boolean
+  has_fee: boolean
+}
+export interface FeeLine {
+  line_id?: number
+  kind?: 'drug_item' | 'examination' | 'fee'
+  name: string
+  detail?: string
+  quantity: number | string
+  unit: string
+  unit_price: number | string
+  amount: number | string
+}
+export interface FeeGroup {
+  fee_id: number
+  type: string
+  visit_id: number
+  amount: number | string
+  discount: number | string
+  actual_amount: number | string
+  status: number
+  is_held: boolean
+  status_text: string
+  created_at: string
+  detail_items: FeeLine[]
+}
+export interface PatientFeeDetail {
+  patient: {
+    id: number
+    name: string
+    gender: number
+    age: number
+    age_months?: number
+    phone?: string
+  }
+  current_visit: {
+    id: number
+    doctor_name?: string
+    department_name?: string
+    visit_time: string
+  } | null
+  fee_groups: FeeGroup[]
+  fee_policy: { cashier_item_price_edit: boolean; arrears_enabled: boolean }
+  total_amount: number | string
+  unpaid_amount: number | string
+  settlements: Array<{ id: number; no: string; actual_pay: string; pay_time: string }>
+}
+export type FeeWorkbenchAction = 'hold' | 'resume' | 'close' | 'arrears'
+export const fetchFeeWorkbenchAction = (data: {
+  patient_id: number
+  fee_item_ids: number[]
+  action: FeeWorkbenchAction
+}) => request.put({ url: '/api/fees/workbench-action', data })
+
 // ========== 费用管理 ==========
 
 // 获取按患者分组的费用列表（左侧面板）
@@ -9,7 +71,7 @@ export function fetchGetPatientFeeList(
     showErrorMessage?: boolean
   }
 ) {
-  return request.get({
+  return request.get<{ list: PatientFeeSummary[]; tabs: Record<string, number> }>({
     url: '/api/fees/patient-list',
     params,
     ...options
@@ -18,7 +80,7 @@ export function fetchGetPatientFeeList(
 
 // 获取患者费用明细（右侧面板）
 export function fetchGetPatientFeeDetail(patientId: number, params?: any) {
-  return request.get({
+  return request.get<PatientFeeDetail>({
     url: `/api/fees/patient/${patientId}`,
     params
   })

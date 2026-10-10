@@ -15,6 +15,95 @@ use Laravel\Sanctum\Sanctum;
 
 uses(DatabaseTransactions::class);
 
+test('completed visits without fees stay selectable but closed bills never return to pending', function () {
+    [$headers, $user, $patient, $visit] = billingFixture($this);
+    $newPatient = PatientInfo::create(['clinic_id' => $visit->clinic_id, 'name' => '收费列表测试患者', 'gender' => 1, 'age' => 30, 'phone' => '19900000099']);
+    $register = \App\Models\Patient\RegisterRecord::create([
+        'clinic_id' => $visit->clinic_id, 'patient_id' => $newPatient->id, 'dept_id' => $visit->dept_id,
+        'doctor_id' => $user->id, 'type' => '普通', 'fee' => 0, 'register_time' => now(),
+        'visit_date' => today(), 'queue_no' => 'T'.uniqid(), 'status' => 3,
+    ]);
+    $newVisit = $visit->replicate();
+    $newVisit->patient_id = $newPatient->id; $newVisit->register_id = $register->id; $newVisit->save();
+    $list = $this->withHeaders($headers)->getJson('/api/fees/patient-list?tab=pending')->assertOk()->json('data.list');
+    expect(collect($list)->pluck('patient_id'))->toContain($newPatient->id);
+    $fee = billingFee($newVisit, 10);
+    $this->withHeaders($headers)->putJson('/api/fees/workbench-action', [
+        'patient_id' => $newPatient->id, 'fee_item_ids' => [$fee->id], 'action' => 'close',
+    ])->assertOk();
+    $list = $this->withHeaders($headers)->getJson('/api/fees/patient-list?tab=pending')->assertOk()->json('data.list');
+    expect(collect($list)->pluck('patient_id'))->not->toContain($newPatient->id);
+    $history = $this->withHeaders($headers)->getJson('/api/fees/patient-list?tab=history')->assertOk()->json('data.list');
+    expect(collect($history)->pluck('patient_id'))->toContain($newPatient->id);
+});
+
+test('workbench holds resumes and charges selected bills with exact totals', function () {
+    [$headers, $user, $patient, $visit] = billingFixture($this);
+    $fee = billingFee($visit, 6.86);
+    $other = billingFee($visit, 20);
+    $data = ['patient_id' => $patient->id, 'fee_item_ids' => [$fee->id], 'action' => 'hold'];
+    $this->withHeaders($headers)->putJson('/api/fees/workbench-action', $data)->assertOk();
+    expect($fee->fresh()->is_held)->toBeTrue()->and($other->fresh()->is_held)->toBeFalse();
+    $list = $this->withHeaders($headers)->getJson('/api/fees/patient-list?tab=held')->assertOk()->json('data.list');
+    expect(collect($list)->pluck('patient_id'))->toContain($patient->id);
+    $this->withHeaders($headers)->putJson('/api/fees/workbench-action', array_merge($data, ['action' => 'resume']))->assertOk();
+    expect($fee->fresh()->is_held)->toBeFalse();
+    $this->withHeaders($headers)->putJson('/api/fees/workbench-action', $data)->assertOk();
+    $this->withHeaders($headers)->postJson('/api/settlements/charge', [
+        'patient_id' => $patient->id, 'fee_item_ids' => [$fee->id], 'actual_amount' => 6.86,
+        'payments' => [['method' => '现金', 'amount' => 6.86]],
+    ])->assertOk()->assertJsonPath('data.settlement.actual_pay', '6.86');
+    expect($fee->fresh()->status)->toBe(2)->and($fee->fresh()->is_held)->toBeFalse()->and($other->fresh()->status)->toBe(1);
+});
+
+test('workbench actions are atomic and enforce patient clinic and paid state boundaries', function () {
+    [$headers, $user, $patient, $visit] = billingFixture($this);
+    $fee = billingFee($visit, 10);
+    $paid = billingFee($visit, 8); $paid->update(['status' => 2]);
+    $data = ['patient_id' => $patient->id, 'fee_item_ids' => [$fee->id, $paid->id], 'action' => 'close'];
+    $this->withHeaders($headers)->putJson('/api/fees/workbench-action', $data)->assertUnprocessable();
+    expect($fee->fresh()->status)->toBe(1);
+    $foreignClinic = \App\Models\Clinic\ClinicInfo::withoutGlobalScopes()->firstOrFail()->replicate();
+    $foreignClinic->name = '收费边界测试诊所';
+    $foreignClinic->clinic_code = 'TEST-'.uniqid();
+    $foreignClinic->save();
+    $foreign = $fee->replicate();
+    $foreign->clinic_id = $foreignClinic->id;
+    $foreign->saveQuietly();
+    expect(DB::table('fee_items')->where('id', $foreign->id)->value('clinic_id'))->toBe($foreignClinic->id);
+    $this->withHeaders($headers)->putJson('/api/fees/workbench-action', array_merge($data, ['fee_item_ids' => [$foreign->id]]))->assertUnprocessable();
+    $this->withHeaders($headers)->putJson('/api/fees/workbench-action', array_merge($data, ['fee_item_ids' => [$fee->id], 'patient_id' => $patient->id + 999999]))->assertUnprocessable();
+    $this->withHeaders($headers)->putJson('/api/fees/workbench-action', array_merge($data, ['fee_item_ids' => [$fee->id, $fee->id]]))->assertUnprocessable();
+    $this->withHeaders($headers)->putJson('/api/fees/workbench-action', array_merge($data, ['fee_item_ids' => [$fee->id], 'action' => 'arrears']))->assertUnprocessable();
+    expect($fee->fresh()->status)->toBe(1);
+    $this->withHeaders($headers)->putJson('/api/fees/workbench-action', array_merge($data, ['fee_item_ids' => [$fee->id]]))->assertOk();
+    expect($fee->fresh()->status)->toBe(5);
+});
+
+test('manual closure protects dispensed prescriptions and releases reserved stock', function () {
+    [$headers, $user, $patient, $visit] = billingFixture($this);
+    $rx = billingPrescription($visit, $user);
+    $fee = billingFee($visit, 12, '药品费');
+    $rx->update(['inventory_status' => 'dispensed']);
+    $data = ['patient_id' => $patient->id, 'fee_item_ids' => [$fee->id], 'action' => 'close'];
+    $this->withHeaders($headers)->putJson('/api/fees/workbench-action', $data)->assertUnprocessable();
+    expect($fee->fresh()->status)->toBe(1);
+    $rx->update(['inventory_status' => 'none']);
+    app(PrescriptionInventoryService::class)->reserve($rx, $user, 'workbench-test:'.$rx->id);
+    $this->withHeaders($headers)->putJson('/api/fees/workbench-action', $data)->assertOk();
+    expect($rx->fresh()->inventory_status)->toBe('released')->and($rx->fresh()->status)->toBe(4)->and($fee->fresh()->status)->toBe(5);
+});
+
+test('catalogue fee creation requires a visit belonging to the selected patient', function () {
+    [$headers, $user, $patient, $visit] = billingFixture($this);
+    $different = PatientInfo::where('clinic_id', $visit->clinic_id)->where('id', '!=', $patient->id)->firstOrFail();
+    $data = ['patient_id' => $different->id, 'visit_id' => $visit->id, 'type' => '诊疗费', 'amount' => 10];
+    $this->withHeaders($headers)->postJson('/api/fees', $data)->assertUnprocessable();
+    $this->withHeaders($headers)->postJson('/api/fees', array_merge($data, ['patient_id' => $patient->id]))->assertCreated();
+    $this->withHeaders($headers)->getJson('/api/fees/patient/'.$patient->id)->assertOk()
+        ->assertJsonPath('data.current_visit.id', $visit->id)->assertJsonPath('data.patient.age', $patient->real_time_age);
+});
+
 function billingFixture($test): array
 {
     $member = DB::table('user_clinics as uc')->join('roles as r', 'r.id', '=', 'uc.role_id')

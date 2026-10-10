@@ -29,6 +29,7 @@ class FeeItem extends BaseModel
         'actual_amount',
         'discount_reason',
         'status',
+        'is_held',
         'paid_at', 'settlement_id', 'settled_amount'
     ];
 
@@ -42,6 +43,7 @@ class FeeItem extends BaseModel
         'discount' => 'decimal:2',
         'actual_amount' => 'decimal:2',
         'status' => 'integer',
+        'is_held' => 'boolean',
         'settlement_id' => 'integer',
         'settled_amount' => 'decimal:2',
         'paid_at' => 'datetime'

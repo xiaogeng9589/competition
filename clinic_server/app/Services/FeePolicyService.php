@@ -84,7 +84,7 @@ class FeePolicyService
                         }
                         $prescription->update(['status' => PrescriptionOrder::STATUS_INVALID, 'invalid_reason' => '收费单超时自动关闭']);
                     }
-                    $locked->update(['status' => FeeItem::STATUS_CLOSED]);
+                    $locked->update(['status' => FeeItem::STATUS_CLOSED, 'is_held' => false]);
                     return 1;
                 }, 3);
             }
@@ -150,7 +150,7 @@ class FeePolicyService
                 $share = $index === $fees->count() - 1 ? $pay - $allocated
                     : ($base > 0 ? intdiv($pay * $this->cents($fee->actual_amount), $base) : 0);
                 $allocated += $share;
-                $fee->update(['status' => FeeItem::STATUS_PAID, 'paid_at' => now(), 'settlement_id' => $settlement->id, 'settled_amount' => $share / 100]);
+                $fee->update(['status' => FeeItem::STATUS_PAID, 'is_held' => false, 'paid_at' => now(), 'settlement_id' => $settlement->id, 'settled_amount' => $share / 100]);
             }
             return ['settlement' => $settlement->toArray(), 'fee_items' => $fees->toArray(),
                 'received_amount' => $received / 100, 'change_amount' => $change / 100];
@@ -204,7 +204,7 @@ class FeePolicyService
         if (!$this->settings((int) $fee->clinic_id)['arrears_enabled']) {
             throw ValidationException::withMessages(['fee' => '诊所未开启欠费收费']);
         }
-        $fee->update(['status' => FeeItem::STATUS_ARREARS]);
+        $fee->update(['status' => FeeItem::STATUS_ARREARS, 'is_held' => false]);
     }
 
     public function refund(FeeItem $fee, object $user, string $reason): FeeItem

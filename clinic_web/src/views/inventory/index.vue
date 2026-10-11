@@ -1,13 +1,13 @@
 <template>
   <div class="inventory-page art-full-height">
-    <ElTabs v-model="activeName" class="inventory-tabs" @tab-change="handleTabChange">
+    <ElTabs v-model="activeName" class="inventory-tabs art-card-xs" @tab-change="handleTabChange">
       <ElTabPane label="库存信息" name="overview">
         <ElScrollbar height="100%" view-style="height: 100%">
           <section class="stock-content">
             <div class="stock-toolbar">
               <div class="stock-filters">
-                <ElSelect v-model="stockFilters.category" class="category-select" @change="searchStocks">
-                  <ElOption label="全部" value="all" />
+                <ElSelect v-model="stockFilters.category" class="category-select" clearable :value-on-clear="''"
+                  placeholder="全部" aria-label="商品类型" @change="searchStocks">
                   <ElOption label="药品" value="drug" />
                   <ElOption v-for="type in ['西药', '中成药', '中药饮片', '中药颗粒']" :key="type" :label="type" :value="type" />
                   <ElOption label="医疗耗材" value="consumable" />
@@ -15,16 +15,16 @@
                 <ElInput v-model="stockFilters.keyword" class="keyword-input" clearable
                   placeholder="商品名 / 编码 / 条形码 / 国药准字 / 医保码" @keyup.enter="searchStocks" />
                 <ElSelect v-model="stockFilters.manufacturer" class="manufacturer-select" clearable filterable
-                  placeholder="全部生产厂家" @change="searchStocks">
+                  :value-on-clear="''" placeholder="全部生产厂家" aria-label="生产厂家" @change="searchStocks">
                   <ElOption v-for="name in stocks.manufacturers" :key="name" :label="name" :value="name" />
                 </ElSelect>
-                <ElSelect v-model="stockFilters.movement_type" class="reason-select" clearable placeholder="全部变动原因"
-                  @change="searchStocks">
+                <ElSelect v-model="stockFilters.movement_type" class="reason-select" clearable :value-on-clear="''"
+                  placeholder="全部变动原因" aria-label="变动原因" @change="searchStocks">
                   <ElOption v-for="option in movementOptions" :key="option.value" :label="option.label"
                     :value="option.value" />
                 </ElSelect>
-                <ElSelect v-model="stockFilters.warning" class="warning-select" clearable placeholder="预警信息"
-                  @change="searchStocks">
+                <ElSelect v-model="stockFilters.warning" class="warning-select" clearable :value-on-clear="''"
+                  placeholder="全部预警" aria-label="预警信息" @change="searchStocks">
                   <ElOption label="库存不足" value="low_stock" />
                   <ElOption label="近效期" value="expiry" />
                   <ElOption label="已过期" value="expired" />
@@ -117,8 +117,8 @@
           <section class="tab-content">
             <div class="panel-header">
               <div class="filter-row">
-                <ElSelect v-model="documentFilters[tab.type].status" clearable placeholder="全部状态"
-                  @change="loadDocuments(tab.type)">
+                <ElSelect v-model="documentFilters[tab.type].status" clearable :value-on-clear="''" placeholder="全部状态"
+                  :aria-label="`${tab.label}状态`" @change="searchDocuments(tab.type)">
                   <ElOption v-for="option in documentStatusOptions" :key="option.value" :label="option.label"
                     :value="option.value" />
                 </ElSelect>
@@ -366,7 +366,7 @@ const loading = ref(false)
 const submitting = ref(false)
 const errorMessage = ref('')
 const stockFilters = reactive({
-  category: 'all',
+  category: '',
   keyword: '',
   manufacturer: '',
   movement_type: '',
@@ -491,7 +491,7 @@ const loadStocks = async () => {
           ? stockFilters.category
           : undefined,
         drug_type:
-          stockFilters.category && !['all', 'drug', 'consumable'].includes(stockFilters.category)
+          stockFilters.category && !['drug', 'consumable'].includes(stockFilters.category)
             ? stockFilters.category
             : undefined,
         manufacturer: stockFilters.manufacturer || undefined,
@@ -511,7 +511,7 @@ const searchStocks = () => {
 }
 const resetStockFilters = () => {
   Object.assign(stockFilters, {
-    category: 'all',
+    category: '',
     keyword: '',
     manufacturer: '',
     movement_type: '',
@@ -582,6 +582,10 @@ const loadDocuments = async (type: InventoryDocumentType) => {
   } finally {
     loading.value = false
   }
+}
+const searchDocuments = (type: InventoryDocumentType) => {
+  documents[type].page = 1
+  return loadDocuments(type)
 }
 const loadSuppliers = async () => {
   assignPage(

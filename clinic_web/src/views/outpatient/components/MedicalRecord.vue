@@ -500,7 +500,7 @@
           ><ElInputNumber
             :model-value="registerFee"
             :min="0"
-            :precision="3"
+            :precision="2"
             :controls="false"
             :disabled="!isQuickMode"
             aria-label="挂号费用"
@@ -833,7 +833,7 @@
 
   const quickForm = ref({
     name: '',
-    gender: null as number | null,
+    gender: 1 as number | null,
     birthDate: null as string | null,
     phone: '',
     idCard: '',
@@ -904,7 +904,7 @@
       if (!selectedExistingPatient.value || name.trim() === selectedExistingPatient.value.name)
         return
       selectedExistingPatient.value = null
-      quickForm.value.gender = null
+      quickForm.value.gender = 1
       quickForm.value.birthDate = null
       quickForm.value.phone = ''
       quickForm.value.idCard = ''
@@ -1461,7 +1461,7 @@
     // 重置表单
     quickForm.value = {
       name: '',
-      gender: null,
+      gender: 1,
       birthDate: null,
       phone: '',
       idCard: '',
@@ -3903,6 +3903,7 @@
 <style scoped lang="scss">
   .visit-action-bar {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     flex-shrink: 0;
@@ -3920,6 +3921,10 @@
     min-width: 0;
   }
   .visit-action-fields {
+    flex-wrap: wrap;
+    > * {
+      flex-shrink: 0;
+    }
     .footer-doctor {
       width: 150px;
     }
@@ -3957,7 +3962,8 @@
     padding: 0 12px;
     color: var(--el-text-color-placeholder);
     .el-input-number {
-      width: 64px;
+      width: 96px;
+      flex-shrink: 0;
     }
     :deep(.el-input__wrapper) {
       padding: 0;
@@ -3972,6 +3978,7 @@
     align-self: stretch;
     flex-shrink: 0;
     gap: 22px;
+    margin-left: auto;
     .el-button + .el-button {
       margin-left: 0;
     }

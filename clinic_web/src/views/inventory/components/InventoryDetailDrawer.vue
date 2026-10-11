@@ -218,7 +218,7 @@
             ><ElForm label-position="top" :disabled="!canEdit" class="warning-form"
               ><ElFormItem label="库存预警数量"
                 ><div class="paired-fields"
-                  ><ElInputNumber v-model="form.warning_quantity" :min="0" :precision="4" />{{
+                  ><ElInputNumber v-model="form.warning_quantity" :min="0" :precision="2" />{{
                     detail?.item.minimum_unit
                   }}</div
                 ></ElFormItem

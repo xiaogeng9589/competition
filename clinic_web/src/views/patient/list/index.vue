@@ -11,6 +11,8 @@
   import { useWorkspaceStore } from '@/store/modules/workspace'
   import { fetchGetPatientFeeHistory } from '@/api/finance'
   import PatientDialog from './modules/patient-dialog.vue'
+  import PatientPortalDialog from './modules/patient-portal-dialog.vue'
+  const portalVisible = ref(false)
   import PatientProfileDetails from './modules/patient-profile-details.vue'
   import PatientFollowUps from './modules/patient-follow-ups.vue'
 
@@ -854,6 +856,13 @@
       </ElScrollbar>
     </aside>
 
+    <PatientPortalDialog
+      v-if="selectedPatient"
+      v-model:visible="portalVisible"
+      :patient-id="selectedPatient.id"
+      :patient-name="selectedPatient.name"
+      :can-edit="canEditFamily"
+    />
     <PatientDialog
       v-model:visible="dialogVisible"
       :type="dialogType"
@@ -969,6 +978,7 @@
       class="patient-history-sidebar art-card-xs"
       aria-label="患者相关记录"
     >
+      <ElButton style="margin: 12px" @click="portalVisible = true">患者端服务</ElButton>
       <div class="sidebar-tabs app-tab-header" role="tablist" aria-label="患者记录分类">
         <button
           v-for="tab in sidebarTabs"

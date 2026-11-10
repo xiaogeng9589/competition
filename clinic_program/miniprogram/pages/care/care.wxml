@@ -1,0 +1,43 @@
+<view class="page"
+  ><view class="page-title">诊后服务</view
+  ><view class="subtitle">看懂注意事项，把疑问交给诊所。</view
+  ><t-button
+    theme="primary"
+    variant="base"
+    block
+    size="large"
+    class="primary"
+    data-kind="question"
+    bind:tap="create"
+    >向诊所提问 ＋</t-button
+  ><view class="tabs"
+    ><view
+      class="tab {{filter === 'all' ? 'active' : ''}}"
+      data-filter="all"
+      bindtap="filterItems"
+      >全部</view
+    ><view
+      class="tab {{filter === 'care' ? 'active' : ''}}"
+      data-filter="care"
+      bindtap="filterItems"
+      >服务事项</view
+    ><view
+      class="tab {{filter === 'question' ? 'active' : ''}}"
+      data-filter="question"
+      bindtap="filterItems"
+      >我的问题</view
+    ></view
+  ><page-state
+    loading="{{loading}}"
+    error="{{error}}"
+    logged-in="{{loggedIn}}"
+    empty="{{!visible.length}}"
+    bind:retry="load"
+    bind:login="login" /><block wx:if="loggedIn && !loading && !error"
+    ><service-card
+      wx:for="{{visible}}"
+      wx:key="id"
+      item="{{item}}"
+      data-id="{{item.id}}"
+      bind:open="openItem" /></block
+></view>

@@ -1,0 +1,7 @@
+{
+  "navigationBarTitleText": "诊所信息",
+  "enablePullDownRefresh": false,
+  "usingComponents": {
+    "t-button": "tdesign-miniprogram/button/button"
+  }
+}

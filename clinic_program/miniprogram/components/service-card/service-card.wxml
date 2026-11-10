@@ -1,0 +1,12 @@
+<view class="card" bindtap="open"
+  ><view class="row"
+    ><text class="muted">{{item.dateLabel}}</text
+    ><t-tag theme="primary" variant="light" shape="round"
+      >{{item.statusLabel}}</t-tag
+    ></view
+  ><view class="title" style="margin-top: 20rpx">{{item.title}}</view
+  ><view class="summary">{{item.content}}</view
+  ><view class="card-footer"
+    >{{item.reply ? '诊所已回复，点击查看' : '查看详情'}} →</view
+  ></view
+>

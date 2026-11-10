@@ -1,15 +1,20 @@
 {
-  "name": "miniprogram-ts-quickstart",
+  "name": "guizhen-patient-miniprogram",
   "version": "1.0.0",
-  "description": "",
+  "description": "桂诊云患者端基础服务",
   "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.cjs"
   },
   "keywords": [],
   "author": "",
   "license": "",
-  "dependencies": {
-  },
   "devDependencies": {
-    "miniprogram-api-typings": "^2.8.3-1"
+    "miniprogram-api-typings": "^2.8.3-1",
+    "miniprogram-automator": "^0.13.0",
+    "typescript": "~5.6.3"
+  },
+  "dependencies": {
+    "tdesign-miniprogram": "1.18.0"
   }
 }

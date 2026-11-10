@@ -1,0 +1,42 @@
+<view class="page"
+  ><view class="avatar" style="margin-top: 50rpx">禾</view
+  ><view class="page-title" style="margin-top: 34rpx">您好，欢迎回来</view
+  ><view class="subtitle">登录后，查看属于您的诊所服务。</view
+  ><view class="notice"
+    >比赛原型 · 演示账号登录 当前未接入微信手机号授权或短信验证码。</view
+  ><view class="card"
+    ><text class="field-label">演示账号</text
+    ><t-input
+      class="field"
+      value="{{username}}"
+      bind:change="username"
+      maxlength="60"
+    /><text class="field-label">密码</text
+    ><t-input
+      class="field"
+      type="password"
+      value="{{password}}"
+      bind:change="password"
+      placeholder="请输入演示密码"
+      maxlength="100"
+    /><view class="body">体验密码：PatientDemo2026!</view></view
+  ><t-checkbox
+    checked="{{agreed}}"
+    bind:change="consent"
+    borderless
+    label="我已知晓演示数据说明"
+    content="演示使用虚构患者资料；提交内容将保存至项目后台，请勿填写真实隐私。"
+  /><view wx:if="error" class="notice error">{{error}}</view
+  ><t-button
+    theme="primary"
+    variant="base"
+    block
+    size="large"
+    class="primary"
+    style="margin-top: 30rpx"
+    bind:tap="submit"
+    loading="{{busy}}"
+    disabled="{{busy || !enabled}}"
+    >{{enabled ? '登录体验' : '演示登录未开放'}}</t-button
+  ></view
+>

@@ -24,3 +24,4 @@ require $routeDir . '/fee.php';
 require $routeDir . '/chat.php';
 
 require $routeDir . '/execution.php';
+require $routeDir . '/patient_portal.php';

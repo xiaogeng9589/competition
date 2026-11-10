@@ -1,0 +1,12 @@
+<view wx:if="loading" class="empty"
+  ><t-loading theme="circular" text="正在加载" /></view
+><view wx:elif="error" class="notice error" bindtap="retry"
+  >{{error}} · 点击重试</view
+><view wx:elif="!loggedIn" class="card"
+  ><t-empty
+    icon="user"
+    description="请先登录，查看本人的就诊与服务资料"
+  /><t-button theme="primary" variant="light" block bind:tap="login"
+    >前往登录</t-button
+  ></view
+><t-empty wx:elif="empty" icon="file" description="暂时没有服务记录" />

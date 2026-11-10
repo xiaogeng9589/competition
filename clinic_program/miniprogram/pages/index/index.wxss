@@ -1,62 +1,93 @@
-/**index.wxss**/
-page {
-  height: 100vh;
+.brand-row {
   display: flex;
-  flex-direction: column;
-}
-.scrollarea {
-  flex: 1;
-  overflow-y: hidden;
-}
-
-.userinfo {
-  display: flex;
-  flex-direction: column;
+  justify-content: space-between;
   align-items: center;
-  color: #aaa;
-  width: 80%;
+  margin: 10rpx 0 32rpx;
 }
-
-.userinfo-avatar {
-  overflow: hidden;
-  width: 128rpx;
-  height: 128rpx;
-  margin: 20rpx;
-  border-radius: 50%;
+.eyebrow {
+  font-size: 21rpx;
+  letter-spacing: 4rpx;
+  color: #59766e;
 }
-
-.usermotto {
-  margin-top: 200px;
+.hero {
+  background: #dcece4;
+  border-radius: 36rpx;
+  padding: 40rpx 34rpx 30rpx;
 }
-
-.avatar-wrapper {
-  padding: 0;
-  width: 56px !important;
-  border-radius: 8px;
-  margin-top: 40px;
-  margin-bottom: 40px;
+.hero-kicker {
+  font-size: 24rpx;
+  color: #48695c;
 }
-
-.avatar {
-  display: block;
-  width: 56px;
-  height: 56px;
+.hero-title {
+  font-size: 54rpx;
+  font-weight: 650;
+  line-height: 1.4;
+  letter-spacing: 1rpx;
+  margin: 24rpx 0 36rpx;
+  color: #173f35;
 }
-
-.nickname-wrapper {
+.hero-clinic {
   display: flex;
-  width: 100%;
-  padding: 16px;
-  box-sizing: border-box;
-  border-top: .5px solid rgba(0, 0, 0, 0.1);
-  border-bottom: .5px solid rgba(0, 0, 0, 0.1);
-  color: black;
+  justify-content: space-between;
+  font-size: 23rpx;
+  color: #36594f;
+  margin-bottom: 24rpx;
 }
-
-.nickname-label {
-  width: 105px;
+.hero-button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 30rpx;
 }
-
-.nickname-input {
-  flex: 1;
+.hero-foot {
+  display: block;
+  text-align: center;
+  font-size: 21rpx;
+  color: #59766e;
+  margin-top: 20rpx;
+}
+.quick-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20rpx;
+  margin-top: 24rpx;
+}
+.quick {
+  background: #fff;
+  padding: 28rpx;
+  border: 1rpx solid #e6ebe6;
+  border-radius: 26rpx;
+}
+.quick-icon {
+  display: block;
+  font-size: 40rpx;
+  color: #357b69;
+  margin-bottom: 12rpx;
+}
+.quick-title {
+  display: block;
+  font-size: 29rpx;
+  font-weight: 600;
+  margin-bottom: 8rpx;
+}
+.quick .muted {
+  font-size: 22rpx;
+}
+.date-large {
+  font-size: 36rpx;
+  font-weight: 600;
+  margin-top: 28rpx;
+}
+.care-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #f0eadd;
+  padding: 30rpx;
+  border-radius: 26rpx;
+  margin-top: 24rpx;
+}
+.arrow {
+  font-size: 44rpx;
+  color: #7b6b4d;
 }

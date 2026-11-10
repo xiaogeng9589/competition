@@ -1,0 +1,52 @@
+<view class="page"
+  ><view class="page-title">我的</view
+  ><view class="subtitle">您的资料，您的健康服务。</view
+  ><view class="profile-head"
+    ><view class="avatar">禾</view
+    ><view
+      ><view class="title">{{profile ? profile.name : '欢迎使用桂诊云'}}</view
+      ><view class="muted"
+        >{{profile ? maskedPhone : '登录后查看个人资料'}}</view
+      ></view
+    ></view
+  ><view wx:if="error" class="notice error" bindtap="load"
+    >{{error}} · 重试</view
+  ><view wx:if="loading" class="empty">正在加载…</view
+  ><t-button
+    theme="primary"
+    variant="base"
+    block
+    size="large"
+    wx:if="!profile && !loading"
+    class="primary"
+    bind:tap="login"
+    >登录体验</t-button
+  ><view wx:if="profile" class="card"
+    ><view class="row"
+      ><text class="title">本人健康档案</text
+      ><t-tag theme="primary" variant="light" shape="round"
+        >演示档案</t-tag
+      ></view
+    ><view class="field-label">过敏史</view
+    ><view class="body"
+      >{{profile.allergy_history || '待核实，请向诊所补充'}}</view
+    ><view class="muted">资料需要更正时，请联系诊所核实。</view></view
+  ><view class="card" style="margin-top: 24rpx"
+    ><t-cell title="我的消息" arrow bind:click="messages" /><t-cell
+      title="诊所信息与联系"
+      arrow
+      bind:click="clinic" /><t-cell
+      title="个人信息与演示说明"
+      arrow
+      bind:click="privacy" /></view
+  ><t-button
+    theme="primary"
+    variant="light"
+    block
+    size="large"
+    wx:if="profile"
+    class="secondary"
+    bind:tap="logout"
+    >退出登录</t-button
+  ><view class="footnote">桂诊云患者服务 · 基础原型 1.0</view></view
+>

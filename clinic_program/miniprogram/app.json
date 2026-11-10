@@ -1,12 +1,53 @@
 {
   "pages": [
     "pages/index/index",
-    "pages/logs/logs"
+    "pages/visits/visits",
+    "pages/care/care",
+    "pages/profile/profile",
+    "pages/login/login",
+    "pages/form/form",
+    "pages/detail/detail",
+    "pages/clinic/clinic",
+    "pages/messages/messages"
   ],
   "window": {
+    "navigationBarTitleText": "桂诊云",
+    "navigationBarBackgroundColor": "#f6f7f2",
     "navigationBarTextStyle": "black",
-    "navigationBarTitleText": "Weixin",
-    "navigationBarBackgroundColor": "#ffffff"
+    "backgroundColor": "#f6f7f2",
+    "backgroundTextStyle": "dark"
+  },
+  "tabBar": {
+    "color": "#819087",
+    "selectedColor": "#246b56",
+    "backgroundColor": "#ffffff",
+    "borderStyle": "white",
+    "list": [
+      {
+        "pagePath": "pages/index/index",
+        "text": "首页",
+        "iconPath": "assets/index.png",
+        "selectedIconPath": "assets/index-active.png"
+      },
+      {
+        "pagePath": "pages/visits/visits",
+        "text": "就诊",
+        "iconPath": "assets/visits.png",
+        "selectedIconPath": "assets/visits-active.png"
+      },
+      {
+        "pagePath": "pages/care/care",
+        "text": "诊后服务",
+        "iconPath": "assets/care.png",
+        "selectedIconPath": "assets/care-active.png"
+      },
+      {
+        "pagePath": "pages/profile/profile",
+        "text": "我的",
+        "iconPath": "assets/profile.png",
+        "selectedIconPath": "assets/profile-active.png"
+      }
+    ]
   },
   "style": "v2",
   "componentFramework": "glass-easel",

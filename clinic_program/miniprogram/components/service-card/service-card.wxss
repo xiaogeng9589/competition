@@ -1,0 +1,9 @@
+.summary {
+  font-size: 25rpx;
+  color: #718176;
+  margin-top: 14rpx;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

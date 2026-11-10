@@ -34,6 +34,19 @@ export interface FeeGroup {
   created_at: string
   detail_items: FeeLine[]
 }
+export interface FeeHistoryItem {
+  id: number
+  type: string
+  visit_id: number
+  amount: number | string
+  discount: number | string
+  actual_amount: number | string
+  status: number
+  status_text: string
+  created_at: string
+  detail_items: FeeLine[]
+  settlement: { pay_type: string; pay_time: string; operator: string } | null
+}
 export interface PatientFeeDetail {
   patient: {
     id: number
@@ -88,7 +101,7 @@ export function fetchGetPatientFeeDetail(patientId: number, params?: any) {
 
 // 获取患者收费历史（所有历史记录，不限日期）
 export function fetchGetPatientFeeHistory(patientId: number) {
-  return request.get({
+  return request.get<{ list: FeeHistoryItem[]; patient: { id: number; name: string } }>({
     url: `/api/fees/patient/${patientId}/history`,
     showErrorMessage: false
   })

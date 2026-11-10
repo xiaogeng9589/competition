@@ -46,8 +46,14 @@
                     :aria-label="`删除${term}`"
                     title="删除"
                     @click.stop="group.terms.splice(termIndex, 1)"
-                    >×</button
-                  >
+                    ><svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path
+                        d="m6 6 12 12M6 18 18 6"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                      /></svg
+                  ></button>
                 </div>
                 <button
                   v-if="editing && addingGroup !== groupIndex"
@@ -56,8 +62,14 @@
                   :aria-label="`为${group.label}添加词条`"
                   title="添加词条"
                   @click="startAdding(groupIndex)"
-                  >＋</button
-                >
+                  ><svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path
+                      d="M12 5v14M5 12h14"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                    /></svg
+                ></button>
               </VueDraggable>
               <form
                 v-if="editing && addingGroup === groupIndex"
@@ -304,7 +316,13 @@
     }
   }
   .term-add {
-    padding: 0 8px;
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 32px;
+    height: 28px;
+    padding: 0;
+    line-height: 1;
     color: var(--el-color-primary);
     background: var(--el-bg-color);
     border: 1px dashed var(--el-color-primary-light-5);

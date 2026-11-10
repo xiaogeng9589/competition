@@ -131,7 +131,7 @@
         height: var(--sidebar-item-size);
         pointer-events: none;
         background: var(--art-gray-900);
-        border-radius: 12px;
+        border-radius: 18px;
         box-shadow: 0 4px 10px color-mix(in srgb, var(--art-gray-900) 30%, transparent);
       }
     }
@@ -149,7 +149,7 @@
       height: var(--sidebar-item-size);
       color: var(--art-gray-600);
       cursor: pointer;
-      border-radius: 12px;
+      border-radius: 18px;
       transition:
         color 0.2s,
         background 0.2s;

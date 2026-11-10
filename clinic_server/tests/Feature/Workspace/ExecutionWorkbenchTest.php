@@ -2,6 +2,7 @@
 
 use App\Models\Patient\ExecutionOrder;
 use App\Models\Patient\ExecutionRecord;
+use App\Models\Clinic\ClinicServiceItem;
 use App\Models\Patient\PatientInfo;
 use App\Models\System\User;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
@@ -13,7 +14,7 @@ uses(DatabaseTransactions::class);
 function executionInput(int $clinicId): array
 {
     $patient = PatientInfo::where('clinic_id', $clinicId)->firstOrFail();
-    $services = DB::table('clinic_service_items')->where('clinic_id', $clinicId)->where('enabled', true)->where('category', '治疗理疗')->limit(2)->get();
+    $services = ClinicServiceItem::where('clinic_id', $clinicId)->standaloneExecutable()->limit(2)->get();
 
     return ['patient_id' => $patient->id, 'diagnosis' => '执行流程测试', 'items' => $services->map(fn ($s) => ['service_item_id' => $s->id, 'total_times' => 2])->all()];
 }
@@ -67,4 +68,36 @@ test('execution demo seeder preserves progress and does not duplicate orders', f
     $this->seed(\Database\Seeders\ExecutionDemoSeeder::class);
     expect(ExecutionOrder::count())->toBe($count);
     expect($order->items()->first()->executed_times)->toBe(1);
+});
+
+test('standalone execution catalog excludes prescription procedures and rejects forged submissions atomically', function () {
+    $user = User::where('username', 'admin')->firstOrFail();
+    Sanctum::actingAs($user);
+    $input = executionInput($user->clinic_id);
+    $count = ExecutionOrder::count();
+    foreach (['静脉输液', '输注治疗', '肌肉注射', '皮试', '一次性注射器', '雾化治疗', '中药代煎'] as $name) {
+        $service = ClinicServiceItem::create(['clinic_id' => $user->clinic_id, 'name' => $name, 'type' => '护理费', 'category' => '治疗理疗', 'price' => 12, 'duration_minutes' => 10, 'enabled' => true]);
+        $ids = array_column($this->getJson('/api/executions/catalog')->assertOk()->json('data.list'), 'id');
+        expect($ids)->not->toContain($service->id);
+        $this->postJson('/api/executions', [...$input, 'items' => [$input['items'][0], ['service_item_id' => $service->id, 'total_times' => 1]]])->assertUnprocessable();
+        expect(ExecutionOrder::count())->toBe($count);
+    }
+    $catalog = $this->getJson('/api/executions/catalog')->assertOk()->json('data.list');
+    expect(array_column($catalog, 'id'))->toContain($input['items'][0]['service_item_id']);
+    expect($catalog[0])->toHaveKeys(['price', 'category', 'enabled']);
+});
+
+test('execution course and remarks persist with the catalog price snapshot', function () {
+    $user = User::where('username', 'admin')->firstOrFail();
+    Sanctum::actingAs($user);
+    $input = executionInput($user->clinic_id);
+    $service = ClinicServiceItem::findOrFail($input['items'][0]['service_item_id']);
+    $input['items'] = [['service_item_id' => $service->id, 'total_times' => 6, 'frequency' => '1日2次', 'days' => 3, 'remark' => '测试执行备注', 'price' => 0.01]];
+    $order = $this->postJson('/api/executions', $input)->assertCreated()->assertJsonPath('data.items.0.frequency', '1日2次')->assertJsonPath('data.items.0.days', 3)->assertJsonPath('data.items.0.total_times', 6)->assertJsonPath('data.items.0.remark', '测试执行备注')->assertJsonPath('data.items.0.price', $service->price)->json('data');
+    $originalPrice = $service->price;
+    $service->update(['price' => 999]);
+    $this->getJson("/api/executions/{$order['id']}")->assertOk()->assertJsonPath('data.items.0.price', $originalPrice)->assertJsonPath('data.items.0.days', 3);
+    foreach ([['frequency' => 'invalid'], ['days' => 0], ['days' => 100]] as $invalid) {
+        $this->postJson('/api/executions', [...$input, 'items' => [[...$input['items'][0], ...$invalid]]])->assertUnprocessable();
+    }
 });

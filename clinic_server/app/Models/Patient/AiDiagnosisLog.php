@@ -4,12 +4,12 @@ namespace App\Models\Patient;
 use App\Models\System\User;
 use App\Models\Clinic\ClinicInfo;
 
-use App\Models\BaseModel;
+use Illuminate\Database\Eloquent\Model;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-class AiDiagnosisLog extends BaseModel
+class AiDiagnosisLog extends Model
 {
     use \App\Models\Concerns\BelongsToClinic;
     use HasFactory;

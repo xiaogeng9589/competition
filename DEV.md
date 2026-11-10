@@ -1,5 +1,24 @@
 # 本地 Docker 实时更新
 
+## 演示镜像模式
+
+在项目目录执行：
+
+```powershell
+docker compose -f compose.yaml -f compose.demo.yaml up -d --build
+docker compose -f compose.yaml -f compose.demo.yaml exec -T clinic_php php artisan optimize
+```
+
+演示入口为 http://127.0.0.1:3006，使用 Nginx 提供前端构建产物。前后端代码打包进镜像，PHP 启用 OPcache，运行时不挂载 Windows 源码目录。数据库、Redis 和上传文件继续使用原有命名卷，保留现有演示数据。
+
+前端构建通过 BuildKit secret 读取本地 `.env`，后端配置通过 `env_file` 注入，不将本地环境文件打包进镜像。修改代码后再次运行上述命令重建镜像。查看运行状态：
+
+```powershell
+docker compose -f compose.yaml -f compose.demo.yaml ps
+```
+
+恢复开发模式时使用下文的 `compose.dev.yaml` 启动命令。
+
 在本目录运行：
 
 首次拉取代码时，先准备本地环境文件：

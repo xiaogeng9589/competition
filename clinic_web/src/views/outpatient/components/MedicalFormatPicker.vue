@@ -82,11 +82,20 @@
 
 <style scoped lang="scss">
   .medical-format-trigger {
+    --el-button-disabled-border-color: transparent;
     padding: 0 8px;
     font-weight: 400;
     color: var(--el-text-color-regular);
     background: var(--el-bg-color);
-    border-color: var(--el-border-color);
+    border-color: transparent;
+
+    &:hover:not(:disabled) {
+      border-color: var(--el-border-color);
+    }
+
+    &:focus:not(:hover) {
+      border-color: transparent;
+    }
     .art-svg-icon {
       margin-left: 4px;
     }

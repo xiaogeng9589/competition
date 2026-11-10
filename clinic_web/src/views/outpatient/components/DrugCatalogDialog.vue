@@ -14,7 +14,7 @@
     <div class="catalog-search">
       <ElInput
         v-model="keyword"
-        placeholder="请输入药品名称搜索"
+        :placeholder="catalogGroup === 'service' ? '请输入项目名称搜索' : '请输入药品名称搜索'"
         aria-label="药品目录搜索"
         clearable
         maxlength="100"
@@ -26,35 +26,18 @@
       </ElInput>
     </div>
     <div class="catalog-body">
-      <aside class="catalog-types" aria-label="药品类型">
-        <button
-          v-for="type in ['西药', '中成药']"
-          :key="type"
-          type="button"
-          :class="{ active: drugType === type }"
-          :aria-pressed="drugType === type"
-          :disabled="adding"
-          @click="changeType(type)"
-          >{{ type }}</button
-        >
-      </aside>
-      <aside class="catalog-categories" aria-label="药品分类">
+      <aside class="catalog-categories" aria-label="目录分类">
         <ElScrollbar height="100%">
           <button
-            v-for="category in categoryOptions"
-            :key="category.id"
+            v-for="group in catalogGroups"
+            :key="group.key"
             type="button"
-            :class="{ active: categoryId === category.id }"
-            :aria-pressed="categoryId === category.id"
-            :title="category.name"
+            :class="{ active: catalogGroup === group.key }"
+            :aria-pressed="catalogGroup === group.key"
             :disabled="adding"
-            @click="changeCategory(category.id)"
-            >{{ category.name }}</button
+            @click="changeCategory(group.key)"
+            >{{ group.name }}</button
           >
-          <div v-if="categoryError" class="category-error">
-            分类加载失败
-            <ElButton link type="primary" @click="loadCategories">重试</ElButton>
-          </div>
         </ElScrollbar>
       </aside>
       <main v-loading="loading" class="catalog-results">
@@ -66,7 +49,7 @@
           v-else
           ref="table"
           :data="rows"
-          row-key="id"
+          row-key="catalogKey"
           height="100%"
           border
           @selection-change="selectionChanged"
@@ -76,24 +59,38 @@
             <template #default="{ row }">
               <span>{{ row.name }}</span
               ><small class="catalog-spec"> {{ row.spec }}</small>
-              <ElTag v-if="existingIds.has(row.id)" size="small" type="info">已添加</ElTag>
+              <ElTag v-if="alreadyAdded(row)" size="small" type="info">已添加</ElTag>
             </template>
           </ElTableColumn>
-          <ElTableColumn label="医保码" min-width="130" show-overflow-tooltip>
+          <ElTableColumn
+            v-if="catalogGroup !== 'service'"
+            label="医保码"
+            min-width="130"
+            show-overflow-tooltip
+          >
             <template #default="{ row }">{{
               row.medicare_code || row.medicine?.medical_insurance_code || '—'
             }}</template>
           </ElTableColumn>
-          <ElTableColumn prop="manufacturer" label="厂家" min-width="175" show-overflow-tooltip>
+          <ElTableColumn
+            v-if="catalogGroup !== 'service'"
+            prop="manufacturer"
+            label="厂家"
+            min-width="175"
+            show-overflow-tooltip
+          >
             <template #default="{ row }">{{ row.manufacturer || '—' }}</template>
           </ElTableColumn>
-          <ElTableColumn label="库存" width="100">
+          <ElTableColumn v-if="catalogGroup !== 'service'" label="库存" width="100">
             <template #default="{ row }"
               ><span :class="{ 'no-stock': Number(row.stock || 0) <= 0 }"
                 >{{ Number(row.stock || 0) }}{{ row.unit }}</span
               ></template
             >
           </ElTableColumn>
+          <ElTableColumn v-if="catalogGroup === 'service'" label="项目类别" min-width="150"
+            ><template #default="{ row }">{{ row.service?.category }}</template></ElTableColumn
+          >
           <ElTableColumn label="价格" width="90" align="right">
             <template #default="{ row }">{{ Number(row.sell_price || 0).toFixed(2) }}</template>
           </ElTableColumn>
@@ -136,20 +133,26 @@
 <script setup lang="ts">
   import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
   import { ElMessage, type TableInstance } from 'element-plus'
-  import { fetchGetDrugCategories, fetchGetDrugDetail, fetchGetDrugList } from '@/api/drug'
-  import type { DrugResult } from './prescriptionTypes'
+  import { fetchGetDrugDetail, fetchGetDrugList } from '@/api/drug'
+  import { fetchClinicServiceItems } from '@/api/clinic-service-items'
+  import type { DrugResult, CatalogEntry, PrescriptionKind } from './prescriptionTypes'
 
   const visible = defineModel<boolean>({ required: true })
-  const props = defineProps<{ existingDrugIds: number[] }>()
-  const emit = defineEmits<{ add: [drugs: DrugResult[]] }>()
+  const props = defineProps<{ existingDrugIds: number[]; existingServiceIds: number[] }>()
+  const emit = defineEmits<{ add: [drugs: CatalogEntry[]] }>()
   const existingIds = computed(() => new Set(props.existingDrugIds))
   const keyword = ref('')
-  const drugType = ref('西药')
-  const categoryId = ref<number>()
-  const categories = ref<Api.Drug.CategoryItem[]>([])
-  const categoryError = ref(false)
-  const rows = ref<DrugResult[]>([])
-  const selected = ref(new Map<number, DrugResult>())
+  const catalogGroups = [
+    { key: 'western', name: '成药' },
+    { key: 'proprietary', name: '中成药' },
+    { key: 'herbal', name: '中药材' },
+    { key: 'infusion', name: '输注' },
+    { key: 'external', name: '外治' },
+    { key: 'service', name: '项目' }
+  ]
+  const catalogGroup = ref('western')
+  const rows = ref<CatalogEntry[]>([])
+  const selected = ref(new Map<string, CatalogEntry>())
   const table = ref<TableInstance>()
   const page = ref(1)
   const total = ref(0)
@@ -158,32 +161,18 @@
   const adding = ref(false)
   const error = ref('')
   let requestId = 0
-  let categoryRequestId = 0
   let syncingSelection = false
   let timer: ReturnType<typeof setTimeout> | undefined
 
-  const categoryOptions = computed(() => {
-    const root = categories.value.find((category) => category.name === drugType.value)
-    const source = root?.children?.length
-      ? root.children
-      : drugType.value === '中成药'
-        ? categories.value.filter((category) => category.name.includes('中成药'))
-        : categories.value
-    const flatten = (entries: Api.Drug.CategoryItem[]): Api.Drug.CategoryItem[] =>
-      entries.flatMap((entry) => [entry, ...flatten(entry.children || [])])
-    const applicable = (entries: Api.Drug.CategoryItem[]): Api.Drug.CategoryItem[] =>
-      entries
-        .filter(
-          (entry) =>
-            !['中药', '中草药', '中药饮片', '中药颗粒'].includes(entry.name) &&
-            (drugType.value !== '西药' || entry.name !== '中成药')
-        )
-        .map((entry) => ({ ...entry, children: applicable(entry.children || []) }))
-    return flatten(applicable(source))
-  })
-
-  function selectable(drug: DrugResult) {
-    return !adding.value && Number(drug.stock || 0) > 0 && !existingIds.value.has(drug.id)
+  function alreadyAdded(row: CatalogEntry) {
+    return row.service ? props.existingServiceIds.includes(row.id) : existingIds.value.has(row.id)
+  }
+  function selectable(row: CatalogEntry) {
+    return (
+      !adding.value &&
+      !alreadyAdded(row) &&
+      (row.service ? row.service.enabled : Number(row.stock || 0) > 0)
+    )
   }
   async function syncSelection() {
     syncingSelection = true
@@ -191,32 +180,22 @@
       await nextTick()
       table.value?.clearSelection()
       for (const row of rows.value) {
-        if (selected.value.has(row.id)) table.value?.toggleRowSelection(row, true)
+        if (selected.value.has(row.catalogKey)) table.value?.toggleRowSelection(row, true)
       }
     } finally {
       syncingSelection = false
     }
   }
-  function selectionChanged(selection: DrugResult[]) {
+  function selectionChanged(selection: CatalogEntry[]) {
     if (syncingSelection || loading.value || adding.value) return
     const next = new Map(selected.value)
-    for (const row of rows.value) next.delete(row.id)
-    for (const row of selection) if (selectable(row)) next.set(row.id, row)
+    for (const row of rows.value) next.delete(row.catalogKey)
+    for (const row of selection) if (selectable(row)) next.set(row.catalogKey, row)
     selected.value = next
   }
   function clearSelection() {
     selected.value = new Map()
     void syncSelection()
-  }
-  async function loadCategories() {
-    const id = ++categoryRequestId
-    categoryError.value = false
-    try {
-      const response = await fetchGetDrugCategories({ scope: 'options', status: 1 })
-      if (id === categoryRequestId && visible.value) categories.value = response
-    } catch {
-      if (id === categoryRequestId && visible.value) categoryError.value = true
-    }
   }
   async function loadDrugs() {
     clearTimeout(timer)
@@ -224,20 +203,45 @@
     loading.value = true
     error.value = ''
     try {
-      const response = await fetchGetDrugList({
-        page: page.value,
-        size: pageSize,
-        status: 1,
-        keyword: keyword.value.trim() || undefined,
-        type: drugType.value,
-        category_id: categoryId.value,
-        prescription_kind: 'catalog',
-        sort_by: 'stock',
-        sort_order: 'desc'
-      })
+      const group = catalogGroup.value
+      let entries: CatalogEntry[], count: number
+      if (group === 'service') {
+        const response = await fetchClinicServiceItems(true)
+        const filtered = response.list.filter(
+          (item) => item.enabled && item.name.includes(keyword.value.trim())
+        )
+        count = filtered.length
+        entries = filtered
+          .slice((page.value - 1) * pageSize, page.value * pageSize)
+          .map((service) => ({
+            id: service.id,
+            name: service.name,
+            sell_price: service.price,
+            unit: '次',
+            service,
+            catalogKey: `service:${service.id}`,
+            catalogKind: 'service'
+          }))
+      } else {
+        const response = await fetchGetDrugList({
+          page: page.value,
+          size: pageSize,
+          status: 1,
+          keyword: keyword.value.trim() || undefined,
+          catalog_group: group,
+          sort_by: 'stock',
+          sort_order: 'desc'
+        })
+        count = response.total || 0
+        entries = (response.list as DrugResult[]).map((row) => ({
+          ...row,
+          catalogKey: `drug:${row.id}`,
+          catalogKind: (group === 'proprietary' ? 'western' : group) as PrescriptionKind
+        }))
+      }
       if (id !== requestId || !visible.value) return
-      rows.value = response.list as DrugResult[]
-      total.value = response.total || 0
+      rows.value = entries
+      total.value = count
       await syncSelection()
     } catch (cause) {
       if (id === requestId && visible.value)
@@ -257,13 +261,8 @@
     loading.value = true
     timer = setTimeout(searchNow, 300)
   }
-  function changeType(type: string) {
-    drugType.value = type
-    categoryId.value = undefined
-    searchNow()
-  }
-  function changeCategory(id: number) {
-    categoryId.value = id
+  function changeCategory(key: string) {
+    catalogGroup.value = key
     searchNow()
   }
   function changePage(value: number) {
@@ -274,8 +273,16 @@
     if (adding.value || !selected.value.size) return
     adding.value = true
     try {
+      const freshServices = [...selected.value.values()].some((row) => row.service)
+        ? (await fetchClinicServiceItems(true)).list
+        : []
       const drugs = await Promise.all(
         [...selected.value.values()].map(async (row) => {
+          if (row.service) {
+            const service = freshServices.find((item) => item.id === row.id && item.enabled)
+            if (!service) throw new Error(`${row.name}已停用，请重新选择`)
+            return { ...row, name: service.name, sell_price: service.price, service }
+          }
           const fresh = (await fetchGetDrugDetail(row.id)) as DrugResult & { status: number }
           if (Number(fresh.status) !== 1 || Number(fresh.stock || 0) <= 0)
             throw new Error(`${row.name}已下架或无库存，请重新选择`)
@@ -296,23 +303,18 @@
   watch(visible, (open) => {
     clearTimeout(timer)
     requestId++
-    categoryRequestId++
     if (!open) return
     keyword.value = ''
-    drugType.value = '西药'
-    categoryId.value = undefined
+    catalogGroup.value = 'western'
     page.value = 1
     rows.value = []
     total.value = 0
-    categories.value = []
     selected.value = new Map()
-    void loadCategories()
     void loadDrugs()
   })
   onBeforeUnmount(() => {
     clearTimeout(timer)
     requestId++
-    categoryRequestId++
   })
 </script>
 
@@ -356,17 +358,15 @@
     }
     .catalog-body {
       display: grid;
-      grid-template-columns: 100px 110px minmax(0, 1fr);
+      grid-template-columns: 155px minmax(0, 1fr);
       flex: 1;
       min-height: 0;
     }
-    .catalog-types,
     .catalog-categories {
       min-width: 0;
       min-height: 0;
       border-right: 1px solid var(--el-border-color-lighter);
     }
-    .catalog-types button,
     .catalog-categories button {
       display: block;
       width: 100%;
@@ -446,12 +446,11 @@
     }
     @media (max-width: 680px) {
       .catalog-body {
-        grid-template-columns: 70px 90px minmax(0, 1fr);
+        grid-template-columns: 100px minmax(0, 1fr);
       }
       .catalog-results .el-pagination {
         padding: 0 12px 12px;
       }
-      .catalog-types button,
       .catalog-categories button {
         padding: 8px 10px;
       }

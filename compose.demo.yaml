@@ -1,0 +1,50 @@
+# docker compose -f compose.yaml -f compose.demo.yaml up -d --build
+# Keep database, Redis and uploaded files; application code comes from images.
+services:
+  clinic_web:
+    build:
+      target: web
+      secrets:
+        - web_env
+    volumes: !reset []
+
+  clinic_nginx:
+    image: competition-clinic_api:latest
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: api
+    volumes: !override
+      - clinic_storage:/var/www/html/storage:ro
+
+  clinic_php:
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+    volumes: !override
+      - clinic_storage:/var/www/html/storage
+
+  clinic_reverb:
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+    volumes: !override
+      - clinic_storage:/var/www/html/storage
+
+  clinic_queue:
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+    volumes: !override
+      - clinic_storage:/var/www/html/storage
+
+  clinic_scheduler:
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+    volumes: !override
+      - clinic_storage:/var/www/html/storage
+
+secrets:
+  web_env:
+    file: ./clinic_web/.env

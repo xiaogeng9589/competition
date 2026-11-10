@@ -321,6 +321,8 @@ declare namespace Api {
       name: string
       /** 规格 */
       spec?: string
+      unit?: string
+      category?: { name: string }
       /** 生产厂家 */
       manufacturer?: string
       /** 批号 */

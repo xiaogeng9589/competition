@@ -35,18 +35,24 @@ RUN mkdir -p \
 EXPOSE 9000
 CMD ["php-fpm"]
 
-FROM node:20-alpine AS web-builder
+FROM node:22-alpine AS web-builder
 WORKDIR /app
-COPY clinic_web/package.json ./
-RUN npm install --legacy-peer-deps --prefer-offline 2>&1 | tail -5
+RUN npm install -g pnpm@10
+COPY clinic_web/package.json clinic_web/pnpm-lock.yaml ./
+RUN pnpm install --frozen-lockfile
 COPY clinic_web/ .
-RUN npx vite build
+RUN --mount=type=secret,id=web_env,target=/app/.env pnpm run build
 
 FROM nginx:1.27-alpine AS web
 COPY docker/nginx/web.conf /etc/nginx/conf.d/default.conf
 COPY --from=web-builder /app/dist /usr/share/nginx/html
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]
+
+# API static files are packaged alongside the PHP application for demo mode.
+FROM nginx:1.27-alpine AS api
+COPY docker/nginx/php.conf /etc/nginx/conf.d/default.conf
+COPY clinic_server/public /var/www/html/public
 
 # Development target: source is bind-mounted by compose.dev.yaml.
 FROM node:22-alpine AS web-dev

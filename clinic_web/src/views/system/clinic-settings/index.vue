@@ -914,7 +914,6 @@
     gap: 6px;
     height: 100%;
     min-height: 0;
-    padding: 10px;
     overflow: hidden;
     width: 100%;
   }

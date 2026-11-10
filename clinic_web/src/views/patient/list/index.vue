@@ -1,6 +1,6 @@
 <!-- 患者档案工作台 -->
 <script setup lang="ts">
-  import { computed, onMounted, onActivated, ref, watch } from 'vue'
+  import { computed, onMounted, onActivated, onBeforeUnmount, ref, watch } from 'vue'
   import {
     fetchGetPatientList,
     fetchGetPatientVisitRecords,
@@ -23,6 +23,9 @@
     phone?: string
   }
   const workspace = useWorkspaceStore()
+  const canCreatePatient = computed(() =>
+    [...workspace.permissions, ...workspace.buttons].includes('PATIENT_CREATE')
+  )
   const canEditFamily = computed(() =>
     [...workspace.permissions, ...workspace.buttons].includes('PATIENT_EDIT')
   )
@@ -276,95 +279,13 @@
     }
   ]
 
-  const mockPatients: PatientView[] = [
-    createPatient(
-      {
-        id: 1001,
-        name: '小耿',
-        gender: 1,
-        age: 26,
-        phone: '18312343124',
-        id_card: '320102200001011234',
-        address: '上海市浦东新区世纪大道 88 号',
-        created_at: '2026-02-10 10:12:00',
-        updated_at: '2026-06-08 09:30:00'
-      },
-      0
-    ),
-    createPatient(
-      {
-        id: 1002,
-        name: '李娜',
-        gender: 2,
-        age: 29,
-        phone: '13688667712',
-        id_card: '320102199701021102',
-        address: '上海市徐汇区漕溪北路 18 号',
-        created_at: '2024-03-02 08:40:00',
-        updated_at: '2026-06-02 11:15:00'
-      },
-      1
-    ),
-    createPatient(
-      {
-        id: 1003,
-        name: '王强',
-        gender: 1,
-        age: 48,
-        phone: '13955558910',
-        id_card: '320102197802031230',
-        address: '上海市静安区南京西路 66 号',
-        created_at: '2023-11-20 14:22:00',
-        updated_at: '2026-06-10 15:45:00'
-      },
-      2
-    ),
-    createPatient(
-      {
-        id: 1004,
-        name: '赵敏',
-        gender: 2,
-        age: 33,
-        phone: '13745673321',
-        id_card: '320102199305061225',
-        address: '上海市长宁区虹桥路 118 号',
-        created_at: '2024-05-11 13:20:00',
-        updated_at: '2026-05-28 10:05:00'
-      },
-      1
-    ),
-    createPatient(
-      {
-        id: 1005,
-        name: '陈浩',
-        gender: 1,
-        age: 27,
-        phone: '13512346678',
-        id_card: '320102199905181290',
-        address: '上海市杨浦区国定路 9 号',
-        created_at: '2025-01-07 16:05:00',
-        updated_at: '2026-05-21 08:38:00'
-      },
-      1
-    ),
-    createPatient(
-      {
-        id: 1006,
-        name: '周婷',
-        gender: 2,
-        age: 41,
-        phone: '15866668801',
-        id_card: '320102198505031236',
-        address: '上海市黄浦区人民大道 100 号',
-        created_at: '2024-09-18 09:50:00',
-        updated_at: '2026-06-06 14:15:00'
-      },
-      0
-    )
-  ]
-
   const loading = ref(false)
+  const patientListError = ref(false)
   const searchKeyword = ref('')
+  const appliedSearchKeyword = ref('')
+  const searchPending = ref(false)
+  let searchTimer: ReturnType<typeof setTimeout> | undefined
+  let patientListRequestId = 0
   const activePatientId = ref<number>()
   const patients = ref<PatientView[]>([])
   const patientPage = ref(1)
@@ -489,6 +410,27 @@
     resetPatientList()
   })
 
+  watch(
+    searchKeyword,
+    () => {
+      clearTimeout(searchTimer)
+      // 输入变化后立即使旧请求失效，避免慢响应覆盖新的搜索结果。
+      patientListRequestId++
+      searchPending.value = true
+      if (!searchKeyword.value.trim()) {
+        handleSearch()
+      } else {
+        searchTimer = setTimeout(handleSearch, 250)
+      }
+    },
+    { flush: 'sync' }
+  )
+
+  onBeforeUnmount(() => {
+    clearTimeout(searchTimer)
+    patientListRequestId++
+  })
+
   watch(() => [selectedPatient.value?.id, activeSidebarTab.value], loadSidebarContent)
 
   function loadSidebarContent() {
@@ -545,7 +487,8 @@
   }
 
   async function loadPatients(reset = false) {
-    if (loading.value || (!reset && patientFinished.value)) return
+    if (!reset && (loading.value || searchPending.value || patientFinished.value)) return
+    const requestId = ++patientListRequestId
 
     if (reset) {
       patientPage.value = 1
@@ -555,12 +498,14 @@
     }
 
     loading.value = true
+    patientListError.value = false
     try {
       const res = (await fetchGetPatientList({
         ...buildPatientSearchParams(),
         page: patientPage.value,
         size: patientPageSize
       })) as { list?: RawPatient[]; total?: number }
+      if (requestId !== patientListRequestId) return
       const list = res.list || []
       const startIndex = patients.value.length
       const mappedList = list.map((item, index) => createPatient(item, startIndex + index))
@@ -575,12 +520,15 @@
         patientPage.value += 1
       }
     } catch {
-      loadMockPatientPage()
+      if (requestId !== patientListRequestId) return
+      patientListError.value = true
     } finally {
-      if (!patients.value.some((patient) => patient.id === activePatientId.value)) {
-        activePatientId.value = patients.value[0]?.id
+      if (requestId === patientListRequestId) {
+        if (!patients.value.some((patient) => patient.id === activePatientId.value)) {
+          activePatientId.value = patients.value[0]?.id
+        }
+        loading.value = false
       }
-      loading.value = false
     }
   }
 
@@ -593,50 +541,11 @@
   }
 
   function buildPatientSearchParams() {
-    const keyword = searchKeyword.value.trim()
+    const keyword = appliedSearchKeyword.value
     if (!keyword) return {}
     if (/^\d{15,18}$/.test(keyword)) return { id_card: keyword }
     if (/^\d+$/.test(keyword)) return { phone: keyword }
     return { name: keyword }
-  }
-
-  function loadMockPatientPage() {
-    const list = getMockPatientPool().filter((patient) => {
-      const keyword = searchKeyword.value.trim()
-      if (!keyword) return true
-      return [patient.name, patient.phone, patient.id_card]
-        .filter(Boolean)
-        .some((value) => String(value).includes(keyword))
-    })
-    const start = (patientPage.value - 1) * patientPageSize
-    const pageList = list.slice(start, start + patientPageSize)
-
-    patients.value = patientPage.value === 1 ? pageList : [...patients.value, ...pageList]
-    patientTotal.value = list.length
-    usingMockData.value = true
-    patientFinished.value = patients.value.length >= list.length
-
-    if (!patientFinished.value) {
-      patientPage.value += 1
-    }
-  }
-
-  function getMockPatientPool() {
-    return Array.from({ length: 30 }, (_, index) => {
-      const base = mockPatients[index % mockPatients.length]
-      const group = Math.floor(index / mockPatients.length)
-      if (group === 0) return base
-
-      return createPatient(
-        {
-          ...base,
-          id: base.id + group * 100,
-          name: `${base.name}${group + 1}`,
-          phone: base.phone?.replace(/\d{2}$/, String(20 + index).slice(-2))
-        },
-        index
-      )
-    })
   }
 
   function createPatient(raw: RawPatient, index: number): PatientView {
@@ -687,13 +596,23 @@
   }
 
   function handleSearch() {
+    clearTimeout(searchTimer)
+    searchPending.value = false
+    appliedSearchKeyword.value = searchKeyword.value.trim()
     resetPatientList()
+  }
+
+  function addPatient() {
+    currentData.value = {}
+    dialogType.value = 'add'
+    dialogVisible.value = true
   }
 
   function handleDialogSubmit() {
     dialogVisible.value = false
     currentData.value = {}
-    resetPatientList()
+    searchKeyword.value = ''
+    handleSearch()
   }
 
   async function loadVisitHistory() {
@@ -867,34 +786,42 @@
         <div class="header-row">
           <ElInput
             v-model="searchKeyword"
-            placeholder="搜索患者姓名/手机号"
+            placeholder="姓名/拼音/首字母"
+            title="支持姓名、手机号、姓名全拼或首字母"
+            aria-label="搜索患者姓名、手机号、拼音或首字母"
             size="default"
             clearable
             class="search-input"
-            @clear="handleSearch"
             @keyup.enter="handleSearch"
           >
             <template #prefix>
               <ArtSvgIcon icon="ri:search-line" />
             </template>
           </ElInput>
-          <ElButton type="primary" class="quick-btn" @click="handleSearch">搜索</ElButton>
+          <ElButton v-if="canCreatePatient" type="primary" class="quick-btn" @click="addPatient"
+            >添加患者</ElButton
+          >
         </div>
       </div>
 
       <ElScrollbar
-        v-loading="loading && visiblePatients.length === 0"
+        v-loading="(loading || searchPending) && visiblePatients.length === 0"
         class="patient-items app-scrollbar"
         view-style="display: block"
       >
         <div
           v-infinite-scroll="loadMorePatients"
-          :infinite-scroll-disabled="loading || patientFinished"
+          :infinite-scroll-disabled="
+            loading || searchPending || patientListError || patientFinished
+          "
           :infinite-scroll-distance="24"
         >
+          <ElEmpty v-if="patientListError" description="患者列表加载失败" :image-size="60">
+            <ElButton type="primary" link @click="handleSearch">重试</ElButton>
+          </ElEmpty>
           <ElEmpty
-            v-if="visiblePatients.length === 0 && !loading"
-            description="暂无患者数据"
+            v-else-if="visiblePatients.length === 0 && !loading && !searchPending"
+            :description="appliedSearchKeyword ? '未找到匹配的患者' : '暂无患者数据'"
             :image-size="60"
           />
 
@@ -926,6 +853,13 @@
         </div>
       </ElScrollbar>
     </aside>
+
+    <PatientDialog
+      v-model:visible="dialogVisible"
+      :type="dialogType"
+      :patient-data="currentData"
+      @submit="handleDialogSubmit"
+    />
 
     <main class="patient-main" v-if="selectedPatient">
       <ElScrollbar
@@ -1028,12 +962,6 @@
           ></template
         >
       </ElDialog>
-      <PatientDialog
-        v-model:visible="dialogVisible"
-        :type="dialogType"
-        :patient-data="currentData"
-        @submit="handleDialogSubmit"
-      />
     </main>
 
     <aside
@@ -1275,7 +1203,7 @@
   .quick-btn {
     flex: 0 0 auto;
     height: 38px;
-    padding: 0 20px;
+    padding: 0 12px;
     border-radius: 7px;
     box-shadow: 0 8px 18px rgb(37 99 235 / 18%);
   }

@@ -2,6 +2,7 @@
 
 namespace App\Filters;
 
+use App\Services\PatientNameSearchService;
 use Illuminate\Database\Eloquent\Builder;
 
 class PatientFilter
@@ -36,7 +37,14 @@ class PatientFilter
      */
     protected function filterName($value): void
     {
-        $this->query->where('name', 'like', '%' . $value . '%');
+        $normalized = PatientNameSearchService::normalize($value);
+        $this->query->where(function (Builder $query) use ($value, $normalized) {
+            $query->where('name', 'like', '%' . trim($value) . '%');
+            if ($normalized !== '') {
+                $query->orWhere('name_pinyin', 'like', '%' . $normalized . '%')
+                    ->orWhere('name_initials', 'like', '%' . $normalized . '%');
+            }
+        });
     }
 
     /**

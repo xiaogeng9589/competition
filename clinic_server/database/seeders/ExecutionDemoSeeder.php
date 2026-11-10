@@ -18,7 +18,7 @@ class ExecutionDemoSeeder extends Seeder
         if (! $doctor) {
             return;
         }
-        $catalog = ClinicServiceItem::where('clinic_id', $clinicId)->where('enabled', true)->where('category', '治疗理疗')->get();
+        $catalog = ClinicServiceItem::where('clinic_id', $clinicId)->standaloneExecutable()->get();
         if (! $catalog->count()) {
             return;
         }

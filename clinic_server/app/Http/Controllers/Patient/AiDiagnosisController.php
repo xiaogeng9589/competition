@@ -12,6 +12,13 @@ class AiDiagnosisController extends Controller
 {
     public function __construct(private AiDiagnosisService $aiService) {}
 
+    public function resolvePrescription(\Illuminate\Http\Request $request, \App\Services\AiPrescriptionFieldService $fields): JsonResponse
+    {
+        $input = $request->validate(['items' => 'present|array|max:30', 'services' => 'present|array|max:30', 'herbal_regimen' => 'nullable|array']);
+        $resolved = $fields->resolve($input, (int) $request->user()->clinic_id);
+        return response()->json(['code' => 200, 'msg' => '已按当前库存核对字段', 'data' => $resolved]);
+    }
+
     public function providers(): JsonResponse
     {
         return response()->json(['code' => 200, 'msg' => '获取成功', 'data' => AiDiagnosisService::getProviders()]);

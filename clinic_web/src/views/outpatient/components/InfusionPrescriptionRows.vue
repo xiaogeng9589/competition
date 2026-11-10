@@ -17,7 +17,7 @@
           <div class="group-body">
             <div class="group-regimen">
               <ElSelect
-                :model-value="group.first.usage || '静脉滴注'"
+                :model-value="group.first.usage || ''"
                 :disabled="readonly"
                 :aria-label="`第${group.number}组用法`"
                 filterable
@@ -33,7 +33,8 @@
               </ElSelect>
               <ElSelect
                 class="drop-rate"
-                :model-value="group.first.dropRate || '60 滴/分钟'"
+                placeholder="滴速待核实"
+                :model-value="group.first.dropRate || ''"
                 :disabled="readonly"
                 :aria-label="`第${group.number}组滴速`"
                 filterable
@@ -48,7 +49,7 @@
                 />
               </ElSelect>
               <ElSelect
-                :model-value="group.first.frequency || '每天1次'"
+                :model-value="group.first.frequency || ''"
                 :disabled="readonly"
                 :aria-label="`第${group.number}组频次`"
                 filterable
@@ -79,7 +80,10 @@
               <div class="drug-name" :title="`${item.name} ${item.spec}`"
                 ><span>{{ item.name }}</span
                 ><small>{{ item.spec }}</small
-                ><ElTag v-if="!item.drugId || item.stock === 0" size="small" type="warning">{{
+                ><ElTag v-if="item.stockIssue" size="small" type="danger">{{
+                  item.stockIssue
+                }}</ElTag>
+                <ElTag v-else-if="!item.drugId || item.stock === 0" size="small" type="warning">{{
                   item.drugId ? '无库存' : '未录入药品库'
                 }}</ElTag></div
               >

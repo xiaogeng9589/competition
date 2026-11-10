@@ -12,7 +12,7 @@
           ><ElIcon><Search /></ElIcon
         ></template>
       </ElInput>
-      <ElButton type="success" :icon="Plus" @click="emit('create')">收费</ElButton>
+      <ElButton type="primary" :icon="Plus" @click="emit('create')">收费</ElButton>
     </div>
     <div class="queue-tabs">
       <button
@@ -24,7 +24,9 @@
       >
       <ElPopover trigger="click" width="230" placement="bottom-end">
         <template #reference
-          ><ElButton link type="primary" class="filter-button">筛选</ElButton></template
+          ><ElButton link class="filter-button"
+            >{{ filterDate === today() ? '今天' : filterDate || '全部' }} ▾</ElButton
+          ></template
         >
         <div class="filter-form"
           ><span>收费日期</span
@@ -50,7 +52,7 @@
         :key="item.patient_id"
         class="patient-card"
         :class="{ active: selectedId === item.patient_id }"
-        @click="selectPatient(item, true)"
+        @click="selectPatient(item)"
       >
         <ElIcon class="patient-avatar" :class="{ female: item.gender === 2 }"><UserFilled /></ElIcon
         ><span class="patient-name">{{ item.patient_name }}</span
@@ -67,44 +69,33 @@
       </button>
     </ElScrollbar>
     <div class="queue-tools">
-      <div class="tools-title"
-        ><span>小工具</span
-        ><button :class="{ active: activeTab === 'history' }" @click="switchTab('history')"
-          >收费历史</button
-        ></div
+      <button
+        :class="{ active: activeTab === 'history' }"
+        @click="switchTab(activeTab === 'history' ? 'pending' : 'history')"
       >
-      <button :disabled="!selectedId" @click="emit('history')"
-        ><ElIcon><Clock /></ElIcon>就诊收费历史<ElIcon><ArrowRight /></ElIcon
-      ></button>
-      <button @click="emit('settlements')"
-        ><ElIcon><Tickets /></ElIcon>结算记录<ElIcon><ArrowRight /></ElIcon
-      ></button>
-      <button @click="refresh"
-        ><ElIcon><Refresh /></ElIcon>刷新收费单<ElIcon><ArrowRight /></ElIcon
+        <ElIcon><Clock /></ElIcon>{{ activeTab === 'history' ? '返回待收' : '收费历史'
+        }}<ElIcon><ArrowRight /></ElIcon>
+      </button>
+      <button
+        v-if="workspaceStore.permissions.includes('REPORT_REVENUE')"
+        class="charge-dashboard"
+        @click="emit('dashboard')"
+        ><ElIcon><Tickets /></ElIcon>收费看板<ElIcon><ArrowRight /></ElIcon
       ></button>
     </div>
   </div>
 </template>
 <script setup lang="ts">
   import { ref, onMounted, onUnmounted, onActivated, onDeactivated } from 'vue'
-  import {
-    Search,
-    Plus,
-    UserFilled,
-    Clock,
-    Tickets,
-    Refresh,
-    ArrowRight
-  } from '@element-plus/icons-vue'
+  import { Search, Plus, UserFilled, Clock, Tickets, ArrowRight } from '@element-plus/icons-vue'
   import { fetchGetPatientFeeList, type PatientFeeSummary } from '@/api/finance'
   import { useWorkspaceStore } from '@/store/modules/workspace'
   import echo from '@/utils/echo'
   const props = defineProps<{ pauseRefresh?: boolean }>()
   const emit = defineEmits<{
-    select: [patient: PatientFeeSummary | null]
+    select: [patient: PatientFeeSummary | null, historyMode: boolean]
     create: []
-    history: []
-    settlements: []
+    dashboard: []
   }>()
   const workspaceStore = useWorkspaceStore()
   const list = ref<PatientFeeSummary[]>([])
@@ -130,10 +121,9 @@
   let searchTimer: ReturnType<typeof setTimeout> | undefined
   let active = true
   let channel = ''
-  const selectPatient = (item: PatientFeeSummary | null, openHistory = false) => {
+  const selectPatient = (item: PatientFeeSummary | null) => {
     selectedId.value = item?.patient_id ?? null
-    emit('select', item)
-    if (openHistory && item && activeTab.value === 'history') emit('history')
+    emit('select', item, activeTab.value === 'history')
   }
   const loadList = async (silent = false) => {
     if (silent && (loading.value || failed.value || props.pauseRefresh || !active)) return
@@ -170,9 +160,9 @@
     filterDate.value = today()
     refresh()
   }
-  const focusPatient = (id: number) => {
-    activeTab.value = 'pending'
-    filterDate.value = today()
+  const focusPatient = (id: number, history = false) => {
+    activeTab.value = history ? 'history' : 'pending'
+    filterDate.value = history ? null : today()
     searchName.value = ''
     selectedId.value = id
     return refresh()
@@ -218,167 +208,178 @@
     flex-direction: column;
     height: 100%;
     min-height: 0;
+    background: var(--el-bg-color);
   }
+
   .search-bar {
     display: flex;
+    gap: 8px;
     align-items: center;
-    gap: 6px;
+    min-height: 56px;
     padding: 12px;
-    min-height: 60px;
-    border-bottom: 1px solid var(--el-border-color-lighter);
   }
+
   .search-bar .el-input {
     min-width: 0;
   }
+
   .search-bar .el-button {
-    margin: 0;
     padding: 0 12px;
+    margin: 0;
   }
+
   .queue-tabs {
     display: flex;
+    gap: 12px;
     align-items: center;
-    padding: 0 12px;
-    gap: 18px;
+    padding: 0 12px 6px;
     border-bottom: 1px solid var(--el-border-color-lighter);
   }
+
   .queue-tabs > button {
     position: relative;
-    padding: 12px 0;
-    border: 0;
-    background: transparent;
-    cursor: pointer;
+    padding: 4px 0;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
     white-space: nowrap;
-    color: var(--el-text-color-regular);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
   }
+
   .queue-tabs > button.active {
-    color: var(--el-text-color-primary);
     font-weight: 600;
+    color: var(--el-text-color-primary);
   }
-  .queue-tabs > button.active::after {
-    content: '';
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    height: 2px;
-    background: var(--el-color-primary);
-  }
+
   .queue-tabs sup {
-    margin-left: 2px;
-    color: var(--el-color-danger);
+    margin-left: 1px;
     font-size: 10px;
   }
+
   .filter-button {
+    max-width: 80px;
     margin-left: auto;
+    overflow: hidden;
+    font-size: 11px;
   }
+
   .filter-form {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
     gap: 10px;
+    align-items: flex-start;
   }
+
   .filter-form :deep(.el-date-editor) {
     width: 100%;
   }
+
   .patient-items {
     flex: 1;
     min-height: 0;
   }
+
   .patient-card {
-    display: flex;
-    width: calc(100% - 16px);
-    align-items: center;
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) auto;
     gap: 8px;
-    margin: 3px 8px;
-    min-height: 45px;
-    padding: 0 10px;
-    border: 0;
-    border-radius: 6px;
-    background: transparent;
-    cursor: pointer;
+    align-items: center;
+    width: 100%;
+    min-height: 80px;
+    padding: 16px 14px;
+    font-size: 13px;
     color: var(--el-text-color-primary);
     text-align: left;
-    font-size: 13px;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-left: 3px solid transparent;
   }
+
   .patient-card:hover {
     background: var(--el-fill-color-light);
   }
+
   .patient-card.active {
-    background: var(--el-color-primary);
-    color: var(--el-color-white);
-  }
-  .patient-avatar {
-    padding: 3px;
-    width: 20px;
-    height: 20px;
-    border-radius: 4px;
-    color: var(--el-color-primary);
     background: var(--el-color-primary-light-9);
+    border-left-color: var(--el-color-primary);
   }
+
+  .patient-card:focus-visible,
+  .queue-tools button:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: -2px;
+  }
+
+  .patient-avatar {
+    width: 21px;
+    height: 21px;
+    padding: 3px;
+    color: var(--el-color-primary-light-3);
+    background: var(--el-color-primary-light-9);
+    border-radius: 4px;
+  }
+
   .patient-avatar.female {
     color: var(--el-color-danger);
     background: var(--el-color-danger-light-9);
   }
+
   .patient-name {
-    flex: 1;
     min-width: 0;
     overflow: hidden;
-    white-space: nowrap;
     text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .patient-time {
-    font-size: 11px;
-  }
-  .patient-status {
-    font-size: 12px;
-    color: var(--el-color-primary);
-  }
-  .patient-card.active .patient-status {
-    color: inherit;
-  }
-  .queue-tools {
-    border-top: 1px solid var(--el-border-color-lighter);
-    padding: 0 12px 10px;
-  }
-  .tools-title {
-    display: flex;
-    align-items: center;
-    gap: 18px;
-    padding: 12px 0 8px;
-    font-size: 13px;
+
+  .patient-card.active .patient-name {
     font-weight: 600;
   }
-  .tools-title > button {
-    border: 0;
-    padding: 0;
-    background: transparent;
-    cursor: pointer;
+
+  .patient-time {
+    font-size: 11px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .patient-status {
+    grid-column: 2 / 4;
     font-size: 12px;
-    color: var(--el-text-color-regular);
+    color: var(--el-text-color-secondary);
+    text-align: right;
   }
-  .tools-title > button.active {
-    color: var(--el-color-primary);
+
+  .queue-tools {
+    padding: 10px 12px 12px;
   }
+
   .queue-tools > button {
     display: flex;
-    align-items: center;
     gap: 8px;
+    align-items: center;
     width: 100%;
-    padding: 11px 0;
-    border: 0;
-    border-top: 1px solid var(--el-border-color-lighter);
-    background: transparent;
-    color: var(--el-text-color-regular);
+    padding: 11px 12px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
     cursor: pointer;
-    text-align: left;
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
   }
+
   .queue-tools > button .el-icon:last-child {
     margin-left: auto;
   }
-  .queue-tools > button:disabled {
-    opacity: 0.5;
-    cursor: default;
+
+  .queue-tools > button.active {
+    color: var(--el-color-primary);
   }
+
+  .queue-tools > button.charge-dashboard {
+    color: var(--el-color-warning-dark-2);
+    background: var(--el-color-warning-light-9);
+  }
+
   .list-error {
     display: flex;
     flex-direction: column;

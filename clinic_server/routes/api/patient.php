@@ -84,6 +84,7 @@ Route::middleware(['auth:sanctum', 'workspace:clinic'])->group(function () {
 // ==================== AI 辅助诊疗接口 ====================
 Route::middleware(['auth:sanctum', 'workspace:clinic'])->group(function () {
     Route::prefix('ai')->group(function () {
+        Route::post('/prescription/resolve', [AiDiagnosisController::class, 'resolvePrescription']);
         Route::get('/diagnosis/providers', [AiDiagnosisController::class, 'providers']);
         Route::post('/diagnosis/generate', [AiDiagnosisController::class, 'generate']);
         Route::post('/diagnosis/stream', [AiDiagnosisController::class, 'stream']);

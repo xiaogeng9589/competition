@@ -47,7 +47,8 @@ class ExecutionController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate(['patient_id' => 'required|integer|min:1', 'visit_id' => 'nullable|integer|min:1', 'diagnosis' => 'nullable|string|max:500',
-            'items' => 'required|array|min:1|max:20', 'items.*.service_item_id' => 'required|integer|distinct|min:1', 'items.*.total_times' => 'required|integer|min:1|max:99', 'items.*.remark' => 'nullable|string|max:500']);
+            'items' => 'required|array|min:1|max:20', 'items.*.service_item_id' => 'required|integer|distinct|min:1', 'items.*.total_times' => 'required|integer|min:1|max:99',
+            'items.*.frequency' => 'nullable|string|in:1日1次,1日2次,1日3次,隔日1次,每周1次,按需', 'items.*.days' => 'nullable|integer|min:1|max:99', 'items.*.remark' => 'nullable|string|max:500']);
         $c = $this->context();
 
         return $this->created('执行单已开立', $this->service->create($c->clinicId, $data, $this->service->actor($request->user(), $c))->toArray());

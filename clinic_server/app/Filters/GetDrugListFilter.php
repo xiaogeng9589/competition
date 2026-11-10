@@ -57,6 +57,25 @@ class GetDrugListFilter extends QueryFilter
         return $this->builder->where('type', $value);
     }
 
+    /** Flat directory groups, separate from the prescription editor's broad kinds. */
+    public function catalogGroup(string $value): Builder
+    {
+        if (in_array($value, ['herbal', 'infusion', 'external'], true)) {
+            return $this->prescriptionKind($value);
+        }
+        $this->prescriptionKind('western');
+        $proprietary = fn ($query) => $query->whereRaw("TRIM(COALESCE(type, '')) = ?", ['中成药'])
+            ->orWhereHas('medicine', fn ($medicine) => $medicine->where('type', '中成药'))
+            ->orWhereHas('category', fn ($category) => $category->where('name', '中成药'));
+        if ($value === 'proprietary') {
+            $this->builder->where($proprietary);
+        } else {
+            $this->builder->whereNot($proprietary);
+        }
+
+        return $this->builder;
+    }
+
     /**
      * 按状态筛选
      * @param int $value

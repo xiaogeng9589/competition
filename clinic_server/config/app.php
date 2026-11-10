@@ -164,7 +164,9 @@ return [
         /*
          * Package Service Providers...
          */
-        Laravel\Pail\PailServiceProvider::class,
+        ...(class_exists(Laravel\Pail\PailServiceProvider::class)
+            ? [Laravel\Pail\PailServiceProvider::class]
+            : []),
         Laravel\Sanctum\SanctumServiceProvider::class,
         Laravel\Tinker\TinkerServiceProvider::class,
 

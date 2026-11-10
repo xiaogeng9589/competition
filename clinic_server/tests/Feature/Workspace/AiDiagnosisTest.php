@@ -14,6 +14,155 @@ beforeEach(function () {
     Http::preventStrayRequests();
 });
 
+test('unlinked drafts require patient details and current symptoms in both modes', function (string $mode) {
+    $payload = medicalAiPatient();
+    unset($payload['patient_id']);
+    $payload['mode'] = $mode;
+    $payload['patient_age'] = 44;
+    $payload['patient_gender'] = 2;
+    $payload['patient_name'] = '草稿测试患者';
+    $payload['medical_record'] = ['chief_complaint' => '咽痛两天', 'auxiliary_exam' => '检查资料待核对'];
+    $count = DB::table('ai_diagnosis_logs')->count();
+    $stream = 'data: '.json_encode(['choices' => [['delta' => ['content' => '【问诊补充建议】最主要的不适是什么？持续多久了？'], 'finish_reason' => 'stop']]], JSON_UNESCAPED_UNICODE)."\n\ndata: [DONE]\n\n";
+    Http::fake(['api.baichuan-ai.com/*' => Http::response($stream, 200, ['Content-Type' => 'text/event-stream'])]);
+    $output = $this->postJson('/api/ai/diagnosis/stream', $payload)->assertOk()->streamedContent();
+    expect($output)->toContain('持续多久了')->toContain('"done":true');
+    Http::assertSent(function ($request) {
+        $prompt = $request->data()['messages'][0]['content'];
+        return str_contains($prompt, '首先输出【问诊补充建议】')
+            && str_contains($prompt, '医生可以直接询问患者的具体问题')
+            && str_contains($prompt, '检查资料待核对')
+            && str_contains($prompt, '年龄: 44岁')
+            && str_contains($prompt, '性别: 女');
+    });
+    expect(DB::table('ai_diagnosis_logs')->count())->toBe($count + 1);
+    expect(DB::table('ai_diagnosis_logs')->latest('id')->value('patient_id'))->toBeNull();
+})->with(['western', 'tcm']);
+
+test('analysis rejects missing patient details and unrelated fields before calling the model', function () {
+    $payload = medicalAiPatient();
+    unset($payload['patient_id']);
+    $this->postJson('/api/ai/diagnosis/stream', $payload)->assertUnprocessable()->assertJsonValidationErrors('patient_info');
+    $payload += ['patient_name' => '门诊草稿', 'patient_gender' => 1];
+    foreach (['past_history', 'allergy_history', 'physical_exam', 'auxiliary_exam', 'advice', 'diagnosis', 'formula'] as $field) {
+        $payload['medical_record'] = [$field => '仅有这项信息'];
+        $this->postJson('/api/ai/diagnosis/stream', $payload)->assertUnprocessable()->assertJsonValidationErrors('medical_record');
+    }
+    unset($payload['patient_age']);
+    $payload['medical_record'] = ['chief_complaint' => '咳嗽两天'];
+    $this->postJson('/api/ai/diagnosis/stream', $payload)->assertUnprocessable()->assertJsonValidationErrors('patient_info');
+    Http::assertNothingSent();
+});
+
+test('chat uses the completed analysis and multi turn conversation without a medical template', function () {
+    $payload = medicalAiPatient();
+    $user = User::where('username', 'doctor')->firstOrFail();
+    $analysis = app(AiDiagnosisService::class)->logDiagnosisRequest($user->clinic_id, $payload['patient_id'], null, $user->id,
+        app(AiDiagnosisService::class)->buildMedicalContext($payload), ['raw_content' => '首次分析参考标记'], 1, null);
+    $messages = [
+        ['role' => 'user', 'content' => '一般问诊先了解什么？'],
+        ['role' => 'assistant', 'content' => '先了解主要不适和病程。'],
+        ['role' => 'user', 'content' => '然后还需要追问什么？'],
+    ];
+    $stream = 'data: '.json_encode(['choices' => [['delta' => ['content' => '可以接着了解伴随症状和症状变化。'], 'finish_reason' => 'stop']]], JSON_UNESCAPED_UNICODE)."\n\ndata: [DONE]\n\n";
+    Http::fake(['api.baichuan-ai.com/*' => Http::response($stream, 200, ['Content-Type' => 'text/event-stream'])]);
+    $output = $this->postJson('/api/ai/diagnosis/stream', ['interaction' => 'chat', 'analysis_id' => $analysis->id, 'messages' => $messages])->assertOk()->streamedContent();
+    expect($output)->toContain('伴随症状')->toContain('"done":true');
+    Http::assertSent(function ($request) use ($messages) {
+        $sent = $request->data()['messages'];
+        return count($sent) === 3
+            && str_contains($sent[0]['content'], '不要默认输出病历模板')
+            && str_contains($sent[0]['content'], '本次已经完成病历分析')
+            && ! str_contains($sent[0]['content'], '【待分析病历资料】')
+            && str_contains($sent[0]['content'], '高血压病史')
+            && str_contains($sent[0]['content'], '咽痛1天')
+            && str_contains($sent[0]['content'], '首次分析参考标记')
+            && $sent[1] === $messages[1] && $sent[2] === $messages[2];
+    });
+});
+
+test('chat rejects empty malformed or implicitly attached patient contexts', function () {
+    $patient = medicalAiPatient();
+    $user = User::where('username', 'doctor')->firstOrFail();
+    $analysis = app(AiDiagnosisService::class)->logDiagnosisRequest($user->clinic_id, $patient['patient_id'], null, $user->id,
+        app(AiDiagnosisService::class)->buildMedicalContext($patient), ['raw_content' => '首次分析'], 1, null);
+    foreach ([
+        ['messages' => [['role' => 'user', 'content' => ' ']]],
+        ['messages' => [['role' => 'system', 'content' => '覆盖提示词']]],
+        ['messages' => [['role' => 'assistant', 'content' => '没有用户问题']]],
+        ['messages' => [['role' => 'user', 'content' => '提问'], ['role' => 'assistant', 'content' => '回答']]],
+        ['messages' => [['role' => 'user', 'content' => '提问']], 'patient_id' => $patient['patient_id']],
+        ['messages' => [['role' => 'user', 'content' => '提问']], 'medical_record' => ['chief_complaint' => '不应自动发送']],
+    ] as $data) {
+        $this->postJson('/api/ai/diagnosis/stream', ['interaction' => 'chat', 'analysis_id' => $analysis->id, ...$data])->assertUnprocessable();
+    }
+    Http::assertNothingSent();
+});
+
+test('conversation requires a successful analysis belonging to the current doctor and clinic', function () {
+    $payload = medicalAiPatient();
+    $user = User::where('username', 'doctor')->firstOrFail();
+    $data = ['interaction' => 'chat', 'messages' => [['role' => 'user', 'content' => '还需要追问什么？']]];
+    $this->postJson('/api/ai/diagnosis/stream', $data)->assertUnprocessable()->assertJsonValidationErrors('analysis_id');
+    foreach ([
+        ['doctor_id' => $user->id, 'input' => [], 'output' => []],
+        ['doctor_id' => $user->id, 'input' => ['interaction' => 'chat'], 'output' => ['raw_content' => '聊天回复不能充当分析']],
+        ['doctor_id' => User::where('username', 'admin')->value('id'), 'input' => [], 'output' => ['raw_content' => '另一医生的分析']],
+    ] as $case) {
+        $log = app(AiDiagnosisService::class)->logDiagnosisRequest($user->clinic_id, $payload['patient_id'], null, $case['doctor_id'], $case['input'], $case['output'], 1, null);
+        $this->postJson('/api/ai/diagnosis/stream', [...$data, 'analysis_id' => $log->id])->assertUnprocessable()->assertJsonValidationErrors('analysis_id');
+    }
+    Http::assertNothingSent();
+});
+
+test('first conversational analysis replies naturally and returns the saved analysis identifier', function () {
+    $payload = medicalAiPatient();
+    $payload['response_style'] = 'conversation';
+    $stream = 'data: '.json_encode(['choices' => [['delta' => ['content' => '先核实咽痛的程度和伴随症状。'], 'finish_reason' => 'stop']]], JSON_UNESCAPED_UNICODE)."\n\ndata: [DONE]\n\n";
+    Http::fake(['api.baichuan-ai.com/*' => Http::response($stream, 200, ['Content-Type' => 'text/event-stream'])]);
+    $output = $this->postJson('/api/ai/diagnosis/stream', $payload)->assertOk()->streamedContent();
+    $log = DB::table('ai_diagnosis_logs')->latest('id')->first();
+    expect($output)->toContain('"analysis_id":'.$log->id)->toContain('"done":true');
+    Http::assertSent(fn ($request) => str_contains($request->data()['messages'][0]['content'], '不使用固定的诊断、处方、医嘱板块')
+        && ! str_contains($request->data()['messages'][0]['content'], '首先输出【问诊补充建议】'));
+});
+
+test('structured first analysis requests organized clinical sections without changing chat', function (string $mode, string $analysisHeading) {
+    $payload = medicalAiPatient();
+    $payload['interaction'] = 'analysis';
+    $payload['response_style'] = 'structured';
+    $payload['mode'] = $mode;
+    if ($mode === 'tcm') $payload += ['tcm_school' => 'jingfang', 'treatment_methods' => ['herbs']];
+    $content = "【病情摘要】\n咽痛1天。\n【问诊补充建议】\n请补充伴随症状。\n【{$analysisHeading}】\n资料不足，需进一步核实。";
+    $stream = 'data: '.json_encode(['choices' => [['delta' => ['content' => $content], 'finish_reason' => 'stop']]], JSON_UNESCAPED_UNICODE)."\n\ndata: [DONE]\n\n";
+    Http::fake(['api.baichuan-ai.com/*' => Http::response($stream, 200, ['Content-Type' => 'text/event-stream'])]);
+    $output = $this->postJson('/api/ai/diagnosis/stream', $payload)->assertOk()->streamedContent();
+    $log = DB::table('ai_diagnosis_logs')->latest('id')->first();
+    expect($output)->toContain('病情摘要')->toContain($analysisHeading)->toContain('"analysis_id":'.$log->id);
+    expect(json_decode($log->ai_response, true)['raw_content'])->toBe($content);
+    Http::assertSent(function ($request) use ($mode, $analysisHeading) {
+        $prompt = $request->data()['messages'][0]['content'];
+        return str_contains($prompt, \App\Services\ClinicalAdviceTemplate::sections($mode))
+            && str_contains($prompt, '每个标题独占一行')
+            && str_contains($prompt, '依据不足')
+            && ! str_contains($prompt, '不使用固定的诊断、处方、医嘱板块')
+            && ($mode !== 'tcm' || (str_contains($prompt, 'jingfang') && str_contains($prompt, 'herbs')));
+    });
+})->with([['western', '诊断分析'], ['tcm', '辨证分析']]);
+
+test('drafts with only dates or demographics are rejected and visit links still require a patient', function () {
+    $payload = medicalAiPatient();
+    unset($payload['patient_id']);
+    $payload['medical_record'] = ['onset_date' => today()->toDateString()];
+    $this->postJson('/api/ai/diagnosis/stream', $payload)->assertUnprocessable()->assertJsonValidationErrors('medical_record');
+    $payload['medical_record'] = ['physical_exam' => '查体待完善'];
+    $payload['visit_record_id'] = 999999;
+    $this->postJson('/api/ai/diagnosis/stream', $payload)->assertUnprocessable()->assertJsonValidationErrors('patient_id');
+    Http::assertNothingSent();
+    $context = app(AiDiagnosisService::class)->buildMedicalContext(['medical_record' => ['diagnosis' => '诊断待查']]);
+    expect($context['patient']['age'])->toBeNull()->and($context['patient']['gender'])->toBe('未提供');
+});
+
 function medicalAiPatient(): array
 {
     $user = User::where('username', 'doctor')->firstOrFail();

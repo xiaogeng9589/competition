@@ -37,336 +37,328 @@
       </div>
     </header>
 
-    <article
-      v-for="kind in visibleKinds"
-      :key="kind.key"
-      class="rx-section art-card-xs"
-      :class="{ 'herbal-section': kind.key === 'herbal' }"
-    >
-      <header class="rx-section-header">
-        <ArtSvgIcon :icon="kind.icon" :class="['kind-icon', kind.key]" /><span>{{
-          kind.title
-        }}</span>
-        <template v-if="kind.key === 'herbal'">
-          <ElSelect v-model="regimen.form" size="small" class="herb-form" :disabled="readonly"
-            ><ElOption label="饮片" value="饮片" /><ElOption label="颗粒" value="颗粒"
-          /></ElSelect>
-          <ElCheckbox v-model="regimen.processing" :disabled="readonly">加工</ElCheckbox>
-        </template>
-        <div class="section-actions" v-if="!readonly">
-          <ElButton
-            v-if="kind.key !== 'service'"
-            text
-            class="icon-button"
-            title="处方模板"
-            aria-label="处方模板"
-            @click="showTemplates = true"
-            ><ArtSvgIcon icon="ri:file-list-2-line"
-          /></ElButton>
-          <ElButton
-            text
-            class="icon-button"
-            title="暂存病历与处方"
-            aria-label="暂存病历与处方"
-            @click="emit('save')"
-            ><ArtSvgIcon icon="ri:save-line"
-          /></ElButton>
-          <ElButton
-            text
-            class="icon-button"
-            :aria-label="`删除${kind.title}`"
-            :title="`删除${kind.title}`"
-            @click="removeSection(kind.key)"
-            ><ArtSvgIcon icon="ri:delete-bin-line"
-          /></ElButton>
-        </div>
-      </header>
-
-      <slot v-if="kind.key === 'herbal'" name="herbal-details" />
-
-      <PrescriptionDrugRows
-        v-if="
-          !['herbal', 'service', 'infusion'].includes(kind.key) && sectionLines(kind.key).length
-        "
-        v-model="items"
-        :kind="kind.key"
+    <template v-for="kind in visibleKinds" :key="kind.key">
+      <ClinicServiceEditor
+        v-if="kind.key === 'service'"
+        v-model="services"
+        class="rx-section"
         :readonly="readonly"
+        @save="emit('save')"
+        @clear="removeSection('service')"
       />
-
-      <InfusionPrescriptionRows v-if="kind.key === 'infusion'" v-model="items" :readonly="readonly">
-        <template #search="{ group, regimen: groupRegimen }">
-          <div
-            class="rx-search infusion-search"
-            :class="{ active: activeSearch === 'infusion' && infusionGroup === group }"
-          >
-            <ElInput
-              :model-value="activeSearch === 'infusion' && infusionGroup === group ? keyword : ''"
-              placeholder="请输入药品名称、药品编码或医保码搜索"
-              :aria-label="`第${group}组药品搜索`"
-              @focus="searchInfusionGroup(group, groupRegimen, $event)"
-              @click="searchInfusionGroup(group, groupRegimen, $event)"
-              @update:model-value="searchChanged"
-              @keydown.down.prevent="moveHighlight(1)"
-              @keydown.up.prevent="moveHighlight(-1)"
-              @keydown.enter.prevent="selectHighlighted"
-              @keydown.esc="closeSearch()"
-            >
-              <template #prefix><ArtSvgIcon icon="ri:search-line" /></template>
-            </ElInput>
-          </div>
-        </template>
-        <template #total>
-          <span class="section-amount"
-            >¥{{
-              sectionLines('infusion')
-                .reduce((sum, item) => sum + linePrice(item), 0)
-                .toFixed(2)
-            }}</span
-          >
-        </template>
-      </InfusionPrescriptionRows>
-
-      <div
-        v-if="kind.key === 'herbal' && sectionLines(kind.key).length"
-        class="rx-lines herb-lines"
+      <article
+        v-else
+        class="rx-section art-card-xs"
+        :class="{ 'herbal-section': kind.key === 'herbal' }"
       >
-        <div v-for="item in sectionLines(kind.key)" :key="items.indexOf(item)" class="rx-line">
-          <div class="line-name"
-            ><strong>{{ item.name }}</strong
-            ><ElTooltip
-              v-if="kind.key === 'herbal' && (!item.drugId || item.stock === 0)"
-              :content="item.drugId ? '无库存' : '未录入药品库'"
-              ><ArtSvgIcon icon="ri:error-warning-line" class="herb-warning" /></ElTooltip
-            ><ElTag v-else-if="!item.drugId || item.stock === 0" size="small" type="warning">{{
-              item.drugId ? '无库存' : '未录入药品库'
-            }}</ElTag
-            ><small>{{ item.spec }}</small></div
-          >
-          <ElTooltip v-if="kind.key !== 'herbal' && item.allowSplitSale" content="拆零销售"
-            ><ElSwitch
-              v-model="item.isSplitSale"
-              size="small"
-              :disabled="readonly"
-              @change="item.unit = item.isSplitSale ? item.minPackUnit : item.originalUnit"
-          /></ElTooltip>
-          <ElInputNumber
-            v-model="item.quantity"
-            :min="1"
-            :max="9999"
-            size="small"
-            controls-position="right"
-            :controls="false"
-            placeholder="用量"
-            :disabled="readonly"
-            :aria-label="`${item.name}数量`"
-          />
-          <span>{{ item.isSplitSale ? item.minPackUnit : item.unit }}</span>
-          <span v-if="kind.key !== 'herbal'" class="line-price"
-            >¥{{ linePrice(item).toFixed(2) }}</span
-          >
-          <ElButton
-            v-if="!readonly"
-            text
-            class="icon-button"
-            :aria-label="`移除${item.name}`"
-            @click="removeLine(item)"
-            ><ArtSvgIcon icon="ri:close-line"
-          /></ElButton>
-        </div>
-      </div>
-      <div v-if="kind.key === 'service'" class="rx-lines">
-        <div v-for="item in services" :key="item.id" class="rx-line">
-          <div class="line-name"
-            ><strong>{{ item.name }}</strong
-            ><small>{{ item.category }}</small></div
-          >
-          <ElInputNumber
-            v-model="item.quantity"
-            :min="1"
-            :max="99"
-            size="small"
-            controls-position="right"
-            :disabled="readonly || !!item.feeId"
-            :aria-label="`${item.name}次数`"
-          />
-          <span>次</span
-          ><span class="line-price">¥{{ (Number(item.price) * item.quantity).toFixed(2) }}</span>
-          <ElButton
-            v-if="!readonly && !item.feeId"
-            text
-            class="icon-button"
-            :aria-label="`移除${item.name}`"
-            @click="services = services.filter((s) => s !== item)"
-            ><ArtSvgIcon icon="ri:close-line"
-          /></ElButton>
-        </div>
-      </div>
-
-      <div v-if="kind.key === 'herbal'" class="herbal-regimen">
-        <label
-          >共
-          <ElInputNumber
-            v-model="regimen.doses"
-            :min="1"
-            :max="99"
-            :controls="false"
-            :disabled="readonly"
-            aria-label="中药剂数"
-          />
-          剂</label
-        >
-        <ElSelect v-model="regimen.usage" :disabled="readonly" aria-label="中药用法"
-          ><ElOption v-for="v in ['煎服', '冲服', '外用']" :key="v" :label="v" :value="v"
-        /></ElSelect>
-        <ElSelect v-model="regimen.dailyDoses" :disabled="readonly" aria-label="每日中药剂数"
-          ><ElOption v-for="v in [1, 2]" :key="v" :label="`1日${v}剂`" :value="v"
-        /></ElSelect>
-        <ElSelect v-model="regimen.frequency" :disabled="readonly" aria-label="中药频次"
-          ><ElOption v-for="v in ['1日1次', '1日2次', '1日3次']" :key="v" :label="v" :value="v"
-        /></ElSelect>
-        <ElSelect
-          v-model="regimen.volume"
-          :disabled="readonly"
-          aria-label="每次毫升数"
-          class="herbal-volume"
-          ><ElOption v-for="v in volumeOptions" :key="v" :label="`每次${v}ml`" :value="v"
-        /></ElSelect>
-        <span class="herbal-total">总克数 {{ herbWeight }} g</span>
-      </div>
-
-      <ElPopover
-        v-if="!readonly"
-        :visible="activeSearch === kind.key"
-        placement="bottom-start"
-        :width="searchWidth"
-        trigger="click"
-        :show-arrow="false"
-        popper-class="rx-search-popper"
-        :virtual-triggering="kind.key === 'infusion'"
-        :virtual-ref="kind.key === 'infusion' ? infusionSearchElement : undefined"
-        @after-leave="searchError = ''"
-      >
-        <template v-if="kind.key !== 'infusion'" #reference>
-          <div
-            class="rx-search"
-            :class="{ active: activeSearch === kind.key }"
-            :ref="(el) => setSearchElement(kind.key, el)"
-          >
-            <button
-              v-if="kind.key === 'western'"
-              type="button"
-              class="search-leading"
-              title="药品目录"
-              aria-label="药品目录"
-              @click.stop="openDrugCatalog"
+        <header class="rx-section-header">
+          <ArtSvgIcon :icon="kind.icon" :class="['kind-icon', kind.key]" /><span>{{
+            kind.title
+          }}</span>
+          <template v-if="kind.key === 'herbal'">
+            <ElSelect v-model="regimen.form" size="small" class="herb-form" :disabled="readonly"
+              ><ElOption label="饮片" value="饮片" /><ElOption label="颗粒" value="颗粒"
+            /></ElSelect>
+            <ElCheckbox v-model="regimen.processing" :disabled="readonly">加工</ElCheckbox>
+          </template>
+          <div class="section-actions" v-if="!readonly">
+            <ElButton
+              text
+              class="icon-button"
+              title="处方模板"
+              aria-label="处方模板"
+              @click="showTemplates = true"
               ><ArtSvgIcon icon="ri:file-list-2-line"
-            /></button>
-            <ElInput
-              :model-value="activeSearch === kind.key ? keyword : ''"
-              :placeholder="
-                kind.key === 'service'
-                  ? '请输入诊疗项目名称搜索'
-                  : kind.key === 'herbal'
+            /></ElButton>
+            <ElButton
+              text
+              class="icon-button"
+              title="暂存病历与处方"
+              aria-label="暂存病历与处方"
+              @click="emit('save')"
+              ><ArtSvgIcon icon="ri:save-line"
+            /></ElButton>
+            <ElButton
+              text
+              class="icon-button"
+              :aria-label="`删除${kind.title}`"
+              :title="`删除${kind.title}`"
+              @click="removeSection(kind.key)"
+              ><ArtSvgIcon icon="ri:delete-bin-line"
+            /></ElButton>
+          </div>
+        </header>
+
+        <slot v-if="kind.key === 'herbal'" name="herbal-details" />
+
+        <PrescriptionDrugRows
+          v-if="
+            !['herbal', 'service', 'infusion'].includes(kind.key) && sectionLines(kind.key).length
+          "
+          v-model="items"
+          :kind="kind.key"
+          :readonly="readonly"
+        />
+
+        <InfusionPrescriptionRows
+          v-if="kind.key === 'infusion'"
+          v-model="items"
+          :readonly="readonly"
+        >
+          <template #search="{ group, regimen: groupRegimen }">
+            <div
+              class="rx-search infusion-search"
+              :class="{ active: activeSearch === 'infusion' && infusionGroup === group }"
+            >
+              <ElInput
+                :model-value="activeSearch === 'infusion' && infusionGroup === group ? keyword : ''"
+                placeholder="请输入药品名称、药品编码或医保码搜索"
+                :aria-label="`第${group}组药品搜索`"
+                @focus="searchInfusionGroup(group, groupRegimen, $event)"
+                @click="searchInfusionGroup(group, groupRegimen, $event)"
+                @update:model-value="searchChanged"
+                @keydown.down.prevent="moveHighlight(1)"
+                @keydown.up.prevent="moveHighlight(-1)"
+                @keydown.enter.prevent="selectHighlighted"
+                @keydown.esc="closeSearch()"
+              >
+                <template #prefix><ArtSvgIcon icon="ri:search-line" /></template>
+              </ElInput>
+            </div>
+          </template>
+          <template #total>
+            <span class="section-amount"
+              >¥{{
+                sectionLines('infusion')
+                  .reduce((sum, item) => sum + linePrice(item), 0)
+                  .toFixed(2)
+              }}</span
+            >
+          </template>
+        </InfusionPrescriptionRows>
+
+        <div
+          v-if="kind.key === 'herbal' && sectionLines(kind.key).length"
+          class="rx-lines herb-lines"
+        >
+          <div
+            v-for="item in sectionLines(kind.key)"
+            :key="items.indexOf(item)"
+            class="rx-line"
+            :class="{ 'herb-no-stock': herbalStockIssue(item) }"
+          >
+            <div class="line-name"
+              ><strong>{{ item.name }}</strong
+              ><span v-if="herbalStockIssue(item)" class="herb-stock-error" role="status">{{
+                herbalStockIssue(item)
+              }}</span>
+              <small>{{ item.spec }}</small
+              ><small v-if="item.remark">{{ item.remark }}</small></div
+            >
+            <ElTooltip v-if="kind.key !== 'herbal' && item.allowSplitSale" content="拆零销售"
+              ><ElSwitch
+                v-model="item.isSplitSale"
+                size="small"
+                :disabled="readonly"
+                @change="item.unit = item.isSplitSale ? item.minPackUnit : item.originalUnit"
+            /></ElTooltip>
+            <ElInputNumber
+              v-model="item.quantity"
+              :min="0.001"
+              :precision="3"
+              :max="9999"
+              size="small"
+              controls-position="right"
+              :controls="false"
+              placeholder="用量"
+              :disabled="readonly"
+              :aria-label="`${item.name}数量`"
+            />
+            <span>{{ item.isSplitSale ? item.minPackUnit : item.unit }}</span>
+            <span v-if="kind.key !== 'herbal'" class="line-price"
+              >¥{{ linePrice(item).toFixed(2) }}</span
+            >
+            <ElButton
+              v-if="!readonly"
+              text
+              class="icon-button"
+              :aria-label="`移除${item.name}`"
+              @click="removeLine(item)"
+              ><ArtSvgIcon icon="ri:close-line"
+            /></ElButton>
+          </div>
+        </div>
+        <div v-if="kind.key === 'herbal'" class="herbal-regimen">
+          <label
+            >共
+            <ElInputNumber
+              v-model="regimen.doses"
+              :min="1"
+              :max="99"
+              :controls="false"
+              :disabled="readonly"
+              aria-label="中药剂数"
+            />
+            剂</label
+          >
+          <ElSelect v-model="regimen.usage" :disabled="readonly" aria-label="中药用法"
+            ><ElOption v-for="v in ['煎服', '冲服', '外用']" :key="v" :label="v" :value="v"
+          /></ElSelect>
+          <ElSelect
+            v-model="regimen.dailyDoses"
+            :disabled="readonly"
+            aria-label="每日中药剂数"
+            placeholder="每日剂数待核实"
+            ><ElOption v-for="v in [1, 2]" :key="v" :label="`1日${v}剂`" :value="v"
+          /></ElSelect>
+          <ElSelect v-model="regimen.frequency" :disabled="readonly" aria-label="中药频次"
+            ><ElOption v-for="v in ['1日1次', '1日2次', '1日3次']" :key="v" :label="v" :value="v"
+          /></ElSelect>
+          <ElSelect
+            v-model="regimen.volume"
+            :disabled="readonly"
+            aria-label="每次毫升数"
+            placeholder="每次服量待核实"
+            class="herbal-volume"
+            ><ElOption v-for="v in volumeOptions" :key="v" :label="`每次${v}ml`" :value="v"
+          /></ElSelect>
+          <span class="herbal-total">总克数 {{ herbWeight }} g</span>
+        </div>
+
+        <ElPopover
+          v-if="!readonly"
+          :visible="activeSearch === kind.key"
+          placement="bottom-start"
+          :width="searchWidth"
+          trigger="click"
+          :show-arrow="false"
+          popper-class="rx-search-popper"
+          :virtual-triggering="kind.key === 'infusion'"
+          :virtual-ref="kind.key === 'infusion' ? infusionSearchElement : undefined"
+          @after-leave="searchError = ''"
+        >
+          <template v-if="kind.key !== 'infusion'" #reference>
+            <div
+              class="rx-search"
+              :class="{ active: activeSearch === kind.key }"
+              :ref="(el) => setSearchElement(kind.key, el)"
+            >
+              <button
+                v-if="kind.key === 'western'"
+                type="button"
+                class="search-leading"
+                title="药品目录"
+                aria-label="药品目录"
+                @click.stop="openDrugCatalog"
+                ><ArtSvgIcon icon="ri:file-list-2-line"
+              /></button>
+              <ElInput
+                :model-value="activeSearch === kind.key ? keyword : ''"
+                :placeholder="
+                  kind.key === 'herbal'
                     ? '药品名称 | 药品编码 | 医保码'
                     : '请输入药品名称、编码搜索'
-              "
-              @focus="openSearch(kind.key)"
-              @click="openSearch(kind.key)"
-              @update:model-value="searchChanged"
-              @keydown.down.prevent="moveHighlight(1)"
-              @keydown.up.prevent="moveHighlight(-1)"
-              @keydown.enter.prevent="selectHighlighted"
-              @keydown.esc="closeSearch()"
+                "
+                @focus="openSearch(kind.key)"
+                @click="openSearch(kind.key)"
+                @update:model-value="searchChanged"
+                @keydown.down.prevent="moveHighlight(1)"
+                @keydown.up.prevent="moveHighlight(-1)"
+                @keydown.enter.prevent="selectHighlighted"
+                @keydown.esc="closeSearch()"
+              >
+                <template #prefix><ArtSvgIcon icon="ri:search-line" /></template>
+              </ElInput>
+              <span class="section-amount">
+                ¥{{
+                  (kind.key === 'herbal'
+                    ? herbalAmount
+                    : sectionLines(kind.key).reduce((sum, item) => sum + linePrice(item), 0)
+                  ).toFixed(2)
+                }}
+              </span>
+            </div>
+          </template>
+          <div v-loading="loading" class="search-results" @mousedown.prevent>
+            <div v-if="searchError" class="search-message"
+              >{{ searchError }}
+              <ElButton link type="primary" @click="loadResults">重试</ElButton></div
             >
-              <template #prefix><ArtSvgIcon icon="ri:search-line" /></template>
-            </ElInput>
-            <span v-if="kind.key !== 'service'" class="section-amount">
-              ¥{{
-                (kind.key === 'herbal'
-                  ? herbalAmount
-                  : sectionLines(kind.key).reduce((sum, item) => sum + linePrice(item), 0)
-                ).toFixed(2)
-              }}
-            </span>
-          </div>
-        </template>
-        <div v-loading="loading" class="search-results" @mousedown.prevent>
-          <div v-if="searchError" class="search-message"
-            >{{ searchError }}
-            <ElButton link type="primary" @click="loadResults">重试</ElButton></div
-          >
-          <ElTable
-            v-else
-            :data="results"
-            max-height="280"
-            size="small"
-            :row-class-name="resultRowClass"
-            @row-click="selectResult"
-            @cell-mouse-enter="(row) => (highlighted = results.indexOf(row))"
-          >
-            <ElTableColumn
-              :label="activeSearch === 'service' ? '项目名称' : '药品名称'"
-              min-width="260"
-              ><template #default="{ row }"
-                ><span>{{ row.name }}</span
-                ><small class="result-spec">{{
-                  row.spec || row.category?.name || row.service?.category
-                }}</small></template
-              ></ElTableColumn
+            <ElTable
+              v-else
+              :data="results"
+              max-height="280"
+              size="small"
+              :row-class-name="resultRowClass"
+              @row-click="selectResult"
+              @cell-mouse-enter="(row) => (highlighted = results.indexOf(row))"
             >
-            <ElTableColumn
-              v-if="activeSearch !== 'service'"
-              prop="medicare_code"
-              label="医保码"
-              min-width="110"
-              show-overflow-tooltip
-              ><template #default="{ row }">{{
-                row.medicare_code || row.medicine?.medical_insurance_code || '—'
-              }}</template></ElTableColumn
-            >
-            <ElTableColumn
-              v-if="activeSearch !== 'service'"
-              prop="manufacturer"
-              label="厂家"
-              min-width="150"
-              show-overflow-tooltip
+              <ElTableColumn
+                :label="activeSearch === 'service' ? '项目名称' : '药品名称'"
+                min-width="200"
+                show-overflow-tooltip
+                ><template #default="{ row }"
+                  ><span>{{ row.name }}</span
+                  ><small class="result-spec">{{
+                    row.spec || row.category?.name || row.service?.category
+                  }}</small></template
+                ></ElTableColumn
+              >
+              <ElTableColumn
+                v-if="activeSearch !== 'service'"
+                prop="medicare_code"
+                label="医保码"
+                min-width="90"
+                show-overflow-tooltip
+                ><template #default="{ row }">{{
+                  row.medicare_code || row.medicine?.medical_insurance_code || '—'
+                }}</template></ElTableColumn
+              >
+              <ElTableColumn
+                v-if="activeSearch !== 'service'"
+                prop="manufacturer"
+                label="厂家"
+                min-width="120"
+                show-overflow-tooltip
+              />
+              <ElTableColumn v-if="activeSearch !== 'service'" label="库存" width="80" align="right"
+                ><template #default="{ row }"
+                  >{{ Number(row.stock || 0) }}{{ row.unit }}</template
+                ></ElTableColumn
+              >
+              <ElTableColumn label="价格" width="70" align="right"
+                ><template #default="{ row }">{{
+                  Number(row.sell_price || 0).toFixed(2)
+                }}</template></ElTableColumn
+              >
+              <ElTableColumn v-if="activeSearch !== 'service'" label="最近效期" width="112"
+                ><template #default="{ row }">{{
+                  row.nearest_expiry_date?.slice(0, 10) || '—'
+                }}</template></ElTableColumn
+              >
+              <template #empty>{{ loading ? '正在加载…' : '没有匹配的项目' }}</template>
+            </ElTable>
+            <ElPagination
+              v-if="activeSearch !== 'service' && total > pageSize"
+              small
+              :current-page="page"
+              :page-size="pageSize"
+              :total="total"
+              layout="prev, pager, next"
+              @current-change="changePage"
             />
-            <ElTableColumn v-if="activeSearch !== 'service'" label="库存" width="100" align="right"
-              ><template #default="{ row }"
-                >{{ Number(row.stock || 0) }}{{ row.unit }}</template
-              ></ElTableColumn
-            >
-            <ElTableColumn label="价格" width="90" align="right"
-              ><template #default="{ row }">{{
-                Number(row.sell_price || 0).toFixed(2)
-              }}</template></ElTableColumn
-            >
-            <ElTableColumn v-if="activeSearch !== 'service'" label="最近效期" width="112"
-              ><template #default="{ row }">{{
-                row.nearest_expiry_date?.slice(0, 10) || '—'
-              }}</template></ElTableColumn
-            >
-            <template #empty>{{ loading ? '正在加载…' : '没有匹配的项目' }}</template>
-          </ElTable>
-          <ElPagination
-            v-if="activeSearch !== 'service' && total > pageSize"
-            small
-            :current-page="page"
-            :page-size="pageSize"
-            :total="total"
-            layout="prev, pager, next"
-            @current-change="changePage"
-          />
+          </div>
+        </ElPopover>
+        <div v-if="readonly && kind.key === 'herbal'" class="herbal-readonly-total">
+          ¥{{ herbalAmount.toFixed(2) }}
         </div>
-      </ElPopover>
-      <div v-if="readonly && kind.key === 'herbal'" class="herbal-readonly-total">
-        ¥{{ herbalAmount.toFixed(2) }}
-      </div>
-    </article>
+      </article>
+    </template>
 
     <DrugCatalogDialog
       v-model="showDrugCatalog"
       :existing-drug-ids="items.flatMap((item) => (item.drugId ? [item.drugId] : []))"
+      :existing-service-ids="services.map((item) => item.id)"
       @add="addCatalogDrugs"
     />
     <ElDialog v-model="showTemplates" title="处方模板" width="520px" append-to-body>
@@ -395,12 +387,14 @@
 </template>
 
 <script setup lang="ts">
+  import { herbalStockIssue } from '../utils/aiHerbalPrescription'
   import { computed, onBeforeUnmount, ref, watch } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
-  import { useElementSize, useEventListener } from '@vueuse/core'
+  import { useElementSize, useEventListener, useResizeObserver } from '@vueuse/core'
   import { fetchGetDrugList, fetchGetDrugDetail } from '@/api/drug'
   import { fetchClinicServiceItems } from '@/api/clinic-service-items'
   import DrugCatalogDialog from './DrugCatalogDialog.vue'
+  import ClinicServiceEditor from '@/components/business/clinic-service-editor/index.vue'
   import PrescriptionDrugRows from './PrescriptionDrugRows.vue'
   import InfusionPrescriptionRows from './InfusionPrescriptionRows.vue'
   import { useWorkspaceStore } from '@/store/modules/workspace'
@@ -411,7 +405,8 @@
     type PrescriptionService,
     type HerbalRegimen,
     type InfusionRegimen,
-    type DrugResult
+    type DrugResult,
+    type CatalogEntry
   } from './prescriptionTypes'
 
   const props = defineProps<{ readonly: boolean }>()
@@ -428,14 +423,25 @@
     closeSearch()
     showDrugCatalog.value = true
   }
-  function addCatalogDrugs(drugs: DrugResult[]) {
+  function addCatalogDrugs(entries: CatalogEntry[]) {
     if (props.readonly) return
-    const fresh = drugs.filter(
-      (drug) => Number(drug.stock || 0) > 0 && !items.value.some((item) => item.drugId === drug.id)
+    const drugs = entries.filter(
+      (row) =>
+        !row.service &&
+        Number(row.stock || 0) > 0 &&
+        !items.value.some((item) => item.drugId === row.id)
     )
-    items.value = [...items.value, ...fresh.map((drug) => toLine(drug, 'western'))]
+    const projectRows = entries.filter(
+      (row) => row.service?.enabled && !services.value.some((item) => item.id === row.id)
+    )
+    items.value = [...items.value, ...drugs.map((drug) => toLine(drug, drug.catalogKind))]
+    services.value = [
+      ...services.value,
+      ...projectRows.map((row) => ({ ...row.service!, quantity: 1 }))
+    ]
     showDrugCatalog.value = false
-    if (fresh.length) ElMessage.success(`已添加 ${fresh.length} 种药品至处方`)
+    if (drugs.length || projectRows.length)
+      ElMessage.success(`已添加${drugs.length}种药品、${projectRows.length}项项目`)
   }
   const kinds: { key: PrescriptionKind; label: string; title: string; icon: string }[] = [
     { key: 'western', label: '成药', title: '成药处方', icon: 'ri:capsule-fill' },
@@ -456,7 +462,13 @@
   const sectionLines = (kind: PrescriptionKind) =>
     items.value.filter((item) => prescriptionKind(item) === kind)
   const volumeOptions = computed(() =>
-    [...new Set([50, 100, 150, 200, 250, 300, regimen.value.volume])].sort((a, b) => a - b)
+    [
+      ...new Set(
+        [50, 100, 150, 200, 250, 300, regimen.value.volume].filter(
+          (value): value is number => typeof value === 'number'
+        )
+      )
+    ].sort((a, b) => a - b)
   )
   const herbWeight = computed(() =>
     sectionLines('herbal').reduce((sum, item) => sum + (item.quantity || 0), 0)
@@ -526,6 +538,15 @@
     if (el instanceof HTMLElement) searchElements.set(kind, el)
     else searchElements.delete(kind)
   }
+  const activeSearchElement = computed(() =>
+    activeSearch.value ? searchElements.get(activeSearch.value) : undefined
+  )
+  function updateSearchWidth() {
+    const width = activeSearchElement.value?.getBoundingClientRect().width
+    if (width) searchWidth.value = Math.min(width, window.innerWidth - 32)
+  }
+  useResizeObserver(activeSearchElement, updateSearchWidth)
+  useEventListener(window, 'resize', updateSearchWidth)
   let requestId = 0
   let disposed = false
   let searchTimer: ReturnType<typeof setTimeout> | undefined
@@ -545,13 +566,7 @@
     activeSearch.value = kind
     keyword.value = ''
     page.value = 1
-    searchWidth.value = Math.max(
-      280,
-      Math.min(
-        searchElements.get(kind)?.getBoundingClientRect().width || 900,
-        window.innerWidth - 32
-      )
-    )
+    updateSearchWidth()
     loadResults()
   }
   function searchChanged(value: string) {
@@ -941,6 +956,8 @@
     flex-wrap: wrap;
     min-height: 40px;
     border-bottom: 1px solid var(--el-border-color-lighter);
+    // 与上一排药品格底线重合，补齐末排空白区，保持单像素分隔。
+    box-shadow: 0 -1px 0 var(--el-border-color-lighter);
     font-size: 13px;
   }
   .herbal-regimen > label {
@@ -1004,7 +1021,8 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    flex: 0 0 38px;
+    box-sizing: border-box;
+    flex: 0 0 40px;
     padding: 0;
     border: 0;
     background: transparent;
@@ -1051,9 +1069,9 @@
       border-right: 0;
     }
     .line-name {
-      display: flex;
-      align-items: center;
-      gap: 6px;
+      display: block;
+      min-width: 0;
+      flex: 1;
     }
     .line-name strong {
       overflow: hidden;
@@ -1061,8 +1079,10 @@
       white-space: nowrap;
     }
     .line-name small {
-      display: inline;
-      flex-shrink: 0;
+      display: block;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      font-size: 10px;
     }
     .el-input-number {
       width: 48px;
@@ -1089,6 +1109,18 @@
     &:focus-within .icon-button {
       opacity: 1;
     }
+  }
+  .herb-stock-error {
+    display: block;
+    color: var(--el-color-danger);
+    font-size: 11px;
+    line-height: 1.6;
+  }
+  .herb-no-stock .line-name strong {
+    color: var(--el-color-danger);
+  }
+  .herb-no-stock {
+    background: var(--el-color-danger-light-9);
   }
   .herb-warning {
     flex-shrink: 0;
@@ -1162,6 +1194,7 @@
     min-width: 58px;
     text-align: right;
   }
+
   .rx-total {
     display: flex;
     justify-content: flex-end;

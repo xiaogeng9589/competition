@@ -6,14 +6,16 @@
       v-model:age="quickAgeInput"
       v-model:form="quickForm"
       v-model:month="quickMonthInput"
-      :editable="isQuickMode"
-      :patient="patient"
+      :editable="isNewQuickPatient"
+      :draft="isQuickMode"
+      :patient="patientProfile"
       :name-placeholder="quickNamePlaceholder"
       :fetch-suggestions="searchPatientsForAutocomplete"
       :format-gender="formatGender"
       @select-patient="handlePatientSelect"
       @delete-draft="handleDeleteDraft"
       @show-patient-detail="loadPatientDetail"
+      @edit-patient="openPatientArchiveDialog"
     >
       <template #patient-popover>
         <div class="pi-container" v-loading="loadingPatientInfo"
@@ -109,7 +111,7 @@
             <ElInputNumber
               v-model="patientArchiveAgeInput"
               :min="0"
-              :max="10"
+              :max="150"
               :controls="false"
               placeholder="岁"
               class="age-num"
@@ -118,7 +120,7 @@
             <ElInputNumber
               v-model="patientArchiveMonthInput"
               :min="0"
-              :max="10"
+              :max="11"
               :controls="false"
               placeholder="月"
               class="age-num"
@@ -140,13 +142,21 @@
             <ElInput v-model="patientArchiveForm.idCard" placeholder="请输入证件号" />
           </div>
 
-          <label>生日<span class="required">*</span></label>
+          <label
+            >生日<span
+              v-if="patientArchiveBirthEstimated"
+              class="estimated-birth-label"
+              title="根据年龄和月龄推算，可核对后修改"
+              >推算</span
+            ></label
+          >
           <ElDatePicker
             v-model="patientArchiveForm.birthDate"
             type="date"
             value-format="YYYY-MM-DD"
             placeholder="选择日期"
             popper-class="patient-archive-popper"
+            @change="patientArchiveBirthEstimated = false"
           />
 
           <label>民族</label>
@@ -400,7 +410,7 @@
               }}</span>
               <span class="herb-count"
                 >{{ tcmPrescriptionData.herbs.length
-                }}{{ $t('menus.outpatient.prescription.herbUnit') }}</span
+                }}{{ $t('menus.outpatient.prescription.herbUnit') }} · 每剂用量</span
               >
             </div>
             <div class="tcm-herb-list">
@@ -435,7 +445,11 @@
                 <span class="meta-label">{{
                   $t('menus.outpatient.aiAssist.tcm.result.course')
                 }}</span>
-                <span class="meta-value">{{ tcmPrescriptionData.course }}</span>
+                <span class="meta-value">{{
+                  /^\d+$/.test(tcmPrescriptionData.course)
+                    ? `${tcmPrescriptionData.course}剂`
+                    : tcmPrescriptionData.course
+                }}</span>
               </div>
             </div>
           </div>
@@ -553,6 +567,7 @@
         >
       </div>
     </div>
+    <MedicalPrintPreview v-model="printPreviewVisible" :document="medicalPrintDocument" />
     <ElDialog v-model="feePreviewVisible" title="费用预览" width="min(420px, 94vw)" append-to-body>
       <div class="fee-preview-content">
         <div class="total-amount">
@@ -682,7 +697,10 @@
   import PrescriptionEditor from './PrescriptionEditor.vue'
   import AdviceTermsEditor from './AdviceTermsEditor.vue'
   import QuickTermsPicker from './QuickTermsPicker.vue'
+  import { estimatePatientBirthDate, getPatientAgeParts } from '../utils/patientAge'
   import MedicalFormatPicker from './MedicalFormatPicker.vue'
+  import MedicalPrintPreview from './MedicalPrintPreview.vue'
+  import { buildMedicalPrintDocument } from '../utils/medicalPrint'
   import {
     medicalFormatOptions,
     getDefaultMedicalFields,
@@ -692,6 +710,9 @@
     type MedicalTemplate
   } from '../config/medicalRecordFormat'
   import type { PrescriptionLine, PrescriptionService, HerbalRegimen } from './prescriptionTypes'
+  import { resolveAiPrescriptionFields } from '@/api/ai'
+  import type { AiPrescriptionDraft } from '../utils/aiPrescriptionFields'
+  import { herbalStockIssue, type AiHerbalPrescription } from '../utils/aiHerbalPrescription'
   import { prescriptionKind } from './prescriptionTypes'
   import { fetchAddFee } from '@/api/finance'
 
@@ -817,6 +838,8 @@
   })
 
   const feePreviewVisible = ref(false)
+  const printPreviewVisible = ref(false)
+  const printClinicProfile = ref<{ name: string; address: string; phone: string } | null>(null)
   const footerDoctorLabel = (doctor: any) => {
     const department = departmentList.value.find((dept) => dept.id === quickForm.value.deptId)
     return [
@@ -850,6 +873,7 @@
   const getAgeParts = (birthDate: string | null) => {
     if (!birthDate) return null
     const birth = new Date(birthDate)
+    if (Number.isNaN(birth.getTime())) return null
     const today = new Date()
     let totalMonths = (today.getFullYear() - birth.getFullYear()) * 12
     totalMonths += today.getMonth() - birth.getMonth()
@@ -898,6 +922,13 @@
   const patientSearchLoading = ref(false)
   const patientSearchResults = ref<any[]>([])
   const selectedExistingPatient = ref<any>(null)
+  const quickDraftReady = ref(false)
+  let quickModeVersion = 0
+  const quickDraftStorageKey = computed(() =>
+    workspaceStore.type && workspaceStore.id && userStore.info.id
+      ? `outpatient_quick_draft_v1_${workspaceStore.type}_${workspaceStore.id}_${userStore.info.id}`
+      : null
+  )
   watch(
     () => quickForm.value.name,
     (name) => {
@@ -948,7 +979,7 @@
   const getRegisterId = (patient: any) => patient?.registerId || patient?.register_id
 
   const patientProfile = computed(() => ({
-    ...(props.patient || {}),
+    ...((isQuickMode.value ? selectedExistingPatient.value : props.patient) || {}),
     ...(patientInfoData.value || {})
   }))
 
@@ -997,6 +1028,14 @@
       value: getProfileValue(['birth_date', 'birthDate'], formatProfileDate),
       required: true
     },
+    {
+      key: 'age',
+      label: '年龄',
+      value: (() => {
+        const age = getPatientAgeParts(patientProfile.value)
+        return age ? `${age.years}岁${age.months}月` : ''
+      })()
+    },
     { key: 'id_card', label: '证件', value: getProfileValue(['id_card', 'idCard']), full: true },
     { key: 'archive_no', label: '档案号', value: getProfileValue(['archive_no', 'archiveNo']) },
     { key: 'source', label: '来源', value: getProfileValue(['source']) },
@@ -1016,6 +1055,13 @@
     { key: 'created_at', label: '建档', value: getProfileValue(['created_at'], formatProfileDate) },
     { key: 'insurance_no', label: '医保号', value: getProfileValue(['insurance_no']) },
     { key: 'remark', label: '备注', value: getProfileValue(['remark']), full: true },
+    { key: 'past_history', label: '既往史', value: getProfileValue(['past_history']), full: true },
+    {
+      key: 'allergy_history',
+      label: '过敏史',
+      value: getProfileValue(['allergy_history']),
+      full: true
+    },
     { key: 'address', label: '地址', value: getProfileValue(['address']), full: true }
   ])
 
@@ -1037,19 +1083,20 @@
   )
 
   const loadPatientDetail = async () => {
-    const pid = Number(getPatientId(props.patient))
-    if (!pid) return
-    if (loadedPatientInfoId.value === pid && patientInfoData.value) return
+    const pid = Number(getPatientId(patientProfile.value))
+    if (!pid) return false
+    if (loadedPatientInfoId.value === pid && patientInfoData.value) return true
     loadingPatientInfo.value = true
     try {
       const res: any = await fetchGetPatientDetail(pid)
-      if (Number(getPatientId(props.patient)) !== pid) return
+      if (Number(getPatientId(patientProfile.value)) !== pid) return false
       patientInfoData.value = res?.patient || res?.data?.patient || res?.data || res
       loadedPatientInfoId.value = pid
+      return true
     } catch {
-      // ignore
+      return false
     } finally {
-      loadingPatientInfo.value = false
+      if (Number(getPatientId(patientProfile.value)) === pid) loadingPatientInfo.value = false
     }
   }
 
@@ -1079,8 +1126,10 @@
   }
 
   // 选中已有患者时自动填充表单
-  const handlePatientSelect = (item: any) => {
-    console.log('选择患者档案:', { id: item.id, name: item.name, phone: item.phone })
+  const handlePatientSelect = async (item: any) => {
+    patientInfoData.value = null
+    loadedPatientInfoId.value = null
+    closePatientArchiveDialog()
     selectedExistingPatient.value = item
     quickPatientValidationAttempted.value = false
     quickForm.value.name = item.name
@@ -1089,6 +1138,23 @@
     quickForm.value.phone = item.phone || ''
     quickForm.value.idCard = item.id_card || ''
     emit('draft-patient-selected', item)
+    const loaded = await loadPatientDetail()
+    if (Number(getPatientId(patientProfile.value)) !== Number(getPatientId(item))) return
+    if (!loaded) {
+      ElMessage.warning('患者完整档案加载失败，请将鼠标移至患者信息处重试')
+      return
+    }
+    const profile = patientProfile.value
+    selectedExistingPatient.value = { ...profile }
+    quickForm.value.gender = profile.gender ?? null
+    quickForm.value.birthDate = profile.birth_date || profile.birthDate || null
+    quickForm.value.phone = profile.phone || ''
+    quickForm.value.idCard = profile.id_card || profile.idCard || ''
+    if (!medicalRecord.value.pastHistory)
+      medicalRecord.value.pastHistory = profile.past_history || ''
+    if (!medicalRecord.value.allergyHistory)
+      medicalRecord.value.allergyHistory = profile.allergy_history || ''
+    emit('draft-patient-selected', profile)
   }
 
   const getDeptId = (patient: any) => patient?.deptId || patient?.dept_id
@@ -1241,6 +1307,8 @@
     gender: 1,
     birthDate: null as string | null,
     phonePrefix: '+86',
+    age: undefined as number | undefined,
+    ageMonths: undefined as number | undefined,
     phone: '',
     certType: '身份证',
     idCard: '',
@@ -1268,55 +1336,45 @@
   const patientArchiveSaving = ref(false)
   const editingPatientId = ref<number | null>(null)
   const patientArchiveForm = reactive(createEmptyPatientArchiveForm())
+  const patientArchiveBirthEstimated = ref(false)
 
-  const patientArchiveAge = computed(() => {
-    if (!patientArchiveForm.birthDate) return null
-    const birth = new Date(patientArchiveForm.birthDate)
-    const today = new Date()
-    let age = today.getFullYear() - birth.getFullYear()
-    const monthDiff = today.getMonth() - birth.getMonth()
-    if (monthDiff < 0 || (monthDiff === 0 && today.getDate() < birth.getDate())) {
-      age--
-    }
-    return age >= 0 ? age : null
-  })
+  const patientArchiveAgeParts = computed(() =>
+    getPatientAgeParts({
+      birth_date: patientArchiveForm.birthDate,
+      age: patientArchiveForm.age,
+      age_months: patientArchiveForm.ageMonths
+    })
+  )
+  const patientArchiveAge = computed(() => patientArchiveAgeParts.value?.years ?? null)
+
+  const setPatientArchiveAge = (years: number, months: number) => {
+    patientArchiveForm.birthDate = estimatePatientBirthDate(years, months)
+    patientArchiveBirthEstimated.value = Boolean(patientArchiveForm.birthDate)
+    patientArchiveForm.age = years
+    patientArchiveForm.ageMonths = months
+  }
 
   const patientArchiveAgeInput = computed<number | undefined>({
     get: () => patientArchiveAge.value ?? undefined,
     set: (age) => {
       if (age === undefined || age === null) {
         patientArchiveForm.birthDate = null
+        patientArchiveForm.age = undefined
+        patientArchiveForm.ageMonths = undefined
+        patientArchiveBirthEstimated.value = false
         return
       }
 
-      const today = new Date()
-      const year = today.getFullYear() - Number(age)
-      patientArchiveForm.birthDate = `${year}-01-01`
+      setPatientArchiveAge(Number(age), patientArchiveAgeParts.value?.months ?? 0)
     }
   })
 
-  // 月份输入：仅在 0 岁时使用，写入时换算 birthDate
+  // 岁与月龄共用档案年龄，兼容未记录生日的历史档案。
   const patientArchiveMonthInput = computed<number | undefined>({
-    get: () => {
-      if (!patientArchiveForm.birthDate) return undefined
-      const age = patientArchiveAge.value ?? 0
-      if (age > 0) return 0
-      const birth = new Date(patientArchiveForm.birthDate)
-      if (Number.isNaN(birth.getTime())) return undefined
-      const today = new Date()
-      const months =
-        (today.getFullYear() - birth.getFullYear()) * 12 + (today.getMonth() - birth.getMonth())
-      return months >= 0 && months < 12 ? months : 0
-    },
+    get: () => patientArchiveAgeParts.value?.months ?? undefined,
     set: (month) => {
       if (month === undefined || month === null) return
-      const age = patientArchiveAge.value ?? 0
-      if (age > 0) return
-      const today = new Date()
-      const birth = new Date(today.getFullYear(), today.getMonth() - Number(month), 1)
-      const y = birth.getFullYear()
-      const m = String(birth.getMonth() + 1).padStart(2, '0')
-      patientArchiveForm.birthDate = `${y}-${m}-01`
+      setPatientArchiveAge(patientArchiveAge.value ?? 0, Number(month))
     }
   })
 
@@ -1326,10 +1384,17 @@
   }
 
   const fillPatientArchiveForm = (data: any) => {
+    const age = getPatientAgeParts(data)
+    const recordedBirthDate = data?.birth_date || data?.birthDate || null
+    const inferredBirthDate =
+      !recordedBirthDate && age ? estimatePatientBirthDate(age.years, age.months) : null
+    patientArchiveBirthEstimated.value = Boolean(inferredBirthDate)
     Object.assign(patientArchiveForm, createEmptyPatientArchiveForm(), {
       name: data?.name || data?.patient_name || '',
       gender: data?.gender ?? 1,
-      birthDate: data?.birth_date || data?.birthDate || null,
+      birthDate: recordedBirthDate || inferredBirthDate,
+      age: age?.years,
+      ageMonths: age?.months,
       phonePrefix: data?.phone_prefix || '+86',
       phone: data?.phone || '',
       certType: data?.cert_type || '身份证',
@@ -1356,9 +1421,9 @@
   }
 
   const openPatientArchiveDialog = async () => {
-    const pid = Number(getPatientId(props.patient))
+    const pid = Number(getPatientId(patientProfile.value))
     if (!pid) return
-    await loadPatientDetail()
+    if (!(await loadPatientDetail()) || Number(getPatientId(patientProfile.value)) !== pid) return
     editingPatientId.value = pid
     fillPatientArchiveForm(patientProfile.value)
     nextTick(() => {
@@ -1376,12 +1441,13 @@
 
   const savePatientArchive = async () => {
     if (!editingPatientId.value) return
+    const patientId = editingPatientId.value
     if (!patientArchiveForm.name.trim()) {
       ElMessage.warning('请输入患者姓名')
       return
     }
-    if (!patientArchiveForm.birthDate) {
-      ElMessage.warning('请选择出生日期')
+    if (patientArchiveAge.value === null) {
+      ElMessage.warning('请填写患者年龄或出生日期')
       return
     }
     if (!patientArchiveForm.phone.trim()) {
@@ -1395,7 +1461,8 @@
         name: patientArchiveForm.name.trim(),
         gender: patientArchiveForm.gender,
         age: patientArchiveAge.value ?? 0,
-        birth_date: patientArchiveForm.birthDate,
+        age_months: patientArchiveAgeParts.value?.months ?? 0,
+        birth_date: patientArchiveForm.birthDate || undefined,
         phone: patientArchiveForm.phone.trim(),
         phone_prefix: patientArchiveForm.phonePrefix || undefined,
         cert_type: patientArchiveForm.certType || undefined,
@@ -1420,7 +1487,8 @@
         clinic_id: workspaceStore.current?.clinic_id
       }
 
-      const patientRes = (await fetchUpdatePatient(editingPatientId.value, submitData)) as any
+      const patientRes = (await fetchUpdatePatient(patientId, submitData)) as any
+      if (Number(getPatientId(patientProfile.value)) !== patientId) return
       const savedPatient = patientRes?.patient || patientRes?.data || patientRes
 
       selectedExistingPatient.value = {
@@ -1431,7 +1499,7 @@
       }
       quickForm.value.name = submitData.name
       quickForm.value.gender = submitData.gender
-      quickForm.value.birthDate = submitData.birth_date
+      quickForm.value.birthDate = submitData.birth_date || null
       quickForm.value.phone = submitData.phone
       quickForm.value.idCard = submitData.id_card || ''
       patientInfoData.value = {
@@ -1439,8 +1507,8 @@
         ...submitData,
         ...savedPatient
       }
-      loadedPatientInfoId.value =
-        Number(getPatientId(patientInfoData.value)) || editingPatientId.value
+      loadedPatientInfoId.value = Number(getPatientId(patientInfoData.value)) || patientId
+      if (isQuickMode.value) emit('draft-patient-selected', patientProfile.value)
 
       patientArchiveDialogVisible.value = false
       editingPatientId.value = null
@@ -1455,9 +1523,21 @@
 
   // 进入快速接诊模式
   const enterQuickMode = async () => {
+    const version = ++quickModeVersion
+    quickDraftReady.value = false
     const currentUser = userStore.info as any
+    patientInfoData.value = null
+    loadedPatientInfoId.value = null
+    loadingPatientInfo.value = false
     isQuickMode.value = true
-    medicalRecord.value.onsetDate = getTodayOnsetDate()
+    medicalRecord.value = createEmptyMedicalRecord()
+    resetPhysicalExam()
+    prescriptionList.value = []
+    prescriptionServices.value = []
+    herbalRegimen.value = defaultHerbalRegimen()
+    setAdviceRecord(null)
+    tcmPrescriptionData.value = null
+    prescriptionAmountOverride.value = undefined
     // 重置表单
     quickForm.value = {
       name: '',
@@ -1475,20 +1555,28 @@
     patientSearchResults.value = []
     selectedExistingPatient.value = null
     quickPatientValidationAttempted.value = false
+    restoreQuickDraft()
+    quickDraftReady.value = true
     // 加载科室列表
     await loadDepartments()
+    if (version !== quickModeVersion || !isQuickMode.value) return
 
     // 自动填充当前登录用户的科室和医生信息
     if (currentUser?.id) {
       // 设置当前用户为医生
-      quickForm.value.doctorId = currentUser.id
+      quickForm.value.doctorId ||= currentUser.id
 
       // 尝试从科室列表中匹配用户所属科室
       // 先加载所有医生来找到当前用户所属科室
-      if (departmentList.value.length > 0) {
+      if (quickForm.value.deptId) {
+        const res = (await fetchGetDepartmentDoctors(quickForm.value.deptId)) as any
+        if (version !== quickModeVersion || !isQuickMode.value) return
+        doctorList.value = res?.list || res || []
+      } else if (departmentList.value.length > 0) {
         for (const dept of departmentList.value) {
           try {
             const res = (await fetchGetDepartmentDoctors(dept.id)) as any
+            if (version !== quickModeVersion || !isQuickMode.value) return
             const doctors = res?.list || res || []
             const found = doctors.find((d: any) => d.id === currentUser.id)
             if (found) {
@@ -1530,6 +1618,8 @@
         type: 'warning',
         confirmButtonClass: 'el-button--danger'
       })
+      quickDraftReady.value = false
+      clearQuickDraft()
       enterQuickMode()
       emit('patient-template-cleared')
     } catch {
@@ -2564,7 +2654,9 @@
   const prescriptionAmountOverride = ref<number>()
   onMounted(async () => {
     try {
-      doctorPriceEdit.value = (await fetchClinicSettings()).fee.doctor_price_edit
+      const settings = await fetchClinicSettings()
+      doctorPriceEdit.value = settings.fee.doctor_price_edit
+      printClinicProfile.value = settings.clinic
     } catch {
       doctorPriceEdit.value = false
     }
@@ -2626,9 +2718,14 @@
   watch(
     () => props.patient,
     (newPatient) => {
+      quickDraftReady.value = false
+      ++quickModeVersion
       currentVisitId.value = null
+      selectedExistingPatient.value = null
+      closePatientArchiveDialog()
       patientInfoData.value = null
       loadedPatientInfoId.value = null
+      loadingPatientInfo.value = false
       // 清空表单数据
       medicalRecord.value = createEmptyMedicalRecord()
       resetPhysicalExam()
@@ -2944,208 +3041,125 @@
     return prescriptionList.value.some(isInjectionDrug)
   })
 
-  // 打印病历 / 处方
+  const medicalPrintDocument = computed(() => {
+    const profile =
+      isQuickMode.value && !selectedExistingPatient.value
+        ? { ...quickForm.value, birth_date: quickForm.value.birthDate }
+        : patientProfile.value
+    const age = getPatientAgeParts(profile)
+    const doctor = quickDoctorOptions.value.find(
+      (item: any) => item.id === quickForm.value.doctorId
+    )
+    const department = departmentList.value.find((item: any) => item.id === quickForm.value.deptId)
+    const vitalSigns = [
+      ['体温', physicalExam.value.temperature, '℃'],
+      ['心率', physicalExam.value.heartRate, '次/分'],
+      ['呼吸', physicalExam.value.respiratoryRate, '次/分'],
+      ['身高', physicalExam.value.height, 'cm'],
+      ['体重', physicalExam.value.weight, 'kg']
+    ]
+      .filter(([, value]) => value !== null && value !== undefined)
+      .map(([label, value, unit]) => `${label} ${value}${unit}`)
+    if (
+      physicalExam.value.systolicPressure !== null ||
+      physicalExam.value.diastolicPressure !== null
+    )
+      vitalSigns.push(
+        `血压 ${physicalExam.value.systolicPressure ?? '—'}/${physicalExam.value.diastolicPressure ?? '—'} mmHg`
+      )
+    const fields = [
+      ['主诉', medicalRecord.value.chiefComplaint],
+      ['现病史', medicalRecord.value.presentIllness],
+      ['既往史', medicalRecord.value.pastHistory],
+      ['过敏史', medicalRecord.value.allergyHistory],
+      ['个人史', medicalRecord.value.personalHistory],
+      ['家族史', medicalRecord.value.familyHistory],
+      ['月经婚育史', medicalRecord.value.menstrualHistory],
+      ['流行病史', medicalRecord.value.epidemiologicalHistory],
+      ['望诊', medicalRecord.value.lookDiagnosis],
+      ['闻诊', medicalRecord.value.listenDiagnosis],
+      ['问诊', medicalRecord.value.askDiagnosis],
+      ['切诊', medicalRecord.value.pulseDiagnosis],
+      [
+        '体格检查',
+        [medicalRecord.value.physicalExamination, vitalSigns.join('；')].filter(Boolean).join('；')
+      ],
+      ['辅助检查', medicalRecord.value.auxiliaryExamination],
+      ['诊断', medicalRecord.value.diagnosis],
+      ['鉴别诊断', medicalRecord.value.differentialDiagnosis],
+      ['中医辨证', medicalRecord.value.syndrome],
+      ['治法', medicalRecord.value.treatment],
+      ['方药', medicalRecord.value.formula],
+      ['处置', medicalRecord.value.disposition],
+      ['医嘱', getAdviceText()]
+    ]
+    const medications = prescriptionList.value.map((item) => ({
+      name: [item.name, item.spec].filter(Boolean).join(' '),
+      quantity:
+        `${item.quantity ?? ''} ${item.isSplitSale ? item.minPackUnit || '' : item.unit || ''}`.trim(),
+      usage: [
+        item.usage,
+        item.dosage ? `每次 ${item.dosage}${item.dosageUnit || ''}` : '',
+        item.frequency,
+        item.days ? `${item.days}天` : '',
+        item.remark
+      ]
+        .filter(Boolean)
+        .join('，')
+    }))
+    const herbs = tcmPrescriptionData.value?.herbs || []
+    if (herbs.length && !prescriptionList.value.some((item) => prescriptionKind(item) === 'herbal'))
+      medications.push(
+        ...herbs.map((herb: any) => ({
+          name: herb.name,
+          quantity: String(herb.dosage ?? ''),
+          usage: [
+            tcmPrescriptionData.value?.decoction,
+            tcmPrescriptionData.value?.course ? `共 ${tcmPrescriptionData.value.course} 剂` : ''
+          ]
+            .filter(Boolean)
+            .join('，')
+        }))
+      )
+    return buildMedicalPrintDocument({
+      clinicName: printClinicProfile.value?.name || workspaceStore.current?.name || '门诊',
+      clinicContact: [printClinicProfile.value?.address, printClinicProfile.value?.phone]
+        .filter(Boolean)
+        .join('  ·  '),
+      patientName: profile.name || '未填写',
+      gender: formatGender(profile.gender),
+      age: age ? `${age.years}岁${age.months ? `${age.months}个月` : ''}` : '未填写',
+      department: isQuickMode.value ? department?.name || '' : props.patient?.department || '',
+      doctor: isQuickMode.value
+        ? doctor?.real_name || doctor?.name || ''
+        : props.patient?.doctor || '',
+      visitDate: String(
+        props.patient?.registerTime || props.patient?.register_time || getTodayOnsetDate()
+      ).slice(0, 10),
+      visitType: isQuickMode.value
+        ? quickForm.value.visitType
+        : props.patient?.rawData?.visit_type || '门诊',
+      visitNo: String(getRegisterId(props.patient) || ''),
+      archiveNo: profile.archive_no || profile.archiveNo || '',
+      draft: isQuickMode.value || !currentVisitId.value,
+      sections: fields
+        .filter(
+          ([label, value]) =>
+            value ||
+            ['主诉', '现病史', '既往史', '过敏史', '体格检查', '诊断', '医嘱'].includes(label)
+        )
+        .map(([label, value]) => ({ label, value: value || '' })),
+      medications,
+      services: prescriptionServices.value.map((item) => `${item.name} × ${item.quantity}`)
+    })
+  })
+
   const handlePrint = () => {
-    if (!props.patient) {
-      ElMessage.warning(t('menus.outpatient.medicalRecord.selectPatientFirst'))
+    if (!(isQuickMode.value ? quickForm.value.name.trim() : props.patient?.name)) {
+      ElMessage.warning('请先填写或选择患者')
       return
     }
-
-    const patientName = props.patient.name || '--'
-    const gender = formatGender(props.patient.gender) || '--'
-    const age = props.patient.age || '--'
-    const dept = props.patient.department || '--'
-    const registerId = props.patient.registerId || props.patient.register_id || '--'
-    const doctor = props.patient.doctor || '--'
-
-    // 1. 组装病历信息
-    let medicalRecordHtml = ''
-    if (medicalRecord.value.chiefComplaint)
-      medicalRecordHtml += `<div class="record-line"><strong>主诉：</strong>${medicalRecord.value.chiefComplaint}</div>`
-    if (medicalRecord.value.presentIllness)
-      medicalRecordHtml += `<div class="record-line"><strong>现病史：</strong>${medicalRecord.value.presentIllness}</div>`
-    if (medicalRecord.value.pastHistory || medicalRecord.value.allergyHistory) {
-      const historyParts = []
-      if (medicalRecord.value.pastHistory) historyParts.push(medicalRecord.value.pastHistory)
-      if (medicalRecord.value.allergyHistory)
-        historyParts.push(`过敏史:${medicalRecord.value.allergyHistory}`)
-      medicalRecordHtml += `<div class="record-line"><strong>既往/过敏史：</strong>${historyParts.join('；')}</div>`
-    }
-
-    let peList = []
-    if (physicalExam.value.temperature) peList.push(`T:${physicalExam.value.temperature}℃`)
-    if (physicalExam.value.heartRate) peList.push(`HR:${physicalExam.value.heartRate}次/分`)
-    if (physicalExam.value.systolicPressure || physicalExam.value.diastolicPressure)
-      peList.push(
-        `BP:${physicalExam.value.systolicPressure || '-'}/${physicalExam.value.diastolicPressure || '-'}mmHg`
-      )
-    if (peList.length > 0)
-      medicalRecordHtml += `<div class="record-line"><strong>查体：</strong>${peList.join('  ')}</div>`
-
-    if (medicalRecord.value.diagnosis)
-      medicalRecordHtml += `<div class="record-line"><strong>初步诊断：</strong>${medicalRecord.value.diagnosis}</div>`
-    if (medicalRecord.value.syndrome)
-      medicalRecordHtml += `<div class="record-line"><strong>中医辨证：</strong>${medicalRecord.value.syndrome}</div>`
-
-    // 2. 组装处方信息 (西药) - excluding injections
-    let wpHtml = ''
-    const normalDrugs = prescriptionList.value.filter((d) => !isInjectionDrug(d))
-    if (normalDrugs.length > 0) {
-      wpHtml += `<div class="rp-list">`
-      normalDrugs.forEach((drug, idx) => {
-        wpHtml += `
-          <div class="rp-item">
-            <div class="rp-name"><span>${idx + 1}. ${drug.name} ${drug.spec ? `(${drug.spec})` : ''}</span> <span class="rp-qty">× ${drug.quantity} ${drug.isSplitSale ? drug.minPackUnit : drug.unit}</span></div>
-            <div class="rp-usage">Sig. : ${drug.usage || '口服'}  每次${drug.dosage || ''}  ${drug.frequency || ''}</div>
-          </div>
-        `
-      })
-      wpHtml += `</div>`
-    }
-
-    // 3. 组装处方信息 (中药)
-    let tcmHtml = ''
-    if (
-      tcmPrescriptionData.value &&
-      tcmPrescriptionData.value.herbs &&
-      tcmPrescriptionData.value.herbs.length > 0
-    ) {
-      if (tcmPrescriptionData.value.formulaName) {
-        tcmHtml += `<div style="font-weight:bold; margin-bottom: 8px;">【中药方剂：${tcmPrescriptionData.value.formulaName}】</div>`
-      }
-      tcmHtml += `<div class="tcm-grid">`
-      tcmPrescriptionData.value.herbs.forEach((h: any) => {
-        tcmHtml += `<div class="tcm-herb">${h.name} <span class="tcm-dosage">${h.dosage}</span></div>`
-      })
-      tcmHtml += `</div>`
-      tcmHtml += `<div class="tcm-usage">`
-      tcmHtml += `<strong>用法：</strong>${tcmPrescriptionData.value.decoction || '水煎服'}，`
-      tcmHtml += `共 ${tcmPrescriptionData.value.course || 1} 剂`
-      tcmHtml += `</div>`
-    }
-
-    // 4. 医嘱
-    let adviceHtml = ''
-    const adviceText = getAdviceText()
-    if (adviceText) {
-      adviceHtml = `<div class="record-line" style="margin-top: 15px;"><strong>医嘱：</strong><br/>${adviceText.replace(/\n/g, '<br/>')}</div>`
-    }
-
-    // 生成当天的门诊日期时间
-    const printTime = new Date().toLocaleString()
-    const visitDateStr = props.patient.registerTime
-      ? new Date(props.patient.registerTime).toLocaleDateString()
-      : new Date().toLocaleDateString()
-
-    const printHtml = `
-      <html>
-        <head>
-          <title>门诊病历/处方</title>
-          <style>
-            body { margin: 0; padding: 0; font-family: "Microsoft YaHei", "SimSun", sans-serif; color: #000; font-size: 12px; line-height: 1.5; }
-            .print-wrapper { max-width: 700px; margin: 0 auto; padding: 20px 30px; box-sizing: border-box; }
-            .header { text-align: center; border-bottom: 2px solid #000; padding-bottom: 12px; margin-bottom: 15px; position: relative; }
-            .header h1 { font-size: 22px; margin: 0 0 6px 0; font-weight: bold; letter-spacing: 2px; }
-            .header h2 { font-size: 13px; margin: 0; font-weight: normal; letter-spacing: 4px; color: #333; }
-
-            .info-bar { display: flex; flex-wrap: wrap; margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px dashed #333; }
-            .info-item { margin-right: 15px; line-height: 20px; font-size: 12px; display: flex;}
-            .info-item .val { font-weight: bold; padding: 0 5px; min-width: 40px; border-bottom: 1px solid #999; text-align: center; }
-
-            .section-title { font-size: 14px; font-weight: bold; border-left: 3px solid #000; padding-left: 6px; margin: 15px 0 8px 0; }
-
-            .record-content { margin-bottom: 15px; font-size: 12px; }
-            .record-line { margin-bottom: 6px; text-align: justify; }
-
-            .prescription-content { min-height: 100px; padding: 8px 0; border-top: 1px solid #ebedf0; margin-top: 8px; }
-            .rp-title { font-size: 22px; font-weight: bold; font-family: "Times New Roman", Times, serif; margin-bottom: 12px; border-bottom: 1px solid #000; padding-bottom: 4px; display: inline-block; width: 100%; }
-            .rp-list { display: flex; flex-direction: column; gap: 14px; margin-bottom: 15px; }
-            .rp-item { padding-left: 8px; }
-            .rp-name { display: flex; justify-content: space-between; font-weight: bold; font-size: 13px; }
-            .rp-qty { font-weight: bold; font-size: 13px; margin-right: 15px;}
-            .rp-usage { padding-left: 12px; color: #333; font-size: 12px; margin-top: 4px; }
-
-            .tcm-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 15px; border: 1px dashed #999; padding: 12px; background: #fafafa; margin-bottom: 8px; }
-            .tcm-herb { display: flex; justify-content: space-between; font-size: 13px; align-items: center; border-bottom: 1px dashed #ddd; padding-bottom: 4px; }
-            .tcm-dosage { font-weight: bold; font-size: 14px; }
-            .tcm-usage { text-align: right; font-size: 13px; margin-top: 12px; padding-right: 12px; font-weight: bold; }
-
-            .footer { margin-top: 40px; display: flex; justify-content: space-between; border-top: 2px solid #000; padding-top: 12px; font-size: 12px; }
-            .sign-box { display: flex; align-items: center; gap: 5px; }
-            .sign-line { width: 70px; border-bottom: 1px solid #000; display: inline-block; }
-            .warning { text-align: center; font-size: 11px; color: #666; margin-top: 20px; }
-
-            @media print {
-              @page { margin: 15mm; }
-              body { -webkit-print-color-adjust: exact; }
-              .tcm-grid { background: transparent !important; border: 1px solid #999; }
-            }
-          </style>
-        </head>
-        <body>
-          <div class="print-wrapper">
-            <div class="header">
-              <h1>医疗机构门诊处方/病历笺</h1>
-              <h2>OUTPATIENT PRESCRIPTION & RECORD</h2>
-            </div>
-
-            <div class="info-bar">
-              <div class="info-item">姓名：<span class="val">${patientName}</span></div>
-              <div class="info-item">性别：<span class="val">${gender}</span></div>
-              <div class="info-item">年龄：<span class="val">${age}</span></div>
-              <div class="info-item">科别：<span class="val">${dept}</span></div>
-              <div class="info-item">日期：<span class="val">${visitDateStr}</span></div>
-              <div class="info-item" style="margin-right: 0; flex: 1; justify-content: flex-end;">门诊号：<span class="val">${registerId}</span></div>
-            </div>
-
-            ${
-              medicalRecordHtml
-                ? `
-              <div class="section-title">门诊病历</div>
-              <div class="record-content">
-                ${medicalRecordHtml}
-              </div>
-            `
-                : ''
-            }
-
-            ${
-              wpHtml || tcmHtml
-                ? `
-              <div class="prescription-content">
-                <div class="rp-title">Rp.</div>
-                ${wpHtml}
-                ${tcmHtml}
-              </div>
-            `
-                : ''
-            }
-
-            ${adviceHtml}
-
-            <div class="footer">
-              <div class="sign-box">医师签名：<span style="font-family: 'Kaiti', serif; font-size: 15px; font-weight: bold;">${doctor}</span></div>
-              <div class="sign-box">审核/调配：<span class="sign-line"></span></div>
-              <div class="sign-box">打印时间：<span>${printTime}</span></div>
-            </div>
-            <div class="warning">（注：请谨遵医嘱用药，处方当日有效，逾期需重新开具）</div>
-          </div>
-
-          <script>
-            window.onload = function() {
-              window.print();
-              setTimeout(function() { window.close(); }, 500);
-            };
-          <${'/'}script>
-        </body>
-      </html>
-    `
-
-    const printWindow = window.open('', '_blank')
-    if (printWindow) {
-      printWindow.document.write(printHtml)
-      printWindow.document.close()
-    }
+    printPreviewVisible.value = true
   }
 
   // 打印执行单 (供护士使用)
@@ -3408,6 +3422,32 @@
 
   // 提交表单（完成就诊）
   const handleSubmit = async () => {
+    const submittedDraftKey = isQuickMode.value ? quickDraftStorageKey.value : null
+    if (importingAiHerbs.value || importingPrescriptionFields.value) {
+      ElMessage.warning('正在核对中药库存，请稍候')
+      return
+    }
+    if (
+      prescriptionList.value.some((item) => prescriptionKind(item) === 'herbal') &&
+      (herbalRegimen.value.dailyDoses == null || herbalRegimen.value.volume == null)
+    ) {
+      ElMessage.warning('请补全中药每日剂数和每次服量后，再完成就诊')
+      return
+    }
+    const invalidAiStock = prescriptionList.value.filter((item) => item.stockIssue)
+    if (invalidAiStock.length) {
+      ElMessage.warning(`请先处理库存异常：${invalidAiStock.map((item) => item.name).join('、')}`)
+      return
+    }
+    const unavailableHerbs = prescriptionList.value.filter(
+      (item) => prescriptionKind(item) === 'herbal' && herbalStockIssue(item)
+    )
+    if (unavailableHerbs.length) {
+      ElMessage.warning(
+        `请先处理中药库存异常：${unavailableHerbs.map((item) => item.name).join('、')}`
+      )
+      return
+    }
     if (!validateQuickPatient()) return
     // 验证必填字段（包括诊断结果）
     const requiredFields = enabledFields.value.filter((f) => f.required)
@@ -3666,6 +3706,7 @@
 
       // 调用完成就诊接口
       await fetchCompleteVisit(visitId)
+      if (submittedDraftKey) clearQuickDraft(submittedDraftKey)
 
       ElMessage.success(t('menus.outpatient.medicalRecord.visitCompleted'))
 
@@ -3682,6 +3723,14 @@
 
   // 获取当前病历数据（供 AI 辅助诊疗使用）
   const getMedicalRecordData = () => {
+    const profile =
+      isQuickMode.value && !selectedExistingPatient.value
+        ? {
+            name: quickForm.value.name,
+            birth_date: quickForm.value.birthDate,
+            gender: quickForm.value.gender
+          }
+        : patientProfile.value
     // 合并四诊信息
     const tcmParts = []
     if (medicalRecord.value.lookDiagnosis)
@@ -3696,6 +3745,9 @@
     const peText = formatPhysicalExamText()
 
     return {
+      patient_name: profile.name?.trim() || undefined,
+      patient_age: getPatientAgeParts(profile)?.years,
+      patient_gender: [1, 2].includes(Number(profile.gender)) ? Number(profile.gender) : undefined,
       chief_complaint: medicalRecord.value.chiefComplaint || '',
       present_illness: medicalRecord.value.presentIllness || '',
       past_history: medicalRecord.value.pastHistory || '',
@@ -3831,40 +3883,198 @@
     使: 'info'
   }
 
-  // 添加中药处方（从中医 AI 建议）
-  const addTcmPrescriptionItems = (data: any) => {
-    if (!data?.herbs) return
-    // 存储结构化数据用于 TCM 专属 UI
-    tcmPrescriptionData.value = {
-      formulaName: data.formulaName || '',
-      herbs: (data.herbs || []).map((h: any) => ({
-        name: h.name || '',
-        dosage: h.dosage || '',
-        effect: h.effect || '',
-        role: h.role || ''
-      })),
-      decoction: data.decoction || '',
-      course: data.course || ''
-    }
-    // 同时写入 prescriptionList 以便提交时使用
-    data.herbs.forEach((herb: any) => {
-      const drugName = herb.name || ''
-      if (!drugName) return
-      const exists = prescriptionList.value.some((p) => p.name === drugName)
-      if (!exists) {
-        prescriptionList.value.push({
-          name: drugName,
-          spec: herb.dosage || '',
-          quantity: parseInt(herb.dosage) || 10,
-          unit: 'g',
-          usage: `${herb.role || ''} ${herb.effect || ''}`.trim(),
-          frequency: '',
-          days: 3,
-          price: 0,
-          categoryName: '中草药'
-        })
+  const importingPrescriptionFields = ref(false)
+  const fillStructuredPrescription = async (data: AiPrescriptionDraft) => {
+    if (
+      importingPrescriptionFields.value ||
+      importingAiHerbs.value ||
+      isReadOnly.value ||
+      submittingVisit.value
+    )
+      return
+    const scope = medicalRecord.value
+    const name = quickForm.value.name
+    const before = JSON.stringify([prescriptionList.value, prescriptionServices.value])
+    importingPrescriptionFields.value = true
+    try {
+      const resolved = await resolveAiPrescriptionFields(data)
+      if (
+        scope !== medicalRecord.value ||
+        name !== quickForm.value.name ||
+        isReadOnly.value ||
+        submittingVisit.value ||
+        before !== JSON.stringify([prescriptionList.value, prescriptionServices.value])
+      ) {
+        ElMessage.warning('患者或处方已变化，本次填入已取消')
+        return
       }
-    })
+      if (
+        resolved.items.some((row) =>
+          prescriptionList.value.some((item) => item.drugId === row.drug_id)
+        ) ||
+        resolved.services.some((row) =>
+          prescriptionServices.value.some((item) => item.id === row.id)
+        )
+      ) {
+        ElMessage.warning('处方中已有同一药品或项目，请先核对，避免重复填入')
+        return
+      }
+      const herbs = resolved.items.filter((row) => row.prescription_kind === 'herbal')
+      if (
+        herbs.length &&
+        prescriptionList.value.some((item) => prescriptionKind(item) === 'herbal')
+      ) {
+        ElMessage.warning('已有中药处方，请先核对或清空，避免混方')
+        return
+      }
+      const lines: PrescriptionLine[] = resolved.items.map((row) => ({
+        drugId: row.drug_id,
+        name: row.drug_name,
+        spec: row.spec,
+        quantity: Number(row.quantity),
+        usage: row.usage!,
+        dosage: String(row.dosage),
+        dosageUnit: row.dosage_unit!,
+        unit: row.unit!,
+        originalUnit: row.unit!,
+        frequency: row.frequency!,
+        days: Number(row.course),
+        groupNo: row.group_no ?? 0,
+        dropRate: row.drop_rate ?? '',
+        skinTest: row.skin_test ?? '',
+        remark: row.remark ?? '',
+        prescriptionKind: row.prescription_kind,
+        price: row.price,
+        stock: row.stock,
+        stockIssue: row.stock_issue || undefined,
+        categoryName: row.category_name,
+        isSplitSale: false
+      }))
+      if (herbs.length && resolved.herbal_regimen)
+        herbalRegimen.value = {
+          ...resolved.herbal_regimen,
+          dailyDoses: resolved.herbal_regimen.dailyDoses,
+          volume: resolved.herbal_regimen.volume
+        }
+      prescriptionList.value.push(...lines)
+      prescriptionServices.value.push(...resolved.services)
+      if (lines.some((item) => item.stockIssue))
+        ElMessage.warning('已填入处方字段，库存异常项已标红，请核对')
+      else ElMessage.success('已按数据库字段填入药品和项目，请核对后保存')
+    } catch (error) {
+      ElMessage.error(error instanceof Error ? error.message : '处方字段核对失败，请补全后重试')
+    } finally {
+      importingPrescriptionFields.value = false
+    }
+  }
+  const importingAiHerbs = ref(false)
+  // Resolve every herb against the current clinic inventory; never substitute a fuzzy match.
+  const addTcmPrescriptionItems = async (data: AiHerbalPrescription) => {
+    if (importingAiHerbs.value || isReadOnly.value || submittingVisit.value) return
+    if (
+      data?.form !== '饮片' ||
+      !Number.isInteger(data.doses) ||
+      data.doses < 1 ||
+      data.doses > 30 ||
+      !data.herbs?.length ||
+      data.herbs.some((h) => !h.name || !Number.isFinite(Number(h.dosage)) || Number(h.dosage) <= 0)
+    ) {
+      ElMessage.warning('中药明细或总剂数不完整，请核对后再填入')
+      return
+    }
+    if (prescriptionList.value.some((item) => prescriptionKind(item) === 'herbal')) {
+      ElMessage.warning('已有中药处方，请先核对或清空，避免重复混方')
+      return
+    }
+    const scope = medicalRecord.value
+    const patientName = quickForm.value.name
+    const previousLines = JSON.stringify(prescriptionList.value)
+    importingAiHerbs.value = true
+    try {
+      const lines = await Promise.all(
+        data.herbs.map(async (herb) => {
+          const quantity = Number((Number(herb.dosage) * data.doses).toFixed(3))
+          const line: PrescriptionLine = {
+            name: herb.name,
+            spec: '',
+            quantity,
+            unit: 'g',
+            originalUnit: 'g',
+            dosage: String(herb.dosage),
+            dosageUnit: 'g',
+            days: data.doses,
+            usage: '煎服',
+            price: 0,
+            categoryName: '中草药',
+            prescriptionKind: 'herbal',
+            remark: `每剂${herb.dosage}g，共${data.doses}剂；${herb.instruction}`
+          }
+          try {
+            const response = await fetchGetDrugList({
+              keyword: herb.name,
+              size: 100,
+              page: 1,
+              status: 1,
+              prescription_kind: 'herbal'
+            })
+            const exact = response.list.filter(
+              (drug) =>
+                drug.name.trim() === herb.name.trim() &&
+                ['中草药', '中药饮片'].includes(drug.category?.name || '')
+            )
+            if ((response.total || 0) > 100) {
+              line.stockIssue = '库存匹配结果过多，请手动选择'
+              return line
+            }
+            if (exact.length !== 1) {
+              line.stockIssue = exact.length ? '同名库存多条，请手动选择' : '无库存（未匹配中药）'
+              return line
+            }
+            const drug = exact[0]
+            line.drugId = drug.id
+            line.spec = drug.spec || ''
+            if (!['g', '克'].includes(drug.unit || '')) {
+              line.stockIssue = '库存单位非克，请核对换算'
+              return line
+            }
+            line.stock = drug.stock == null ? undefined : Number(drug.stock)
+            line.price = Number(drug.sell_price) || 0
+          } catch {
+            line.stockIssue = '库存查询失败，请重试'
+          }
+          return line
+        })
+      )
+      if (
+        medicalRecord.value !== scope ||
+        isReadOnly.value ||
+        submittingVisit.value ||
+        quickForm.value.name !== patientName ||
+        JSON.stringify(prescriptionList.value) !== previousLines
+      ) {
+        ElMessage.warning('患者或处方已变化，本次填入已取消')
+        return
+      }
+      tcmPrescriptionData.value = {
+        formulaName: data.formulaName,
+        herbs: data.herbs.map((h) => ({
+          name: h.name,
+          dosage: `${h.dosage}g`,
+          effect: h.instruction,
+          role: ''
+        })),
+        decoction: data.decoction,
+        course: String(data.doses)
+      }
+      herbalRegimen.value = { ...herbalRegimen.value, doses: data.doses, form: '饮片' }
+      prescriptionList.value.push(...lines)
+      const unavailable = lines.filter(herbalStockIssue).length
+      if (unavailable)
+        ElMessage.warning(`已填入${lines.length}味中药，${unavailable}味库存异常，已标红，请核对`)
+      else ElMessage.success(`已按库存匹配${lines.length}味中药，请核对剂量和煎服法`)
+    } finally {
+      importingAiHerbs.value = false
+    }
   }
 
   // 清除中药处方
@@ -3877,13 +4087,174 @@
     )
   }
 
+  // Only append reviewed AI text to supported record fields; never create prescription items.
+  const fillAiField = (field: string, value: string) => {
+    const labels: Record<string, string> = {
+      diagnosis: '诊断',
+      syndrome: '辨证',
+      treatment: '治法',
+      formula: '方药',
+      disposition: '处置',
+      advice: '医嘱'
+    }
+    const label = labels[field]
+    const text = value.trim()
+    if (!label || !text) return
+    const key = field as 'diagnosis' | 'syndrome' | 'treatment' | 'formula' | 'disposition'
+    const previous = field === 'advice' ? adviceRecord.value.advice : medicalRecord.value[key]
+    if ((previous || '').includes(text)) {
+      ElMessage.info(`该内容已在${label}中`)
+      return
+    }
+    const next = [previous?.trim(), text].filter(Boolean).join('\n\n')
+    if (field === 'advice') adviceRecord.value.advice = next
+    else medicalRecord.value[key] = next
+    if (field !== 'advice') fieldEnabledState.value[key] = true
+    ElMessage.success(`已填入${label}，请核对后保存`)
+  }
+
   // 填充医嘱（从 AI 建议）
   const fillAdvice = (advice: any) => {
     setAdviceRecord(advice)
   }
 
+  // 快速接诊草稿按账号与工作空间保存，避免刷新后丢失或串入其他患者。
+  let quickDraftStorageWarned = false
+  function clearQuickDraft(key = quickDraftStorageKey.value) {
+    if (!key) return
+    try {
+      localStorage.removeItem(key)
+    } catch {
+      ElMessage.warning('本机草稿清理失败，请检查浏览器存储空间')
+    }
+  }
+
+  function persistQuickDraft() {
+    const key = quickDraftStorageKey.value
+    if (!key || !isQuickMode.value || !quickDraftReady.value) return
+    const hasContent =
+      quickForm.value.name.trim() ||
+      quickForm.value.phone ||
+      quickForm.value.birthDate ||
+      quickForm.value.idCard ||
+      selectedExistingPatient.value ||
+      quickForm.value.gender !== 1 ||
+      quickForm.value.fee !== 20 ||
+      quickForm.value.visitType !== '初诊' ||
+      quickForm.value.paymentMethod !== '自费' ||
+      Object.entries(medicalRecord.value).some(
+        ([field, value]) => field !== 'onsetDate' && Boolean(value)
+      ) ||
+      Object.values(physicalExam.value).some((value) => value !== null) ||
+      prescriptionList.value.length ||
+      prescriptionServices.value.length ||
+      getAdviceText() ||
+      tcmPrescriptionData.value
+    try {
+      if (hasContent) {
+        localStorage.setItem(
+          key,
+          JSON.stringify({
+            version: 1,
+            form: quickForm.value,
+            selectedPatient: selectedExistingPatient.value ? patientProfile.value : null,
+            medicalRecord: medicalRecord.value,
+            physicalExam: physicalExam.value,
+            template_type: currentTemplate.value,
+            record_format: getRecordFormat(),
+            prescription_editor: getPrescriptionEditorState(),
+            adviceRecord: adviceRecord.value,
+            tcmPrescriptionData: tcmPrescriptionData.value,
+            amountOverride: prescriptionAmountOverride.value
+          })
+        )
+      } else localStorage.removeItem(key)
+      quickDraftStorageWarned = false
+    } catch {
+      if (!quickDraftStorageWarned) ElMessage.warning('草稿自动保存失败，请检查浏览器存储空间')
+      quickDraftStorageWarned = true
+    }
+    emit('draft-patient-selected', {
+      name: quickForm.value.name || '匿名患者',
+      gender: quickForm.value.gender,
+      age: getPatientAgeParts(patientProfile.value)?.years ?? quickAgeParts.value?.years ?? '--',
+      phone: quickForm.value.phone
+    })
+  }
+
+  function restoreQuickDraft() {
+    const key = quickDraftStorageKey.value
+    if (!key) return
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) || 'null')
+      if (saved?.version !== 1 || typeof saved.form?.name !== 'string') return
+      Object.assign(
+        quickForm.value,
+        Object.fromEntries(
+          Object.keys(quickForm.value)
+            .filter((key) => key in saved.form)
+            .map((key) => [key, saved.form[key]])
+        )
+      )
+      selectedExistingPatient.value =
+        getPatientId(saved.selectedPatient) && saved.selectedPatient.name === quickForm.value.name
+          ? saved.selectedPatient
+          : null
+      if (saved.medicalRecord && typeof saved.medicalRecord === 'object')
+        Object.assign(medicalRecord.value, saved.medicalRecord)
+      if (saved.physicalExam && typeof saved.physicalExam === 'object')
+        Object.assign(physicalExam.value, saved.physicalExam)
+      if (saved.record_format) restoreRecordFormat(saved)
+      restorePrescriptionEditor(saved)
+      setAdviceRecord(saved.adviceRecord)
+      tcmPrescriptionData.value = saved.tcmPrescriptionData || null
+      prescriptionAmountOverride.value = saved.amountOverride
+      emit('draft-patient-selected', {
+        name: quickForm.value.name || '匿名患者',
+        gender: quickForm.value.gender,
+        age:
+          getPatientAgeParts(selectedExistingPatient.value)?.years ??
+          quickAgeParts.value?.years ??
+          '--',
+        phone: quickForm.value.phone
+      })
+    } catch {
+      // 无效缓存不影响打开空白接诊表单。
+    }
+  }
+
+  watch(
+    [
+      quickForm,
+      selectedExistingPatient,
+      patientInfoData,
+      medicalRecord,
+      physicalExam,
+      currentTemplate,
+      fieldEnabledState,
+      prescriptionList,
+      prescriptionServices,
+      herbalRegimen,
+      adviceRecord,
+      tcmPrescriptionData,
+      prescriptionAmountOverride
+    ],
+    persistQuickDraft,
+    { deep: true, flush: 'sync' }
+  )
+  watch(
+    quickDraftStorageKey,
+    () => {
+      quickDraftReady.value = false
+      if (quickDraftStorageKey.value && isQuickMode.value) void enterQuickMode()
+    },
+    { flush: 'sync' }
+  )
+
   // 暴露方法给父组件
   defineExpose({
+    fillStructuredPrescription,
+    fillAiField,
     getMedicalRecordData,
     fillDiagnosis,
     fillSyndrome,
@@ -3903,7 +4274,7 @@
 <style scoped lang="scss">
   .visit-action-bar {
     display: flex;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
     justify-content: space-between;
     flex-shrink: 0;
@@ -3913,6 +4284,8 @@
     padding: 4px 6px;
     background: var(--el-bg-color);
     gap: 12px;
+    container-type: inline-size;
+    container-name: visit-action-footer;
   }
   .visit-action-fields,
   .visit-action-buttons {
@@ -3921,17 +4294,22 @@
     min-width: 0;
   }
   .visit-action-fields {
-    flex-wrap: wrap;
+    flex: 1;
+    flex-wrap: nowrap;
     > * {
-      flex-shrink: 0;
+      min-width: 0;
+      flex-shrink: 1;
     }
     .footer-doctor {
+      flex: 1 1 150px;
       width: 150px;
     }
     .footer-visit {
+      flex: 0 1 76px;
       width: 76px;
     }
     .footer-payment {
+      flex: 0 1 80px;
       width: 80px;
     }
     :deep(.el-select__wrapper) {
@@ -3952,18 +4330,23 @@
     }
   }
   .footer-readonly {
+    overflow: hidden;
     padding: 0 12px;
     font-size: 14px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .footer-fee {
     display: flex;
+    flex: 0 1 112px;
     align-items: center;
     gap: 4px;
     padding: 0 12px;
     color: var(--el-text-color-placeholder);
     .el-input-number {
+      min-width: 0;
       width: 96px;
-      flex-shrink: 0;
+      flex-shrink: 1;
     }
     :deep(.el-input__wrapper) {
       padding: 0;
@@ -3972,21 +4355,33 @@
     }
     :deep(.el-input__inner) {
       text-align: left;
+      text-overflow: ellipsis;
     }
   }
   .visit-action-buttons {
     align-self: stretch;
-    flex-shrink: 0;
-    gap: 22px;
+    max-width: 55%;
+    gap: 12px;
     margin-left: auto;
+    > .el-button {
+      min-width: 0;
+    }
+    > .el-button :deep(> span) {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
     .el-button + .el-button {
       margin-left: 0;
     }
     .footer-more {
+      flex-shrink: 0;
       padding: 8px;
       color: var(--el-text-color-secondary);
     }
     .footer-save {
+      flex-shrink: 0;
       width: 100px;
       height: 40px;
       min-height: 40px;
@@ -4022,17 +4417,18 @@
       font-weight: 600;
     }
   }
-  @media (max-width: 900px) {
-    .visit-action-bar {
-      flex-wrap: wrap;
-      gap: 0;
-    }
-    .visit-action-fields {
-      flex: 1 0 100%;
-    }
+  @container visit-action-footer (max-width: 640px) {
     .visit-action-buttons {
-      justify-content: flex-end;
-      width: 100%;
+      gap: 8px;
+      .footer-save {
+        width: 72px;
+      }
+    }
+    .visit-action-fields :deep(.el-select__wrapper),
+    .footer-fee,
+    .footer-readonly {
+      padding-right: 6px;
+      padding-left: 6px;
     }
   }
 
@@ -5094,6 +5490,12 @@
       .required {
         color: var(--el-color-danger);
         margin-left: 2px;
+      }
+
+      .estimated-birth-label {
+        margin-left: 4px;
+        font-size: 11px;
+        color: var(--el-text-color-secondary);
       }
 
       // 让所有控件铺满网格单元

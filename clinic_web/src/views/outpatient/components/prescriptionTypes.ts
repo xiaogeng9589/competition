@@ -1,4 +1,4 @@
-import type { ClinicServiceItem } from '@/api/clinic-service-items'
+import type { ClinicServiceItem, ClinicServiceLine } from '@/api/clinic-service-items'
 
 export type PrescriptionKind = 'western' | 'infusion' | 'herbal' | 'external' | 'service'
 export interface DrugResult {
@@ -22,6 +22,10 @@ export interface DrugResult {
   dosage?: string
   frequency?: string
   service?: ClinicServiceItem
+}
+export interface CatalogEntry extends DrugResult {
+  catalogKey: string
+  catalogKind: PrescriptionKind
 }
 export interface PrescriptionLine {
   drugId?: number
@@ -48,22 +52,20 @@ export interface PrescriptionLine {
   minPackUnit?: string
   isSplitSale?: boolean
   stock?: number
+  stockIssue?: string
   prescriptionKind?: PrescriptionKind
   _origIndex?: number
 }
-export interface PrescriptionService extends ClinicServiceItem {
-  quantity: number
-  feeId?: number
-}
+export type PrescriptionService = ClinicServiceLine
 export type InfusionRegimen = Pick<PrescriptionLine, 'usage' | 'dropRate' | 'frequency' | 'days'>
 export interface HerbalRegimen {
   doses: number
-  dailyDoses?: number
+  dailyDoses?: number | null
   form: string
   processing: boolean
   usage: string
   frequency: string
-  volume: number
+  volume?: number | null
 }
 export const prescriptionKind = (item: PrescriptionLine): PrescriptionKind =>
   item.prescriptionKind ||

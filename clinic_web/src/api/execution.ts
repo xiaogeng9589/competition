@@ -1,4 +1,5 @@
 import request from '@/utils/http'
+import type { ClinicServiceItem } from './clinic-service-items'
 
 export interface ExecutionItem {
   id: number
@@ -7,6 +8,9 @@ export interface ExecutionItem {
   total_times: number
   executed_times: number
   remark: string | null
+  frequency: string
+  days: number | null
+  price: string
 }
 export interface ExecutionRecord {
   id: number
@@ -41,13 +45,15 @@ export interface ExecutionOrder {
 export interface ExecutionInput {
   patient_id: number
   diagnosis?: string
-  items: { service_item_id: number; total_times: number; remark?: string }[]
+  items: {
+    service_item_id: number
+    total_times: number
+    frequency?: string
+    days?: number
+    remark?: string
+  }[]
 }
-export interface ExecutionServiceItem {
-  id: number
-  name: string
-  duration_minutes: number
-}
+export type ExecutionServiceItem = ClinicServiceItem
 export const fetchExecutionQueue = (params: {
   page: number
   size: number

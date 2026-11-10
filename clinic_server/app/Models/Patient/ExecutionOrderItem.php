@@ -8,5 +8,5 @@ class ExecutionOrderItem extends Model
 {
     protected $guarded = ['id'];
 
-    protected $casts = ['total_times' => 'integer', 'executed_times' => 'integer'];
+    protected $casts = ['total_times' => 'integer', 'executed_times' => 'integer', 'days' => 'integer', 'price' => 'decimal:2'];
 }

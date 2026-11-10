@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use App\Helpers\IdCardHelper;
+use App\Services\PatientNameSearchService;
 
 class PatientInfo extends BaseModel
 {
@@ -62,12 +63,22 @@ class PatientInfo extends BaseModel
      */
     protected $appends = ['real_time_age', 'health_tags'];
 
+    protected $hidden = ['name_pinyin', 'name_initials'];
+
     /**
      * 模型启动方法
      */
     protected static function boot()
     {
         parent::boot();
+
+        static::saving(function ($patient) {
+            if ($patient->isDirty('name')) {
+                foreach (PatientNameSearchService::keys($patient->name) as $field => $value) {
+                    $patient->setAttribute($field, $value);
+                }
+            }
+        });
 
         // 创建患者时，如果有身份证号，自动计算年龄
         static::creating(function ($patient) {

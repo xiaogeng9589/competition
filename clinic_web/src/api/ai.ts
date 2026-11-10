@@ -3,11 +3,18 @@ import { useWorkspaceStore } from '@/store/modules/workspace'
 
 // AI 诊断建议请求参数
 export interface AiDiagnosisRequest {
-  patient_id: number
+  interaction?: 'analysis'
+  response_style?: 'conversation' | 'structured'
+  patient_name?: string
+  patient_id?: number
+  patient_gender?: number
   patient_age?: number // 患者年龄（优先使用，避免从出生日期计算不准确）
   visit_record_id?: number
   provider?: 'baichuan_m3_plus'
   medical_record: {
+    patient_name?: string
+    patient_age?: number
+    patient_gender?: number
     chief_complaint?: string
     onset_date?: string
     present_illness?: string
@@ -212,6 +219,7 @@ export function fetchGenerateAiDiagnosis(data: AiDiagnosisRequest) {
  * 封装 SSE 监听逻辑，接收后端推送的流式数据
  */
 export interface AiStreamChunk {
+  analysis_id?: number
   reasoning?: string
   content?: string
   error?: string
@@ -235,8 +243,19 @@ export interface AiEvidence {
   journal_name?: string
 }
 
+export interface AiChatMessage {
+  role: 'user' | 'assistant'
+  content: string
+}
+
+export interface AiChatRequest {
+  interaction: 'chat'
+  analysis_id: number
+  messages: AiChatMessage[]
+}
+
 export async function* streamAiDiagnosis(
-  data: AiDiagnosisRequest,
+  data: AiDiagnosisRequest | AiChatRequest,
   token: string,
   signal?: AbortSignal
 ): AsyncGenerator<AiStreamChunk> {
@@ -302,4 +321,33 @@ function parseSseLine(line: string): AiStreamChunk | null {
   } catch {
     throw new Error('流式数据格式异常，请重新分析')
   }
+}
+
+export interface ResolvedAiPrescription {
+  items: Array<
+    import('@/views/outpatient/utils/aiPrescriptionFields').AiPrescriptionItem & {
+      spec: string
+      price: number
+      stock: number
+      stock_issue: string
+      category_name?: string
+      herbal_form: string
+    }
+  >
+  services: import('@/api/clinic-service-items').ClinicServiceLine[]
+  herbal_regimen:
+    | (Omit<
+        import('@/views/outpatient/components/prescriptionTypes').HerbalRegimen,
+        'volume' | 'dailyDoses'
+      > & { volume: number | null; dailyDoses: number | null })
+    | null
+}
+export function resolveAiPrescriptionFields(
+  data: import('@/views/outpatient/utils/aiPrescriptionFields').AiPrescriptionDraft
+) {
+  return request.post<ResolvedAiPrescription>({
+    url: '/api/ai/prescription/resolve',
+    data,
+    showErrorMessage: false
+  })
 }

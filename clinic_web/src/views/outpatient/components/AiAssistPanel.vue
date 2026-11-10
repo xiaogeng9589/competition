@@ -1,6 +1,6 @@
 <template>
   <div class="ai-assist-panel">
-    <div class="panel-header">
+    <div v-if="!embedded" class="panel-header">
       <div class="header-left">
         <img class="ai-logo" :src="baichuanLogo" alt="百川智能 BAICHUAN AI" />
         <ElTag
@@ -131,18 +131,15 @@
         </ElScrollbar>
       </div>
       <!-- 问诊补充建议 -->
-      <div
-        v-if="resultData && resultData.inquirySuggestions.length"
-        class="result-section inquiry-section"
-      >
+      <div v-if="inquirySuggestions.length" class="result-section inquiry-section">
         <div class="section-header">
           <div class="section-title">
             <ArtSvgIcon icon="ri:questionnaire-line" />
-            <span>{{ $t('menus.outpatient.aiAssist.inquirySuggestion') }}</span>
+            <span>建议医生补充询问</span>
           </div>
         </div>
         <div class="section-content">
-          <div v-for="(item, idx) in resultData.inquirySuggestions" :key="idx" class="inquiry-item">
+          <div v-for="(item, idx) in inquirySuggestions" :key="idx" class="inquiry-item">
             <span class="inquiry-index">{{ idx + 1 }}.</span>
             <span>{{ item }}</span>
           </div>
@@ -869,6 +866,7 @@
   import { useUserStore } from '@/store/modules/user'
   import baichuanLogo from '@/assets/images/baichuan-logo.png'
   import OutpatientDropdownArrow from './OutpatientDropdownArrow.vue'
+  import { analysisMissingInputs } from '../utils/aiClinicalContext'
 
   interface PrescriptionItem {
     name: string
@@ -901,6 +899,7 @@
   }
 
   const props = defineProps<{
+    embedded?: boolean
     patientId?: number
     patientAge?: number
     visitRecordId?: number
@@ -972,17 +971,11 @@
   const hasContent = computed(
     () => thinkingContent.value || resultContent.value || resultData.value || tcmResultData.value
   )
-  const canGenerate = computed(
-    () =>
-      !!props.patientId &&
-      !!(
-        props.medicalRecord?.chief_complaint?.trim() || props.medicalRecord?.present_illness?.trim()
-      )
-  )
+  const missingInputs = computed(() => analysisMissingInputs(props))
+  const canGenerate = computed(() => missingInputs.value.length === 0)
   const contextSummary = computed(() => {
-    if (!props.patientId) return '请选择就诊患者'
-    if (!canGenerate.value) return '填写主诉或现病史后可分析'
-    return '已读取当前病历'
+    if (!canGenerate.value) return `请先填写${missingInputs.value.join('、')}`
+    return '患者与病症信息已就绪，点击后按板块分析'
   })
   const clinicalInputs = computed(() => {
     const record = props.medicalRecord || {}
@@ -1007,9 +1000,10 @@
       { key: 'family_history', label: '家族史' },
       { key: 'differential_diagnosis', label: '鉴别诊断' }
     ]
-    return fields.map((item) => ({ ...item, value: record[item.key]?.trim() || '' }))
+    return fields.map((item) => ({ ...item, value: String(record[item.key] ?? '').trim() }))
   })
   const filledClinicalInputs = computed(() => clinicalInputs.value.filter((item) => item.value))
+  const inquirySuggestions = computed(() => parseAiContent(resultContent.value).inquirySuggestions)
   const checkProvider = async () => {
     checkingProvider.value = true
     errorMsg.value = ''
@@ -1645,13 +1639,18 @@
     expandedPanels.value.clear()
     analysisSnapshot.value = inputSnapshot.value
     const tcmMode = isTcmMode.value
+    const { patient_name, patient_age, patient_gender, ...clinicalRecord } =
+      props.medicalRecord || {}
     const requestData: AiDiagnosisRequest = {
-      patient_id: props.patientId!,
-      patient_age: props.patientAge,
-      visit_record_id: props.visitRecordId,
+      interaction: 'analysis',
+      patient_name,
+      patient_id: props.patientId || undefined,
+      patient_age: props.patientAge ?? patient_age,
+      patient_gender,
+      visit_record_id: props.patientId ? props.visitRecordId : undefined,
       provider: 'baichuan_m3_plus',
-      medical_record: { ...props.medicalRecord },
-      history_records: props.historyRecords?.slice(0, 5) || [],
+      medical_record: clinicalRecord,
+      history_records: props.patientId ? props.historyRecords?.slice(0, 5) || [] : [],
       ...(tcmMode && {
         mode: 'tcm',
         tcm_school: tcmSchool.value,

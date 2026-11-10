@@ -1,22 +1,18 @@
 <script setup lang="ts">
   import { ref, watch } from 'vue'
-  import { ElMessage } from 'element-plus'
+  import { ElMessage, ElMessageBox } from 'element-plus'
   import { fetchGetPatientList } from '@/api/patient'
-  import {
-    createExecutionOrder,
-    fetchExecutionCatalog,
-    type ExecutionOrder,
-    type ExecutionServiceItem
-  } from '@/api/execution'
+  import { createExecutionOrder, type ExecutionOrder } from '@/api/execution'
+  import type { ClinicServiceLine } from '@/api/clinic-service-items'
+  import ClinicServiceEditor from '@/components/business/clinic-service-editor/index.vue'
   const visible = defineModel<boolean>({ required: true })
   const emit = defineEmits<{ created: [order: ExecutionOrder] }>()
   const saving = ref(false)
   const searching = ref(false)
   const patients = ref<{ id: number; name: string; phone?: string }[]>([])
-  const catalog = ref<ExecutionServiceItem[]>([])
   const patientId = ref<number>()
   const diagnosis = ref('')
-  const items = ref<{ service_item_id?: number; total_times: number; remark: string }[]>([])
+  const items = ref<ClinicServiceLine[]>([])
   let version = 0
   async function searchPatients(name = '') {
     const id = ++version
@@ -30,38 +26,46 @@
       if (id === version) searching.value = false
     }
   }
-  watch(visible, async (value) => {
+  watch(visible, (value) => {
     if (!value) {
       version++
       return
     }
     patientId.value = undefined
     diagnosis.value = ''
-    items.value = [{ total_times: 1, remark: '' }]
-    catalog.value = []
+    items.value = []
     void searchPatients()
-    try {
-      const res = await fetchExecutionCatalog()
-      if (visible.value) catalog.value = res.list
-    } catch {
-      /* 接口层展示加载失败。 */
-    }
   })
+  async function clearItems() {
+    if (saving.value || !items.value.length) return
+    try {
+      await ElMessageBox.confirm('清除已选择的诊疗项目？', '清除诊疗项目', { type: 'warning' })
+      if (!saving.value) items.value = []
+    } catch {
+      /* 取消时保留输入。 */
+    }
+  }
   async function save() {
     if (saving.value) return
-    if (!patientId.value || items.value.some((i) => !i.service_item_id))
+    if (!patientId.value || !items.value.length)
       return void ElMessage.warning('请选择患者和诊疗项目')
-    if (new Set(items.value.map((i) => i.service_item_id)).size !== items.value.length)
-      return void ElMessage.warning('诊疗项目不能重复')
+    if (
+      items.value.some(
+        (item) => !Number.isInteger(item.quantity) || item.quantity < 1 || item.quantity > 99
+      )
+    )
+      return void ElMessage.warning('项目次数应为1至99次')
     saving.value = true
     try {
       const order = await createExecutionOrder({
         patient_id: patientId.value,
         diagnosis: diagnosis.value.trim(),
-        items: items.value.map((i) => ({
-          service_item_id: i.service_item_id!,
-          total_times: i.total_times,
-          remark: i.remark.trim()
+        items: items.value.map((item) => ({
+          service_item_id: item.id,
+          total_times: item.quantity,
+          frequency: item.frequency || '1日1次',
+          days: item.days,
+          remark: item.remark?.trim()
         }))
       })
       emit('created', order)
@@ -78,13 +82,19 @@
   <ElDialog
     v-model="visible"
     title="开立执行单"
-    width="min(680px, 92vw)"
+    width="min(820px, 94vw)"
+    align-center
     :show-close="!saving"
     :close-on-click-modal="!saving"
     :close-on-press-escape="!saving"
   >
     <ElScrollbar max-height="calc(85dvh - 170px)">
-      <ElForm label-position="top" :disabled="saving">
+      <ElForm
+        class="execution-order-form"
+        label-position="left"
+        label-width="112px"
+        :disabled="saving"
+      >
         <ElFormItem label="患者" required
           ><ElSelect
             v-model="patientId"
@@ -103,33 +113,18 @@
         <ElFormItem label="诊断 / 执行说明"
           ><ElInput v-model="diagnosis" maxlength="500" placeholder="填写诊断或执行说明"
         /></ElFormItem>
-        <div v-for="(item, index) in items" :key="index" class="order-item">
-          <ElFormItem :label="`诊疗项目 ${index + 1}`" required
-            ><ElSelect
-              v-model="item.service_item_id"
-              filterable
-              placeholder="选择诊疗项目"
-              style="width: 100%"
-              ><ElOption
-                v-for="service in catalog"
-                :key="service.id"
-                :label="service.name"
-                :value="service.id" /></ElSelect
-          ></ElFormItem>
-          <ElFormItem label="计划次数" required
-            ><ElInputNumber v-model="item.total_times" :min="1" :max="99" :precision="0"
-          /></ElFormItem>
-          <ElFormItem label="项目备注"
-            ><ElInput v-model="item.remark" maxlength="500"
-          /></ElFormItem>
-          <ElButton v-if="items.length > 1" type="danger" link @click="items.splice(index, 1)"
-            >移除</ElButton
-          >
-        </div>
-        <ElButton :disabled="items.length >= 20" @click="items.push({ total_times: 1, remark: '' })"
-          >添加项目</ElButton
-        >
       </ElForm>
+      <ClinicServiceEditor
+        v-if="visible"
+        v-model="items"
+        standalone
+        :readonly="saving"
+        :show-save="false"
+        @clear="clearItems"
+      />
+      <p class="execution-order-hint"
+        >仅支持可独立执行的诊疗项目；输液、注射等请通过门诊处方开立。</p
+      >
     </ElScrollbar>
     <template #footer
       ><ElButton :disabled="saving" @click="visible = false">取消</ElButton
@@ -138,19 +133,19 @@
   </ElDialog>
 </template>
 <style scoped lang="scss">
-  .order-item {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 160px;
-    gap: 0 16px;
-    padding: 16px;
-    margin-bottom: 12px;
-    background: var(--el-fill-color-light);
-    border-radius: 8px;
+  .execution-order-form {
+    :deep(.el-form-item) {
+      margin-bottom: 12px;
+    }
+
+    :deep(.el-form-item__content) {
+      min-width: 0;
+    }
   }
 
-  @media (width <= 600px) {
-    .order-item {
-      grid-template-columns: minmax(0, 1fr);
-    }
+  .execution-order-hint {
+    margin: 8px 0 0;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
   }
 </style>

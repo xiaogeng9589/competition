@@ -130,7 +130,8 @@
 
 <script setup lang="ts">
   import { fetchGetPatientVisitRecords } from '@/api/patient'
-  import AiAssistPanel from './AiAssistPanel.vue'
+  import AiAssistPanel from './AiConsultationPanel.vue'
+  import type { AiDiagnosisRequest } from '@/api/ai'
   import { useI18n } from 'vue-i18n'
 
   const { t } = useI18n()
@@ -217,19 +218,17 @@
     preloadedData?: any[] | null // 预加载的数据
     visitRecordId?: number // 当前就诊记录ID
     medicalTemplate?: 'western' | 'chinese' // 当前病历模板
-    medicalRecord?: {
-      chief_complaint?: string
-      present_illness?: string
-      past_history?: string
-      allergy_history?: string
-      physical_exam?: string
-      tcm_diagnosis?: string
-    }
+    medicalRecord?: AiDiagnosisRequest['medical_record']
   }>()
 
   // 定义事件
   const emit = defineEmits<{
     (e: 'copy-record', record: any): void
+    (e: 'fill-ai-field', field: string, value: string): void
+    (
+      e: 'fill-prescription-fields',
+      data: import('../utils/aiPrescriptionFields').AiPrescriptionDraft
+    ): void
     (e: 'fill-diagnosis', value: string): void
     (e: 'add-prescription', items: any[]): void
     (e: 'fill-advice', advice: any): void
@@ -252,6 +251,7 @@
 
   // 计算当前患者年龄（优先使用前端显示的 age 字段）
   const patientAge = computed(() => {
+    if (props.medicalRecord?.patient_age !== undefined) return props.medicalRecord.patient_age
     if (
       props.patient?.age !== null &&
       props.patient?.age !== undefined &&
@@ -489,7 +489,11 @@
 
   // AI 采纳建议（统一处理）
   const handleAdopt = (field: string, value: string) => {
-    if (field === 'diagnosis') {
+    if (field === 'structured_prescription') {
+      emit('fill-prescription-fields', JSON.parse(value))
+    } else if (field.startsWith('record:')) {
+      emit('fill-ai-field', field.slice(7), value)
+    } else if (field === 'diagnosis') {
       // 直接使用已解析的诊断名称
       emit('fill-diagnosis', value)
     } else if (field === 'prescription') {

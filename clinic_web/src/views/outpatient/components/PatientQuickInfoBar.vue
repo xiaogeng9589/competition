@@ -102,21 +102,20 @@
     @show="emit('show-patient-detail')"
   >
     <template #reference>
-      <div class="quick-patient-box quick-patient-box--desktop readonly-patient-box">
+      <div class="quick-patient-box readonly-patient-box">
         <div class="readonly-field quick-name-input readonly-name">
           <ArtSvgIcon icon="ri:user-3-fill" class="quick-input-icon" />
           <span>{{ patient?.name }}</span>
         </div>
         <div class="readonly-field quick-gender-select readonly-gender">
           <span>{{ formatGender(patient?.gender) }}</span>
-          <OutpatientDropdownArrow class="readonly-arrow" />
         </div>
         <div class="readonly-field quick-age-input readonly-age">
-          <span>{{ patient?.age ?? '--' }}</span>
+          <span>{{ patientAgeParts?.years ?? '--' }}</span>
         </div>
         <span class="quick-unit">岁</span>
         <div class="readonly-field quick-month-input readonly-month">
-          <span>0</span>
+          <span>{{ patientAgeParts?.months ?? '--' }}</span>
         </div>
         <span class="quick-unit">月</span>
         <div class="readonly-field quick-phone-input readonly-phone">
@@ -194,6 +193,8 @@
 </template>
 
 <script setup lang="ts">
+  import { computed } from 'vue'
+  import { getPatientAgeParts } from '../utils/patientAge'
   import OutpatientDropdownArrow from './OutpatientDropdownArrow.vue'
 
   const props = defineProps<{
@@ -215,6 +216,8 @@
     (e: 'select-patient', patient: any): void
     (e: 'show-patient-detail'): void
   }>()
+
+  const patientAgeParts = computed(() => getPatientAgeParts(props.patient))
 
   const updateFormField = (field: string, value: unknown) => {
     emit('update:form', {
@@ -470,6 +473,22 @@
   }
 
   @mixin compact-patient-layout {
+    .readonly-patient-box {
+      flex: 1;
+      width: auto;
+      min-width: 0;
+
+      .readonly-name {
+        flex: 1;
+        min-width: 64px;
+      }
+
+      .readonly-phone {
+        flex: 1;
+        min-width: 0;
+      }
+    }
+
     .quick-patient-box--desktop {
       display: none;
     }

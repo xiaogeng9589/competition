@@ -1,47 +1,30 @@
 <template>
-  <div class="fee-page art-full-height">
-    <div class="charge-workbench art-card">
-      <aside class="queue-pane"
-        ><PatientFeeList
-          ref="patientListRef"
-          :pause-refresh="historyVisible || chargeVisible || createVisible || catalogVisible"
-          @select="selectPatient"
-          @create="createVisible = true"
-          @history="showHistory"
-          @settlements="router.push('/finance/settlement')"
-      /></aside>
-      <main class="bill-pane"
-        ><ChargeBillPanel
-          ref="billRef"
-          :patient-id="selectedPatient?.patient_id ?? null"
-          :query="catalogQuery"
-          @settle="settle"
-          @refresh="refreshList"
-          @history="showHistory"
-          @query="catalogQuery = $event"
-          @catalog="catalogVisible = true"
-          @context="canAdd = $event"
-      /></main>
-      <div class="catalog-pane"
-        ><ChargeItemCatalog
-          :query="catalogQuery"
-          :disabled="!canAdd"
-          :adding="billRef?.adding ?? false"
-          @add="addService"
-      /></div>
-    </div>
+  <div class="fee-page charge-workbench">
+    <aside class="queue-pane art-card-xs"
+      ><PatientFeeList
+        ref="patientListRef"
+        :pause-refresh="chargeVisible || createVisible || catalogVisible || billRef?.operating"
+        @select="selectPatient"
+        @create="createVisible = true"
+        @dashboard="router.push('/report/revenue')"
+    /></aside>
+    <ChargeBillPanel
+      ref="billRef"
+      :patient-id="selectedPatient?.patient_id ?? null"
+      :history-mode="historyMode"
+      :query="catalogQuery"
+      @settle="settle"
+      @refresh="refreshList"
+      @query="catalogQuery = $event"
+      @catalog="catalogVisible = true"
+      @context="canAdd = $event"
+    />
     <ChargeDialog
       v-model:visible="chargeVisible"
       :patient-id="chargePatientId"
       :unpaid-fee-ids="unpaidFeeIds"
       :total-amount="chargeTotalAmount"
       @submit="chargeSubmitted"
-    />
-    <FeeHistoryDrawer
-      v-model="historyVisible"
-      :patient-id="selectedPatient?.patient_id ?? null"
-      :patient-name="selectedPatient?.patient_name || ''"
-      @refresh="chargeSubmitted"
     />
     <CreateChargeDialog v-model="createVisible" @created="created" />
     <ElDrawer v-model="catalogVisible" title="收费项目" size="300px" append-to-body
@@ -64,7 +47,6 @@
   import ChargeItemCatalog from './components/ChargeItemCatalog.vue'
   import CreateChargeDialog from './components/CreateChargeDialog.vue'
   import ChargeDialog from './components/ChargeDialog.vue'
-  import FeeHistoryDrawer from './components/FeeHistoryDrawer.vue'
   defineOptions({ name: 'Fee' })
   const router = useRouter()
   const patientListRef = ref<InstanceType<typeof PatientFeeList>>()
@@ -72,16 +54,17 @@
   const selectedPatient = ref<PatientFeeSummary | null>(null)
   const chargePatientId = ref<number | null>(null)
   const chargeVisible = ref(false)
-  const historyVisible = ref(false)
+  const historyMode = ref(false)
   const createVisible = ref(false)
   const catalogVisible = ref(false)
   const catalogQuery = ref('')
   const canAdd = ref(false)
   const unpaidFeeIds = ref<number[]>([])
   const chargeTotalAmount = ref(0)
-  const selectPatient = (item: PatientFeeSummary | null) => {
+  const selectPatient = (item: PatientFeeSummary | null, viewHistory = false) => {
     const previous = selectedPatient.value
     selectedPatient.value = item
+    historyMode.value = viewHistory
     if (previous?.patient_id !== item?.patient_id) catalogQuery.value = ''
     else if (
       previous?.total_amount !== item?.total_amount ||
@@ -99,73 +82,66 @@
   const refreshList = () => patientListRef.value?.refresh()
   const chargeSubmitted = () => {
     chargeVisible.value = false
-    refreshList()
+    if (chargePatientId.value) patientListRef.value?.focusPatient(chargePatientId.value, true)
+    else refreshList()
     billRef.value?.refresh()
-  }
-  const showHistory = () => {
-    if (selectedPatient.value) historyVisible.value = true
   }
   const addService = (item: ClinicServiceItem) => billRef.value?.addService(item)
   const created = (patientId: number) => patientListRef.value?.focusPatient(patientId)
 </script>
 <style scoped lang="scss">
   .fee-page {
-    height: var(--art-full-height);
-    min-height: 0;
-    overflow: hidden;
-    container: charge-workbench / inline-size;
-  }
-  .charge-workbench {
     display: grid;
-    grid-template-columns: 264px minmax(0, 1fr) 250px;
-    height: 100%;
-    overflow: hidden;
-    padding: 0;
-    background: var(--el-bg-color);
+    grid-template-columns: var(--art-business-sidebar-width) minmax(0, 1fr) 260px;
+    gap: 12px;
+    height: calc(100vh - var(--app-navigation-size, 60px) - 32px);
+    min-height: 560px;
+    color: var(--el-text-color-primary);
   }
-  .queue-pane,
-  .bill-pane,
-  .catalog-pane {
+
+  .queue-pane {
+    display: flex;
+    flex-direction: column;
     min-width: 0;
     min-height: 0;
-    height: 100%;
     overflow: hidden;
+    background: var(--el-bg-color);
   }
-  .queue-pane {
-    border-right: 1px solid var(--el-border-color-lighter);
-  }
-  .catalog-pane {
-    border-left: 1px solid var(--el-border-color-lighter);
-  }
-  @container charge-workbench (max-width: 1400px) {
-    .charge-workbench {
-      grid-template-columns: 242px minmax(0, 1fr) 230px;
+
+  @media (width <= 1200px) {
+    .fee-page {
+      grid-template-rows: minmax(560px, 1fr) 240px;
+      grid-template-columns: 240px minmax(0, 1fr);
+      height: auto;
+      min-height: 800px;
     }
-  }
-  @container charge-workbench (max-width: 1150px) {
-    .charge-workbench {
-      grid-template-columns: 242px minmax(0, 1fr);
-    }
-    .catalog-pane {
-      display: none;
-    }
-  }
-  @container charge-workbench (max-width: 760px) {
-    .charge-workbench {
-      grid-template-columns: 210px minmax(0, 1fr);
-    }
-  }
-  @container charge-workbench (max-width: 540px) {
-    .charge-workbench {
-      grid-template-columns: 1fr;
-      grid-template-rows: 230px minmax(0, 1fr);
-    }
+
     .queue-pane {
-      border-right: 0;
-      border-bottom: 1px solid var(--el-border-color-lighter);
+      grid-row: 1 / span 2;
     }
-    .queue-pane :deep(.queue-tools) {
-      display: none;
+
+    :deep(.bill-main) {
+      min-height: 560px;
+    }
+
+    :deep(.fee-details) {
+      grid-column: 2;
+    }
+  }
+
+  @media (width <= 720px) {
+    .fee-page {
+      grid-template-rows: 320px 650px 300px;
+      grid-template-columns: minmax(0, 1fr);
+      height: auto;
+    }
+
+    .queue-pane {
+      grid-row: auto;
+    }
+
+    :deep(.fee-details) {
+      grid-column: 1;
     }
   }
 </style>

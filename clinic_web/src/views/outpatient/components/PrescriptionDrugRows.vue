@@ -32,7 +32,8 @@
         <div class="drug-cell drug-name" role="cell" :title="`${item.name} ${item.spec}`">
           <span>{{ item.name }}</span
           ><small>{{ item.spec }}</small>
-          <ElTag v-if="!item.drugId || item.stock === 0" size="small" type="warning">{{
+          <ElTag v-if="item.stockIssue" size="small" type="danger">{{ item.stockIssue }}</ElTag>
+          <ElTag v-else-if="!item.drugId || item.stock === 0" size="small" type="warning">{{
             item.drugId ? '无库存' : '未录入药品库'
           }}</ElTag>
         </div>

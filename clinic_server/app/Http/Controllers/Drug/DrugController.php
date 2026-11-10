@@ -214,14 +214,14 @@ class DrugController extends Controller
         }
         $sortOrder = $sortOrder === 'asc' ? 'asc' : 'desc';
 
-        if ($request->filled('prescription_kind')) {
+        if ($request->filled('prescription_kind') || $request->filled('catalog_group')) {
             $query->withMin(['batches as nearest_expiry_date' => function ($batch) {
                 $batch->whereNull('drug_batches.deleted_at')->where('status', 1)->where('quantity', '>', 0)->whereDate('expiry_date', '>=', today());
             }], 'expiry_date');
         }
         $drugs = $query->with(['category', 'medicine'])->orderBy($sortBy, $sortOrder)
             ->paginate($request->input('size', 20));
-        if ($request->filled('prescription_kind') && ! app(\App\Services\Inventory\InventorySettingsService::class)->settings((int) $user->clinic_id)['split_sale_enabled']) {
+        if (($request->filled('prescription_kind') || $request->filled('catalog_group')) && ! app(\App\Services\Inventory\InventorySettingsService::class)->settings((int) $user->clinic_id)['split_sale_enabled']) {
             $drugs->getCollection()->each(fn ($drug) => $drug->setAttribute('allow_split_sale', 0));
         }
 

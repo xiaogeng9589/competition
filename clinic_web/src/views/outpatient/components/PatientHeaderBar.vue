@@ -22,7 +22,17 @@
         </template>
       </PatientQuickInfoBar>
 
-      <ElTooltip v-if="editable" content="删除草稿" placement="top" class="quick-desktop-action">
+      <ElButton
+        v-if="!editable && patient?.id"
+        class="quick-icon-btn patient-edit-button"
+        aria-label="编辑患者档案"
+        title="编辑患者档案"
+        @click="emit('edit-patient')"
+      >
+        <ArtSvgIcon icon="ri:user-3-line" />
+      </ElButton>
+
+      <ElTooltip v-if="draft" content="删除草稿" placement="top" class="quick-desktop-action">
         <ElButton
           class="quick-icon-btn quick-desktop-action-btn quick-delete-btn"
           @click.stop.prevent="emit('delete-draft')"
@@ -69,6 +79,7 @@
 
   const props = defineProps<{
     editable: boolean
+    draft?: boolean
     patient?: any
     form: any
     age?: number
@@ -85,6 +96,7 @@
     (e: 'select-patient', patient: any): void
     (e: 'delete-draft'): void
     (e: 'show-patient-detail'): void
+    (e: 'edit-patient'): void
   }>()
 
   const quickMoreVisible = ref(false)
@@ -98,6 +110,10 @@
 </script>
 
 <style scoped lang="scss">
+  .patient-edit-button {
+    flex-shrink: 0;
+  }
+
   .patient-info-card {
     padding: 0;
     flex-shrink: 0;
@@ -300,6 +316,9 @@
     padding: 0;
     margin-left: 0;
     font-size: 16px;
+    color: var(--el-text-color-regular);
+    background: var(--el-bg-color);
+    border-color: var(--el-border-color);
     border-radius: 6px;
     box-sizing: border-box;
 

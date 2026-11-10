@@ -48,6 +48,8 @@
             :medical-template="currentMedicalTemplate"
             @copy-record="handleCopyRecord"
             @fill-diagnosis="handleFillDiagnosis"
+            @fill-ai-field="handleFillAiField"
+            @fill-prescription-fields="handlePrescriptionFields"
             @add-prescription="handleAddPrescription"
             @fill-advice="handleFillAdvice"
             @fill-syndrome="handleFillSyndrome"
@@ -302,6 +304,16 @@
   }
 
   // AI 填充诊断
+  const handlePrescriptionFields = (
+    data: import('./utils/aiPrescriptionFields').AiPrescriptionDraft
+  ) => {
+    medicalRecordRef.value?.fillStructuredPrescription(data)
+  }
+  const handleFillAiField = (field: string, value: string) => {
+    medicalRecordRef.value?.fillAiField(field, value)
+    updateMedicalRecord()
+  }
+
   const handleFillDiagnosis = (diagnosis: string) => {
     medicalRecordRef.value?.fillDiagnosis(diagnosis)
   }

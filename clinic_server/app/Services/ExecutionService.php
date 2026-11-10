@@ -16,7 +16,7 @@ class ExecutionService
 {
     public function catalog(int $clinicId)
     {
-        return ClinicServiceItem::where('clinic_id', $clinicId)->where('enabled', true)->whereIn('category', ['治疗理疗', '其他'])->orderBy('id')->get(['id', 'name', 'duration_minutes']);
+        return ClinicServiceItem::where('clinic_id', $clinicId)->standaloneExecutable()->orderBy('id')->get();
     }
 
     public function order(int $clinicId, int $id): ExecutionOrder
@@ -37,7 +37,7 @@ class ExecutionService
         }
         $catalog = $this->catalog($clinicId)->keyBy('id');
         foreach ($data['items'] as $item) {
-            abort_unless(isset($catalog[$item['service_item_id']]), 422, '诊疗项目不可用或不属于当前诊所');
+            abort_unless(isset($catalog[$item['service_item_id']]), 422, '该项目不支持单独开执行单、已停用或不属于当前诊所');
         }
 
         return DB::transaction(function () use ($clinicId, $data, $actor, $catalog) {
@@ -45,7 +45,9 @@ class ExecutionService
                 'no' => 'EX-'.Str::ulid(), 'diagnosis' => $data['diagnosis'] ?? null, 'source' => '门诊',
                 'creator_id' => $actor['id'], 'creator_name' => $actor['name'], 'creator_username' => $actor['username'], 'creator_role_name' => $actor['role_name']]);
             foreach ($data['items'] as $item) {
-                $order->items()->create(['service_item_id' => $item['service_item_id'], 'name' => $catalog[$item['service_item_id']]->name, 'total_times' => $item['total_times'], 'remark' => $item['remark'] ?? null]);
+                $service = $catalog[$item['service_item_id']];
+                $order->items()->create(['service_item_id' => $item['service_item_id'], 'name' => $service->name, 'price' => $service->price,
+                    'total_times' => $item['total_times'], 'frequency' => $item['frequency'] ?? '1日1次', 'days' => $item['days'] ?? null, 'remark' => $item['remark'] ?? null]);
             }
 
             return $order->load(['patient', 'items', 'records']);

@@ -1,1 +1,56 @@
-/* Shared styles in app.wxss. */
+.login-head {
+  padding: 24rpx 0 32rpx;
+}
+.login-title {
+  font-size: 40rpx;
+  font-weight: 600;
+  color: #1f2d27;
+}
+.code-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+}
+.code-input {
+  flex: 1;
+  min-width: 0;
+}
+.code-btn {
+  height: 88rpx;
+  line-height: 88rpx;
+  flex-shrink: 0;
+  border-radius: 16rpx;
+}
+.demo-bar {
+  margin-top: 24rpx;
+  padding-top: 20rpx;
+  border-top: 1rpx solid #eef0ed;
+}
+.consent-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 16rpx;
+  margin-bottom: 28rpx;
+}
+.checkbox {
+  width: 32rpx;
+  height: 32rpx;
+  border-radius: 8rpx;
+  border: 2rpx solid #b7c2bc;
+  background: #ffffff;
+  color: #ffffff;
+  font-size: 22rpx;
+  line-height: 28rpx;
+  text-align: center;
+  flex-shrink: 0;
+  margin-top: 4rpx;
+}
+.checkbox.checked {
+  background: #1f6b55;
+  border-color: #1f6b55;
+}
+.consent-text {
+  font-size: 24rpx;
+  color: #55625b;
+  line-height: 1.5;
+}

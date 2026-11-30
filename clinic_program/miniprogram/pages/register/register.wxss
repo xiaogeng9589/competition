@@ -1,0 +1,126 @@
+.doc-list {
+  display: flex;
+  flex-direction: column;
+  gap: 16rpx;
+}
+.doc-row {
+  display: flex;
+  align-items: center;
+  gap: 20rpx;
+  padding: 22rpx 24rpx;
+  border-radius: 16rpx;
+  border: 2rpx solid #eef0ed;
+  background: #f5f6f4;
+}
+.doc-row.active {
+  border-color: #1f6b55;
+  background: #e8f1ed;
+}
+.doc-avatar {
+  width: 72rpx;
+  height: 72rpx;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #1f6b55;
+  font-size: 30rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.doc-mid {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14rpx;
+  flex-wrap: wrap;
+}
+.doc-fee {
+  font-size: 30rpx;
+  font-weight: 600;
+  color: #1f6b55;
+  flex-shrink: 0;
+}
+.date-scroll {
+  width: 100%;
+  white-space: nowrap;
+}
+.date-row {
+  display: inline-flex;
+  gap: 16rpx;
+}
+.date-pill {
+  width: 128rpx;
+  flex-shrink: 0;
+  padding: 18rpx 12rpx;
+  border-radius: 16rpx;
+  background: #f5f6f4;
+  text-align: center;
+}
+.date-pill.active {
+  background: #1f6b55;
+  color: #ffffff;
+}
+.date-pill-top {
+  font-size: 26rpx;
+  font-weight: 600;
+}
+.date-pill-sub {
+  font-size: 22rpx;
+  margin-top: 6rpx;
+  opacity: 0.8;
+}
+.slot-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+.slot-card {
+  width: calc((100% - 32rpx) / 3);
+  padding: 20rpx 12rpx;
+  border-radius: 16rpx;
+  background: #f5f6f4;
+  border: 2rpx solid transparent;
+  text-align: center;
+}
+.slot-card.active {
+  border-color: #1f6b55;
+  background: #e8f1ed;
+}
+.slot-card.disabled {
+  opacity: 0.45;
+}
+.slot-title {
+  font-size: 28rpx;
+  font-weight: 600;
+}
+.slot-time {
+  font-size: 22rpx;
+  color: #7a867f;
+  margin-top: 6rpx;
+}
+.slot-rem {
+  font-size: 23rpx;
+  font-weight: 600;
+  color: #1f6b55;
+  margin-top: 8rpx;
+}
+.slot-card.disabled .slot-rem {
+  color: #7a867f;
+}
+.footer-left {
+  flex: 1;
+  min-width: 0;
+}
+.footer-price {
+  font-size: 34rpx;
+  font-weight: 700;
+  color: #1f6b55;
+  line-height: 1.2;
+}
+.footer-btn {
+  width: 240rpx;
+  flex-shrink: 0;
+}

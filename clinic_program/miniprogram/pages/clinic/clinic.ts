@@ -1,14 +1,31 @@
-import { Clinic, request, errorText } from "../../api/portal";
+import { Clinic, errorText, getClinic } from "../../api/portal";
+
+function splitScopes(scope?: string): string[] {
+  if (!scope) return [];
+  return scope
+    .split(/[、,，\s]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
 Page({
-  data: { clinic: null as Clinic | null, error: "", loading: true },
+  data: {
+    clinic: null as Clinic | null,
+    scopes: [] as string[],
+    error: "",
+    loading: true,
+  },
   onLoad() {
     this.load();
   },
   async load() {
     this.setData({ error: "", loading: true });
     try {
-      const result = await request<{ clinic: Clinic }>("/clinic");
-      this.setData({ clinic: result.clinic });
+      const result = await getClinic();
+      this.setData({
+        clinic: result.clinic,
+        scopes: splitScopes(result.clinic?.scope),
+      });
     } catch (e) {
       this.setData({ error: errorText(e) });
     } finally {

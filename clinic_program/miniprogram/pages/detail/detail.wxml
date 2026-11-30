@@ -1,70 +1,64 @@
-<view class="page"
-  ><view wx:if="loading" class="empty">正在加载…</view
-  ><view wx:if="error" class="notice error" bindtap="load"
-    >{{error}} · 点击重试</view
-  ><t-button
-    wx:if="!loggedIn && !loading"
-    theme="primary"
-    block
-    bind:tap="login"
-    >登录后查看</t-button
-  ><view wx:if="item" class="card"
-    ><view class="row"
-      ><text class="muted">{{item.dateLabel}}</text
-      ><t-tag theme="primary" variant="light" shape="round"
-        >{{item.statusLabel}}</t-tag
-      ></view
-    ><view class="page-title" style="font-size: 38rpx; margin-top: 28rpx"
-      >{{item.title}}</view
-    ><view class="detail-copy">{{item.content}}</view
-    ><view wx:if="item.kind === 'appointment'" class="notice"
-      >这是预约意向申请，诊所尚需核实实际排班与号源。请以诊所最终安排为准。</view
-    ><view wx:if="item.reply" class="reply"
-      ><view class="title">诊所回复</view
-      ><view class="detail-copy">{{item.reply}}</view></view
-    ><t-button
-      theme="danger"
-      variant="light"
-      block
-      size="large"
-      wx:if="item.kind === 'appointment' && item.status === 'pending'"
-      class="danger"
-      data-action="cancel"
-      bind:tap="action"
-      loading="{{busy}}"
-      disabled="{{busy}}"
-      >取消申请</t-button
-    ><view wx:if="item.kind === 'care'" class="actions"
-      ><t-button
-        theme="primary"
-        variant="light"
-        block
-        size="large"
-        class="secondary"
-        data-action="understood"
-        bind:tap="action"
-        disabled="{{busy}}"
-        >我已理解</t-button
-      ><t-button
-        theme="primary"
-        variant="light"
-        block
-        size="large"
-        class="secondary"
-        data-action="needs_help"
-        bind:tap="action"
-        disabled="{{busy}}"
-        >需要解释</t-button
-      ></view
-    ></view
-  ><t-button
-    theme="primary"
-    variant="base"
-    block
-    size="large"
-    wx:if="item && item.kind === 'care'"
-    class="primary"
-    bind:tap="ask"
-    >具体说说我的问题 →</t-button
-  ></view
->
+<view class="page">
+  <view wx:if="{{loading}}" class="card">
+    <view class="muted">正在加载…</view>
+  </view>
+
+  <view wx:elif="{{error}}" class="notice-error" bindtap="load">{{error}} · 点击重试</view>
+
+  <view wx:elif="{{!loggedIn}}" class="card">
+    <view class="body" style="margin-bottom: 24rpx">请先登录后查看服务详情。</view>
+    <view class="btn btn-primary" hover-class="btn-hover" bindtap="login">登录后查看</view>
+  </view>
+
+  <block wx:elif="{{item}}">
+    <view class="card">
+      <view class="row">
+        <text class="muted">{{item.dateLabel}}</text>
+        <view class="tag tag-{{item.tone || 'primary'}}">{{item.statusLabel}}</view>
+      </view>
+
+      <view class="detail-title">{{item.title}}</view>
+      <view class="body">{{item.content}}</view>
+
+      <view wx:if="{{item.kind === 'appointment'}}" class="notice" style="margin-top: 24rpx; margin-bottom: 0">
+        这是预约意向申请，诊所尚需核实实际排班与号源，请以诊所最终安排为准。
+      </view>
+
+      <view wx:if="{{item.reply}}" class="detail-reply">
+        <view class="title" style="margin-bottom: 10rpx">诊所回复</view>
+        <view class="body">{{item.reply}}</view>
+      </view>
+
+      <view
+        wx:if="{{item.kind === 'appointment' && item.status === 'pending'}}"
+        class="btn btn-danger {{busy ? 'btn-disabled' : ''}}"
+        style="margin-top: 28rpx"
+        data-action="cancel"
+        hover-class="btn-hover"
+        bindtap="action"
+      >取消申请</view>
+
+      <view wx:if="{{item.kind === 'care'}}" class="detail-actions">
+        <view
+          class="btn btn-light {{busy ? 'btn-disabled' : ''}}"
+          data-action="understood"
+          hover-class="btn-hover"
+          bindtap="action"
+        >我已理解</view>
+        <view
+          class="btn btn-light {{busy ? 'btn-disabled' : ''}}"
+          data-action="needs_help"
+          hover-class="btn-hover"
+          bindtap="action"
+        >需要解释</view>
+      </view>
+    </view>
+
+    <view
+      wx:if="{{item.kind === 'care'}}"
+      class="btn btn-primary"
+      hover-class="btn-hover"
+      bindtap="ask"
+    >向诊所提问</view>
+  </block>
+</view>

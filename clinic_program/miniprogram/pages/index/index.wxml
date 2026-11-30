@@ -1,83 +1,117 @@
 <view class="page">
-  <view class="brand-row"
-    ><text class="eyebrow">GUIZHEN · CARE</text
-    ><text class="link" bindtap="messages">消息中心 ↗</text></view
-  >
-  <view class="hero"
-    ><text class="hero-kicker">健康有人关心，服务一直在</text
-    ><view class="hero-title">把看诊的事，<view>安排得更安心。</view></view>
-    <view class="hero-clinic" bindtap="clinic"
-      ><text>{{clinic ? clinic.name : '桂诊云 · 患者服务'}}</text
-      ><text>了解诊所 ↗</text></view
-    >
-    <t-button
-      theme="primary"
-      variant="base"
-      block
-      size="large"
-      class="primary hero-button"
-      bind:tap="book"
-      >预约就诊 <text>→</text></t-button
-    ><text class="hero-foot">提交意向 · 诊所确认 · 安心到诊</text></view
-  >
-  <view wx:if="error" class="notice error" bindtap="load"
-    >{{error}} · 点击重试</view
-  >
-  <view class="quick-grid"
-    ><view class="quick" bindtap="precheck"
-      ><text class="quick-icon">＋</text
-      ><text class="quick-title">就诊前补充</text
-      ><text class="muted">提前说说您的情况</text></view
-    ><view class="quick" bindtap="visits"
-      ><text class="quick-icon">≡</text><text class="quick-title">我的就诊</text
-      ><text class="muted">申请进度与就诊资料</text></view
-    ></view
-  >
-  <view class="section-head"
-    ><text class="section-title">接下来，为您安排</text
-    ><text class="muted">YOUR NEXT STEP</text></view
-  >
-  <view wx:if="loading" class="empty">正在获取您的服务信息…</view>
-  <view wx:elif="!loggedIn" class="card"
-    ><view class="title">登录后，服务都在这里</view
-    ><view class="body">查看本人的预约进度、就诊资料和诊后待办。</view
-    ><t-button
-      theme="primary"
-      variant="light"
-      block
-      size="large"
-      class="secondary"
-      bind:tap="login"
-      >登录并查看</t-button
-    ></view
-  >
-  <view
-    wx:elif="current"
-    class="card"
-    data-id="{{current.id}}"
-    bindtap="openItem"
-    ><view class="row"
-      ><text class="title">预约申请</text
-      ><t-tag theme="primary" variant="light" shape="round"
-        >{{current.statusLabel}}</t-tag
-      ></view
-    ><view class="date-large">{{current.dateLabel}}</view
-    ><view class="body">申请尚未占用号源，请等待诊所回复。</view
-    ><view class="card-footer">查看申请详情 →</view></view
-  >
-  <view wx:else class="card"
-    ><view class="title">暂时没有待确认的预约</view
-    ><view class="body">有就诊需要时，可以先提交预约意向。</view
-    ><text class="link" bindtap="book">选择期望日期 →</text></view
-  >
-  <view class="care-banner" bindtap="care"
-    ><view
-      ><view class="title">诊后的关心，也不缺席</view
-      ><view class="body"
-        >{{careCount ? careCount + ' 项服务等待您查看' :
-        '查看注意事项，向诊所反馈问题'}}</view
-      ></view
-    ><text class="arrow">↗</text></view
-  >
-  <view class="footnote">桂诊云 · 您身边的诊所服务</view></view
->
+  <view wx:if="{{error}}" class="notice-error" bindtap="load">{{error}} · 点击重试</view>
+
+  <view class="card">
+    <view class="clinic-name">{{clinic ? clinic.name : '诊所服务'}}</view>
+    <view wx:if="{{clinic && clinic.address}}" class="muted ellipsis" style="margin-top: 10rpx">{{clinic.address}}</view>
+
+    <view wx:if="{{scopes.length}}" class="scope-row">
+      <view wx:for="{{scopes}}" wx:key="*this" class="tag tag-gray">{{item}}</view>
+    </view>
+
+    <view wx:if="{{clinic && (clinic.phone || clinic.address)}}" class="clinic-actions">
+      <view
+        wx:if="{{clinic.phone}}"
+        class="btn btn-light btn-sm"
+        hover-class="btn-hover"
+        bindtap="callClinic"
+      >拨打电话</view>
+      <view
+        wx:if="{{clinic.address}}"
+        class="btn btn-light btn-sm"
+        hover-class="btn-hover"
+        bindtap="copyAddress"
+      >复制地址</view>
+    </view>
+
+    <view
+      class="btn btn-primary"
+      style="margin-top: 28rpx"
+      hover-class="btn-hover"
+      bindtap="book"
+    >预约挂号</view>
+  </view>
+
+  <view class="section-head">
+    <text class="section-title">我的就诊</text>
+    <text class="section-action" bindtap="visits">全部 ›</text>
+  </view>
+
+  <view wx:if="{{loading}}" class="card">
+    <view class="muted">正在加载候诊与挂号信息…</view>
+  </view>
+
+  <view wx:elif="{{!loggedIn}}" class="card">
+    <view class="row">
+      <text class="muted">登录后查看挂号与候诊进度</text>
+      <view class="btn btn-light btn-sm" hover-class="btn-hover" bindtap="login">去登录</view>
+    </view>
+  </view>
+
+  <view wx:elif="{{activeQueue}}" class="card" hover-class="btn-hover" bindtap="visits">
+    <view class="queue-main">
+      <view class="queue-box">
+        <text class="muted">排队号</text>
+        <text class="queue-no">{{activeQueue.queue_no}}</text>
+      </view>
+      <view class="queue-info">
+        <view class="row">
+          <text class="title ellipsis" style="flex: 1">{{activeQueue.doctor_name}} · {{activeQueue.dept_name}}</text>
+          <view class="tag tag-{{activeQueue.tone}}">{{activeQueue.status_label}}</view>
+        </view>
+        <view class="muted" style="margin-top: 12rpx">{{activeQueue.whenLabel}}</view>
+      </view>
+    </view>
+    <view class="queue-tip">
+      {{activeQueue.status === 2 ? '正在就诊，请前往诊室' : (activeQueue.ahead_count > 0 ? '前方 ' + activeQueue.ahead_count + ' 人候诊' : '即将叫号，请留意')}}
+    </view>
+  </view>
+
+  <view wx:elif="{{upcomingRegister}}" class="card" hover-class="btn-hover" bindtap="visits">
+    <view class="queue-main">
+      <view class="queue-box">
+        <text class="muted">排队号</text>
+        <text class="queue-no">{{upcomingRegister.queue_no}}</text>
+      </view>
+      <view class="queue-info">
+        <view class="row">
+          <text class="title ellipsis" style="flex: 1">{{upcomingRegister.doctor_name}} · {{upcomingRegister.dept_name}}</text>
+          <view class="tag tag-{{upcomingRegister.tone}}">{{upcomingRegister.status_label}}</view>
+        </view>
+        <view class="muted" style="margin-top: 12rpx">{{upcomingRegister.whenLabel}}</view>
+      </view>
+    </view>
+    <view class="queue-tip">诊察费 ¥{{upcomingRegister.fee}} · 到店支付</view>
+  </view>
+
+  <view wx:else class="card">
+    <view class="row">
+      <text class="muted">暂无待就诊挂号</text>
+      <view class="btn btn-light btn-sm" hover-class="btn-hover" bindtap="book">去挂号</view>
+    </view>
+  </view>
+
+  <view class="section-head">
+    <text class="section-title">常用服务</text>
+  </view>
+
+  <view class="card" style="padding: 16rpx 12rpx">
+    <view class="grid">
+      <view
+        wx:for="{{services}}"
+        wx:key="key"
+        class="grid-item"
+        data-key="{{item.key}}"
+        hover-class="btn-hover"
+        bindtap="openService"
+      >
+        <view class="grid-icon-wrap">
+          <view class="grid-icon tone-{{item.tone}}">{{item.char}}</view>
+          <view wx:if="{{item.badge > 0}}" class="grid-badge">{{item.badge}}</view>
+        </view>
+        <text class="grid-name">{{item.name}}</text>
+        <text wx:if="{{item.soon}}" class="grid-soon">待开放</text>
+      </view>
+    </view>
+  </view>
+</view>

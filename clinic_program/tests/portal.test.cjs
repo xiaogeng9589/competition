@@ -9,7 +9,7 @@ function load(file, wx = {}) {
   const exports = {}
   vm.runInNewContext(ts.transpileModule(fs.readFileSync(path.join(root, file), 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
-  }).outputText, { exports, wx, Error, Promise })
+  }).outputText, { exports, wx, Error, Promise, encodeURIComponent })
   return exports
 }
 test('forms reject empty descriptions and invalid booking dates', () => {
@@ -20,6 +20,21 @@ test('forms reject empty descriptions and invalid booking dates', () => {
   assert.ok(validateForm('question', '  ', '', '', ''))
   assert.equal(validateForm('question', '需要帮助', '', '', ''), '')
   assert.equal(localDate(new Date(2026, 0, 2)), '2026-01-02')
+})
+test('format helpers mask phone, compute weekday, decorate register and check history', () => {
+  const { maskPhone, weekdayLabel, decorateRegister, isPositiveHistory } = load('utils/format.ts')
+  assert.equal(maskPhone('19900000901'), '199****0901')
+  assert.equal(weekdayLabel('2026-11-30'), '周一')
+  const reg = decorateRegister({
+    visit_date: '2026-11-30',
+    period_label: '上午',
+    visit_time: null,
+    status: 1
+  })
+  assert.equal(reg.tone, 'primary')
+  assert.ok(reg.whenLabel.includes('11-30 周一 上午'))
+  assert.equal(isPositiveHistory('无已知过敏史'), false)
+  assert.equal(isPositiveHistory('青霉素'), true)
 })
 test('expired session is cleared without replaying a write', async () => {
   let removed = false, calls = 0
@@ -40,14 +55,64 @@ test('network failure is surfaced and login saves the returned session', async (
   })
   await auth.login('demo', 'password'); assert.equal(stored, 'server-session')
 })
-test('all pages, TDesign imports and tab icons resolve', () => {
-  const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json')))
+test('register and profile API helpers send expected methods and surface validation errors', async () => {
+  const calls = []
+  const api = load('api/portal.ts', {
+    getStorageSync: () => 'tok',
+    request: o => {
+      calls.push({ url: o.url, method: o.method, data: o.data })
+      if (o.url.endsWith('/profile')) {
+        o.success({ statusCode: 200, data: { data: { profile: { name: '小禾', allergy_history: '青霉素' } } } })
+      } else if (o.url.endsWith('/registers')) {
+        o.success({ statusCode: 422, data: { errors: { visit_date: ['您当天已预约该医生，请勿重复挂号'] } } })
+      } else {
+        o.success({ statusCode: 200, data: { data: { register: { id: 9, status: 4 } } } })
+      }
+    }
+  })
+  const updated = await api.updateProfile({ allergy_history: '青霉素' })
+  assert.equal(updated.profile.allergy_history, '青霉素')
+  assert.equal(calls[0].method, 'PUT')
+  await assert.rejects(
+    api.createRegister({ doctor_id: 3, visit_date: '2026-11-29', time_period: 'am' }),
+    /请勿重复挂号/
+  )
+  const cancelled = await api.cancelRegister(9)
+  assert.equal(cancelled.register.status, 4)
+  assert.ok(calls[2].url.endsWith('/registers/9/cancel'))
+})
+test('all pages, TDesign imports, tab icons and UI regression guards pass', () => {
+  const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'))
+  const forbiddenTags = ['<t-button', '<t-input', '<t-cell', '<t-tag', '<t-empty', '<t-checkbox', '<t-textarea']
+  const checkFiles = []
   for (const page of app.pages) {
-    for (const ext of ['ts', 'json', 'wxml', 'wxss']) assert.ok(fs.existsSync(path.join(root, `${page}.${ext}`)), `${page}.${ext}`)
-    assert.ok(!fs.readFileSync(path.join(root, page + '.wxml'), 'utf8').includes('&amp;&amp;'))
-    const config = JSON.parse(fs.readFileSync(path.join(root, page + '.json')))
+    for (const ext of ['ts', 'json', 'wxml', 'wxss']) {
+      assert.ok(fs.existsSync(path.join(root, `${page}.${ext}`)), `${page}.${ext}`)
+    }
+    checkFiles.push(`${page}.wxml`, `${page}.json`, `${page}.ts`)
+    const config = JSON.parse(fs.readFileSync(path.join(root, page + '.json'), 'utf8'))
     for (const [tag, src] of Object.entries(config.usingComponents || {})) {
       if (tag.startsWith('t-')) assert.ok(fs.existsSync(path.join(root, 'miniprogram_npm', src + '.json')), src)
+    }
+  }
+  const compDir = path.join(root, 'components')
+  for (const name of fs.readdirSync(compDir)) {
+    const sub = path.join(compDir, name)
+    if (!fs.statSync(sub).isDirectory()) continue
+    checkFiles.push(`components/${name}/${name}.wxml`, `components/${name}/${name}.json`, `components/${name}/${name}.ts`)
+    const config = JSON.parse(fs.readFileSync(path.join(sub, `${name}.json`), 'utf8'))
+    for (const [tag, src] of Object.entries(config.usingComponents || {})) {
+      if (tag.startsWith('t-')) assert.ok(fs.existsSync(path.join(root, 'miniprogram_npm', src + '.json')), src)
+    }
+  }
+  for (const rel of checkFiles) {
+    const content = fs.readFileSync(path.join(root, rel), 'utf8')
+    assert.ok(!content.includes('桂诊云'), `forbidden brand name in ${rel}`)
+    assert.ok(!content.includes('&amp;'), `forbidden HTML entity &amp; in ${rel}`)
+    if (rel.endsWith('.wxml')) {
+      for (const tag of forbiddenTags) {
+        assert.ok(!content.includes(tag), `forbidden tag ${tag} in ${rel}`)
+      }
     }
   }
   for (const tab of app.tabBar.list) {

@@ -1,0 +1,3 @@
+.compact-textarea {
+  height: 160rpx;
+}

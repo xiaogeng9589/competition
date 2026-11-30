@@ -1,37 +1,35 @@
-<view class="page"
-  ><view class="page-title">身边的诊所</view
-  ><view class="subtitle">了解服务，再安排一次安心就诊。</view
-  ><view wx:if="loading" class="empty">正在加载…</view
-  ><view wx:if="error" class="notice error" bindtap="load"
-    >{{error}} · 点击重试</view
-  ><view wx:if="clinic" class="card"
-    ><view class="title">{{clinic.name}}</view
-    ><view class="body"
-      >{{clinic.description || '为您提供便捷的预约申请与诊后服务。'}}</view
-    ><text class="field-label">服务时间</text
-    ><view class="body">{{clinic.hours || '请联系诊所确认当天服务时间'}}</view
-    ><text class="field-label">诊所地址</text
-    ><view class="body">{{clinic.address || '诊所尚未填写地址'}}</view
-    ><t-button
-      theme="primary"
-      variant="light"
-      block
-      size="large"
-      wx:if="clinic.address"
-      class="secondary"
-      bind:tap="copy"
-      >复制地址</t-button
-    ><text class="field-label">联系电话</text
-    ><view class="body">{{clinic.phone || '暂未提供'}}</view
-    ><t-button
-      theme="primary"
-      variant="base"
-      block
-      size="large"
-      wx:if="clinic.phone"
-      class="primary"
-      bind:tap="call"
-      >联系诊所</t-button
-    ></view
-  ></view
->
+<view class="page">
+  <view wx:if="{{loading}}" class="card">
+    <view class="muted">正在加载…</view>
+  </view>
+  <view wx:elif="{{error}}" class="notice-error" bindtap="load">{{error}} · 点击重试</view>
+
+  <view wx:elif="{{clinic}}" class="card">
+    <view class="clinic-title">{{clinic.name}}</view>
+
+    <view wx:if="{{scopes.length}}" class="scope-tags">
+      <view wx:for="{{scopes}}" wx:key="*this" class="tag tag-gray">{{item}}</view>
+    </view>
+
+    <view style="margin-top: 24rpx">
+      <view class="list-item">
+        <text class="list-label">地址</text>
+        <text class="list-value">{{clinic.address || '未填写'}}</text>
+        <text wx:if="{{clinic.address}}" class="section-action" style="margin-left: 14rpx" bindtap="copy">复制</text>
+      </view>
+      <view class="list-item">
+        <text class="list-label">电话</text>
+        <text class="list-value">{{clinic.phone || '暂未提供'}}</text>
+        <text wx:if="{{clinic.phone}}" class="section-action" style="margin-left: 14rpx" bindtap="call">拨打</text>
+      </view>
+      <view class="list-item">
+        <text class="list-label">营业时间</text>
+        <text class="list-value">{{clinic.hours || '请致电确认'}}</text>
+      </view>
+      <view wx:if="{{clinic.description}}" class="list-item">
+        <text class="list-label">简介</text>
+        <text class="list-value">{{clinic.description}}</text>
+      </view>
+    </view>
+  </view>
+</view>

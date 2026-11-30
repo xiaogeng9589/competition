@@ -1,12 +1,14 @@
-<view wx:if="loading" class="empty"
-  ><t-loading theme="circular" text="正在加载" /></view
-><view wx:elif="error" class="notice error" bindtap="retry"
-  >{{error}} · 点击重试</view
-><view wx:elif="!loggedIn" class="card"
-  ><t-empty
-    icon="user"
-    description="请先登录，查看本人的就诊与服务资料"
-  /><t-button theme="primary" variant="light" block bind:tap="login"
-    >前往登录</t-button
-  ></view
-><t-empty wx:elif="empty" icon="file" description="暂时没有服务记录" />
+<view wx:if="{{loading}}" class="state">
+  <t-loading theme="circular" text="加载中" />
+</view>
+<view wx:elif="{{error}}" class="state">
+  <text>{{error}}</text>
+  <view class="btn btn-light btn-sm" hover-class="btn-hover" bindtap="retry">重新加载</view>
+</view>
+<view wx:elif="{{!loggedIn}}" class="state">
+  <text>登录后查看本人的就诊与服务记录</text>
+  <view class="btn btn-primary btn-sm" hover-class="btn-hover" bindtap="login">去登录</view>
+</view>
+<view wx:elif="{{empty}}" class="state">
+  <text>{{emptyText || '暂无记录'}}</text>
+</view>

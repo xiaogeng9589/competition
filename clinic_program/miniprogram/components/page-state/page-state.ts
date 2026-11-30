@@ -5,6 +5,7 @@ Component({
     error: String,
     loggedIn: Boolean,
     empty: Boolean,
+    emptyText: String,
   },
   methods: {
     retry() {

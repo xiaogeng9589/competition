@@ -1,18 +1,20 @@
-<view class="page"
-  ><view class="page-title">消息中心</view
-  ><view class="subtitle">与您有关的消息，都在这里。</view
-  ><view class="tabs"></view
-  ><page-state
+<view class="page">
+  <page-state
     loading="{{loading}}"
     error="{{error}}"
     logged-in="{{loggedIn}}"
     empty="{{!visible.length}}"
+    empty-text="暂无消息"
     bind:retry="load"
-    bind:login="login" /><block wx:if="loggedIn && !loading && !error"
-    ><service-card
+    bind:login="login"
+  />
+  <block wx:if="{{loggedIn && !loading && !error}}">
+    <service-card
       wx:for="{{visible}}"
       wx:key="id"
       item="{{item}}"
       data-id="{{item.id}}"
-      bind:open="openItem" /></block
-></view>
+      bind:open="openItem"
+    />
+  </block>
+</view>

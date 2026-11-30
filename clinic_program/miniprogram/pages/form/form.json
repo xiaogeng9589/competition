@@ -1,8 +1,5 @@
 {
   "navigationBarTitleText": "提交信息",
   "enablePullDownRefresh": false,
-  "usingComponents": {
-    "t-button": "tdesign-miniprogram/button/button",
-    "t-textarea": "tdesign-miniprogram/textarea/textarea"
-  }
+  "usingComponents": {}
 }

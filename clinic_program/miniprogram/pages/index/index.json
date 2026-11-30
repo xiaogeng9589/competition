@@ -1,8 +1,5 @@
 {
-  "navigationBarTitleText": "桂诊云",
+  "navigationBarTitleText": "",
   "enablePullDownRefresh": true,
-  "usingComponents": {
-    "t-tag": "tdesign-miniprogram/tag/tag",
-    "t-button": "tdesign-miniprogram/button/button"
-  }
+  "usingComponents": {}
 }

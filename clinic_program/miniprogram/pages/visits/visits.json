@@ -3,7 +3,6 @@
   "enablePullDownRefresh": true,
   "usingComponents": {
     "service-card": "/components/service-card/service-card",
-    "page-state": "/components/page-state/page-state",
-    "t-button": "tdesign-miniprogram/button/button"
+    "page-state": "/components/page-state/page-state"
   }
 }

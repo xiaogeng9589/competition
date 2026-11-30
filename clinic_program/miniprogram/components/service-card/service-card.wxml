@@ -1,12 +1,11 @@
-<view class="card" bindtap="open"
-  ><view class="row"
-    ><text class="muted">{{item.dateLabel}}</text
-    ><t-tag theme="primary" variant="light" shape="round"
-      >{{item.statusLabel}}</t-tag
-    ></view
-  ><view class="title" style="margin-top: 20rpx">{{item.title}}</view
-  ><view class="summary">{{item.content}}</view
-  ><view class="card-footer"
-    >{{item.reply ? '诊所已回复，点击查看' : '查看详情'}} →</view
-  ></view
->
+<view class="card" hover-class="btn-hover" bindtap="open">
+  <view class="row">
+    <view class="title ellipsis" style="flex: 1">{{item.title}}</view>
+    <view class="tag tag-{{item.tone || 'primary'}}">{{item.statusLabel}}</view>
+  </view>
+  <view class="summary">{{item.content}}</view>
+  <view class="row" style="margin-top: 20rpx">
+    <text class="muted">{{item.dateLabel}}</text>
+    <text class="section-action">{{item.reply ? '诊所已回复 ›' : '查看 ›'}}</text>
+  </view>
+</view>

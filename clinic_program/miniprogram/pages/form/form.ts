@@ -5,6 +5,7 @@ import {
   localDate,
   validateForm,
 } from "../../utils/forms";
+
 Page({
   data: {
     kind: "appointment" as FormKind,
@@ -35,8 +36,8 @@ Page({
     });
     wx.setNavigationBarTitle({ title: formConfig[kind].title });
   },
-  input(e: WechatMiniprogram.Input) {
-    this.setData({ content: e.detail.value });
+  input(e: WechatMiniprogram.TextareaInput) {
+    this.setData({ content: e.detail.value || "" });
   },
   dateChange(e: WechatMiniprogram.PickerChange) {
     this.setData({ date: String(e.detail.value) });

@@ -1,1 +1,20 @@
-/* Shared styles in app.wxss. */
+.detail-title {
+  font-size: 34rpx;
+  font-weight: 600;
+  color: #1f2d27;
+  margin: 22rpx 0 14rpx;
+}
+.detail-reply {
+  background: #e8f1ed;
+  border-radius: 16rpx;
+  padding: 24rpx;
+  margin-top: 24rpx;
+}
+.detail-actions {
+  display: flex;
+  gap: 20rpx;
+  margin-top: 28rpx;
+}
+.detail-actions .btn {
+  flex: 1;
+}

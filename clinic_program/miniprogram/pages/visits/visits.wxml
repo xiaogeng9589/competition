@@ -1,48 +1,90 @@
-<view class="page"
-  ><view class="page-title">我的就诊</view
-  ><view class="subtitle">从预约意向，到每一次安心就诊。</view
-  ><t-button
-    theme="primary"
-    variant="base"
-    block
-    size="large"
-    class="primary"
-    data-kind="appointment"
-    bind:tap="create"
-    >提交预约申请 ＋</t-button
-  ><view class="tabs"
-    ><view
-      class="tab {{filter === 'all' ? 'active' : ''}}"
-      data-filter="all"
-      bindtap="filterItems"
-      >全部</view
-    ><view
-      class="tab {{filter === 'appointment' ? 'active' : ''}}"
-      data-filter="appointment"
-      bindtap="filterItems"
-      >预约申请</view
-    ><view
-      class="tab {{filter === 'visit' ? 'active' : ''}}"
-      data-filter="visit"
-      bindtap="filterItems"
-      >就诊资料</view
-    ><view
-      class="tab {{filter === 'precheck' ? 'active' : ''}}"
-      data-filter="precheck"
-      bindtap="filterItems"
-      >就诊补充</view
-    ></view
-  ><page-state
-    loading="{{loading}}"
-    error="{{error}}"
-    logged-in="{{loggedIn}}"
-    empty="{{!visible.length}}"
-    bind:retry="load"
-    bind:login="login" /><block wx:if="loggedIn && !loading && !error"
-    ><service-card
-      wx:for="{{visible}}"
+<view class="page">
+  <view class="segmented">
+    <view
+      class="segmented-item {{filter === 'register' ? 'active' : ''}}"
+      data-filter="register"
+      bindtap="switchTab"
+    >挂号记录</view>
+    <view
+      class="segmented-item {{filter === 'records' ? 'active' : ''}}"
+      data-filter="records"
+      bindtap="switchTab"
+    >就诊资料</view>
+  </view>
+
+  <block wx:if="{{loggedIn && !loading && !error && filter === 'register'}}">
+    <view class="card new-entry" hover-class="btn-hover" bindtap="goRegister">
+      <text class="primary-text" style="font-weight: 600">＋ 预约新的挂号</text>
+      <text class="list-arrow">›</text>
+    </view>
+
+    <view wx:for="{{registers}}" wx:key="id" class="card">
+      <view class="row" style="margin-bottom: 18rpx">
+        <text class="title">{{item.whenLabel}}</text>
+        <view class="tag tag-{{item.tone}}">{{item.status_label}}</view>
+      </view>
+
+      <view>
+        <view class="list-item">
+          <text class="list-label">医生</text>
+          <text class="list-value">{{item.doctor_name}}</text>
+        </view>
+        <view class="list-item">
+          <text class="list-label">科室</text>
+          <text class="list-value">{{item.dept_name}}</text>
+        </view>
+        <view class="list-item">
+          <text class="list-label">排队号</text>
+          <text class="list-value primary-text" style="font-weight: 600">{{item.queue_no}}</text>
+        </view>
+        <view class="list-item">
+          <text class="list-label">类型</text>
+          <text class="list-value">{{item.visit_kind}}</text>
+        </view>
+        <view class="list-item">
+          <text class="list-label">诊察费</text>
+          <text class="list-value">¥{{item.fee}}</text>
+        </view>
+      </view>
+
+      <view
+        wx:if="{{item.can_cancel || (item.status === 1 && item.ahead_count > 0) || (item.status === 4 && item.cancel_reason)}}"
+        class="reg-footer"
+      >
+        <view class="reg-footer-left">
+          <text wx:if="{{item.status === 1 && item.ahead_count > 0}}" class="primary-text">前方 {{item.ahead_count}} 人</text>
+          <text wx:elif="{{item.status === 4 && item.cancel_reason}}" class="muted">{{item.cancel_reason}}</text>
+        </view>
+        <view wx:if="{{item.can_cancel}}" class="reg-footer-btns">
+          <view class="btn btn-light btn-sm" hover-class="btn-hover" bindtap="goPrecheck">诊前补充</view>
+          <view
+            class="btn btn-danger btn-sm"
+            hover-class="btn-hover"
+            data-id="{{item.id}}"
+            bindtap="cancel"
+          >{{busyId === item.id ? '取消中…' : '取消挂号'}}</view>
+        </view>
+      </view>
+    </view>
+  </block>
+
+  <block wx:if="{{loggedIn && !loading && !error && filter === 'records'}}">
+    <service-card
+      wx:for="{{records}}"
       wx:key="id"
       item="{{item}}"
       data-id="{{item.id}}"
-      bind:open="openItem" /></block
-></view>
+      bind:open="openItem"
+    />
+  </block>
+
+  <page-state
+    loading="{{loading}}"
+    error="{{error}}"
+    logged-in="{{loggedIn}}"
+    empty="{{(filter === 'register' && !registers.length) || (filter === 'records' && !records.length)}}"
+    empty-text="{{filter === 'register' ? '暂无挂号记录' : '暂无就诊资料'}}"
+    bind:retry="load"
+    bind:login="login"
+  />
+</view>

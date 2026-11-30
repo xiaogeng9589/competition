@@ -15,25 +15,108 @@ class PatientPortalController extends Controller
     {
         $clinic = $this->portal->clinic();
         return $this->success('获取成功', ['clinic' => [
-            'name' => $clinic->name, 'address' => $clinic->address, 'phone' => $clinic->phone ?? '',
-            'hours' => $clinic->hours ?? '', 'description' => $clinic->description ?? '',
+            'id' => (int) $clinic->id,
+            'name' => $clinic->name,
+            'short_name' => $clinic->short_name ?? '',
+            'scope' => $clinic->scope ?? '',
+            'address' => $clinic->address,
+            'phone' => $clinic->phone ?? '',
+            'hours' => $clinic->hours ?? '',
+            'description' => $clinic->description ?? '',
         ], 'demo_enabled' => (bool) config('patient_portal.demo_enabled')]);
     }
+
+    public function doctors()
+    {
+        return $this->success('获取成功', $this->portal->doctors());
+    }
+
+    public function slots(Request $request)
+    {
+        $data = $request->validate([
+            'doctor_id' => 'required|integer|min:1',
+            'visit_date' => 'required|date_format:Y-m-d',
+        ]);
+        return $this->success('获取成功', $this->portal->slots((int) $data['doctor_id'], (string) $data['visit_date']));
+    }
+
     public function login(Request $request)
     {
         return $this->success('登录成功', $this->portal->login($request->validate([
             'username' => 'required|string|max:60', 'password' => 'required|string|max:100',
         ])));
     }
+
+    public function phoneLogin(Request $request)
+    {
+        return $this->success('登录成功', $this->portal->phoneLogin($request->validate([
+            'phone' => ['required', 'string', 'regex:/^1\d{10}$/'],
+            'code' => ['required', 'string', 'max:12'],
+            'name' => ['nullable', 'string', 'max:50'],
+        ], [
+            'phone.regex' => '请输入正确的11位手机号',
+        ])));
+    }
+
     public function me(Request $request)
     {
         return $this->success('获取成功', $this->portal->snapshot($this->portal->account($request)));
     }
+
+    public function updateProfile(Request $request)
+    {
+        $account = $this->portal->account($request);
+        $data = $request->validate([
+            'gender' => 'sometimes|integer|in:1,2',
+            'birth_date' => 'sometimes|nullable|date_format:Y-m-d|before_or_equal:today',
+            'address' => 'sometimes|nullable|string|max:200',
+            'allergy_history' => 'sometimes|nullable|string|max:500',
+            'past_history' => 'sometimes|nullable|string|max:500',
+        ]);
+        return $this->success('健康档案已更新', [
+            'profile' => $this->portal->updateProfile($account, $data),
+        ]);
+    }
+
     public function logout(Request $request)
     {
         DB::table('patient_portal_sessions')->where('token_hash', hash('sha256', $request->bearerToken() ?? ''))->delete();
         return $this->success();
     }
+
+    public function registers(Request $request)
+    {
+        $account = $this->portal->account($request);
+        return $this->success('获取成功', ['list' => $this->portal->patientRegisters($account)]);
+    }
+
+    public function createRegister(Request $request)
+    {
+        $account = $this->portal->account($request);
+        $data = $request->validate([
+            'doctor_id' => 'required|integer|min:1',
+            'visit_date' => 'required|date_format:Y-m-d|after_or_equal:today',
+            'time_period' => 'required|in:am,pm,night',
+            'visit_time' => 'nullable|date_format:H:i',
+            'visit_kind' => 'nullable|in:初诊,复诊',
+            'precheck_note' => 'nullable|string|max:1000',
+        ]);
+        return $this->created('预约挂号成功', [
+            'register' => $this->portal->createRegister($account, $data),
+        ]);
+    }
+
+    public function cancelRegister(Request $request, int $id)
+    {
+        $account = $this->portal->account($request);
+        $data = $request->validate([
+            'reason' => 'nullable|string|max:200',
+        ]);
+        return $this->success('已取消挂号', [
+            'register' => $this->portal->cancelRegister($account, $id, $data['reason'] ?? null),
+        ]);
+    }
+
     public function store(Request $request)
     {
         $account = $this->portal->account($request);
@@ -44,6 +127,7 @@ class PatientPortalController extends Controller
         ]);
         return $this->created('已提交，等待诊所处理', ['id' => $this->portal->create($account, $data)]);
     }
+
     public function action(Request $request, int $id)
     {
         $account = $this->portal->account($request);
@@ -66,6 +150,7 @@ class PatientPortalController extends Controller
         $id = $this->portal->publish((int) $request->user()->clinic_id, (int) $request->user()->id, $data);
         return $this->created('已发布给患者', ['id' => $id]);
     }
+
     public function reply(Request $request, int $id)
     {
         $data = $request->validate(['reply' => 'required|string|max:2000']);

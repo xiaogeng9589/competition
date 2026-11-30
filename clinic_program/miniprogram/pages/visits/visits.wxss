@@ -1,1 +1,25 @@
-/* Shared styles in app.wxss. */
+.new-entry {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 28rpx 32rpx;
+}
+.reg-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16rpx;
+  border-top: 1rpx solid #eef0ed;
+  margin-top: 22rpx;
+  padding-top: 22rpx;
+}
+.reg-footer-left {
+  flex: 1;
+  min-width: 0;
+  font-size: 24rpx;
+}
+.reg-footer-btns {
+  display: flex;
+  gap: 14rpx;
+  flex-shrink: 0;
+}

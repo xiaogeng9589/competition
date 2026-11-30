@@ -1,1 +1,6 @@
-/* Shared styles in app.wxss. */
+.ask-entry {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 28rpx 32rpx;
+}

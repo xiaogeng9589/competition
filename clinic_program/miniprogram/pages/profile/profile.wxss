@@ -1,1 +1,22 @@
-/* Shared styles in app.wxss. */
+.user-card {
+  display: flex;
+  align-items: center;
+  gap: 24rpx;
+}
+.user-avatar {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 50%;
+  background: #e8f1ed;
+  color: #1f6b55;
+  font-size: 38rpx;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.user-info {
+  flex: 1;
+  min-width: 0;
+}

@@ -1,6 +1,6 @@
 ---
 name: clinical-table-borders
-description: 修复或实现桂医云处方、收费等可编辑表格的单层边框，覆盖 Element Plus 输入框、下拉框、数量框和搜索框的悬停与聚焦状态；普通独立表单不适用。
+description: 修复或实现桂诊云处方、收费等可编辑表格的单层边框，覆盖 Element Plus 输入框、下拉框、数量框和搜索框的悬停与聚焦状态；普通独立表单不适用。
 ---
 
 # 可编辑表格单层边框
@@ -44,4 +44,4 @@ description: 修复或实现桂医云处方、收费等可编辑表格的单层�
 
 检查 wrapper 与所属控件高度一致，宽度差仅来自预期的单元格分隔线。点击下拉框的外层 wrapper，避免测试被内部占位文本覆盖的透明 input。确认选择、输入、键盘搜索、分组及金额计算继续工作。
 
-现有实现位于 `clinic_web/src/views/outpatient/components/PrescriptionEditor.vue`、`PrescriptionDrugRows.vue` 和 `InfusionPrescriptionRows.vue`。完成构建后按实际运行容器同步代码或静态产物，再验证用户访问的页面。
+现有实现位于 `clinic_web/src/views/outpatient/components/PrescriptionEditor.vue`、`PrescriptionDrugRows.vue` 和 `InfusionPrescriptionRows.vue`。完成构建后按 `docker-dev-demo-ops` 规范同步运行容器或重建演示镜像，再验证用户访问的页面。

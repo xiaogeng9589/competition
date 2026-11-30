@@ -1,42 +1,70 @@
-<view class="page"
-  ><view class="avatar" style="margin-top: 50rpx">禾</view
-  ><view class="page-title" style="margin-top: 34rpx">您好，欢迎回来</view
-  ><view class="subtitle">登录后，查看属于您的诊所服务。</view
-  ><view class="notice"
-    >比赛原型 · 演示账号登录 当前未接入微信手机号授权或短信验证码。</view
-  ><view class="card"
-    ><text class="field-label">演示账号</text
-    ><t-input
-      class="field"
-      value="{{username}}"
-      bind:change="username"
-      maxlength="60"
-    /><text class="field-label">密码</text
-    ><t-input
-      class="field"
-      type="password"
-      value="{{password}}"
-      bind:change="password"
-      placeholder="请输入演示密码"
-      maxlength="100"
-    /><view class="body">体验密码：PatientDemo2026!</view></view
-  ><t-checkbox
-    checked="{{agreed}}"
-    bind:change="consent"
-    borderless
-    label="我已知晓演示数据说明"
-    content="演示使用虚构患者资料；提交内容将保存至项目后台，请勿填写真实隐私。"
-  /><view wx:if="error" class="notice error">{{error}}</view
-  ><t-button
-    theme="primary"
-    variant="base"
-    block
-    size="large"
-    class="primary"
-    style="margin-top: 30rpx"
-    bind:tap="submit"
-    loading="{{busy}}"
-    disabled="{{busy || !enabled}}"
-    >{{enabled ? '登录体验' : '演示登录未开放'}}</t-button
-  ></view
->
+<view class="page">
+  <view class="login-head">
+    <view class="login-title">{{clinicName}}</view>
+    <view class="muted" style="margin-top: 8rpx">使用诊所建档手机号登录，新手机号将自动建档</view>
+  </view>
+
+  <view class="card">
+    <text class="field-label field-label-first">手机号</text>
+    <input
+      class="input"
+      type="number"
+      value="{{phone}}"
+      maxlength="11"
+      placeholder="请输入11位手机号"
+      bindinput="inputPhone"
+    />
+
+    <text class="field-label">验证码</text>
+    <view class="code-row">
+      <input
+        class="input code-input"
+        type="number"
+        value="{{code}}"
+        maxlength="6"
+        placeholder="演示验证码 123456"
+        bindinput="inputCode"
+      />
+      <view
+        class="btn btn-light btn-sm code-btn"
+        hover-class="btn-hover"
+        bindtap="sendCode"
+      >获取验证码</view>
+    </view>
+
+    <text class="field-label">姓名（新患者选填）</text>
+    <input
+      class="input"
+      value="{{name}}"
+      maxlength="50"
+      placeholder="老患者自动匹配档案，新手机号可填姓名"
+      bindinput="inputName"
+    />
+
+    <view class="demo-bar">
+      <text class="muted">快捷填入诊所已有患者：</text>
+      <view class="chips" style="margin-top: 12rpx">
+        <view
+          wx:for="{{demoPhones}}"
+          wx:key="phone"
+          class="chip"
+          data-phone="{{item.phone}}"
+          bindtap="fillDemo"
+        >{{item.label}}</view>
+      </view>
+    </view>
+  </view>
+
+  <view class="consent-row" bindtap="toggleConsent">
+    <view class="checkbox {{agreed ? 'checked' : ''}}">{{agreed ? '✓' : ''}}</view>
+    <text class="consent-text">我已知晓演示数据说明（使用虚构资料，请勿填写真实隐私）</text>
+  </view>
+
+  <view wx:if="{{error}}" class="notice-error">{{error}}</view>
+
+  <view
+    class="btn btn-primary {{busy || !enabled ? 'btn-disabled' : ''}}"
+    hover-class="btn-hover"
+    bindtap="submit"
+  >{{enabled ? (busy ? '登录中…' : '登录') : '演示登录未开放'}}</view>
+</view>

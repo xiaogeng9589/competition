@@ -1,0 +1,136 @@
+<view class="page has-footer">
+  <view wx:if="{{loading}}" class="card">
+    <view class="muted">正在加载医生与号源…</view>
+  </view>
+
+  <view wx:elif="{{!bookingEnabled}}" class="card">
+    <view class="title">暂未开放线上预约</view>
+    <view class="body" style="margin-top: 12rpx">请直接到店挂号或致电诊所咨询出诊安排。</view>
+  </view>
+
+  <view wx:elif="{{!doctors.length}}" class="card">
+    <view class="title">暂无可预约医生</view>
+    <view class="body" style="margin-top: 12rpx">诊所尚未配置出诊医生，请稍后再试或联系前台。</view>
+  </view>
+
+  <block wx:else>
+    <view class="card">
+      <view class="section-head" style="margin-top: 0">
+        <text class="section-title">选择医生</text>
+      </view>
+      <view class="doc-list">
+        <view
+          wx:for="{{doctors}}"
+          wx:key="doctor_id"
+          class="doc-row {{selectedDoctorId === item.doctor_id ? 'active' : ''}}"
+          data-id="{{item.doctor_id}}"
+          bindtap="pickDoctor"
+        >
+          <view class="doc-avatar">{{item.initial}}</view>
+          <view class="doc-mid">
+            <text class="title">{{item.name}}</text>
+            <view class="tag tag-gray">{{item.dept_name}}</view>
+          </view>
+          <text class="doc-fee">¥{{item.fee}}</text>
+        </view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="section-head" style="margin-top: 0">
+        <text class="section-title">选择日期</text>
+      </view>
+      <scroll-view scroll-x class="date-scroll">
+        <view class="date-row">
+          <view
+            wx:for="{{dates}}"
+            wx:key="date"
+            class="date-pill {{selectedDate === item.date ? 'active' : ''}}"
+            data-date="{{item.date}}"
+            bindtap="pickDate"
+          >
+            <view class="date-pill-top">{{item.label}}</view>
+            <view class="date-pill-sub">{{item.short}}</view>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+
+    <view class="card">
+      <view class="section-head" style="margin-top: 0">
+        <text class="section-title">选择时段</text>
+      </view>
+      <view wx:if="{{slotsLoading}}" class="muted">正在查询剩余号源…</view>
+      <view wx:elif="{{slotsReason}}" class="notice" style="margin-bottom: 0">{{slotsReason}}</view>
+      <view wx:else class="slot-grid">
+        <view
+          wx:for="{{slots}}"
+          wx:key="period"
+          class="slot-card {{selectedPeriod === item.period ? 'active' : ''}} {{!item.available ? 'disabled' : ''}}"
+          data-period="{{item.period}}"
+          bindtap="pickPeriod"
+        >
+          <view class="slot-title">{{item.label}}</view>
+          <view class="slot-time">{{item.time_range}}</view>
+          <view class="slot-rem">{{item.available ? '余 ' + item.remaining + ' 号' : (item.reason || '不可约')}}</view>
+        </view>
+      </view>
+
+      <block wx:if="{{bookingMode === 'interval' && selectedTimes.length > 0}}">
+        <view class="field-label">选择时间点</view>
+        <view class="chips">
+          <view
+            wx:for="{{selectedTimes}}"
+            wx:key="*this"
+            class="chip {{selectedVisitTime === item ? 'active' : ''}}"
+            data-time="{{item}}"
+            bindtap="pickTime"
+          >{{item}}</view>
+        </view>
+      </block>
+    </view>
+
+    <view class="card">
+      <view class="section-head" style="margin-top: 0">
+        <text class="section-title">就诊信息</text>
+      </view>
+
+      <view class="segmented">
+        <view
+          class="segmented-item {{visitKind === '初诊' ? 'active' : ''}}"
+          data-kind="初诊"
+          bindtap="pickVisitKind"
+        >初诊</view>
+        <view
+          class="segmented-item {{visitKind === '复诊' ? 'active' : ''}}"
+          data-kind="复诊"
+          bindtap="pickVisitKind"
+        >复诊</view>
+      </view>
+
+      <text class="field-label field-label-first">主诉补充（选填）</text>
+      <textarea
+        class="textarea"
+        value="{{precheckNote}}"
+        placeholder="可提前填写主要不适、持续时间或用药情况"
+        maxlength="1000"
+        bindinput="inputNote"
+      />
+      <view class="counter">{{precheckNote.length}} / 1000</view>
+    </view>
+
+    <view wx:if="{{error}}" class="notice-error">{{error}}</view>
+
+    <view class="footer-bar">
+      <view class="footer-left">
+        <view class="footer-price">¥{{selectedFee}}</view>
+        <view class="muted ellipsis">到店支付 · {{selectedDoctorName}} {{selectedDate}}</view>
+      </view>
+      <view
+        class="btn btn-primary footer-btn {{submitting || !selectedPeriod ? 'btn-disabled' : ''}}"
+        hover-class="btn-hover"
+        bindtap="submit"
+      >{{submitting ? '提交中…' : '确认挂号'}}</view>
+    </view>
+  </block>
+</view>

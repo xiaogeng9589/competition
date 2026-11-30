@@ -1,0 +1,108 @@
+<view class="page has-footer">
+  <view wx:if="{{loading}}" class="card">
+    <view class="muted">正在读取本人档案…</view>
+  </view>
+
+  <block wx:else>
+    <view class="card">
+      <view>
+        <view class="list-item">
+          <text class="list-label">姓名</text>
+          <text class="list-value">{{name}}</text>
+        </view>
+        <view class="list-item">
+          <text class="list-label">手机号</text>
+          <text class="list-value">{{maskedPhone}}</text>
+        </view>
+      </view>
+      <view class="tag tag-gray" style="margin-top: 20rpx">如需更正请联系诊所</view>
+    </view>
+
+    <view class="card">
+      <text class="field-label field-label-first">性别</text>
+      <view class="segmented" style="margin-bottom: 0">
+        <view
+          class="segmented-item {{gender === 1 ? 'active' : ''}}"
+          data-gender="1"
+          bindtap="pickGender"
+        >男</view>
+        <view
+          class="segmented-item {{gender === 2 ? 'active' : ''}}"
+          data-gender="2"
+          bindtap="pickGender"
+        >女</view>
+      </view>
+
+      <text class="field-label">出生日期</text>
+      <picker
+        mode="date"
+        value="{{birthDate}}"
+        start="1920-01-01"
+        end="{{maxDate}}"
+        bindchange="pickBirthDate"
+      >
+        <view class="input picker-input">
+          <text class="{{birthDate ? '' : 'muted'}}">{{birthDate || '请选择出生日期'}}</text>
+          <text class="list-arrow">›</text>
+        </view>
+      </picker>
+
+      <text class="field-label">常住地址</text>
+      <input
+        class="input"
+        value="{{address}}"
+        placeholder="例如：万秀区……"
+        maxlength="200"
+        bindinput="inputAddress"
+      />
+
+      <text class="field-label">过敏史</text>
+      <view class="chips" style="margin-bottom: 14rpx">
+        <view
+          wx:for="{{allergyPresets}}"
+          wx:key="*this"
+          class="chip"
+          data-tag="{{item}}"
+          bindtap="appendAllergy"
+        >+ {{item}}</view>
+      </view>
+      <textarea
+        class="textarea compact-textarea"
+        value="{{allergyHistory}}"
+        placeholder="请填写药物、食物或其他过敏情况"
+        maxlength="500"
+        bindinput="inputAllergy"
+      />
+      <view class="counter">{{allergyHistory.length}} / 500</view>
+
+      <text class="field-label">既往史</text>
+      <view class="chips" style="margin-bottom: 14rpx">
+        <view
+          wx:for="{{pastPresets}}"
+          wx:key="*this"
+          class="chip"
+          data-tag="{{item}}"
+          bindtap="appendPast"
+        >+ {{item}}</view>
+      </view>
+      <textarea
+        class="textarea compact-textarea"
+        value="{{pastHistory}}"
+        placeholder="请填写慢性病史、手术史或长期用药史"
+        maxlength="500"
+        bindinput="inputPast"
+      />
+      <view class="counter">{{pastHistory.length}} / 500</view>
+    </view>
+
+    <view wx:if="{{error}}" class="notice-error">{{error}}</view>
+
+    <view class="footer-bar">
+      <view
+        class="btn btn-primary {{saving ? 'btn-disabled' : ''}}"
+        hover-class="btn-hover"
+        bindtap="save"
+      >{{saving ? '保存中…' : '保存'}}</view>
+    </view>
+  </block>
+</view>

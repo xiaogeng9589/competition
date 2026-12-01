@@ -363,6 +363,47 @@ html.dark .el-card {
   margin: -3px 0 0 2px;
 }
 
+// 表格统一圆角，跟随全局 --custom-radius，同时避免四角双线或直角溢出
+.el-table {
+  --art-table-radius: calc(var(--custom-radius) / 2 + 2px);
+
+  overflow: hidden;
+  border-radius: var(--art-table-radius);
+
+  &:not(.el-table--border) {
+    border: 1px solid var(--el-border-color-lighter);
+
+    .el-table__inner-wrapper::before {
+      display: none;
+    }
+
+    &:not([style*='height']) .el-table__body tr:last-child td.el-table__cell {
+      border-bottom: 0;
+    }
+  }
+
+  &.el-table--border {
+    border: 1px solid var(--el-table-border-color);
+
+    &::before,
+    &::after,
+    .el-table__inner-wrapper::before,
+    .el-table__inner-wrapper::after,
+    .el-table__border-left-patch {
+      display: none;
+    }
+
+    th.el-table__cell:last-child,
+    td.el-table__cell:last-child {
+      border-right: 0;
+    }
+
+    &:not([style*='height']) .el-table__body tr:last-child td.el-table__cell {
+      border-bottom: 0;
+    }
+  }
+}
+
 // 去除 el-dropdown 鼠标放上去出现的边框
 .el-tooltip__trigger:focus-visible {
   outline: unset;

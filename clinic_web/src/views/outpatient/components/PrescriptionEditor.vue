@@ -1,6 +1,6 @@
 <template>
   <section class="rx-editor" aria-label="开处方">
-    <header ref="toolbarElement" class="rx-toolbar art-card-xs">
+    <header v-if="!primarySectionKind" :ref="setToolbarElement" class="rx-toolbar art-card-xs">
       <strong>开处方</strong>
       <ElButton size="small" :disabled="readonly" @click="showTemplates = true">处方模板</ElButton>
       <ElButton
@@ -17,6 +17,7 @@
           v-for="kind in compactToolbar ? [] : kinds"
           :key="kind.key"
           size="small"
+          :class="{ 'is-open': isKindOpen(kind.key) }"
           :disabled="readonly"
           @click="addSection(kind.key)"
         >
@@ -49,12 +50,83 @@
       <article
         v-else
         class="rx-section art-card-xs"
-        :class="{ 'herbal-section': kind.key === 'herbal' }"
+        :class="{
+          'herbal-section': kind.key === 'herbal',
+          'is-primary-section': primarySectionKind?.key === kind.key
+        }"
       >
-        <header class="rx-section-header">
-          <ArtSvgIcon :icon="kind.icon" :class="['kind-icon', kind.key]" /><span>{{
-            kind.title
-          }}</span>
+        <header
+          v-if="primarySectionKind?.key === kind.key"
+          :ref="setToolbarElement"
+          class="rx-toolbar rx-toolbar--unified"
+        >
+          <div class="rx-section-title">
+            <ArtSvgIcon :icon="kind.icon" :class="['kind-icon', kind.key]" />
+            <strong>{{ kind.title }}</strong>
+          </div>
+          <template v-if="kind.key === 'herbal'">
+            <ElSelect v-model="regimen.form" size="small" class="herb-form" :disabled="readonly"
+              ><ElOption label="饮片" value="饮片" /><ElOption label="颗粒" value="颗粒"
+            /></ElSelect>
+            <ElCheckbox v-model="regimen.processing" :disabled="readonly">加工</ElCheckbox>
+          </template>
+          <span class="toolbar-divider" aria-hidden="true" />
+          <ElButton size="small" :disabled="readonly" @click="showTemplates = true"
+            >处方模板</ElButton
+          >
+          <ElButton
+            class="icon-button"
+            size="small"
+            :disabled="readonly"
+            title="暂存病历与处方"
+            aria-label="暂存病历与处方"
+            @click="emit('save')"
+            ><ArtSvgIcon icon="ri:save-line"
+          /></ElButton>
+          <ElButton
+            v-if="!readonly"
+            class="icon-button"
+            size="small"
+            :aria-label="`删除${kind.title}`"
+            :title="`删除${kind.title}`"
+            @click="removeSection(kind.key)"
+            ><ArtSvgIcon icon="ri:delete-bin-line"
+          /></ElButton>
+          <div class="rx-types">
+            <ElButton
+              v-for="itemKind in compactToolbar ? [] : kinds"
+              :key="itemKind.key"
+              size="small"
+              :class="{ 'is-open': isKindOpen(itemKind.key) }"
+              :disabled="readonly"
+              @click="addSection(itemKind.key)"
+            >
+              <ArtSvgIcon :icon="itemKind.icon" :class="['kind-icon', itemKind.key]" />{{
+                itemKind.label
+              }}
+            </ElButton>
+            <ElDropdown v-if="!readonly && compactToolbar" trigger="click" @command="handleMenu">
+              <ElButton text size="small" class="icon-button" aria-label="更多处方操作">
+                <ArtSvgIcon icon="ri:more-2-fill" />
+              </ElButton>
+              <template #dropdown>
+                <ElDropdownMenu>
+                  <ElDropdownItem v-for="itemKind in kinds" :key="itemKind.key" :command="itemKind.key">
+                    <ArtSvgIcon :icon="itemKind.icon" :class="['kind-icon', itemKind.key]" />{{
+                      itemKind.label
+                    }}
+                  </ElDropdownItem>
+                </ElDropdownMenu>
+              </template>
+            </ElDropdown>
+          </div>
+        </header>
+
+        <header v-else class="rx-section-header">
+          <div class="rx-section-title">
+            <ArtSvgIcon :icon="kind.icon" :class="['kind-icon', kind.key]" />
+            <strong>{{ kind.title }}</strong>
+          </div>
           <template v-if="kind.key === 'herbal'">
             <ElSelect v-model="regimen.form" size="small" class="herb-form" :disabled="readonly"
               ><ElOption label="饮片" value="饮片" /><ElOption label="颗粒" value="颗粒"
@@ -64,22 +136,7 @@
           <div class="section-actions" v-if="!readonly">
             <ElButton
               text
-              class="icon-button"
-              title="处方模板"
-              aria-label="处方模板"
-              @click="showTemplates = true"
-              ><ArtSvgIcon icon="ri:file-list-2-line"
-            /></ElButton>
-            <ElButton
-              text
-              class="icon-button"
-              title="暂存病历与处方"
-              aria-label="暂存病历与处方"
-              @click="emit('save')"
-              ><ArtSvgIcon icon="ri:save-line"
-            /></ElButton>
-            <ElButton
-              text
+              size="small"
               class="icon-button"
               :aria-label="`删除${kind.title}`"
               :title="`删除${kind.title}`"
@@ -104,6 +161,7 @@
           v-if="kind.key === 'infusion'"
           v-model="items"
           :readonly="readonly"
+          @open-catalog="(group, groupRegimen) => openDrugCatalog('infusion', group, groupRegimen)"
         >
           <template #search="{ group, regimen: groupRegimen }">
             <div
@@ -144,48 +202,46 @@
           <div
             v-for="item in sectionLines(kind.key)"
             :key="items.indexOf(item)"
-            class="rx-line"
+            class="rx-line herb-cell"
             :class="{ 'herb-no-stock': herbalStockIssue(item) }"
           >
-            <div class="line-name"
-              ><strong>{{ item.name }}</strong
-              ><span v-if="herbalStockIssue(item)" class="herb-stock-error" role="status">{{
-                herbalStockIssue(item)
-              }}</span>
-              <small>{{ item.spec }}</small
-              ><small v-if="item.remark">{{ item.remark }}</small></div
-            >
-            <ElTooltip v-if="kind.key !== 'herbal' && item.allowSplitSale" content="拆零销售"
-              ><ElSwitch
-                v-model="item.isSplitSale"
-                size="small"
-                :disabled="readonly"
-                @change="item.unit = item.isSplitSale ? item.minPackUnit : item.originalUnit"
-            /></ElTooltip>
-            <ElInputNumber
-              v-model="item.quantity"
-              :min="0.001"
-              :precision="3"
-              :max="9999"
-              size="small"
-              controls-position="right"
-              :controls="false"
-              placeholder="用量"
-              :disabled="readonly"
-              :aria-label="`${item.name}数量`"
-            />
-            <span>{{ item.isSplitSale ? item.minPackUnit : item.unit }}</span>
-            <span v-if="kind.key !== 'herbal'" class="line-price"
-              >¥{{ linePrice(item).toFixed(2) }}</span
-            >
-            <ElButton
-              v-if="!readonly"
-              text
-              class="icon-button"
-              :aria-label="`移除${item.name}`"
-              @click="removeLine(item)"
-              ><ArtSvgIcon icon="ri:close-line"
-            /></ElButton>
+            <div class="herb-cell-head">
+              <strong class="herb-name" :title="item.name">{{ item.name }}</strong>
+              <button
+                v-if="!readonly"
+                type="button"
+                class="herb-remove-btn"
+                :aria-label="`移除${item.name}`"
+                :title="`移除${item.name}`"
+                @click="removeLine(item)"
+              >
+                <ArtSvgIcon icon="ri:close-line" />
+              </button>
+            </div>
+            <div class="herb-cell-foot">
+              <div class="herb-meta">
+                <span v-if="herbalStockIssue(item)" class="herb-stock-error" role="status">{{
+                  herbalStockIssue(item)
+                }}</span>
+                <small v-if="item.spec">{{ item.spec }}</small>
+                <small v-if="item.remark">{{ item.remark }}</small>
+              </div>
+              <div class="herb-qty">
+                <ElInputNumber
+                  v-model="item.quantity"
+                  :min="0.001"
+                  :precision="3"
+                  :max="9999"
+                  size="small"
+                  controls-position="right"
+                  :controls="false"
+                  placeholder="用量"
+                  :disabled="readonly"
+                  :aria-label="`${item.name}数量`"
+                />
+                <span class="herb-unit">{{ item.isSplitSale ? item.minPackUnit : item.unit }}</span>
+              </div>
+            </div>
           </div>
         </div>
         <div v-if="kind.key === 'herbal'" class="herbal-regimen">
@@ -244,12 +300,11 @@
               :ref="(el) => setSearchElement(kind.key, el)"
             >
               <button
-                v-if="kind.key === 'western'"
                 type="button"
                 class="search-leading"
                 title="药品目录"
                 aria-label="药品目录"
-                @click.stop="openDrugCatalog"
+                @click.stop="openDrugCatalog(kind.key)"
                 ><ArtSvgIcon icon="ri:file-list-2-line"
               /></button>
               <ElInput
@@ -357,6 +412,7 @@
 
     <DrugCatalogDialog
       v-model="showDrugCatalog"
+      :initial-group="drugCatalogInitialGroup"
       :existing-drug-ids="items.flatMap((item) => (item.drugId ? [item.drugId] : []))"
       :existing-service-ids="services.map((item) => item.id)"
       @add="addCatalogDrugs"
@@ -411,16 +467,29 @@
 
   const props = defineProps<{ readonly: boolean }>()
   const toolbarElement = ref<HTMLElement>()
+  const setToolbarElement = (el: unknown) => {
+    if (el instanceof HTMLElement) toolbarElement.value = el
+  }
   const { width: toolbarWidth } = useElementSize(toolbarElement)
-  const compactToolbar = computed(() => toolbarWidth.value > 0 && toolbarWidth.value <= 640)
+  const compactToolbar = computed(() => toolbarWidth.value > 0 && toolbarWidth.value <= 680)
   const emit = defineEmits<{ save: []; 'clear-herbal': [] }>()
   const items = defineModel<PrescriptionLine[]>({ required: true })
   const services = defineModel<PrescriptionService[]>('services', { required: true })
   const regimen = defineModel<HerbalRegimen>('regimen', { required: true })
   const showDrugCatalog = ref(false)
-  function openDrugCatalog() {
+  const drugCatalogInitialGroup = ref('western')
+  function openDrugCatalog(
+    initialGroup = 'western',
+    group?: number,
+    groupRegimen?: InfusionRegimen
+  ) {
     if (props.readonly) return
     closeSearch()
+    drugCatalogInitialGroup.value = initialGroup
+    if (initialGroup === 'infusion' && group != null) {
+      infusionGroup.value = group
+      if (groupRegimen) infusionRegimen.value = { ...groupRegimen }
+    }
     showDrugCatalog.value = true
   }
   function addCatalogDrugs(entries: CatalogEntry[]) {
@@ -434,7 +503,23 @@
     const projectRows = entries.filter(
       (row) => row.service?.enabled && !services.value.some((item) => item.id === row.id)
     )
-    items.value = [...items.value, ...drugs.map((drug) => toLine(drug, drug.catalogKind))]
+    const newLines = drugs.map((drug) => {
+      const line = toLine(drug, drug.catalogKind)
+      if (drug.catalogKind === 'infusion') {
+        const first = sectionLines('infusion').find(
+          (item) => (item.groupNo || 1) === infusionGroup.value
+        )
+        const groupRegimen = first || infusionRegimen.value
+        Object.assign(line, {
+          usage: groupRegimen.usage || '静脉滴注',
+          frequency: groupRegimen.frequency || '每天1次',
+          days: groupRegimen.days || 1,
+          dropRate: groupRegimen.dropRate || '60 滴/分钟'
+        })
+      }
+      return line
+    })
+    items.value = [...items.value, ...newLines]
     services.value = [
       ...services.value,
       ...projectRows.map((row) => ({ ...row.service!, quantity: 1 }))
@@ -459,6 +544,11 @@
         (k.key === 'service' && services.value.length)
     )
   )
+  const primarySectionKind = computed(() => {
+    const first = visibleKinds.value[0]
+    return first && first.key !== 'service' ? first : null
+  })
+  const isKindOpen = (kind: PrescriptionKind) => visibleKinds.value.some((k) => k.key === kind)
   const sectionLines = (kind: PrescriptionKind) =>
     items.value.filter((item) => prescriptionKind(item) === kind)
   const volumeOptions = computed(() =>
@@ -845,25 +935,66 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 50px;
+    min-height: 44px;
     padding: 6px 12px;
+    margin-bottom: 12px;
     background: var(--el-bg-color);
+  }
+  .rx-toolbar--unified {
+    margin-bottom: 0;
+    background: color-mix(in srgb, var(--el-color-primary) 6%, transparent);
+    border-bottom: 1px solid var(--el-border-color-lighter);
+    border-radius: inherit;
+    border-bottom-right-radius: 0;
+    border-bottom-left-radius: 0;
+  }
+  .rx-section-title {
+    display: inline-flex;
+    flex-shrink: 0;
+    gap: 6px;
+    align-items: center;
+    color: var(--el-text-color-primary);
+
+    .kind-icon {
+      margin-right: 0;
+    }
+
+    strong {
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+  }
+  .toolbar-divider {
+    flex-shrink: 0;
+    width: 1px;
+    height: 14px;
+    margin: 0 2px;
+    background: var(--el-border-color-lighter);
   }
   .rx-toolbar :deep(.el-button) {
     --el-button-text-color: var(--el-text-color-regular);
     --el-button-border-color: transparent;
-    --el-button-hover-text-color: var(--el-text-color-primary);
-    --el-button-hover-border-color: var(--el-text-color-primary);
-    --el-button-hover-bg-color: var(--el-fill-color-light);
-    --el-button-active-text-color: var(--el-text-color-primary);
-    --el-button-active-border-color: var(--el-text-color-primary);
-    --el-button-active-bg-color: var(--el-fill-color);
+    --el-button-bg-color: transparent;
+    --el-button-hover-text-color: var(--el-color-primary);
+    --el-button-hover-border-color: color-mix(in srgb, var(--el-color-primary) 35%, transparent);
+    --el-button-hover-bg-color: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+    --el-button-active-text-color: var(--el-color-primary);
+    --el-button-active-border-color: var(--el-color-primary);
+    --el-button-active-bg-color: color-mix(in srgb, var(--el-color-primary) 16%, transparent);
     color: var(--el-button-text-color);
+    background-color: var(--el-button-bg-color);
     border-color: var(--el-button-border-color);
+  }
+  .rx-toolbar :deep(.el-button.is-open) {
+    color: var(--el-color-primary);
+    background-color: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+    border-color: color-mix(in srgb, var(--el-color-primary) 26%, transparent);
   }
   .rx-toolbar :deep(.el-button:not(.is-disabled):hover),
   .rx-toolbar :deep(.el-button:not(.is-disabled):focus-visible) {
-    border-color: var(--el-color-primary);
+    border-color: color-mix(in srgb, var(--el-color-primary) 42%, transparent);
   }
   .rx-toolbar strong {
     font-size: 14px;
@@ -874,7 +1005,7 @@
     align-items: center;
     flex-wrap: nowrap;
     flex-shrink: 0;
-    gap: 8px;
+    gap: 6px;
     margin-left: auto;
   }
   .rx-editor :deep(.el-button + .el-button) {
@@ -900,8 +1031,8 @@
     color: var(--el-color-warning);
   }
   .rx-section {
-    margin-bottom: 16px;
-    overflow: visible;
+    margin-bottom: 12px;
+    overflow: hidden;
     background: var(--el-bg-color);
   }
   // 处方表格由单元格绘制边界，控件不再叠加独立的边框或焦点描边。
@@ -926,13 +1057,13 @@
     height: 100%;
   }
   .rx-section-header {
+    box-sizing: border-box;
     display: flex;
     align-items: center;
-    gap: 4px;
-    min-height: 42px;
-    padding: 4px 12px;
-    border-radius: 8px 8px 0 0;
-    background: var(--el-fill-color-light);
+    gap: 8px;
+    min-height: 44px;
+    padding: 6px 12px;
+    background: color-mix(in srgb, var(--el-color-primary) 6%, transparent);
     border-bottom: 1px solid var(--el-border-color-lighter);
     font-size: 14px;
   }
@@ -999,7 +1130,7 @@
     display: flex;
     min-width: 0;
     min-height: 39px;
-    border-radius: 0 0 8px 8px;
+    border-radius: 0;
     overflow: hidden;
   }
   .rx-search > .el-input {
@@ -1057,66 +1188,144 @@
   .herbal-section {
     container-type: inline-size;
   }
-  .herb-lines .rx-line {
+  .herb-lines .herb-cell {
     position: relative;
-    flex-wrap: nowrap;
-    min-width: 0;
-    min-height: 60px;
-    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: space-between;
     gap: 6px;
+    min-width: 0;
+    min-height: 64px;
+    padding: 8px 10px 8px 12px;
     border-right: 1px solid var(--el-border-color-lighter);
+    transition: background 0.16s ease;
+
     &:nth-child(4n) {
       border-right: 0;
     }
-    .line-name {
-      display: block;
-      min-width: 0;
-      flex: 1;
+
+    &:hover {
+      background: color-mix(in srgb, var(--el-color-primary) 3%, transparent);
     }
-    .line-name strong {
+
+    .herb-cell-head {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      justify-content: space-between;
+      min-width: 0;
+    }
+
+    .herb-name {
+      flex: 1;
+      min-width: 0;
       overflow: hidden;
+      font-size: 13px;
+      font-weight: 500;
+      line-height: 1.4;
+      color: var(--el-text-color-primary);
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-    .line-name small {
-      display: block;
-      white-space: normal;
-      overflow-wrap: anywhere;
-      font-size: 10px;
-    }
-    .el-input-number {
-      width: 48px;
-      height: auto;
-      align-self: stretch;
-    }
-    :deep(.el-input__wrapper) {
-      padding: 0 2px;
-      box-shadow: none;
+
+    .herb-remove-btn {
+      display: inline-flex;
+      flex-shrink: 0;
+      align-items: center;
+      justify-content: center;
+      width: 20px;
+      height: 20px;
+      padding: 0;
+      font-size: 13px;
+      color: var(--el-text-color-placeholder);
+      cursor: pointer;
       background: transparent;
+      border: 0;
+      border-radius: 50%;
+      outline: none;
+      opacity: 0.48;
+      transition:
+        opacity 0.16s ease,
+        color 0.16s ease,
+        background 0.16s ease;
+
+      &:hover,
+      &:focus-visible {
+        color: var(--el-color-danger);
+        background: var(--el-color-danger-light-9);
+        opacity: 1;
+      }
     }
+
+    &:hover .herb-remove-btn,
+    &:focus-within .herb-remove-btn {
+      color: var(--el-text-color-secondary);
+      opacity: 1;
+    }
+
+    .herb-cell-foot {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      justify-content: space-between;
+      min-width: 0;
+    }
+
+    .herb-meta {
+      display: flex;
+      flex: 1;
+      flex-wrap: wrap;
+      gap: 2px 6px;
+      align-items: center;
+      min-width: 0;
+
+      small {
+        font-size: 11px;
+        line-height: 1.3;
+        color: var(--el-text-color-secondary);
+        overflow-wrap: anywhere;
+      }
+    }
+
+    .herb-qty {
+      display: inline-flex;
+      flex-shrink: 0;
+      gap: 3px;
+      align-items: center;
+    }
+
+    .el-input-number {
+      width: 56px;
+      height: 24px;
+    }
+
+    :deep(.el-input__wrapper) {
+      height: 24px;
+      padding: 0 4px;
+      background: transparent;
+      box-shadow: none;
+    }
+
     :deep(.el-input__inner) {
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
       text-align: right;
     }
-    .icon-button {
-      position: absolute;
-      top: 0;
-      right: 0;
-      min-width: 18px;
-      padding: 0;
-      opacity: 0;
-    }
-    &:hover .icon-button,
-    &:focus-within .icon-button {
-      opacity: 1;
+
+    .herb-unit {
+      flex-shrink: 0;
+      font-size: 12px;
+      color: var(--el-text-color-secondary);
     }
   }
   .herb-stock-error {
     display: block;
     color: var(--el-color-danger);
     font-size: 11px;
-    line-height: 1.6;
+    line-height: 1.4;
   }
-  .herb-no-stock .line-name strong {
+  .herb-no-stock .herb-name {
     color: var(--el-color-danger);
   }
   .herb-no-stock {
@@ -1155,7 +1364,7 @@
     .herb-lines {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-    .herb-lines .rx-line:nth-child(2n) {
+    .herb-lines .herb-cell:nth-child(2n) {
       border-right: 0;
     }
   }
@@ -1163,7 +1372,7 @@
     .herb-lines {
       grid-template-columns: minmax(0, 1fr);
     }
-    .herb-lines .rx-line {
+    .herb-lines .herb-cell {
       border-right: 0;
     }
   }
@@ -1234,10 +1443,11 @@
 
 <style lang="scss">
   .el-popover.el-popper.rx-search-popper {
-    padding: 4px;
     max-width: calc(100vw - 32px);
+    padding: 0;
+    overflow: hidden;
     border-color: var(--art-card-border);
-    border-radius: 8px;
+    border-radius: calc(var(--custom-radius) / 2 + 2px);
     box-shadow: var(--el-box-shadow);
   }
   .rx-search-popper .search-results {
@@ -1246,6 +1456,8 @@
   .rx-search-popper .el-table {
     --el-table-header-bg-color: var(--el-fill-color-light);
     --el-table-row-hover-bg-color: var(--el-color-primary-light-8);
+    border: 0 !important;
+    border-radius: 0 !important;
     font-size: 13px;
   }
   .rx-search-popper .el-table .el-table__cell {
@@ -1273,6 +1485,7 @@
   }
   .rx-search-popper .el-pagination {
     justify-content: flex-end;
-    padding: 6px;
+    padding: 6px 10px;
+    border-top: 1px solid var(--el-border-color-lighter);
   }
 </style>

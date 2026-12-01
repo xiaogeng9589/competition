@@ -2,7 +2,12 @@
   <div class="infusion-editor">
     <ElScrollbar class="infusion-scroll">
       <div class="infusion-table" aria-label="输注处方分组">
-        <section v-for="group in groups" :key="group.number" class="infusion-group">
+        <section
+          v-for="group in groups"
+          :key="group.number"
+          class="infusion-group"
+          :class="{ 'has-search': !readonly }"
+        >
           <div
             class="group-number"
             :draggable="!readonly"
@@ -165,7 +170,15 @@
             </div>
           </div>
           <div v-if="!readonly" class="group-search">
-            <span class="search-marker"><ArtSvgIcon icon="ri:file-list-2-line" /></span>
+            <button
+              type="button"
+              class="search-marker"
+              title="药品目录"
+              aria-label="药品目录"
+              @click.stop="emit('open-catalog', group.number, group.first)"
+            >
+              <ArtSvgIcon icon="ri:file-list-2-line" />
+            </button>
             <slot name="search" :group="group.number" :regimen="group.first" />
           </div>
         </section>
@@ -194,6 +207,7 @@
     type InfusionRegimen
   } from './prescriptionTypes'
   const props = defineProps<{ readonly: boolean }>()
+  const emit = defineEmits<{ 'open-catalog': [group: number, regimen: InfusionRegimen] }>()
   const items = defineModel<PrescriptionLine[]>({ required: true })
   const emptyGroups = ref<number[]>([])
   const draftRegimens = ref<Record<number, InfusionRegimen>>({})
@@ -334,6 +348,9 @@
     color: var(--el-color-primary);
     border-right: 1px solid var(--el-border-color-lighter);
     cursor: grab;
+  }
+  .infusion-group.has-search .group-number {
+    border-bottom: 1px solid var(--el-border-color-lighter);
   }
   .grip {
     color: var(--el-text-color-placeholder);
@@ -477,11 +494,22 @@
     min-height: 39px;
   }
   .search-marker {
+    box-sizing: border-box;
     display: flex;
     align-items: center;
     justify-content: center;
+    padding: 0;
     color: var(--el-text-color-secondary);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
     border-right: 1px solid var(--el-border-color-lighter);
+
+    &:hover,
+    &:focus-visible {
+      color: var(--el-color-primary);
+      background: var(--el-fill-color-light);
+    }
   }
   .infusion-footer {
     display: flex;

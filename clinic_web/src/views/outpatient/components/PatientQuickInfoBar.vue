@@ -230,7 +230,7 @@
 <style scoped lang="scss">
   .quick-patient-box {
     --quick-divider-color: transparent;
-    --quick-field-radius: 6px;
+    --quick-field-radius: calc(var(--custom-radius) / 2 + 2px);
 
     display: flex;
     align-items: center;

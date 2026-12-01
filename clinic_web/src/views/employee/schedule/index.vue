@@ -695,7 +695,7 @@
 <style scoped lang="scss">
   .employee-schedule-page {
     min-width: 0;
-    background: var(--el-bg-color);
+    background: transparent;
   }
   .schedule-toolbar,
   .week-navigation,

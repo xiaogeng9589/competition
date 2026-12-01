@@ -666,7 +666,6 @@
     border-left: 0;
 
     --el-table-border-color: var(--el-border-color-lighter);
-    --el-table-header-bg-color: var(--el-fill-color-lighter);
     --el-table-row-hover-bg-color: var(--el-color-primary-light-9);
   }
 

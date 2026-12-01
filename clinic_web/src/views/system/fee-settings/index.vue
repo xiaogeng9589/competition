@@ -156,7 +156,7 @@
   .fee-settings-page {
     padding: 24px 20px;
     min-height: 100%;
-    background: var(--el-bg-color);
+    background: transparent;
   }
   .fee-rules-form {
     max-width: 860px;

@@ -818,7 +818,7 @@ onMounted(loadStocks)
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  background: var(--el-bg-color);
+  background: transparent;
 }
 
 .inventory-tabs {
@@ -826,11 +826,13 @@ onMounted(loadStocks)
   flex-direction: column;
   flex: 1;
   min-height: 0;
+  overflow: hidden;
 }
 
 .inventory-tabs :deep(> .el-tabs__header) {
   margin: 0;
   padding: 0 24px;
+  background: transparent;
   border-bottom: 1px solid var(--el-border-color-lighter);
 }
 

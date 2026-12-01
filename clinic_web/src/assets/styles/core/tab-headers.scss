@@ -7,4 +7,13 @@
   z-index: 5;
   flex-shrink: 0;
   background: var(--el-bg-color);
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+}
+
+// 卡片自身作为 ElTabs 容器时裁剪顶栏直角，避免遮盖上圆角
+.el-tabs.art-card,
+.el-tabs.art-card-sm,
+.el-tabs.art-card-xs {
+  overflow: hidden;
 }

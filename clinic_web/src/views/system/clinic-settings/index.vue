@@ -870,7 +870,7 @@
     flex-direction: column;
     gap: 14px;
     min-height: 0;
-    background: var(--el-bg-color);
+    background: transparent;
     color: var(--el-text-color-primary);
   }
   .page-header {
@@ -924,19 +924,35 @@
     width: 100%;
     padding: 12px 14px;
     border: 0;
-    border-radius: 8px;
+    border-radius: calc(var(--custom-radius) / 2 + 2px);
     background: transparent;
     color: var(--el-text-color-regular);
     cursor: pointer;
     text-align: left;
+    outline: none;
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease,
+      box-shadow 0.2s ease;
+
+    &:focus-visible {
+      box-shadow: inset 0 0 0 1.5px var(--el-color-primary);
+    }
   }
   .settings-nav button.active {
     color: var(--el-color-primary);
-    background: var(--el-color-primary-light-9);
+    background: color-mix(in srgb, var(--el-color-primary) 22%, transparent);
+    backdrop-filter: blur(14px);
+    box-shadow:
+      inset 0 0 0 1px color-mix(in srgb, var(--el-color-primary) 40%, transparent),
+      0 4px 14px color-mix(in srgb, var(--el-color-primary) 16%, transparent);
     font-weight: 600;
   }
   .settings-nav button:not(.active):hover {
-    background: var(--el-fill-color-light);
+    color: var(--el-text-color-primary);
+    background: color-mix(in srgb, var(--el-color-primary) 13%, transparent);
+    backdrop-filter: blur(12px);
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--el-color-primary) 24%, transparent);
   }
   .nav-divider {
     width: 100%;

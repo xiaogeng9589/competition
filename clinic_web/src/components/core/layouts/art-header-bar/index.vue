@@ -1,8 +1,9 @@
 <!-- 顶部栏 -->
 <template>
   <div
-    class="app-header-bar w-full bg-[var(--app-shell-bg,var(--default-bg-color))]"
+    class="app-header-bar w-full"
     :class="[
+      { 'is-dark-shell': isDark },
       tabStyle === 'tab-card' || tabStyle === 'tab-google' ? 'mb-5 max-sm:mb-3 !bg-box' : ''
     ]"
   >
@@ -334,7 +335,50 @@
 
 <style lang="scss" scoped>
   .app-header-bar {
-    background: var(--app-shell-bg, var(--default-bg-color)) !important;
+    background: transparent;
+
+    &:not(.is-dark-shell) {
+      &.\!bg-box {
+        background: rgb(255 255 255 / 56%) !important;
+        backdrop-filter: blur(18px) saturate(135%);
+      }
+
+      :deep(.hover\:bg-hover-color:hover) {
+        background-color: rgb(255 255 255 / 60%) !important;
+        backdrop-filter: blur(10px);
+      }
+
+      :deep(.art-pill-tabs .pill-track) {
+        background: rgb(255 255 255 / 56%);
+        backdrop-filter: blur(14px);
+        border: 1px solid rgb(255 255 255 / 76%);
+      }
+    }
+
+    &.is-dark-shell {
+      background: transparent;
+
+      &.\!bg-box {
+        background: rgb(14 19 34 / 38%) !important;
+        backdrop-filter: blur(20px) saturate(145%);
+      }
+
+      .header-brand {
+        color: #f1f6ff;
+        text-shadow: 0 1px 10px rgb(66 133 244 / 24%);
+      }
+
+      :deep(.hover\:bg-hover-color:hover) {
+        background-color: rgb(255 255 255 / 12%) !important;
+        backdrop-filter: blur(10px);
+      }
+
+      :deep(.art-pill-tabs .pill-track) {
+        background: rgb(14 20 38 / 42%);
+        backdrop-filter: blur(14px);
+        border: 1px solid rgb(162 196 255 / 16%);
+      }
+    }
   }
 
   .app-header-main {

@@ -1,5 +1,5 @@
 <template>
-  <div class="patient-info-card art-card-xs">
+  <div class="patient-info-card">
     <div class="quick-register-bar">
       <!-- 姓名/性别/岁/月/手机号 -->
       <PatientQuickInfoBar
@@ -319,7 +319,7 @@
     color: var(--el-text-color-regular);
     background: var(--el-bg-color);
     border-color: var(--el-border-color);
-    border-radius: 6px;
+    border-radius: calc(var(--custom-radius) / 2 + 2px);
     box-sizing: border-box;
 
     --el-button-size: 48px;

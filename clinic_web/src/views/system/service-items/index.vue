@@ -368,7 +368,7 @@
 <style scoped lang="scss">
   .service-page {
     min-height: 100%;
-    background: var(--el-bg-color);
+    background: transparent;
   }
   .catalog-header {
     position: sticky;
@@ -381,7 +381,6 @@
     min-height: 48px;
     padding: 0 20px;
     border-bottom: 1px solid var(--el-border-color-lighter);
-    background: var(--el-bg-color);
   }
   .category-tabs {
     display: flex;

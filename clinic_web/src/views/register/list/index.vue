@@ -768,7 +768,7 @@
   .register-page {
     min-height: 0;
     color: var(--el-text-color-primary);
-    background: var(--el-bg-color);
+    background: transparent;
   }
 
   .register-workbench {
@@ -777,7 +777,7 @@
     height: 100%;
     min-height: 0;
     overflow: visible;
-    background: var(--el-bg-color);
+    background: transparent;
   }
 
   .schedule-sidebar {
@@ -865,7 +865,7 @@
     border-radius: 9px;
 
     &:hover {
-      background: var(--el-fill-color-light);
+      background: color-mix(in srgb, var(--el-color-primary) 13%, transparent);
     }
 
     &.is-muted {
@@ -955,7 +955,7 @@
       background-color 0.18s ease;
 
     &:hover {
-      background: var(--el-fill-color-light);
+      background: color-mix(in srgb, var(--el-color-primary) 13%, transparent);
     }
 
     &.is-active {
@@ -1145,7 +1145,7 @@
   .view-switch {
     display: flex;
     padding: 3px;
-    background: var(--el-fill-color-light);
+    background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
     border-radius: 9px;
 
     button {
@@ -1159,12 +1159,15 @@
       background: transparent;
       border: 0;
       border-radius: 7px;
+      transition:
+        color 0.18s ease,
+        background-color 0.18s ease;
     }
 
     button.is-active {
       color: var(--el-color-primary);
-      background: var(--el-bg-color);
-      box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
+      background: color-mix(in srgb, var(--el-color-primary) 20%, transparent);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--el-color-primary) 32%, transparent);
     }
   }
 
@@ -1300,7 +1303,6 @@
     flex: 1;
     min-height: 0;
     width: 100%;
-    --el-table-header-bg-color: var(--el-fill-color-light);
   }
   .registration-table :deep(.el-table__cell) {
     padding: 9px 0;
@@ -1375,7 +1377,7 @@
     min-height: 0;
     padding: 14px;
     overflow: hidden;
-    background: var(--el-fill-color-extra-light);
+    background: transparent;
   }
 
   .queue-card {

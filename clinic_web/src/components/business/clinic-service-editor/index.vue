@@ -137,12 +137,15 @@
 <template>
   <section ref="root" class="clinic-service-editor art-card-xs" aria-label="诊疗项目">
     <header class="service-header">
-      <ArtSvgIcon icon="ri:hand-heart-fill" class="service-icon" />
-      <span>诊疗项目</span>
+      <div class="service-title">
+        <ArtSvgIcon icon="ri:hand-heart-fill" class="service-icon" />
+        <strong>诊疗项目</strong>
+      </div>
       <div v-if="!readonly" class="service-header-actions">
         <ElButton
           v-if="showSave"
           text
+          size="small"
           class="service-icon-button"
           title="暂存病历与处方"
           aria-label="暂存病历与处方"
@@ -151,6 +154,7 @@
         /></ElButton>
         <ElButton
           text
+          size="small"
           class="service-icon-button"
           title="清除诊疗项目"
           aria-label="清除诊疗项目"
@@ -341,17 +345,34 @@
   }
 
   .service-header {
+    box-sizing: border-box;
     display: flex;
-    gap: 6px;
+    gap: 8px;
     align-items: center;
-    min-height: 42px;
-    padding: 4px 12px;
+    min-height: 44px;
+    padding: 6px 12px;
     font-size: 14px;
-    background: var(--el-fill-color-light);
+    background: color-mix(in srgb, var(--el-color-primary) 6%, transparent);
     border-bottom: 1px solid var(--el-border-color-lighter);
   }
 
+  .service-title {
+    display: inline-flex;
+    flex-shrink: 0;
+    gap: 6px;
+    align-items: center;
+    color: var(--el-text-color-primary);
+
+    strong {
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.4;
+      white-space: nowrap;
+    }
+  }
+
   .service-icon {
+    font-size: 15px;
     color: var(--el-color-warning);
   }
 

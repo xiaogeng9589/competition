@@ -1,12 +1,12 @@
 <template>
-  <div class="personal-center" v-loading="loading">
+  <div class="personal-center" :class="{ 'is-embedded': embedded }" v-loading="loading">
     <ElResult v-if="loadFailed" icon="error" title="个人资料加载失败"
       ><template #extra><ElButton @click="loadUserInfo">重新加载</ElButton></template></ElResult
     >
     <template v-else>
-      <section class="identity-card">
+      <section class="identity-card" :class="{ 'art-card-sm': !embedded }">
         <div class="avatar-editor">
-          <ElAvatar :size="76" :src="userInfo.avatar || ''">{{ displayName.slice(0, 1) }}</ElAvatar>
+          <ElAvatar :size="72" :src="userInfo.avatar || ''">{{ displayName.slice(0, 1) }}</ElAvatar>
           <ElButton
             text
             type="primary"
@@ -26,7 +26,7 @@
         </div>
         <div class="identity-text"
           ><h1
-            >{{ displayName }} <ElTag>{{ roleLabel }}</ElTag></h1
+            >{{ displayName }} <ElTag size="small" effect="light">{{ roleLabel }}</ElTag></h1
           ><p>{{ userInfo.clinic?.name || userInfo.current_workspace?.name || '个人账号' }}</p
           ><span
             >{{ userInfo.username || '—' }} ·
@@ -36,8 +36,10 @@
         <ElButton type="primary" @click="openEdit" :disabled="!userInfo.id">编辑资料</ElButton>
       </section>
       <div class="profile-grid">
-        <section class="profile-panel art-card-sm">
-          <h3><ArtSvgIcon icon="ri:contacts-line" />个人资料</h3>
+        <section class="profile-panel" :class="{ 'art-card-sm': !embedded }">
+          <h3>
+            <span class="panel-icon"><ArtSvgIcon icon="ri:contacts-line" /></span>个人资料
+          </h3>
           <dl class="info-grid"
             ><div
               ><dt>姓名</dt><dd>{{ userInfo.real_name || '未填写' }}</dd></div
@@ -59,11 +61,11 @@
             ></dl
           >
         </section>
-        <section class="profile-panel art-card-sm">
-          <h3
-            ><ArtSvgIcon icon="ri:team-line" />我的科室
-            <span>{{ userInfo.departments?.length || 0 }} 个科室</span></h3
-          >
+        <section class="profile-panel" :class="{ 'art-card-sm': !embedded }">
+          <h3>
+            <span class="panel-icon"><ArtSvgIcon icon="ri:team-line" /></span>我的科室
+            <span class="panel-count">{{ userInfo.departments?.length || 0 }} 个科室</span>
+          </h3>
           <div v-if="userInfo.departments?.length" class="department-list"
             ><div v-for="dept in userInfo.departments" :key="dept.id" class="department-item"
               ><div class="department-icon"><ArtSvgIcon icon="ri:stethoscope-line" /></div
@@ -77,12 +79,12 @@
           <ElEmpty v-else :image-size="60" description="暂未分配科室" />
           <p class="panel-note">科室和岗位由管理员维护，如需调整请联系管理员。</p>
         </section>
-        <section class="profile-panel art-card-sm">
-          <h3
-            ><ArtSvgIcon icon="ri:hospital-line" />{{
+        <section class="profile-panel" :class="{ 'art-card-sm': !embedded }">
+          <h3>
+            <span class="panel-icon"><ArtSvgIcon icon="ri:hospital-line" /></span>{{
               userInfo.clinic ? '所属诊所' : '所属工作空间'
-            }}</h3
-          >
+            }}
+          </h3>
           <template v-if="userInfo.clinic"
             ><h4 class="clinic-name">{{ userInfo.clinic.name }}</h4
             ><dl class="details"
@@ -98,11 +100,13 @@
             :description="userInfo.current_workspace?.name || '暂无诊所信息'"
           />
         </section>
-        <section class="profile-panel art-card-sm">
-          <h3><ArtSvgIcon icon="ri:shield-keyhole-line" />账号安全</h3
-          ><div class="security-row"
+        <section class="profile-panel" :class="{ 'art-card-sm': !embedded }">
+          <h3>
+            <span class="panel-icon"><ArtSvgIcon icon="ri:shield-keyhole-line" /></span>账号安全
+          </h3>
+          <div class="security-row"
             ><div><h4>登录密码</h4><p>定期更新密码，保护个人账号</p></div
-            ><ElButton @click="openPassword">修改密码</ElButton></div
+            ><ElButton plain @click="openPassword">修改密码</ElButton></div
           >
           <dl class="details account-details"
             ><div
@@ -350,194 +354,260 @@
   .personal-center {
     padding: 12px 8px;
     color: var(--el-text-color-primary);
-  }
-  .avatar-editor {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 6px;
-    flex-shrink: 0;
-  }
-  .page-heading,
-  .security-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-  }
-  .page-heading {
-    margin-bottom: 20px;
-    h2 {
-      font-size: 22px;
-      font-weight: 600;
-    }
-    p {
-      margin-top: 6px;
-      font-size: 13px;
-      color: var(--el-text-color-secondary);
-    }
-  }
-  .identity-card {
-    display: flex;
-    align-items: center;
-    gap: 22px;
-    padding: 28px;
-    background: var(--el-bg-color);
-  }
-  .el-avatar {
-    flex-shrink: 0;
-    background: var(--el-color-primary-light-9);
-    color: var(--el-color-primary);
-    font-size: 30px;
-    font-weight: 600;
-  }
-  .identity-text {
-    flex: 1;
-    min-width: 0;
-    h1 {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 12px;
-      font-size: 24px;
-      font-weight: 600;
-    }
-    p {
-      margin: 8px 0 12px;
-      color: var(--el-text-color-regular);
-    }
-    span {
-      font-size: 13px;
-      color: var(--el-text-color-secondary);
-    }
-  }
-  .profile-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px;
-    margin-top: 20px;
-    align-items: start;
-  }
-  .profile-panel {
-    padding: 24px;
-    background: var(--el-bg-color);
-    > h3 {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      margin-bottom: 24px;
-      font-size: 16px;
-      font-weight: 600;
-      > span {
-        margin-left: auto;
-        font-size: 12px;
-        color: var(--el-text-color-secondary);
-        font-weight: 400;
+    background: transparent;
+
+    &.is-embedded {
+      max-width: 960px;
+      padding: 26px 28px 32px;
+
+      .identity-card,
+      .profile-panel {
+        background: color-mix(in srgb, var(--el-color-primary) 5%, transparent);
+        border: 0;
+        border-radius: calc(var(--custom-radius) / 2 + 4px);
+        box-shadow: none;
       }
     }
   }
-  .info-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 24px 16px;
-  }
-  dt {
-    font-size: 13px;
-    color: var(--el-text-color-secondary);
-  }
-  dd {
-    margin: 8px 0 0;
-    font-size: 14px;
-    overflow-wrap: anywhere;
-  }
-  .department-list {
-    display: grid;
-    gap: 16px;
-  }
-  .department-item {
+
+  .avatar-editor {
     display: flex;
-    gap: 14px;
-    h4 {
-      font-size: 15px;
-    }
-    p {
-      margin-top: 6px;
-      color: var(--el-text-color-secondary);
-      font-size: 13px;
-      line-height: 1.6;
-    }
-  }
-  .department-icon {
-    display: grid;
-    place-items: center;
-    width: 42px;
-    height: 42px;
+    flex-direction: column;
     flex-shrink: 0;
-    border-radius: 10px;
-    background: var(--el-color-primary-light-9);
-    color: var(--el-color-primary);
-    font-size: 22px;
+    gap: 6px;
+    align-items: center;
   }
-  .panel-note {
-    margin-top: 24px;
-    padding-top: 16px;
-    border-top: 1px solid var(--el-border-color-lighter);
-    font-size: 12px;
-    line-height: 1.6;
-    color: var(--el-text-color-secondary);
-  }
-  .clinic-name {
-    margin-bottom: 20px;
-    font-size: 17px;
-    font-weight: 600;
-  }
-  .details {
-    display: grid;
-    gap: 16px;
-    > div {
-      display: grid;
-      grid-template-columns: 80px 1fr;
-      gap: 16px;
-    }
-    dd {
-      margin: 0;
-      line-height: 1.6;
-    }
-  }
+
   .security-row {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 14px;
+    background: color-mix(in srgb, var(--el-color-primary) 6%, transparent);
+    border-radius: calc(var(--custom-radius) / 2 + 2px);
+
     h4 {
+      margin: 0;
       font-size: 14px;
-      font-weight: 500;
+      font-weight: 600;
     }
+
     p {
-      margin-top: 7px;
+      margin: 4px 0 0;
       font-size: 12px;
       color: var(--el-text-color-secondary);
     }
   }
-  .account-details {
-    margin-top: 28px;
+
+  .identity-card {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    padding: 22px 24px;
+    border-radius: calc(var(--custom-radius) / 2 + 4px);
   }
+
+  .el-avatar {
+    flex-shrink: 0;
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--el-color-primary);
+    background: color-mix(in srgb, var(--el-color-primary) 15%, transparent);
+  }
+
+  .identity-text {
+    flex: 1;
+    min-width: 0;
+
+    h1 {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin: 0;
+      font-size: 22px;
+      font-weight: 600;
+    }
+
+    p {
+      margin: 6px 0 8px;
+      font-size: 14px;
+      color: var(--el-text-color-regular);
+    }
+
+    span {
+      font-size: 12px;
+      color: var(--el-text-color-secondary);
+    }
+  }
+
+  .profile-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    align-items: stretch;
+    margin-top: 16px;
+  }
+
+  .profile-panel {
+    display: flex;
+    flex-direction: column;
+    padding: 20px 22px;
+    border-radius: calc(var(--custom-radius) / 2 + 4px);
+
+    > h3 {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      margin: 0 0 18px;
+      font-size: 15px;
+      font-weight: 600;
+    }
+  }
+
+  .panel-icon {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    font-size: 15px;
+    color: var(--el-color-primary);
+    background: color-mix(in srgb, var(--el-color-primary) 13%, transparent);
+    border-radius: calc(var(--custom-radius) / 2 + 2px);
+  }
+
+  .panel-count {
+    margin-left: auto;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--el-text-color-secondary);
+  }
+
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 16px;
+    margin: 0;
+  }
+
+  dt {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+
+  dd {
+    margin: 6px 0 0;
+    font-size: 14px;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+
+  .department-list {
+    display: grid;
+    gap: 12px;
+  }
+
+  .department-item {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+
+    h4 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    p {
+      margin: 4px 0 0;
+      font-size: 12px;
+      line-height: 1.6;
+      color: var(--el-text-color-secondary);
+    }
+  }
+
+  .department-icon {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    font-size: 19px;
+    color: var(--el-color-primary);
+    background: color-mix(in srgb, var(--el-color-primary) 13%, transparent);
+    border-radius: calc(var(--custom-radius) / 2 + 2px);
+  }
+
+  .panel-note {
+    padding-top: 14px;
+    margin: auto 0 0;
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--el-text-color-secondary);
+    border-top: 1px dashed var(--el-border-color-lighter);
+  }
+
+  .clinic-name {
+    margin: 0 0 16px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .details {
+    display: grid;
+    gap: 12px;
+    margin: 0;
+
+    > div {
+      display: grid;
+      grid-template-columns: 72px 1fr;
+      gap: 12px;
+      align-items: baseline;
+    }
+
+    dd {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 400;
+      line-height: 1.6;
+    }
+  }
+
+  .account-details {
+    margin: 18px 0 16px;
+  }
+
   .el-select {
     width: 100%;
   }
-  @media (max-width: 900px) {
+
+  @media (width <= 900px) {
+    .personal-center.is-embedded {
+      padding: 20px 16px 24px;
+    }
+
     .profile-grid {
       grid-template-columns: 1fr;
     }
+
     .identity-card {
       flex-wrap: wrap;
-      padding: 20px;
       gap: 16px;
+      padding: 18px;
     }
+
     .profile-panel {
-      padding: 20px;
+      padding: 18px;
     }
   }
-  @media (max-width: 520px) {
+
+  @media (width <= 520px) {
     .identity-card > .el-button {
       margin-left: auto;
     }
+
     .info-grid {
       grid-template-columns: 1fr;
     }

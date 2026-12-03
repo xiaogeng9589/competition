@@ -1,9 +1,18 @@
 <template>
   <div class="consultation-fees">
-    <div class="default-fee">
-      <span>默认诊查费：{{ money(defaultFee) }}</span>
-      <ElButton v-if="canEdit" link type="primary" :disabled="loading" @click="openDefault"
-        >修改</ElButton
+    <div class="default-fee-banner">
+      <div class="default-fee-left">
+        <span class="default-fee-icon"><ArtSvgIcon icon="ri:stethoscope-line" /></span>
+        <div class="default-fee-info">
+          <div class="default-fee-title">
+            <span>默认诊查费</span>
+            <strong>¥{{ money(defaultFee) }}</strong>
+          </div>
+          <p>未单独配置诊查费的医生将默认采用此标准，点击下方医生姓名可进行个性设置</p>
+        </div>
+      </div>
+      <ElButton v-if="canEdit" type="primary" plain size="small" :disabled="loading" @click="openDefault"
+        >修改默认费用</ElButton
       >
     </div>
     <ElAlert
@@ -183,43 +192,94 @@
   .consultation-fee-form :deep(.el-input-number .el-input__inner) {
     text-align: left;
   }
-  .default-fee {
+
+  .default-fee-banner {
     display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
     align-items: center;
-    gap: 12px;
+    justify-content: space-between;
+    padding: 14px 16px;
     margin-bottom: 18px;
-    font-size: 14px;
-    color: var(--el-text-color-primary);
+    background: color-mix(in srgb, var(--el-color-primary) 5%, transparent);
+    border-radius: calc(var(--custom-radius) / 2 + 2px);
   }
+
+  .default-fee-left {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .default-fee-icon {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    font-size: 17px;
+    color: var(--el-color-primary);
+    background: color-mix(in srgb, var(--el-color-primary) 13%, transparent);
+    border-radius: calc(var(--custom-radius) / 2 + 2px);
+  }
+
+  .default-fee-info {
+    min-width: 0;
+
+    p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--el-text-color-secondary);
+    }
+  }
+
+  .default-fee-title {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    font-size: 13px;
+    color: var(--el-text-color-secondary);
+
+    strong {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--el-color-primary);
+    }
+  }
+
   .doctor-name {
     display: flex;
-    align-items: center;
     gap: 10px;
+    align-items: center;
   }
+
   .doctor-name :deep(.el-avatar) {
     flex-shrink: 0;
-    background: var(--el-color-primary-light-9);
-    color: var(--el-color-primary-light-5);
+    color: var(--el-color-primary);
+    background: color-mix(in srgb, var(--el-color-primary) 14%, transparent);
   }
+
   .doctor-name :deep(.el-button) {
-    font-weight: 400;
+    font-weight: 500;
   }
-  .doctor-fee-table :deep(th.el-table__cell) {
-    background: var(--el-fill-color-light);
-    font-weight: 400;
-  }
+
   .doctor-fee-table :deep(td.el-table__cell) {
     height: 51px;
   }
+
   .load-error {
     margin-bottom: 16px;
   }
+
   .money-unit {
     margin-left: 8px;
   }
+
   .default-note {
     width: 100%;
-    color: var(--el-text-color-secondary);
     font-size: 12px;
+    color: var(--el-text-color-secondary);
   }
 </style>

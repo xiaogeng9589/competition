@@ -5099,6 +5099,39 @@
     }
   }
 
+  // 平板/手机垂直流式布局：消除与外层页面的嵌套双滚动条并保持左右齐平
+  @media (max-width: 1023px) {
+    .medical-record-container {
+      --medical-content-inset: 0px;
+      height: auto;
+      gap: 12px;
+      padding: 0;
+      margin: 0;
+      overflow: visible;
+
+      .medical-cards-wrapper {
+        flex: none;
+        height: auto;
+        margin-right: 0;
+        overflow: visible;
+
+        :deep(> .el-scrollbar__wrap) {
+          height: auto;
+          overflow: visible;
+        }
+
+        :deep(> .el-scrollbar__bar) {
+          display: none;
+        }
+
+        :deep(.medical-cards-view) {
+          padding-right: 0;
+          padding-bottom: 12px;
+        }
+      }
+    }
+  }
+
   // 手机端响应式样式 - 减少边距
   @media (max-width: 768px) {
     .medical-record-container {
@@ -5127,18 +5160,30 @@
         .editable-table {
           .table-row {
             .row-label {
-              width: 90px;
-              padding: 10px 12px;
+              width: 82px;
+              padding: 10px 10px;
               font-size: 13px;
             }
 
             .row-content {
-              padding: 8px 12px;
+              padding: 8px 10px;
+
+              &.chief-complaint-content {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 6px;
+
+                .chief-complaint-onset {
+                  justify-content: flex-start;
+                  padding-top: 6px;
+                  border-top: 1px dashed var(--el-border-color-lighter);
+                }
+              }
             }
 
             // 体格检查行
             &.pe-row-container .row-content {
-              padding: 8px 12px;
+              padding: 8px 10px;
             }
           }
         }

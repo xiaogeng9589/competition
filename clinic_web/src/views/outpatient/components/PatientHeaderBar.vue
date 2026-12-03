@@ -519,7 +519,7 @@
   @media (max-width: 768px) {
     .quick-register-bar {
       gap: 8px;
-      min-height: 48px;
+      min-height: 44px;
 
       > .quick-patient-box--desktop,
       > .quick-register-box--desktop,
@@ -596,23 +596,32 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      width: 48px;
-      height: 48px;
-      min-height: 48px;
+      width: 44px;
+      height: 44px;
+      min-height: 44px;
       padding: 0;
       margin-left: 0;
-      border-radius: 6px;
+      color: var(--el-text-color-regular);
+      background: var(--el-bg-color);
+      border-color: var(--el-border-color);
+      border-radius: calc(var(--custom-radius) / 2 + 2px);
       font-size: 18px;
       flex-shrink: 0;
 
-      --el-button-size: 48px;
+      --el-button-size: 44px;
+
+      &:hover {
+        color: var(--el-color-primary);
+        border-color: var(--el-color-primary-light-5);
+        background: var(--el-bg-color);
+      }
     }
   }
 
   @container quick-patient-header (max-width: 620px) {
     .quick-register-bar {
       gap: 8px;
-      min-height: 48px;
+      min-height: 44px;
 
       > .quick-patient-box--desktop,
       > .quick-register-box--desktop,
@@ -686,16 +695,25 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      width: 48px;
-      height: 48px;
-      min-height: 48px;
+      width: 44px;
+      height: 44px;
+      min-height: 44px;
       padding: 0;
       margin-left: 0;
-      border-radius: 6px;
+      color: var(--el-text-color-regular);
+      background: var(--el-bg-color);
+      border-color: var(--el-border-color);
+      border-radius: calc(var(--custom-radius) / 2 + 2px);
       font-size: 18px;
       flex-shrink: 0;
 
-      --el-button-size: 48px;
+      --el-button-size: 44px;
+
+      &:hover {
+        color: var(--el-color-primary);
+        border-color: var(--el-color-primary-light-5);
+        background: var(--el-bg-color);
+      }
     }
   }
 

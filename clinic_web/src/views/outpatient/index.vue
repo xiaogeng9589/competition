@@ -1,7 +1,11 @@
 <!-- 门诊管理页面 -->
 <template>
-  <div class="outpatient-page"
-    ><ElScrollbar height="100%" view-style="height: 100%">
+  <div class="outpatient-page" :class="{ 'is-vertical-page': isVertical }"
+    ><ElScrollbar
+      :height="isVertical ? undefined : '100%'"
+      :view-style="isVertical ? 'height: auto' : 'height: 100%'"
+      class="outpatient-outer-scroll"
+    >
       <ElContainer class="page-container" :direction="containerDirection">
         <!-- 左侧/顶部患者列表 -->
         <ElAside :width="leftPanelWidth" class="aside-left">
@@ -423,21 +427,24 @@
 
       // 垂直布局（平板/手机）
       &.is-vertical {
+        gap: 12px;
+        height: auto;
         overflow: visible;
 
         .aside-left {
           min-width: 0;
           height: auto;
-          min-height: 400px;
-          max-height: 500px;
+          min-height: 240px;
+          max-height: 360px;
           overflow: hidden;
         }
 
         .main-content {
           min-width: 0;
           height: auto;
-          min-height: 600px;
+          min-height: 0;
           padding: 0;
+          overflow: visible;
 
           .main-scroll-wrapper {
             height: auto;
@@ -448,7 +455,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            min-height: 360px;
+            min-height: 260px;
             background: var(--el-bg-color);
           }
         }
@@ -456,8 +463,8 @@
         .aside-right {
           min-width: 0;
           height: auto;
-          min-height: 400px;
-          overflow: hidden;
+          min-height: 320px;
+          overflow: visible;
         }
       }
 
@@ -493,11 +500,33 @@
   }
 
   // 响应式断点
+  .outpatient-page.is-vertical-page {
+    min-width: auto;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+
+    .outpatient-outer-scroll {
+      height: auto;
+      overflow: visible;
+
+      :deep(> .el-scrollbar__wrap) {
+        height: auto;
+        overflow: visible;
+      }
+
+      :deep(> .el-scrollbar__bar) {
+        display: none;
+      }
+    }
+  }
+
   @media (width <= 1024px) {
     .outpatient-page {
       min-width: auto;
       height: auto;
-      min-height: calc(100dvh - var(--app-navigation-size, 60px) - 16px);
+      min-height: 0;
+      overflow: visible;
     }
   }
 
@@ -506,12 +535,13 @@
       padding: 0;
 
       .page-container {
-        gap: 0;
+        gap: 12px;
         padding: 0;
 
         &.is-vertical {
-          .aside-left {
-            padding: 0 8px;
+          .aside-left,
+          .aside-right {
+            padding: 0;
           }
 
           .main-content {
@@ -521,10 +551,6 @@
             :deep(.el-main) {
               padding: 0 !important;
             }
-          }
-
-          .aside-right {
-            padding: 0 8px;
           }
         }
 

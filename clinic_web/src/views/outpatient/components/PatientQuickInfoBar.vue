@@ -47,6 +47,7 @@
       :max="150"
       :controls="false"
       size="default"
+      placeholder="0"
       class="quick-age-input"
       aria-label="患者年龄"
       @update:model-value="emit('update:age', $event)"
@@ -58,6 +59,7 @@
       :max="11"
       :controls="false"
       size="default"
+      placeholder="0"
       class="quick-month-input"
       aria-label="患者月龄"
       @update:model-value="emit('update:month', $event)"
@@ -173,6 +175,7 @@
       :max="150"
       :controls="false"
       size="default"
+      placeholder="0"
       class="quick-age-input"
       aria-label="患者年龄"
       @update:model-value="emit('update:age', $event)"
@@ -184,6 +187,7 @@
       :max="11"
       :controls="false"
       size="default"
+      placeholder="0"
       class="quick-month-input"
       aria-label="患者月龄"
       @update:model-value="emit('update:month', $event)"
@@ -498,38 +502,42 @@
       align-items: center;
       flex: 1;
       min-width: 0;
-      height: 48px;
+      height: 44px;
       overflow: hidden;
       background: var(--el-bg-color);
       border: 1px solid var(--el-border-color);
-      border-radius: 6px;
+      border-radius: calc(var(--custom-radius) / 2 + 2px);
       box-sizing: border-box;
 
-      --quick-divider-color: transparent;
+      --quick-divider-color: var(--el-border-color-lighter);
 
       > * + * {
         border-left: 1px solid var(--quick-divider-color);
       }
 
+      > .quick-unit {
+        border-left: 0;
+      }
+
       :deep(.el-input__wrapper),
       :deep(.el-select__wrapper) {
-        min-height: 46px;
+        min-height: 42px;
         border-radius: 0;
         background: transparent;
         box-shadow: none;
       }
 
       .quick-name-input :deep(.el-input__wrapper) {
-        border-radius: 6px 0 0 6px;
+        border-radius: calc(var(--custom-radius) / 2 + 2px) 0 0 calc(var(--custom-radius) / 2 + 2px);
       }
 
       .quick-month-input :deep(.el-input__wrapper) {
-        border-radius: 0 6px 6px 0;
+        border-radius: 0;
       }
 
       .quick-name-input {
         flex: 1;
-        min-width: 96px;
+        min-width: 84px;
 
         :deep(.el-input) {
           height: 100%;
@@ -537,19 +545,21 @@
       }
 
       .quick-gender-select {
-        width: 58px;
+        width: 56px;
         flex-shrink: 0;
       }
 
       .quick-age-input,
       .quick-month-input {
-        width: 40px;
+        width: 34px;
         flex-shrink: 0;
       }
 
       .quick-unit {
-        width: 26px;
-        font-size: 13px;
+        width: 22px;
+        padding-right: 4px;
+        color: var(--el-text-color-secondary);
+        font-size: 12px;
       }
     }
   }

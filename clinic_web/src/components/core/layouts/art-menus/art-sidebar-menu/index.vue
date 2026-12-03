@@ -2,8 +2,12 @@
 <template>
   <div
     class="layout-sidebar"
-    v-if="showLeftMenu || isDualMenu"
-    :class="{ 'no-border': menuList.length === 0 }"
+    v-if="showLeftMenu || isDualMenu || isMobileScreen"
+    :class="{
+      'no-border': menuList.length === 0 && !isMobileScreen,
+      'is-mobile-drawer': isMobileScreen,
+      'is-dark-drawer': isDark
+    }"
   >
     <!-- 双列菜单（左侧） -->
     <div
@@ -59,16 +63,29 @@
       />
     </div>
 
+    <!-- 移动端遮罩（放在 .menu-left 外，避免受 backdrop-filter 包含块影响） -->
+    <div
+      v-if="isMobileScreen"
+      v-show="showMobileModal"
+      class="menu-model"
+      @click="toggleMenuVisibility"
+      :style="{
+        opacity: menuOpen ? 1 : 0,
+        pointerEvents: menuOpen ? 'auto' : 'none'
+      }"
+    />
+
     <!-- 左侧菜单 || 双列菜单（右侧） -->
     <div
       v-show="showSecondMenuColumn"
       class="menu-left"
       :class="`menu-left-${getMenuTheme.theme} menu-left-${!menuOpen ? 'close' : 'open'}`"
-      :style="{ background: getMenuTheme.background }"
+      :style="isMobileScreen ? undefined : { background: getMenuTheme.background }"
     >
       <ElScrollbar :style="scrollbarStyle">
-        <!-- Logo、系统名称 -->
+        <!-- Logo、系统名称（移动端顶栏已有品牌标识，抽屉内不重复展示） -->
         <div
+          v-if="!isMobileScreen"
           class="header"
           @click="navigateToHome"
           :style="{
@@ -88,7 +105,22 @@
           </p>
         </div>
 
+        <nav v-if="isMobileScreen" class="mobile-single-menu" aria-label="主导航">
+          <button
+            v-for="item in firstLevelMenus"
+            :key="item.path"
+            type="button"
+            class="mobile-nav-item"
+            :class="{ 'is-active': item === activeMobileMenu }"
+            @click="handleMobileNav(item)"
+          >
+            <ArtSvgIcon :icon="item.meta.icon" class="mobile-nav-icon" />
+            <span class="mobile-nav-label">{{ formatMenuTitle(item.meta.title) }}</span>
+          </button>
+        </nav>
+
         <ElMenu
+          v-else
           :class="'el-menu-' + getMenuTheme.theme"
           :collapse="!menuOpen"
           :default-active="routerPath"
@@ -116,15 +148,6 @@
           :icon="menuOpen ? 'ri:arrow-left-wide-fill' : 'ri:arrow-right-wide-fill'"
         />
       </div>
-
-      <div
-        class="menu-model"
-        @click="toggleMenuVisibility"
-        :style="{
-          opacity: !menuOpen ? 0 : 1,
-          transform: showMobileModal ? 'scale(1)' : 'scale(0)'
-        }"
-      />
     </div>
   </div>
 </template>
@@ -136,6 +159,8 @@
   import { useMenuStore } from '@/store/modules/menu'
   import { isIframe } from '@/utils/navigation'
   import { handleMenuJump } from '@/utils/navigation'
+  import { findActiveSidebarMenu, formatMenuTitle } from '@/utils/router'
+  import type { AppRouteRecord } from '@/types/router'
   import SidebarSubmenu from './widget/SidebarSubmenu.vue'
   import { useCommon } from '@/hooks/core/useCommon'
   import { useWindowSize, useTimeoutFn } from '@vueuse/core'
@@ -150,8 +175,15 @@
   const router = useRouter()
   const settingStore = useSettingStore()
 
-  const { getMenuOpenWidth, menuType, uniqueOpened, dualMenuShowText, menuOpen, getMenuTheme } =
-    storeToRefs(settingStore)
+  const {
+    getMenuOpenWidth,
+    menuType,
+    uniqueOpened,
+    dualMenuShowText,
+    menuOpen,
+    getMenuTheme,
+    isDark
+  } = storeToRefs(settingStore)
 
   // 组件内部状态
   const defaultOpenedMenus = ref<string[]>([])
@@ -173,7 +205,9 @@
   const isMobileScreen = computed(() => width.value <= MOBILE_BREAKPOINT)
   const showDualMenuColumn = computed(() => isDualMenu.value && !isMobileScreen.value)
   const showSecondMenuColumn = computed(
-    () => (showLeftMenu.value || isDualMenu.value) && menuList.value.length > 0
+    () =>
+      (isMobileScreen.value && firstLevelMenus.value.length > 0) ||
+      ((showLeftMenu.value || isDualMenu.value) && menuList.value.length > 0)
   )
 
   // 路由相关
@@ -184,6 +218,14 @@
   const firstLevelMenus = computed(() => {
     return useMenuStore().menuList.filter((menu) => !menu.meta.isHide)
   })
+
+  // 移动端单级菜单当前高亮项（与 PC 端 ArtCustomSidebar 保持完全一致）
+  const activeMobileMenu = computed(() => findActiveSidebarMenu(route, firstLevelMenus.value))
+
+  const handleMobileNav = (item: AppRouteRecord): void => {
+    handleMenuJump(item, true)
+    handleMenuClose()
+  }
 
   const menuList = computed(() => {
     const menuStore = useMenuStore()
@@ -267,6 +309,7 @@
    */
   const navigateToHome = (): void => {
     router.push(homePath.value)
+    handleMenuClose()
   }
 
   /**
@@ -358,6 +401,18 @@
     // 折叠后宽度
     .el-menu--collapse {
       width: v-bind(menuclosewidth);
+    }
+
+    // 移动端单级抽屉菜单展开/收起宽度
+    .menu-left-open .mobile-single-menu {
+      width: v-bind(menuopenwidth);
+    }
+
+    .menu-left-close .mobile-single-menu {
+      width: 0;
+      padding-right: 0;
+      padding-left: 0;
+      opacity: 0;
     }
   }
 </style>

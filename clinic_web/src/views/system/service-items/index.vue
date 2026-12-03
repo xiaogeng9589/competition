@@ -370,112 +370,134 @@
     min-height: 100%;
     background: transparent;
   }
+
   .catalog-header {
     position: sticky;
-    z-index: 2;
     top: 0;
+    z-index: 2;
     display: flex;
+    gap: 16px;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
-    min-height: 48px;
-    padding: 0 20px;
+    min-height: 47px;
+    padding: 0 24px;
     border-bottom: 1px solid var(--el-border-color-lighter);
   }
+
   .category-tabs {
     display: flex;
-    align-items: stretch;
     gap: 24px;
+    align-items: stretch;
     min-width: 0;
     overflow: hidden;
   }
+
   .category-tabs button {
     position: relative;
     flex: 0 0 auto;
     padding: 14px 0 12px;
-    border: 0;
-    background: transparent;
+    font-size: 14px;
     color: var(--el-text-color-secondary);
     cursor: pointer;
-    font-size: 14px;
+    background: transparent;
+    border: 0;
   }
+
   .category-tabs button.active {
-    color: var(--el-text-color-primary);
     font-weight: 600;
+    color: var(--el-text-color-primary);
   }
+
   .category-tabs button.active::after {
     position: absolute;
     right: 0;
     bottom: 0;
     left: 0;
     height: 3px;
-    border-radius: 2px;
-    background: var(--el-color-primary);
     content: '';
+    background: var(--el-color-primary);
+    border-radius: 2px;
   }
+
   .catalog-header > .el-button {
     flex: 0 0 auto;
   }
+
   .catalog-body {
-    padding: 28px 20px 24px;
+    padding: 20px 24px 24px;
   }
+
   .search-row {
     display: flex;
     gap: 12px;
     margin-bottom: 16px;
   }
+
   .search-row .el-input {
     width: min(100%, 324px);
   }
+
   .load-error {
     margin-bottom: 16px;
   }
+
   .catalog-table {
     width: 100%;
   }
+
   .name-link {
     font-weight: 400;
   }
+
   .pagination-row {
     display: flex;
     justify-content: flex-end;
     margin-top: 16px;
   }
+
   .package-editor {
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
     gap: 10px;
+    align-items: flex-start;
     width: 100%;
   }
+
   .package-part {
     display: flex;
-    align-items: center;
     gap: 8px;
+    align-items: center;
     width: 100%;
   }
+
   .part-select {
     flex: 1;
     min-width: 0;
   }
+
   .part-quantity {
     width: 110px;
   }
+
   .unit {
     margin-left: 8px;
-    color: var(--el-text-color-secondary);
     font-size: 13px;
+    color: var(--el-text-color-secondary);
   }
-  @media (max-width: 700px) {
+
+  @media (width <= 700px) {
     .catalog-header {
       padding: 0 12px;
     }
+
     .category-tabs {
       gap: 16px;
     }
+
     .catalog-body {
       padding: 20px 12px;
     }
+
     .package-part {
       flex-wrap: wrap;
     }

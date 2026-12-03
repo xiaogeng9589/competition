@@ -1223,9 +1223,13 @@
   .section-amount {
     align-self: center;
     flex-shrink: 0;
+    margin-left: auto;
     padding: 0 12px;
-    font-size: 12px;
-    color: var(--el-text-color-secondary);
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    color: color-mix(in srgb, var(--el-color-danger) 78%, var(--el-text-color-primary));
   }
   .search-leading {
     display: flex;
@@ -1418,18 +1422,13 @@
     flex: 0 1 76%;
     min-width: 0;
   }
-  .herbal-section .section-amount {
-    margin-left: auto;
-  }
   .herbal-readonly-total {
     padding: 10px 12px;
     text-align: right;
-    font-size: 12px;
-  }
-  .herbal-section .section-amount,
-  .herbal-readonly-total {
+    font-size: 13px;
     font-weight: 600;
-    color: color-mix(in srgb, var(--el-color-danger) 75%, var(--el-text-color-primary));
+    font-variant-numeric: tabular-nums;
+    color: color-mix(in srgb, var(--el-color-danger) 78%, var(--el-text-color-primary));
   }
   .herbal-regimen > .herbal-volume {
     width: 116px;

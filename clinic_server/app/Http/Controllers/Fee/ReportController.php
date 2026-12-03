@@ -40,12 +40,14 @@ class ReportController extends Controller
 
         // 获取验证后的数据
         $validated = $request->validated();
+        $startDate = Carbon::parse($validated['start_date'])->startOfDay();
+        $endDate = Carbon::parse($validated['end_date'])->endOfDay();
 
         // 构建查询条件
         $query = PrescriptionDrugItem::query()
             ->selectRaw('drug_id, SUM(quantity) as total_sales, SUM(amount) as total_revenue')
             ->with('drug')
-            ->whereBetween('created_at', [$validated['start_date'], $validated['end_date']])
+            ->whereBetween('created_at', [$startDate, $endDate])
             ->groupBy('drug_id');
 
         // 非超级管理员只能查看自己诊所的记录
@@ -59,13 +61,13 @@ class ReportController extends Controller
         // 计算库存周转率（假设周转率=销售数量/平均库存）
         $salesData->transform(function ($item) {
             $drug = $item->drug;
-            $avgStock = $drug->stock / 2; // 简化计算，实际应使用更复杂的平均库存计算
+            $avgStock = ($drug?->stock ?? 0) / 2; // 简化计算，实际应使用更复杂的平均库存计算
             $item->stock_turnover_rate = $avgStock > 0 ? round($item->total_sales / $avgStock, 2) : 0;
             return $item;
         });
 
-        // 识别热销/滞销药品（按销量排序）
-        $sortedBySales = $salesData->sortByDesc('total_sales')->values();
+        // 识别热销/滞销药品（按销售额排序）
+        $sortedBySales = $salesData->sortByDesc('total_revenue')->values();
         $hotSales = $sortedBySales->take(10); // 前10名热销药品
         $slowSales = $sortedBySales->slice(-10); // 最后10名滞销药品
 
@@ -73,8 +75,10 @@ class ReportController extends Controller
         $ranking = $sortedBySales->take(10)->map(function ($item) {
             return [
                 'name' => $item->drug?->name ?? '未知药品',
-                'sales' => round($item->total_revenue, 2),
-                'quantity' => $item->total_sales,
+                'spec' => $item->drug?->spec ?? '',
+                'unit' => $item->drug?->unit ?? '件',
+                'sales' => round((float) $item->total_revenue, 2),
+                'quantity' => round((float) $item->total_sales, 2),
             ];
         })->values();
 
@@ -144,10 +148,12 @@ class ReportController extends Controller
 
         // 获取验证后的数据
         $validated = $request->validated();
+        $startDate = Carbon::parse($validated['start_date'])->startOfDay();
+        $endDate = Carbon::parse($validated['end_date'])->endOfDay();
 
         // 构建患者查询条件
         $patientQuery = PatientInfo::query()
-            ->whereBetween('created_at', [$validated['start_date'], $validated['end_date']]);
+            ->whereBetween('created_at', [$startDate, $endDate]);
 
         // 非超级管理员只能查看自己诊所的记录
         if (!$user->isSuperAdmin()) {
@@ -156,7 +162,7 @@ class ReportController extends Controller
 
         // 构建就诊记录查询条件
         $visitQuery = PatientVisitRecord::query()
-            ->whereBetween('created_at', [$validated['start_date'], $validated['end_date']]);
+            ->whereBetween('visit_time', [$startDate, $endDate]);
 
         // 非超级管理员只能查看自己诊所的记录
         if (!$user->isSuperAdmin()) {
@@ -172,6 +178,7 @@ class ReportController extends Controller
 
         // 先用 clone 获取总数，避免 groupBy 污染查询
         $totalPatients = (clone $patientQuery)->count();
+        $totalVisits = (clone $visitQuery)->count();
 
         // 统计新增患者趋势
         $trend = (clone $patientQuery)
@@ -181,18 +188,25 @@ class ReportController extends Controller
             ->get();
 
         // 统计本月新增患者
-        $monthlyNew = (clone $patientQuery)
+        $monthlyBase = PatientInfo::query()
             ->whereYear('created_at', now()->year)
-            ->whereMonth('created_at', now()->month)
-            ->count();
+            ->whereMonth('created_at', now()->month);
+        if (!$user->isSuperAdmin()) {
+            $monthlyBase->where('clinic_id', $user->clinic_id);
+        }
+        $monthlyNew = $monthlyBase->count();
 
-        // 统计复诊率（有多次就诊记录的患者比例）
+        // 统计复诊率（周期内就诊患者中，有多次就诊记录的比例）
+        $uniqueVisitPatients = (clone $visitQuery)->distinct('patient_id')->count('patient_id');
         $returningPatients = (clone $visitQuery)->select('patient_id')
             ->groupBy('patient_id')
             ->havingRaw('COUNT(*) > 1')
+            ->get()
             ->count();
 
-        $returnRate = $totalPatients > 0 ? round(($returningPatients / $totalPatients) * 100, 2) : 0;
+        $returnRate = $uniqueVisitPatients > 0
+            ? round(($returningPatients / $uniqueVisitPatients) * 100, 1)
+            : 0;
 
         return $this->success('患者增长报表获取成功', [
             'type' => $validated['type'],
@@ -200,6 +214,8 @@ class ReportController extends Controller
             'end_date' => $validated['end_date'],
             'total_patients' => $totalPatients,
             'monthly_new' => $monthlyNew,
+            'total_visits' => $totalVisits,
+            'returning_patients' => $returningPatients,
             'return_rate' => $returnRate,
             'trend' => $trend->toArray(),
         ]);
@@ -218,12 +234,14 @@ class ReportController extends Controller
 
         // 获取验证后的数据
         $validated = $request->validated();
+        $startDate = Carbon::parse($validated['start_date'])->startOfDay();
+        $endDate = Carbon::parse($validated['end_date'])->endOfDay();
 
         // 构建诊断查询条件
         $diagnosisQuery = DiagnosisOrder::query()
             ->selectRaw('diagnosis_name as diagnosis, COUNT(*) as count')
             ->with('visit.patient')
-            ->whereBetween('created_at', [$validated['start_date'], $validated['end_date']])
+            ->whereBetween('created_at', [$startDate, $endDate])
             ->groupBy('diagnosis_name');
 
         // 非超级管理员只能查看自己诊所的记录
@@ -245,7 +263,7 @@ class ReportController extends Controller
 
         // 获取患者年龄段分布
         $visitIds = DiagnosisOrder::query()
-            ->whereBetween('created_at', [$validated['start_date'], $validated['end_date']]);
+            ->whereBetween('created_at', [$startDate, $endDate]);
 
         // 非超级管理员只能查看自己诊所的记录
         if (!$user->isSuperAdmin()) {
@@ -296,14 +314,14 @@ class ReportController extends Controller
         // 获取验证后的数据
         $validated = $request->validated();
 
-        // 设置默认值
+        // 设置默认值（规范到当日 00:00:00 ~ 23:59:59，避免截断结束日当天记录）
         $type = $validated['type'] ?? 'monthly'; // 默认按月统计
         $startDate = isset($validated['start_date'])
-            ? Carbon::parse($validated['start_date'])
-            : Carbon::now()->startOfMonth(); // 默认本月第一天
+            ? Carbon::parse($validated['start_date'])->startOfDay()
+            : Carbon::now()->startOfMonth()->startOfDay();
         $endDate = isset($validated['end_date'])
-            ? Carbon::parse($validated['end_date'])
-            : Carbon::now(); // 默认今天
+            ? Carbon::parse($validated['end_date'])->endOfDay()
+            : Carbon::now()->endOfDay();
 
         // 按时间类型设置分组格式
         switch ($type) {
@@ -320,8 +338,9 @@ class ReportController extends Controller
                 $dateFormat = '%Y-%m-%d';
         }
 
-        // 构建结算记录查询条件
+        // 构建有效结算记录查询条件
         $settlementQuery = SettlementRecord::query()
+            ->where('status', 1)
             ->whereBetween('pay_time', [$startDate, $endDate]);
 
         // 非超级管理员只能查看自己诊所的记录
@@ -331,20 +350,22 @@ class ReportController extends Controller
 
         // 统计营收数据（按时间段）
         $revenueData = (clone $settlementQuery)
-            ->selectRaw("DATE_FORMAT(pay_time, '{$dateFormat}') as period, SUM(actual_pay) as total_revenue")
+            ->selectRaw("DATE_FORMAT(pay_time, '{$dateFormat}') as period, SUM(actual_pay) as total_revenue, COUNT(*) as order_count")
             ->groupBy('period')
             ->orderBy('period')
             ->get();
 
         // 按支付方式统计
         $payTypeData = (clone $settlementQuery)
-            ->selectRaw("pay_type, SUM(actual_pay) as amount")
+            ->selectRaw("pay_type, SUM(actual_pay) as amount, COUNT(*) as count")
             ->groupBy('pay_type')
+            ->orderByDesc('amount')
             ->get();
 
-        // 构建费用明细查询条件（按费用类型：挂号费/药品费/诊疗费/检查费/护理费）
+        // 构建已支付费用明细查询条件（按费用类型：挂号费/药品费/诊疗费/治疗费等）
         $feeQuery = FeeItem::query()
-            ->whereBetween('created_at', [$startDate, $endDate]);
+            ->where('status', FeeItem::STATUS_PAID)
+            ->whereRaw('COALESCE(paid_at, created_at) BETWEEN ? AND ?', [$startDate, $endDate]);
 
         if (!$user->isSuperAdmin()) {
             $feeQuery->where('clinic_id', $user->clinic_id);
@@ -356,47 +377,55 @@ class ReportController extends Controller
             ->groupBy('type')
             ->get();
 
-        // 计算当前周期总营收
-        $currentTotal = $settlementQuery->sum('actual_pay');
+        // 计算当前周期总营收与核心指标
+        $currentTotal = round((float) (clone $settlementQuery)->sum('actual_pay'), 2);
+        $settlementCount = (clone $settlementQuery)->count();
+        $avgOrderValue = $settlementCount > 0 ? round($currentTotal / $settlementCount, 2) : 0;
+        $periodDays = max(1, (int) $startDate->copy()->startOfDay()->diffInDays($endDate->copy()->startOfDay()) + 1);
+        $dailyAvgRevenue = round($currentTotal / $periodDays, 2);
 
         // 计算环比（与上一周期对比）
-        $periodDays = $startDate->diffInDays($endDate) + 1;
-        $prevStartDate = $startDate->copy()->subDays($periodDays);
-        $prevEndDate = $startDate->copy()->subDay();
+        $prevStartDate = $startDate->copy()->subDays($periodDays)->startOfDay();
+        $prevEndDate = $startDate->copy()->subDay()->endOfDay();
 
         $prevQuery = SettlementRecord::query()
+            ->where('status', 1)
             ->whereBetween('pay_time', [$prevStartDate, $prevEndDate]);
         if (!$user->isSuperAdmin()) {
             $prevQuery->where('clinic_id', $user->clinic_id);
         }
-        $prevTotal = $prevQuery->sum('actual_pay');
+        $prevTotal = round((float) $prevQuery->sum('actual_pay'), 2);
 
-        $monthOnMonth = $prevTotal > 0 ? round((($currentTotal - $prevTotal) / $prevTotal) * 100, 2) : 0;
+        $monthOnMonth = $prevTotal > 0 ? round((($currentTotal - $prevTotal) / $prevTotal) * 100, 1) : null;
 
         // 计算同比（与去年同期对比）
-        $lastYearStartDate = $startDate->copy()->subYear();
-        $lastYearEndDate = $endDate->copy()->subYear();
+        $lastYearStartDate = $startDate->copy()->subYear()->startOfDay();
+        $lastYearEndDate = $endDate->copy()->subYear()->endOfDay();
 
         $lastYearQuery = SettlementRecord::query()
+            ->where('status', 1)
             ->whereBetween('pay_time', [$lastYearStartDate, $lastYearEndDate]);
         if (!$user->isSuperAdmin()) {
             $lastYearQuery->where('clinic_id', $user->clinic_id);
         }
-        $lastYearTotal = $lastYearQuery->sum('actual_pay');
+        $lastYearTotal = round((float) $lastYearQuery->sum('actual_pay'), 2);
 
-        $yearOnYear = $lastYearTotal > 0 ? round((($currentTotal - $lastYearTotal) / $lastYearTotal) * 100, 2) : 0;
+        $yearOnYear = $lastYearTotal > 0 ? round((($currentTotal - $lastYearTotal) / $lastYearTotal) * 100, 1) : null;
 
         return $this->success('营收报表获取成功', [
             'type' => $type,
             'start_date' => $startDate->format('Y-m-d'),
             'end_date' => $endDate->format('Y-m-d'),
             'total_revenue' => $currentTotal,
+            'settlement_count' => $settlementCount,
+            'avg_order_value' => $avgOrderValue,
+            'daily_avg_revenue' => $dailyAvgRevenue,
             'revenue_data' => $revenueData->toArray(),
             'pay_type_data' => $payTypeData->toArray(),
             'fee_type_data' => $feeTypeData->toArray(),
             'comparison_data' => [
-                'month_on_month' => $monthOnMonth, // 环比增长率(%)
-                'year_on_year' => $yearOnYear, // 同比增长率(%)
+                'month_on_month' => $monthOnMonth,
+                'year_on_year' => $yearOnYear,
                 'prev_period_total' => $prevTotal,
                 'last_year_total' => $lastYearTotal,
             ],
@@ -420,8 +449,8 @@ class ReportController extends Controller
 
         // 获取验证后的数据
         $validated = $request->validated();
-        $startDate = Carbon::parse($validated['start_date']);
-        $endDate = Carbon::parse($validated['end_date']);
+        $startDate = Carbon::parse($validated['start_date'])->startOfDay();
+        $endDate = Carbon::parse($validated['end_date'])->endOfDay();
 
         // 获取所有诊所
         $clinics = ClinicInfo::where('status', 1)->get();
@@ -516,8 +545,8 @@ class ReportController extends Controller
 
         // 获取验证后的数据
         $validated = $request->validated();
-        $startDate = Carbon::parse($validated['start_date']);
-        $endDate = Carbon::parse($validated['end_date']);
+        $startDate = Carbon::parse($validated['start_date'])->startOfDay();
+        $endDate = Carbon::parse($validated['end_date'])->endOfDay();
 
         // 构建查询条件
         $visitQuery = PatientVisitRecord::query()
@@ -617,8 +646,8 @@ class ReportController extends Controller
 
         // 获取验证后的数据
         $validated = $request->validated();
-        $startDate = Carbon::parse($validated['start_date']);
-        $endDate = Carbon::parse($validated['end_date']);
+        $startDate = Carbon::parse($validated['start_date'])->startOfDay();
+        $endDate = Carbon::parse($validated['end_date'])->endOfDay();
 
         // 按时间类型设置分组格式
         $dateFormat = $validated['type'] === 'daily' ? '%Y-%m-%d' : '%Y-%m';

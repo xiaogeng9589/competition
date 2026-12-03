@@ -196,38 +196,38 @@
 }
 
 .app-layout.is-dark-shell {
-  background: #060a16;
+  background: #070b14;
 
   #app-main {
     #app-content {
       :deep(.layout-content:not(.is-full-page)) {
-        --default-box-color: rgb(20 24 36 / 62%);
-        --el-bg-color: rgb(20 24 36 / 62%);
+        --default-box-color: #131b2c;
+        --el-bg-color: #131b2c;
 
-        background: rgb(14 18 28 / 56%);
-        backdrop-filter: blur(32px) saturate(165%);
-        border: 1px solid rgb(182 212 255 / 22%) !important;
+        background: rgb(10 15 26 / 84%);
+        backdrop-filter: blur(28px) saturate(135%);
+        border: 1px solid rgb(148 176 218 / 16%) !important;
         box-shadow:
-          inset 0 1px 0 rgb(255 255 255 / 12%),
-          0 16px 42px rgb(3 7 18 / 48%) !important;
+          inset 0 1px 0 rgb(255 255 255 / 7%),
+          0 16px 40px rgb(2 6 18 / 50%) !important;
 
         .art-card,
         .art-card-sm,
         .art-card-xs,
         .art-table-card,
         .page-content {
-          background: rgb(20 24 36 / 62%);
-          backdrop-filter: blur(20px) saturate(155%);
-          border: 1px solid rgb(182 212 255 / 16%) !important;
+          background: rgb(18 25 40 / 92%);
+          backdrop-filter: blur(16px) saturate(125%);
+          border: 1px solid rgb(148 176 218 / 16%) !important;
           box-shadow:
-            inset 0 1px 0 rgb(255 255 255 / 8%),
-            0 6px 20px rgb(3 7 18 / 26%) !important;
+            inset 0 1px 0 rgb(255 255 255 / 5%),
+            0 6px 20px rgb(2 6 18 / 28%) !important;
         }
 
         .el-tabs--top > .el-tabs__header,
         .app-tab-header {
-          background: rgb(20 24 36 / 64%);
-          backdrop-filter: blur(18px) saturate(150%);
+          background: rgb(18 25 40 / 94%);
+          backdrop-filter: blur(14px) saturate(125%);
         }
 
         .art-card > .el-tabs__header,
@@ -243,19 +243,21 @@
         }
 
         .el-card {
-          --el-card-bg-color: rgb(20 24 36 / 62%) !important;
+          --el-card-bg-color: rgb(18 25 40 / 92%) !important;
 
-          backdrop-filter: blur(20px) saturate(155%);
+          backdrop-filter: blur(16px) saturate(125%);
         }
 
         .el-table {
           --el-table-bg-color: transparent;
           --el-table-tr-bg-color: transparent;
           --el-table-expanded-cell-bg-color: transparent;
-          --el-table-header-bg-color: rgb(32 42 68 / 44%);
-          --el-table-row-hover-bg-color: rgb(66 133 244 / 12%);
-          --el-table-current-row-bg-color: rgb(66 133 244 / 16%);
-          --el-table-border-color: rgb(182 212 255 / 12%);
+          --el-table-header-bg-color: rgb(27 38 60 / 90%);
+          --el-table-header-text-color: #9fb1cc;
+          --el-table-text-color: #e2e8f0;
+          --el-table-row-hover-bg-color: rgb(93 135 255 / 12%);
+          --el-table-current-row-bg-color: rgb(93 135 255 / 18%);
+          --el-table-border-color: rgb(148 176 218 / 14%);
 
           background-color: transparent;
 
@@ -282,23 +284,23 @@
           &.is-scrolling-middle td.el-table-fixed-column--left,
           &.is-scrolling-middle td.el-table-fixed-column--right,
           &.is-scrolling-right td.el-table-fixed-column--left {
-            background-color: rgb(18 23 36 / 94%);
-            backdrop-filter: blur(16px);
+            background-color: rgb(18 25 40 / 97%);
+            backdrop-filter: blur(14px);
           }
 
           &.is-scrolling-left .el-table__body tr:hover > td.el-table-fixed-column--right,
           &.is-scrolling-middle .el-table__body tr:hover > td.el-table-fixed-column--left,
           &.is-scrolling-middle .el-table__body tr:hover > td.el-table-fixed-column--right,
           &.is-scrolling-right .el-table__body tr:hover > td.el-table-fixed-column--left {
-            background-color: rgb(26 38 64 / 96%);
+            background-color: rgb(28 40 66 / 98%);
           }
 
           &.is-scrolling-left th.el-table-fixed-column--right,
           &.is-scrolling-middle th.el-table-fixed-column--left,
           &.is-scrolling-middle th.el-table-fixed-column--right,
           &.is-scrolling-right th.el-table-fixed-column--left {
-            background-color: rgb(25 34 56 / 96%);
-            backdrop-filter: blur(16px);
+            background-color: rgb(27 38 60 / 98%);
+            backdrop-filter: blur(14px);
           }
         }
       }

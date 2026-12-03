@@ -312,7 +312,7 @@
     },
     "dashboard": {
       "title": "Dashboard",
-      "console": "Console"
+      "console": "@:menus.dashboard.title"
     },
     "headquarters": {
       "title": "Headquarters",
@@ -338,7 +338,7 @@
     },
     "notification": {
       "title": "Notification",
-      "push": "Push Notification"
+      "push": "@:menus.notification.title"
     },
     "system": {
       "title": "Management",
@@ -383,12 +383,12 @@
     },
     "patient": {
       "title": "Patient",
-      "list": "Patient List",
+      "list": "@:menus.patient.title",
       "visit": "Visit Record"
     },
     "registration": {
       "title": "Registration",
-      "list": "Registration",
+      "list": "@:menus.registration.title",
       "appointment": "Appointment"
     },
     "register": {
@@ -398,7 +398,7 @@
     },
     "outpatient": {
       "title": "Outpatient",
-      "manage": "Outpatient Management",
+      "manage": "@:menus.outpatient.title",
       "search": {
         "placeholder": "Name/Phone/Diagnosis No."
       },
@@ -785,12 +785,12 @@
     },
     "inventory": {
       "title": "Inventory",
-      "workbench": "Inventory Workbench"
+      "workbench": "@:menus.inventory.title"
     },
-    "execution": { "title": "Execution", "workbench": "Execution" },
+    "execution": { "title": "Execution", "workbench": "@:menus.execution.title" },
     "pharmacy": {
       "title": "Pharmacy",
-      "workbench": "Pharmacy Workbench"
+      "workbench": "@:menus.pharmacy.title"
     },
     "finance": {
       "title": "Charges",

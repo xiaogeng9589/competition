@@ -1726,7 +1726,6 @@
   }
   :deep(.patient-profile-sections) {
     display: block;
-    padding-right: 10px;
     padding-bottom: 16px;
 
     > * + * {

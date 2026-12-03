@@ -312,7 +312,7 @@
     },
     "dashboard": {
       "title": "仪表",
-      "console": "工作"
+      "console": "@:menus.dashboard.title"
     },
     "headquarters": {
       "title": "总部管理",
@@ -338,7 +338,7 @@
     },
     "notification": {
       "title": "通知",
-      "push": "推送"
+      "push": "@:menus.notification.title"
     },
     "system": {
       "title": "管理",
@@ -383,12 +383,12 @@
     },
     "patient": {
       "title": "患者",
-      "list": "档案",
+      "list": "@:menus.patient.title",
       "visit": "就诊"
     },
     "registration": {
       "title": "挂号",
-      "list": "挂号",
+      "list": "@:menus.registration.title",
       "appointment": "预约"
     },
     "register": {
@@ -398,7 +398,7 @@
     },
     "outpatient": {
       "title": "门诊",
-      "manage": "门诊",
+      "manage": "@:menus.outpatient.title",
       "search": {
         "placeholder": "姓名/电话/诊断单号"
       },
@@ -786,12 +786,12 @@
     },
     "inventory": {
       "title": "库存",
-      "workbench": "库存信息"
+      "workbench": "@:menus.inventory.title"
     },
-    "execution": { "title": "执行", "workbench": "执行" },
+    "execution": { "title": "执行", "workbench": "@:menus.execution.title" },
     "pharmacy": {
       "title": "药房",
-      "workbench": "药台"
+      "workbench": "@:menus.pharmacy.title"
     },
     "finance": {
       "title": "收费",
@@ -800,8 +800,8 @@
     },
     "report": {
       "title": "报表",
-      "revenue": "营收",
-      "business": "业务"
+      "revenue": "营收报表",
+      "business": "业务报表"
     }
   },
   "clinic": {

@@ -2,114 +2,152 @@
   <ElDialog
     v-model="dialogVisible"
     :title="dialogType === 'view' ? '就诊详情' : serviceLabel"
-    width="920px"
+    width="860px"
     align-center
+    append-to-body
     :close-on-click-modal="dialogType === 'view'"
     :show-close="false"
     class="register-unified-dialog"
   >
-    <ElScrollbar class="app-dialog-scroll register-body-scroll" max-height="calc(100dvh - 32px)">
-      <div class="register-dialog-layout">
-        <section class="registration-half patient-info-half art-card-sm">
-          <div class="half-header">
-            <div class="side-tabs">
-              <button
-                type="button"
-                class="side-tab"
-                :class="{ active: sideActiveTab === 'profile' }"
-                @click="sideActiveTab = 'profile'"
-                >患者信息</button
-              >
-              <button
-                type="button"
-                class="side-tab"
-                :class="{ active: sideActiveTab === 'history' }"
-                @click="sideActiveTab = 'history'"
-                >就诊历史</button
-              >
-            </div>
-            <div v-if="dialogType !== 'view'" class="patient-side-actions">
-              <ElButton
-                v-if="selectedPatientInfo && patientPanelMode === 'view'"
-                text
-                size="small"
-                type="primary"
-                :disabled="submitting || patientSaving"
-                @click="startEditPatient"
-                >编辑</ElButton
-              >
-              <ElButton
-                text
-                size="small"
-                type="primary"
-                :disabled="submitting || patientSaving"
-                @click="startCreatePatient"
-                >新增</ElButton
-              >
-            </div>
-          </div>
-          <ElScrollbar class="registration-panel-scroll" height="100%">
-            <ElForm
-              v-if="sideActiveTab === 'profile'"
-              class="patient-name-form"
-              :model="patientProfileForm"
-              label-width="82px"
-              :disabled="dialogType === 'view' || submitting || patientSaving"
+    <div class="register-dialog-shell">
+      <header class="register-unified-header">
+        <div class="header-left-group">
+          <div class="side-tabs">
+            <button
+              type="button"
+              class="side-tab"
+              :class="{ active: sideActiveTab === 'profile' }"
+              @click="sideActiveTab = 'profile'"
+              >患者信息</button
             >
-              <ElFormItem label="姓名" required>
-                <ElInput
-                  v-if="patientPanelMode === 'edit' || dialogType === 'view'"
-                  v-model="patientProfileForm.name"
-                  aria-label="患者姓名"
-                  placeholder="请输入姓名"
-                />
-                <ElAutocomplete
-                  v-else
-                  v-model="patientProfileForm.name"
-                  :fetch-suggestions="fetchPatientNameSuggestions"
-                  :trigger-on-focus="false"
-                  :debounce="250"
-                  aria-label="患者姓名"
-                  placeholder="输入姓名搜索或新增患者"
-                  @input="handlePatientNameInput"
-                  @select="selectPatientName"
-                >
-                  <template #default="{ item }">
-                    <div class="patient-option">
-                      <span>{{ item.name }}</span>
-                      <span class="meta"
-                        >{{
-                          getPatientAge(item as PatientOption) != null
-                            ? `${getPatientAge(item as PatientOption)}岁`
-                            : ''
-                        }}
-                        {{ getGenderText(item.gender) }}
-                        {{ item.phone ? maskPhone(item.phone) : '' }}</span
-                      >
-                    </div>
-                  </template>
-                </ElAutocomplete>
-              </ElFormItem>
-            </ElForm>
+            <button
+              type="button"
+              class="side-tab"
+              :class="{ active: sideActiveTab === 'history' }"
+              @click="sideActiveTab = 'history'"
+              >就诊历史</button
+            >
+          </div>
+          <div v-if="dialogType !== 'view' && selectedPatientInfo && patientPanelMode === 'view'" class="patient-side-actions">
+            <ElButton
+              text
+              bg
+              size="small"
+              type="primary"
+              :disabled="submitting || patientSaving"
+              @click="startEditPatient"
+              >编辑</ElButton
+            >
+          </div>
+        </div>
+
+        <div class="header-right-group">
+          <span v-if="dialogType === 'view'" class="register-dialog-title">就诊详情</span>
+          <ArtPillTabs
+            v-else
+            v-model="serviceMode"
+            :items="serviceTabs"
+            size="small"
+            class="registration-mode-tabs"
+            aria-label="挂号或预约"
+          />
+          <ElButton
+            text
+            circle
+            class="dialog-close-btn"
+            aria-label="关闭挂号弹窗"
+            :disabled="submitting || patientSaving"
+            @click="dialogVisible = false"
+            ><ElIcon :size="18"><Close /></ElIcon
+          ></ElButton>
+        </div>
+      </header>
+
+      <ElScrollbar class="register-unified-scroll">
+        <div class="register-dialog-layout">
+          <section class="registration-col patient-info-col">
             <ElForm
               v-if="sideActiveTab === 'profile'"
               class="patient-profile-form"
+              label-position="left"
               label-width="82px"
+              require-asterisk-position="right"
               :model="patientProfileForm"
-              :disabled="
-                dialogType === 'view' || patientPanelMode === 'view' || submitting || patientSaving
-              "
             >
-              <ElFormItem label="性别" required
-                ><ElSelect v-model="patientProfileForm.gender" aria-label="患者性别"
-                  ><ElOption label="未知" :value="0" /><ElOption label="男" :value="1" /><ElOption
-                    label="女"
-                    :value="2" /></ElSelect
-              ></ElFormItem>
-              <ElFormItem label="年龄" required
-                ><div class="age-input"
-                  ><ElInputNumber
+              <ElFormItem label="姓名" required>
+                <div class="name-gender-inline">
+                  <ElInput
+                    v-if="patientPanelMode === 'edit' || dialogType === 'view'"
+                    v-model="patientProfileForm.name"
+                    :disabled="isPatientNameDisabled"
+                    aria-label="患者姓名"
+                    placeholder="请输入"
+                  />
+                  <ElAutocomplete
+                    v-else
+                    v-model="patientProfileForm.name"
+                    :disabled="isPatientNameDisabled"
+                    :fetch-suggestions="fetchPatientNameSuggestions"
+                    :trigger-on-focus="false"
+                    :debounce="250"
+                    aria-label="患者姓名"
+                    placeholder="搜索或输入新患者"
+                    @input="handlePatientNameInput"
+                    @select="selectPatientName"
+                  >
+                    <template #suffix>
+                      <button
+                        v-if="selectedPatientInfo && !isPatientNameDisabled"
+                        type="button"
+                        class="clear-patient-btn"
+                        title="清除已选患者"
+                        aria-label="清除已选患者"
+                        @click.stop="clearSelectedPatient"
+                      >
+                        <ElIcon :size="12"><Close /></ElIcon>
+                      </button>
+                    </template>
+                    <template #default="{ item }">
+                      <div class="patient-option">
+                        <span>{{ item.name }}</span>
+                        <span class="meta"
+                          >{{
+                            getPatientAge(item as PatientOption) != null
+                              ? `${getPatientAge(item as PatientOption)}岁`
+                              : ''
+                          }}
+                          {{ getGenderText(item.gender) }}
+                          {{ item.phone ? maskPhone(item.phone) : '' }}</span
+                        >
+                      </div>
+                    </template>
+                  </ElAutocomplete>
+                  <div
+                    class="segmented-control"
+                    :class="{ 'is-disabled': isPatientProfileDisabled }"
+                    role="radiogroup"
+                    aria-label="患者性别"
+                  >
+                    <button
+                      v-for="opt in genderOptions"
+                      :key="opt.value"
+                      type="button"
+                      class="segmented-btn"
+                      :class="{ 'is-active': patientProfileForm.gender === opt.value }"
+                      :disabled="isPatientProfileDisabled"
+                      @click="patientProfileForm.gender = opt.value"
+                    >
+                      {{ opt.label }}
+                    </button>
+                  </div>
+                </div>
+              </ElFormItem>
+
+              <ElFormItem label="年龄" required>
+                <div class="age-input">
+                  <ElInputNumber
                     v-model="patientProfileForm.age"
+                    :disabled="isPatientProfileDisabled"
                     :min="0"
                     :max="150"
                     :precision="0"
@@ -119,94 +157,113 @@
                   /><span>岁</span
                   ><ElInputNumber
                     v-model="patientProfileForm.age_months"
+                    :disabled="isPatientProfileDisabled"
                     :min="0"
                     :max="11"
                     :precision="0"
                     :controls="false"
                     aria-label="患者年龄月"
                     @change="clearPatientBirthday"
-                  /><span>月</span></div
-                ></ElFormItem
-              >
-              <ElFormItem label="生日"
-                ><ElDatePicker
+                  /><span>月</span>
+                </div>
+              </ElFormItem>
+
+              <ElFormItem label="生日">
+                <ElDatePicker
                   v-model="patientProfileForm.birth_date"
+                  :disabled="isPatientProfileDisabled"
                   type="date"
                   value-format="YYYY-MM-DD"
                   :disabled-date="(date: Date) => date.getTime() > Date.now()"
                   aria-label="患者生日"
                   placeholder="请选择日期"
                   @change="syncPatientAgeFromBirthday"
-              /></ElFormItem>
-              <ElFormItem label="手机号码" required
-                ><ElInput
+                />
+              </ElFormItem>
+
+              <ElFormItem label="手机号码" required>
+                <ElInput
                   v-model="patientProfileForm.phone"
+                  :disabled="isPatientProfileDisabled"
                   maxlength="20"
                   aria-label="患者手机号"
-                  placeholder="请输入手机号，以区分同名患者"
-              /></ElFormItem>
-              <ElFormItem label="家庭住址"
-                ><ElInput
+                  placeholder="建议填写，以区分同名患者"
+                />
+              </ElFormItem>
+
+              <ElFormItem label="家庭住址">
+                <ElInput
                   v-model="patientProfileForm.address"
+                  :disabled="isPatientProfileDisabled"
                   aria-label="患者地址"
-                  placeholder="请输入地址"
-              /></ElFormItem>
-              <ElCollapse v-model="expandedDetails" class="patient-extra-details">
-                <ElCollapseItem name="details">
-                  <template #title>{{
-                    expandedDetails.includes('details') ? '收起' : '展开'
-                  }}</template>
-                  <ElFormItem label="身份证号"
-                    ><ElInput
-                      v-model="patientProfileForm.id_card"
-                      maxlength="20"
-                      placeholder="选填"
-                  /></ElFormItem>
-                  <ElFormItem label="医保号"
-                    ><ElInput
-                      v-model="patientProfileForm.insurance_no"
-                      maxlength="50"
-                      placeholder="选填"
-                  /></ElFormItem>
-                  <ElFormItem label="过敏史"
-                    ><ElInput
-                      v-model="patientProfileForm.allergy_history"
-                      type="textarea"
-                      :autosize="{ minRows: 1, maxRows: 3 }"
-                      placeholder="选填"
-                  /></ElFormItem>
-                  <ElFormItem label="既往病史"
-                    ><ElInput
-                      v-model="patientProfileForm.past_history"
-                      type="textarea"
-                      :autosize="{ minRows: 1, maxRows: 3 }"
-                      placeholder="选填"
-                  /></ElFormItem>
-                </ElCollapseItem>
-              </ElCollapse>
+                  placeholder="请输入"
+                />
+              </ElFormItem>
+
+              <ElFormItem label="身高体重">
+                <div class="two-col-inline">
+                  <div class="unit-input">
+                    <ElInput
+                      v-model="patientProfileForm.height"
+                      :disabled="isPatientProfileDisabled"
+                      maxlength="10"
+                      aria-label="患者身高"
+                      placeholder="身高"
+                    />
+                    <span class="unit-suffix">cm</span>
+                  </div>
+                  <div class="unit-input">
+                    <ElInput
+                      v-model="patientProfileForm.weight"
+                      :disabled="isPatientProfileDisabled"
+                      maxlength="10"
+                      aria-label="患者体重"
+                      placeholder="体重"
+                    />
+                    <span class="unit-suffix">kg</span>
+                  </div>
+                </div>
+              </ElFormItem>
+
+              <ElFormItem label="身份证号">
+                <ElInput
+                  v-model="patientProfileForm.id_card"
+                  :disabled="isPatientProfileDisabled"
+                  maxlength="20"
+                  placeholder="请输入"
+                />
+              </ElFormItem>
+
+              <ElFormItem label="医保号">
+                <ElInput
+                  v-model="patientProfileForm.insurance_no"
+                  :disabled="isPatientProfileDisabled"
+                  maxlength="50"
+                  placeholder="请输入"
+                />
+              </ElFormItem>
+
+              <ElFormItem label="过敏史">
+                <ElInput
+                  v-model="patientProfileForm.allergy_history"
+                  :disabled="isPatientProfileDisabled"
+                  type="textarea"
+                  :autosize="{ minRows: 1, maxRows: 3 }"
+                  placeholder="请输入"
+                />
+              </ElFormItem>
+
+              <ElFormItem label="既往病史">
+                <ElInput
+                  v-model="patientProfileForm.past_history"
+                  :disabled="isPatientProfileDisabled"
+                  type="textarea"
+                  :autosize="{ minRows: 1, maxRows: 3 }"
+                  placeholder="请输入"
+                />
+              </ElFormItem>
             </ElForm>
-            <div
-              v-if="
-                sideActiveTab === 'profile' && patientPanelMode !== 'view' && dialogType !== 'view'
-              "
-              class="patient-profile-actions"
-            >
-              <ElButton
-                v-if="selectedPatientInfo"
-                text
-                :disabled="submitting || patientSaving"
-                @click="cancelPatientProfileEdit"
-                >取消修改</ElButton
-              >
-              <ElButton
-                text
-                type="primary"
-                :loading="patientSaving"
-                :disabled="submitting"
-                @click="savePatientProfile"
-                >{{ patientPanelMode === 'create' ? '保存并选中' : '保存资料' }}</ElButton
-              >
-            </div>
+
             <template v-if="sideActiveTab === 'history' && selectedPatientInfo">
               <div class="visit-history-list" v-loading="historyLoading">
                 <div v-if="visitHistoryList.length" class="visit-history-count">
@@ -244,40 +301,22 @@
               description="选择患者后展示历史"
               :image-size="60"
             />
-          </ElScrollbar>
-        </section>
-        <section class="registration-half registration-info-half art-card-sm">
-          <div class="register-dialog-toolbar">
-            <span v-if="dialogType === 'view'" class="register-dialog-title">就诊详情</span>
-            <ArtPillTabs
-              v-else
-              v-model="serviceMode"
-              :items="serviceTabs"
-              size="small"
-              class="registration-mode-tabs"
-              aria-label="挂号或预约"
-            />
-            <ElButton
-              text
-              circle
-              aria-label="关闭挂号弹窗"
-              :disabled="submitting || patientSaving"
-              @click="dialogVisible = false"
-              ><ElIcon :size="18"><Close /></ElIcon
-            ></ElButton>
-          </div>
-          <ElScrollbar class="registration-panel-scroll" height="100%">
+          </section>
+
+          <section class="registration-col registration-info-col">
             <ElForm
               ref="formRef"
               class="register-main-form"
+              label-position="left"
+              label-width="82px"
+              require-asterisk-position="right"
               :model="formData"
               :rules="rules"
               :validate-on-rule-change="false"
-              label-width="82px"
               :disabled="dialogType === 'view' || submitting || patientSaving"
             >
-              <div class="doctor-visit-row">
-                <ElFormItem label="选择医生" prop="doctor_id">
+              <ElFormItem label="选择医生" prop="doctor_id">
+                <div class="doctor-kind-inline">
                   <ElSelect
                     v-model="formData.doctor_id"
                     placeholder="请选择医生"
@@ -293,27 +332,45 @@
                       :value="item.id"
                     />
                   </ElSelect>
-                </ElFormItem>
-                <ElFormItem class="visit-kind-item" prop="visit_kind"
-                  ><ElSelect v-model="formData.visit_kind" aria-label="初诊或复诊"
-                    ><ElOption label="初诊" value="初诊" /><ElOption
-                      label="复诊"
-                      value="复诊" /></ElSelect
-                ></ElFormItem>
-              </div>
+                  <div
+                    class="segmented-control"
+                    :class="{ 'is-disabled': isPatientNameDisabled }"
+                    role="radiogroup"
+                    aria-label="初诊或复诊"
+                  >
+                    <button
+                      v-for="kind in visitKindOptions"
+                      :key="kind"
+                      type="button"
+                      class="segmented-btn"
+                      :class="{ 'is-active': formData.visit_kind === kind }"
+                      :disabled="isPatientNameDisabled"
+                      @click="formData.visit_kind = kind"
+                    >
+                      {{ kind }}
+                    </button>
+                  </div>
+                </div>
+              </ElFormItem>
+
               <ElFormItem
                 :label="serviceMode === 'appointment' ? '预约日期' : '就诊日期'"
                 prop="visit_date"
-                ><ElDatePicker
+              >
+                <ElDatePicker
                   v-model="formData.visit_date"
                   type="date"
                   value-format="YYYY-MM-DD"
                   :clearable="false"
-                  :disabled-date="(date: Date) => date < new Date(new Date().setHours(0, 0, 0, 0))"
+                  :disabled-date="
+                    (date: Date) => date < new Date(new Date().setHours(0, 0, 0, 0))
+                  "
                   @change="handleVisitDateChange"
                   :aria-label="serviceMode === 'appointment' ? '预约日期' : '就诊日期'"
                   placeholder="请选择日期"
-              /></ElFormItem>
+                />
+              </ElFormItem>
+
               <ElFormItem
                 :label="serviceMode === 'appointment' ? '预约时间' : '就诊时间'"
                 prop="time_period"
@@ -362,30 +419,36 @@
                   >
                 </ElSelect>
                 <span
-                  v-if="!slotsLoading && !directRegistration && (slotsEmptyReason || !hasSchedule)"
+                  v-if="
+                    !slotsLoading && !directRegistration && (slotsEmptyReason || !hasSchedule)
+                  "
                   class="slots-hint"
                   >{{ slotsEmptyReason || '该医生当天暂无可用号源' }}</span
                 >
               </ElFormItem>
-              <ElFormItem label="诊查费" prop="fee"
-                ><div class="fee-input"
-                  ><ElInputNumber
+
+              <ElFormItem label="诊查费" prop="fee">
+                <div class="fee-input compact-field-sm">
+                  <ElInputNumber
                     v-model="formData.fee"
                     :min="0"
                     :precision="2"
                     :step="1"
                     :controls="false"
                     aria-label="诊查费"
-                  /><span>元</span></div
-                ></ElFormItem
-              >
-              <ElFormItem label="预诊"
-                ><ElButton class="pre-diagnosis-btn" plain @click="openPreDiagnosisDialog">{{
+                  />
+                  <span class="fee-suffix">元</span>
+                </div>
+              </ElFormItem>
+
+              <ElFormItem label="预诊">
+                <ElButton class="pre-diagnosis-btn" @click="openPreDiagnosisDialog">{{
                   preDiagnosisSummary ? '查看预诊信息（已填写）' : '查看预诊信息'
-                }}</ElButton></ElFormItem
-              >
-              <ElFormItem label="备注信息" prop="remark"
-                ><ElInput
+                }}</ElButton>
+              </ElFormItem>
+
+              <ElFormItem label="备注信息" prop="remark">
+                <ElInput
                   v-model="formData.remark"
                   type="textarea"
                   :rows="3"
@@ -393,7 +456,8 @@
                   show-word-limit
                   aria-label="挂号备注"
                   placeholder="请输入备注信息"
-              /></ElFormItem>
+                />
+              </ElFormItem>
               <ElAlert
                 v-if="serviceMode === 'appointment' && settingsReady && !bookingEnabled"
                 title="诊所暂未开放预约"
@@ -401,29 +465,54 @@
                 :closable="false"
               />
             </ElForm>
-          </ElScrollbar>
-          <div class="registration-panel-footer">
-            <ElButton :disabled="submitting || patientSaving" @click="dialogVisible = false">{{
-              dialogType === 'view' ? '关闭' : '取消'
-            }}</ElButton>
+          </section>
+        </div>
+      </ElScrollbar>
+
+      <footer class="register-unified-footer">
+        <div class="footer-left-actions">
+          <template
+            v-if="
+              sideActiveTab === 'profile' && patientPanelMode === 'edit' && dialogType !== 'view'
+            "
+          >
             <ElButton
-              v-if="dialogType !== 'view'"
-              type="primary"
-              :loading="submitting"
-              :disabled="
-                patientSaving ||
-                !settingsReady ||
-                slotsLoading ||
-                historyLoading ||
-                (serviceMode === 'appointment' && !bookingEnabled)
-              "
-              @click="handleSubmit"
-              >{{ serviceMode === 'appointment' ? '完成预约' : '完成挂号' }}</ElButton
+              v-if="selectedPatientInfo"
+              :disabled="submitting || patientSaving"
+              @click="cancelPatientProfileEdit"
+              >取消修改</ElButton
             >
-          </div>
-        </section>
-      </div>
-    </ElScrollbar>
+            <ElButton
+              type="primary"
+              plain
+              :loading="patientSaving"
+              :disabled="submitting"
+              @click="savePatientProfile"
+              >保存资料</ElButton
+            >
+          </template>
+        </div>
+        <div class="footer-right-actions">
+          <ElButton :disabled="submitting || patientSaving" @click="dialogVisible = false">{{
+            dialogType === 'view' ? '关闭' : '取消'
+          }}</ElButton>
+          <ElButton
+            v-if="dialogType !== 'view'"
+            type="primary"
+            :loading="submitting"
+            :disabled="
+              patientSaving ||
+              !settingsReady ||
+              slotsLoading ||
+              historyLoading ||
+              (serviceMode === 'appointment' && !bookingEnabled)
+            "
+            @click="handleSubmit"
+            >{{ serviceMode === 'appointment' ? '完成预约' : '完成挂号' }}</ElButton
+          >
+        </div>
+      </footer>
+    </div>
     <ElDialog
       v-model="preDiagnosisVisible"
       title="预诊"
@@ -510,6 +599,8 @@
     real_time_age?: number
     gender?: number
     birth_date?: string
+    height?: string | number | null
+    weight?: string | number | null
     id_card?: string
     address?: string
     allergy_history?: string
@@ -563,8 +654,24 @@
   const bookingMode = ref<'period' | 'interval'>('period')
   const bookingInterval = ref(30)
   const settingsReady = ref(false)
-  const expandedDetails = ref<string[]>([])
   let defaultRegistrationFee = 10
+
+  const genderOptions = [
+    { label: '男', value: 1 },
+    { label: '女', value: 2 },
+    { label: '未知', value: 0 }
+  ]
+  const visitKindOptions = ['初诊', '复诊'] as const
+  const isPatientNameDisabled = computed(
+    () => dialogType.value === 'view' || submitting.value || patientSaving.value
+  )
+  const isPatientProfileDisabled = computed(
+    () =>
+      dialogType.value === 'view' ||
+      patientPanelMode.value === 'view' ||
+      submitting.value ||
+      patientSaving.value
+  )
 
   const clinicId = computed(() => workspaceStore.current?.clinic_id ?? null)
   const currentUserId = computed(() => (userStore.info as any)?.id)
@@ -700,6 +807,8 @@
     age_months: undefined as number | undefined,
     phone: '',
     birth_date: '',
+    height: '',
+    weight: '',
     id_card: '',
     insurance_no: '',
     address: '',
@@ -885,6 +994,8 @@
       age_months: patient?.age_months ?? undefined,
       phone: patient?.phone || '',
       birth_date: patient?.birth_date || '',
+      height: patient?.height != null ? String(patient.height) : '',
+      weight: patient?.weight != null ? String(patient.weight) : '',
       id_card: patient?.id_card || '',
       insurance_no: patient?.insurance_no || '',
       address: patient?.address || '',
@@ -892,13 +1003,6 @@
       past_history: patient?.past_history || ''
     })
     syncPatientAgeFromBirthday()
-  }
-
-  const startCreatePatient = () => {
-    sideActiveTab.value = 'profile'
-    formData.patient_id = undefined
-    patientPanelMode.value = 'create'
-    resetPatientProfileForm(null)
   }
 
   const startEditPatient = () => {
@@ -956,6 +1060,8 @@
         age_months: patientProfileForm.age_months ?? null,
         phone: patientProfileForm.phone.trim(),
         birth_date: getOptionalValue(patientProfileForm.birth_date),
+        height: getOptionalValue(patientProfileForm.height),
+        weight: getOptionalValue(patientProfileForm.weight),
         id_card: getOptionalValue(patientProfileForm.id_card),
         insurance_no: getOptionalValue(patientProfileForm.insurance_no),
         address: getOptionalValue(patientProfileForm.address),
@@ -1211,6 +1317,16 @@
     resetPatientProfileForm(patient as PatientOption)
   }
 
+  const clearSelectedPatient = () => {
+    formData.patient_id = undefined
+    patientPanelMode.value = 'create'
+    visitHistoryList.value = []
+    if (dialogType.value !== 'view') {
+      formData.visit_kind = '初诊'
+    }
+    resetPatientProfileForm(null)
+  }
+
   const loadDepartments = async () => {
     if (departmentList.value.length) return
     if (departmentLoadPromise) return departmentLoadPromise
@@ -1318,7 +1434,6 @@
     sideActiveTab.value = 'profile'
     patientPanelMode.value = isView ? 'view' : 'create'
     doctorSearchKeyword.value = ''
-    expandedDetails.value = []
     settingsReady.value = false
     hasSchedule.value = true
     occupiesSlot.value = isView ? props.registerData?.occupies_slot !== false : false
@@ -1534,338 +1649,610 @@
 </script>
 
 <style scoped lang="scss">
-  .register-dialog-toolbar {
+  .register-dialog-shell {
     display: flex;
-    align-items: center;
-    gap: 8px;
-    justify-content: space-between;
-    height: 32px;
-    margin-bottom: 14px;
-    flex-shrink: 0;
+    flex-direction: column;
+    height: min(590px, calc(88dvh - 32px));
+    min-height: 0;
+    background: var(--el-bg-color);
   }
+
+  .register-unified-header {
+    display: flex;
+    flex-shrink: 0;
+    gap: 16px;
+    align-items: center;
+    justify-content: space-between;
+    height: 54px;
+    padding: 0 24px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+  }
+
+  .header-left-group,
+  .header-right-group {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    height: 100%;
+  }
+
   .registration-mode-tabs {
     flex-shrink: 0;
   }
+
   .registration-mode-tabs :deep(.pill-track) {
     background: var(--el-fill-color-light);
   }
+
   .register-dialog-title {
-    flex: 1;
+    font-size: 15px;
     font-weight: 600;
+    color: var(--el-text-color-primary);
   }
+
+  .dialog-close-btn {
+    color: var(--el-text-color-secondary);
+
+    &:hover {
+      color: var(--el-text-color-primary);
+      background: var(--el-fill-color-light);
+    }
+  }
+
+  .register-unified-scroll {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+
   .register-dialog-layout {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 20px;
+    gap: 36px;
+    align-items: start;
+    padding: 22px 24px 12px;
+    background: var(--el-bg-color);
   }
-  .registration-half {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-    height: min(520px, calc(90dvh - 32px));
-    padding: 16px;
-  }
-  .registration-panel-scroll {
-    flex: 1;
-    min-height: 0;
+
+  .registration-col {
     min-width: 0;
   }
-  .registration-panel-footer {
+
+  .register-unified-footer {
     display: flex;
-    justify-content: flex-end;
     flex-shrink: 0;
     gap: 12px;
-    padding-top: 12px;
-    margin-top: 12px;
-    border-top: 1px solid var(--el-border-color-lighter);
-    .el-button + .el-button {
-      margin-left: 0;
-    }
-  }
-  .half-header {
-    display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
-    height: 32px;
-    margin-bottom: 14px;
-    flex-shrink: 0;
+    height: 60px;
+    padding: 0 24px;
+    background: var(--el-bg-color);
+    border-top: 1px solid var(--el-border-color-lighter);
   }
-  .half-title {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--el-text-color-primary);
-  }
-  .side-tabs {
+
+  .footer-left-actions,
+  .footer-right-actions {
     display: flex;
+    gap: 10px;
     align-items: center;
-    gap: 16px;
-  }
-  .side-tab {
-    padding: 0;
-    border: 0;
-    font-size: 14px;
-    color: var(--el-text-color-secondary);
-    background: transparent;
-    cursor: pointer;
-  }
-  .side-tab.active {
-    font-weight: 600;
-    color: var(--el-text-color-primary);
-  }
-  .patient-side-actions {
-    display: flex;
-    gap: 4px;
+
+    .el-button {
+      min-width: 84px;
+    }
+
     .el-button + .el-button {
       margin-left: 0;
     }
   }
-  .registration-half :deep(.el-form-item) {
-    margin-bottom: 14px;
+
+  .side-tabs {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+    height: 100%;
   }
-  .registration-half :deep(.el-form-item__label) {
-    padding-right: 12px;
-    white-space: nowrap;
+
+  .side-tab {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    height: 100%;
+    padding: 0 2px;
+    font-size: 14px;
+    font-weight: 500;
     color: var(--el-text-color-secondary);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    transition: color 0.18s ease;
+
+    &:hover {
+      color: var(--el-text-color-primary);
+    }
   }
-  .registration-half :deep(.el-autocomplete),
-  .registration-half :deep(.el-input),
-  .registration-half :deep(.el-select),
-  .registration-half :deep(.el-date-editor.el-input),
-  .registration-half :deep(.el-input-number) {
+
+  .side-tab.active {
+    font-weight: 600;
+    color: var(--el-color-primary);
+
+    &::after {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      height: 2px;
+      content: '';
+      background: var(--el-color-primary);
+      border-radius: 2px 2px 0 0;
+    }
+  }
+
+  .patient-side-actions {
+    display: flex;
+    gap: 6px;
+
+    .el-button + .el-button {
+      margin-left: 0;
+    }
+  }
+
+  .registration-col :deep(.el-form-item) {
+    margin-bottom: 18px;
+  }
+
+  .registration-col :deep(.el-form-item__label) {
+    padding-right: 12px;
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--el-text-color-secondary);
+    white-space: nowrap;
+  }
+
+  .registration-col :deep(.el-autocomplete),
+  .registration-col :deep(.el-input),
+  .registration-col :deep(.el-select),
+  .registration-col :deep(.el-date-editor.el-input),
+  .registration-col :deep(.el-input-number) {
     width: 100%;
     min-width: 0;
   }
-  .registration-half :deep(.el-input__wrapper),
-  .registration-half :deep(.el-select__wrapper) {
-    min-height: 32px;
+
+  .registration-col :deep(.compact-field-sm) {
+    width: 136px !important;
   }
-  .doctor-visit-row {
+
+  .registration-col :deep(.el-input__wrapper),
+  .registration-col :deep(.el-select__wrapper) {
+    min-height: 36px;
+    border-radius: 6px;
+  }
+
+  .two-col-inline {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 100px;
-    gap: 12px;
-  }
-  .doctor-visit-row .visit-kind-item :deep(.el-form-item__content) {
-    margin-left: 0 !important;
-  }
-  .fee-input {
-    display: flex;
-    align-items: center;
-    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
     width: 100%;
-    color: var(--el-text-color-secondary);
-    .el-input-number {
-      flex: 1;
+  }
+
+  .name-gender-inline {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 124px;
+    gap: 8px;
+    align-items: center;
+    width: 100%;
+  }
+
+  .doctor-kind-inline {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 104px;
+    gap: 8px;
+    align-items: center;
+    width: 100%;
+  }
+
+  .segmented-control {
+    box-sizing: border-box;
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    gap: 3px;
+    align-items: stretch;
+    width: 100%;
+    height: 36px;
+    padding: 3px;
+    overflow: hidden;
+    line-height: 1;
+    background: var(--el-fill-color-light);
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 6px;
+
+    &.is-disabled {
+      opacity: 0.65;
     }
   }
+
+  .segmented-btn {
+    box-sizing: border-box;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    min-height: 0;
+    padding: 0 4px;
+    margin: 0;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    color: var(--el-text-color-regular);
+    white-space: nowrap;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 4px;
+    transition: all 0.16s ease;
+
+    &:hover:not(:disabled, .is-active) {
+      color: var(--el-text-color-primary);
+    }
+
+    &.is-active {
+      font-weight: 600;
+      color: var(--el-color-primary);
+      background: var(--el-bg-color);
+      box-shadow: 0 1px 2px rgb(15 23 42 / 10%);
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+    }
+  }
+
+  .unit-input {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    width: 100%;
+    min-width: 0;
+    height: 36px;
+    padding: 0 10px 0 4px;
+    background: var(--el-fill-color-blank);
+    border-radius: 6px;
+    box-shadow: 0 0 0 1px var(--el-border-color) inset;
+    transition: box-shadow var(--el-transition-duration-fast);
+
+    &:hover {
+      box-shadow: 0 0 0 1px var(--el-border-color-hover) inset;
+    }
+
+    &:focus-within {
+      box-shadow: 0 0 0 1px var(--el-color-primary) inset;
+    }
+
+    .unit-suffix {
+      flex-shrink: 0;
+      font-size: 13px;
+      color: var(--el-text-color-regular);
+    }
+
+    :deep(.el-input__wrapper) {
+      min-height: 34px;
+      padding: 0 6px;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    &:has(.el-input.is-disabled) {
+      color: var(--el-disabled-text-color);
+      background: var(--el-disabled-bg-color);
+      box-shadow: 0 0 0 1px var(--el-disabled-border-color) inset;
+    }
+  }
+
+  .fee-input {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    height: 36px;
+    padding: 0 10px 0 4px;
+    color: var(--el-text-color-secondary);
+    background: var(--el-fill-color-blank);
+    border-radius: 6px;
+    box-shadow: 0 0 0 1px var(--el-border-color) inset;
+    transition: box-shadow var(--el-transition-duration-fast);
+
+    &:hover {
+      box-shadow: 0 0 0 1px var(--el-border-color-hover) inset;
+    }
+
+    &:focus-within {
+      box-shadow: 0 0 0 1px var(--el-color-primary) inset;
+    }
+
+    .fee-suffix {
+      flex-shrink: 0;
+      font-size: 13px;
+      color: var(--el-text-color-secondary);
+    }
+
+    .el-input-number {
+      flex: 1;
+      min-width: 0;
+    }
+
+    :deep(.el-input__wrapper) {
+      min-height: 34px;
+      padding: 0 6px;
+      background: transparent;
+      box-shadow: none;
+    }
+
+    :deep(.el-input__inner) {
+      font-variant-numeric: tabular-nums;
+      text-align: left;
+    }
+
+    &:has(.el-input.is-disabled) {
+      color: var(--el-disabled-text-color);
+      background: var(--el-disabled-bg-color);
+      box-shadow: 0 0 0 1px var(--el-disabled-border-color) inset;
+    }
+  }
+
   .age-input {
     display: flex;
     align-items: center;
     width: 100%;
     min-width: 0;
-    padding-right: 12px;
-    border-radius: var(--el-border-radius-base);
-    box-shadow: 0 0 0 1px var(--el-border-color) inset;
-    background: var(--el-fill-color-blank);
+    height: 36px;
+    padding: 0 12px 0 6px;
+    font-size: 13px;
     color: var(--el-text-color-regular);
+    background: var(--el-fill-color-blank);
+    border-radius: 6px;
+    box-shadow: 0 0 0 1px var(--el-border-color) inset;
     transition: box-shadow var(--el-transition-duration-fast);
+
     &:hover {
       box-shadow: 0 0 0 1px var(--el-border-color-hover) inset;
     }
+
     &:focus-within {
       box-shadow: 0 0 0 1px var(--el-color-primary) inset;
     }
+
     .el-input-number {
       flex: 1;
       min-width: 0;
     }
+
     :deep(.el-input__wrapper) {
-      padding-left: 6px;
+      min-height: 34px;
       padding-right: 6px;
+      padding-left: 6px;
       background: transparent;
       box-shadow: none;
     }
+
     :deep(.el-input.is-disabled .el-input__wrapper) {
       background: transparent;
       box-shadow: none;
     }
+
     &:has(.el-input.is-disabled) {
-      background: var(--el-disabled-bg-color);
       color: var(--el-disabled-text-color);
+      background: var(--el-disabled-bg-color);
       box-shadow: 0 0 0 1px var(--el-disabled-border-color) inset;
     }
   }
+
   .pre-diagnosis-btn {
     width: 100%;
     height: 36px;
     font-weight: 400;
     color: var(--el-color-primary);
+    background: var(--el-fill-color-blank);
+    border: 1px solid var(--el-border-color);
+    border-radius: 6px;
+
+    &:hover {
+      color: var(--el-color-primary);
+      background: color-mix(in srgb, var(--el-color-primary) 5%, var(--el-fill-color-blank));
+      border-color: var(--el-color-primary-light-5);
+    }
   }
+
   .specified-time-option {
     border-top: 1px solid var(--el-border-color-lighter);
   }
+
   .specified-slot-picker {
     margin-top: 8px;
   }
+
   .slots-hint {
-    margin-top: 4px;
-    color: var(--el-color-warning);
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    margin-top: 8px;
     font-size: 12px;
-    line-height: 18px;
+    line-height: 1.4;
+    color: var(--el-color-warning);
+    background: var(--el-color-warning-light-9);
+    border-radius: 6px;
   }
+
   .slot-remaining {
     float: right;
     margin-left: 16px;
-    color: var(--el-text-color-secondary);
     font-size: 12px;
+    color: var(--el-text-color-secondary);
   }
+
   .patient-option {
     display: flex;
-    justify-content: space-between;
     gap: 8px;
+    justify-content: space-between;
+
     .meta {
-      color: var(--el-text-color-secondary);
       font-size: 12px;
+      color: var(--el-text-color-secondary);
     }
   }
-  .patient-extra-details {
-    --el-collapse-border-color: transparent;
-    --el-collapse-header-bg-color: transparent;
-    --el-collapse-content-bg-color: transparent;
+
+  .clear-patient-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    color: var(--el-text-color-secondary);
+    cursor: pointer;
+    background: var(--el-fill-color);
+    border: 0;
+    border-radius: 50%;
+    transition: all 0.16s ease;
+
+    &:hover {
+      color: var(--el-color-danger);
+      background: var(--el-color-danger-light-9);
+    }
   }
-  .patient-extra-details :deep(.el-collapse-item__header) {
-    height: 28px;
-    justify-content: flex-end;
-    color: var(--el-color-primary);
-  }
-  .patient-extra-details :deep(.el-collapse-item__title) {
-    flex: initial;
-  }
-  .patient-extra-details :deep(.el-collapse-item__arrow) {
-    margin-left: 4px;
-    margin-right: 0;
-  }
-  .patient-extra-details :deep(.el-collapse-item__content) {
-    padding-top: 12px;
-    padding-bottom: 0;
-  }
-  .patient-profile-actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-    margin-top: 4px;
-  }
+
   .visit-history-count {
     margin-bottom: 12px;
-    color: var(--el-text-color-regular);
     font-size: 13px;
+    color: var(--el-text-color-regular);
   }
+
   .visit-history-card {
     padding: 12px;
     margin-bottom: 10px;
-    border: 1px solid var(--el-border-color-light);
-    border-radius: 6px;
-    background: var(--el-fill-color-extra-light);
+    background: var(--el-bg-color);
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 8px;
   }
+
   .visit-history-head,
   .visit-history-meta {
     display: flex;
+    gap: 12px;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
     font-size: 13px;
     color: var(--el-text-color-regular);
   }
+
   .visit-history-meta {
     margin-top: 6px;
     color: var(--el-text-color-secondary);
   }
+
   .visit-history-diagnosis {
     margin-top: 8px;
     font-size: 13px;
     line-height: 1.5;
     color: var(--el-text-color-regular);
   }
+
   .pre-diagnosis-panel {
+    overflow: hidden;
     border: 1px solid var(--el-border-color-light);
     border-radius: 8px;
-    overflow: hidden;
   }
+
   .pre-diagnosis-row {
     display: grid;
     grid-template-columns: 88px minmax(0, 1fr);
     border-bottom: 1px solid var(--el-border-color-light);
+
     &:last-child {
       border-bottom: 0;
     }
   }
+
   .pre-diagnosis-label {
     padding: 8px 10px;
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 30px;
     color: var(--el-text-color-regular);
     background: var(--el-fill-color-extra-light);
     border-right: 1px solid var(--el-border-color-light);
-    font-size: 13px;
-    line-height: 30px;
-    font-weight: 500;
   }
+
   .pre-diagnosis-content {
     display: flex;
     align-items: stretch;
     min-width: 0;
     padding: 0;
   }
+
   .pre-diagnosis-content :deep(.el-textarea),
   .pre-diagnosis-content :deep(.el-date-editor) {
     flex: 1;
     width: 100%;
     min-width: 0;
   }
+
   .pre-diagnosis-content :deep(.el-textarea__inner),
   .pre-diagnosis-content :deep(.el-input__wrapper) {
-    border-radius: 0;
     padding: 8px 10px;
     background: transparent;
+    border-radius: 0;
     box-shadow: none;
   }
+
   .pre-diagnosis-content :deep(.el-textarea__inner) {
     min-height: 46px !important;
     resize: none;
   }
+
   .pre-diagnosis-content :deep(.el-input__wrapper) {
     min-height: 46px;
   }
+
   .pre-diagnosis-content :deep(.el-textarea__inner:hover),
   .pre-diagnosis-content :deep(.el-textarea__inner:focus),
   .pre-diagnosis-content :deep(.el-input__wrapper:hover),
   .pre-diagnosis-content :deep(.el-input__wrapper.is-focus) {
     box-shadow: inset 0 0 0 1px var(--el-color-primary);
   }
+
   :global(.pre-diagnosis-dialog.el-dialog) {
     max-width: calc(100vw - 32px);
   }
+
   :global(.register-unified-dialog.el-dialog) {
     display: flex;
     flex-direction: column;
-    max-height: calc(100dvh - 32px);
     max-width: calc(100vw - 32px);
-    padding: 0;
-    background: transparent;
-    box-shadow: none;
+    max-height: calc(100dvh - 32px);
+    padding: 0 !important;
+    overflow: hidden;
+    background: var(--el-bg-color) !important;
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 16px !important;
+    box-shadow: 0 24px 60px rgb(15 23 42 / 22%) !important;
   }
+
   :global(.register-unified-dialog .el-dialog__header) {
     display: none;
   }
+
   :global(.register-unified-dialog .el-dialog__body) {
     display: flex;
     flex: 1;
     flex-direction: column;
     min-height: 0;
+    padding: 0 !important;
     overflow: hidden;
   }
-  @media (max-width: 700px) {
+
+  @media (width <= 760px) {
     .register-dialog-layout {
       grid-template-columns: minmax(0, 1fr);
+      gap: 20px;
     }
   }
 </style>

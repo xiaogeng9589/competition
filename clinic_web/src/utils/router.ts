@@ -5,7 +5,8 @@
  *
  * @module utils/router
  */
-import { RouteLocationNormalized, RouteRecordRaw } from 'vue-router'
+import type { RouteLocationNormalized, RouteRecordRaw } from 'vue-router'
+import type { AppRouteRecord } from '@/types/router'
 import AppConfig from '@/config'
 import NProgress from 'nprogress'
 import 'nprogress/nprogress.css'
@@ -26,17 +27,25 @@ export const configureNProgress = () => {
   })
 }
 
-/**
- * 设置页面标题，根据路由元信息和系统信息拼接标题
- * @param to 当前路由对象
- */
-export const setPageTitle = (to: RouteLocationNormalized): void => {
-  const { title } = to.meta
-  if (title) {
-    setTimeout(() => {
-      document.title = `${formatMenuTitle(String(title))} - ${AppConfig.systemInfo.name}`
-    }, 150)
-  }
+/** 查找当前路由对应的可见一级菜单。 */
+export const findActiveSidebarMenu = (
+  route: RouteLocationNormalized,
+  menuList: AppRouteRecord[]
+): AppRouteRecord | undefined => {
+  const activePath = route.meta.activePath || route.matched.at(-1)?.path || route.path
+  const matchesPath = (item: AppRouteRecord): boolean =>
+    item.path === activePath || (item.children?.some(matchesPath) ?? false)
+
+  return menuList.find((item) => !item.meta.isHide && matchesPath(item))
+}
+
+/** 浏览器标题使用当前一级菜单的名称，独立页面使用路由标题。 */
+export const setPageTitle = (to: RouteLocationNormalized, menuList: AppRouteRecord[]): void => {
+  const title = findActiveSidebarMenu(to, menuList)?.meta.title || to.meta.title
+  const systemName = AppConfig.systemInfo.name
+  const pageName = typeof title === 'string' ? formatMenuTitle(title) : ''
+
+  document.title = pageName ? `${pageName} - ${systemName}` : systemName
 }
 
 /**

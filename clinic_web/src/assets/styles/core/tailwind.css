@@ -51,38 +51,38 @@
 /* ==================== Dark Mode Variables ==================== */
 .dark {
   /* Base Colors */
-  --art-color: #000000;
+  --art-color: #090e1a;
 
-  /* Gray Scale - Dark Mode */
-  --art-gray-100: #110f0f;
-  --art-gray-200: #17171c;
-  --art-gray-300: #393946;
-  --art-gray-400: #505062;
-  --art-gray-500: #73738c;
-  --art-gray-600: #8f8fa3;
-  --art-gray-700: #ababba;
-  --art-gray-800: #c7c7d1;
-  --art-gray-900: #e3e3e8;
+  /* Gray Scale - Dark Mode (Unified Cool Slate-Navy) */
+  --art-gray-100: #0d1424;
+  --art-gray-200: #141d31;
+  --art-gray-300: #222e47;
+  --art-gray-400: #334263;
+  --art-gray-500: #607394;
+  --art-gray-600: #8ea0bc;
+  --art-gray-700: #b4c2d8;
+  --art-gray-800: #d6e0f0;
+  --art-gray-900: #f1f5f9;
 
   /* Border Colors */
-  --art-card-border: rgba(255, 255, 255, 0.18);
+  --art-card-border: rgb(148 176 218 / 18%);
 
-  --default-border: rgba(255, 255, 255, 0.12);
-  --default-border-dashed: #393b46;
+  --default-border: rgb(148 176 218 / 16%);
+  --default-border-dashed: rgb(148 176 218 / 24%);
 
   /* Background Colors */
-  --app-shell-bg: #080d1a;
-  --default-bg-color: #070707;
-  --default-box-color: #161618;
+  --app-shell-bg: #070b14;
+  --default-bg-color: #0b111e;
+  --default-box-color: #131b2c;
 
   /* Hover Color */
-  --art-hover-color: #252530;
+  --art-hover-color: #1e2a42;
 
   /* Active Color */
-  --art-active-color: #202226;
+  --art-active-color: #24324d;
 
   /* Element Component Active Color */
-  --art-el-active-color: #2e2e38;
+  --art-el-active-color: #273654;
 }
 
 /* ==================== Tailwind Theme Configuration ==================== */

@@ -9,10 +9,10 @@
       <!-- 选中背景（由 transform 驱动，圆角同步全局主题变量） -->
       <div class="active-indicator" :style="indicatorStyle" />
       <div
-        v-for="item in navItems"
+        v-for="(item, index) in navItems"
         :key="item.path"
         class="nav-item"
-        :class="{ 'is-active': isMenuActive(item) }"
+        :class="{ 'is-active': index === activeIndex }"
         @click="handleNav(item)"
         @mouseenter="showTip($event, formatMenuTitle(item.meta.title))"
         @mouseleave="hideTip"
@@ -43,7 +43,7 @@
   import { useMenuStore } from '@/store/modules/menu'
   import { useSettingStore } from '@/store/modules/setting'
   import { handleMenuJump } from '@/utils/navigation'
-  import { formatMenuTitle } from '@/utils/router'
+  import { findActiveSidebarMenu, formatMenuTitle } from '@/utils/router'
   import type { AppRouteRecord } from '@/types/router'
 
   defineOptions({ name: 'ArtCustomSidebar' })
@@ -55,7 +55,10 @@
   const navItems = computed(() => menuStore.menuList.filter((menu) => !menu.meta.isHide))
 
   // 当前激活菜单的下标
-  const activeIndex = computed(() => navItems.value.findIndex((item) => isMenuActive(item)))
+  const activeIndex = computed(() => {
+    const activeMenu = findActiveSidebarMenu(route, navItems.value)
+    return navItems.value.findIndex((item) => item === activeMenu)
+  })
 
   // 首次挂载后才启用过渡，避免初次渲染从顶部滑入
   const isMounted = ref(false)
@@ -84,11 +87,6 @@
 
   const hideTip = () => {
     tipState.show = false
-  }
-
-  const isMenuActive = (item: AppRouteRecord): boolean => {
-    const activePath = String(route.meta.activePath || route.path)
-    return item.path === activePath || (item.children?.some(isMenuActive) ?? false)
   }
 
   const handleNav = (item: AppRouteRecord) => handleMenuJump(item, true)

@@ -5,13 +5,29 @@
     <div class="header-section">
       <div class="header-row">
         <ElInput
+          ref="searchInputRef"
           v-model="searchKeyword"
-          :placeholder="$t('menus.outpatient.search.placeholder')"
+          :placeholder="searchPlaceholder"
+          :aria-label="searchPlaceholder"
+          :title="searchKeyword ? undefined : searchPlaceholder"
           size="default"
           clearable
           class="search-input"
+          :class="{ 'has-scrolling-placeholder': !searchKeyword && placeholderOverflow > 0 }"
         >
           <template #prefix>
+            <span
+              class="search-placeholder"
+              aria-hidden="true"
+              :style="{
+                width: `${searchInputWidth}px`,
+                '--placeholder-shift': `-${placeholderOverflow}px`
+              }"
+            >
+              <span ref="searchPlaceholderRef" class="search-placeholder-text">
+                {{ searchPlaceholder }}
+              </span>
+            </span>
             <ElIcon><Search /></ElIcon>
           </template>
         </ElInput>
@@ -109,7 +125,8 @@
 
 <script setup lang="ts">
   import { Search, User, ArrowRight } from '@element-plus/icons-vue'
-  import { ElMessage } from 'element-plus'
+  import { ElMessage, type InputInstance } from 'element-plus'
+  import { useElementSize } from '@vueuse/core'
   import { fetchSearchRegisters } from '@/api/register'
   import echo from '@/utils/echo'
   import { useWorkspaceStore } from '@/store/modules/workspace'
@@ -127,6 +144,16 @@
   const { t } = useI18n()
 
   const searchKeyword = ref('')
+  const searchInputRef = ref<InputInstance>()
+  const searchPlaceholderRef = ref<HTMLElement>()
+  const searchPlaceholder = computed(() => t('menus.outpatient.search.placeholder'))
+  const { width: searchInputWidth } = useElementSize(computed(() => searchInputRef.value?.input))
+  const { width: searchPlaceholderWidth } = useElementSize(searchPlaceholderRef)
+  const placeholderOverflow = computed(() =>
+    searchInputWidth.value > 0
+      ? Math.max(0, searchPlaceholderWidth.value - searchInputWidth.value)
+      : 0
+  )
   const selectedPatient = ref<any>(null)
   const loading = ref(false)
   const patientList = ref<any[]>([])
@@ -625,6 +652,7 @@
 
         .search-input {
           flex: 1;
+          min-width: 0;
 
           :deep(.el-input__wrapper) {
             border-radius: 5px;
@@ -651,6 +679,43 @@
           :deep(.el-input__inner::placeholder),
           :deep(.el-input__prefix) {
             color: var(--el-text-color-placeholder);
+          }
+
+          :deep(.el-input__prefix-inner) {
+            position: relative;
+          }
+
+          .search-placeholder {
+            position: absolute;
+            inset-inline-start: 100%;
+            top: 50%;
+            overflow: hidden;
+            text-align: start;
+            pointer-events: none;
+            visibility: hidden;
+            transform: translateY(-50%);
+          }
+
+          .search-placeholder-text {
+            display: block;
+            width: max-content;
+            white-space: nowrap;
+          }
+
+          @media (prefers-reduced-motion: no-preference) {
+            &.has-scrolling-placeholder:not(:focus-within) {
+              :deep(.el-input__inner::placeholder) {
+                color: transparent;
+              }
+
+              .search-placeholder {
+                visibility: visible;
+              }
+
+              .search-placeholder-text {
+                animation: patient-search-placeholder-scroll 5s ease-in-out infinite;
+              }
+            }
           }
         }
 
@@ -908,6 +973,19 @@
           }
         }
       }
+    }
+  }
+
+  @keyframes patient-search-placeholder-scroll {
+    0%,
+    20%,
+    100% {
+      transform: translateX(0);
+    }
+
+    55%,
+    75% {
+      transform: translateX(var(--placeholder-shift));
     }
   }
 

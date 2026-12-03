@@ -1,59 +1,66 @@
 <template>
   <ElDialog
     v-model="dialogVisible"
+    class="patient-dialog"
     :title="dialogType === 'add' ? '新增患者' : dialogType === 'edit' ? '编辑患者' : '患者详情'"
-    width="600px"
+    width="min(600px, calc(100% - 16px))"
     align-center
     :close-on-click-modal="false"
   >
-    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
-      ><ElForm
+    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)">
+      <ElForm
         ref="formRef"
+        class="patient-form"
         :model="formData"
         :rules="rules"
-        label-width="80px"
+        label-position="left"
+        require-asterisk-position="right"
+        label-width="84px"
         :disabled="dialogType === 'view'"
       >
-        <ElRow :gutter="20">
-          <ElCol :span="12">
-            <ElFormItem label="姓名" prop="name">
-              <ElInput v-model="formData.name" placeholder="请输入姓名" />
-            </ElFormItem>
-          </ElCol>
-          <ElCol :span="12">
-            <ElFormItem label="性别" prop="gender">
-              <ElRadioGroup v-model="formData.gender">
-                <ElRadio :value="1">男</ElRadio>
-                <ElRadio :value="2">女</ElRadio>
-              </ElRadioGroup>
-            </ElFormItem>
-          </ElCol>
-        </ElRow>
-        <ElRow :gutter="20">
-          <ElCol :span="12">
-            <ElFormItem label="出生日期" prop="birthDate">
-              <div style="display: flex; align-items: center; gap: 8px; width: 100%">
-                <DateScrollPicker v-model="formData.birthDate" :disabled="dialogType === 'view'" />
-                <span
-                  v-if="calculatedAge !== null"
-                  style="white-space: nowrap; color: #606266; font-size: 13px"
-                >
-                  {{ calculatedAge }}岁
-                </span>
-              </div>
-            </ElFormItem>
-          </ElCol>
-          <ElCol :span="12">
-            <ElFormItem label="手机号" prop="phone">
-              <ElInput v-model="formData.phone" placeholder="请输入手机号" maxlength="11" />
-            </ElFormItem>
-          </ElCol>
-        </ElRow>
+        <div class="patient-form-grid">
+          <ElFormItem label="姓名" prop="name">
+            <ElInput v-model="formData.name" placeholder="请输入姓名" />
+          </ElFormItem>
+          <ElFormItem label="性别" prop="gender">
+            <div
+              class="gender-toggle"
+              :class="{ 'is-disabled': dialogType === 'view' }"
+              role="radiogroup"
+              aria-label="性别"
+            >
+              <button
+                v-for="option in genderOptions"
+                :key="option.value"
+                type="button"
+                role="radio"
+                :aria-checked="formData.gender === option.value"
+                :disabled="dialogType === 'view'"
+                class="gender-toggle-btn"
+                :class="{ 'is-active': formData.gender === option.value }"
+                @click="selectGender(option.value)"
+              >
+                {{ option.label }}
+              </button>
+            </div>
+          </ElFormItem>
+          <ElFormItem label="出生日期" prop="birthDate">
+            <div class="birth-date-field">
+              <DateScrollPicker v-model="formData.birthDate" :disabled="dialogType === 'view'" />
+              <span v-if="calculatedAge !== null" class="calculated-age">
+                {{ calculatedAge }}岁
+              </span>
+            </div>
+          </ElFormItem>
+          <ElFormItem label="手机号" prop="phone">
+            <ElInput v-model="formData.phone" placeholder="请输入手机号" maxlength="11" />
+          </ElFormItem>
+        </div>
         <ElFormItem label="身份证号" prop="id_card">
           <ElInput v-model="formData.id_card" placeholder="请输入身份证号" />
         </ElFormItem>
         <ElFormItem label="地址" prop="address">
-          <div style="display: flex; gap: 8px; width: 100%">
+          <div class="address-field">
             <ElCascader
               ref="regionCascaderRef"
               v-model="formData.regionCode"
@@ -86,8 +93,9 @@
             placeholder="请输入病史"
             :rows="2"
           />
-        </ElFormItem> </ElForm
-    ></ElScrollbar>
+        </ElFormItem>
+      </ElForm>
+    </ElScrollbar>
     <template #footer v-if="dialogType !== 'view'">
       <ElButton @click="dialogVisible = false">取消</ElButton>
       <ElButton type="primary" @click="handleSubmit">提交</ElButton>
@@ -126,6 +134,17 @@
   const dialogType = computed(() => props.type)
   const formRef = ref<FormInstance>()
   const regionCascaderRef = ref<any>(null)
+
+  const genderOptions = [
+    { label: '男', value: 1 },
+    { label: '女', value: 2 }
+  ] as const
+
+  const selectGender = (value: number) => {
+    if (dialogType.value === 'view') return
+    formData.gender = value
+    formRef.value?.validateField('gender').catch(() => {})
+  }
 
   const formData = reactive({
     name: '',
@@ -247,3 +266,127 @@
     })
   }
 </script>
+
+<style scoped lang="scss">
+  .patient-form {
+    padding: 4px 2px 0;
+    text-align: left;
+
+    :deep(.el-form-item__label) {
+      justify-content: flex-start;
+      text-align: left;
+    }
+
+    :deep(.el-form-item__content) {
+      min-width: 0;
+      justify-content: flex-start;
+      text-align: left;
+    }
+
+    :deep(.el-input__inner),
+    :deep(.el-textarea__inner) {
+      text-align: left;
+    }
+
+    :deep(.picker-trigger) {
+      text-align: left;
+    }
+  }
+
+  .patient-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 20px;
+
+    @media (max-width: 560px) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  .gender-toggle {
+    display: inline-flex;
+    align-items: center;
+    width: 100%;
+    height: var(--el-component-custom-height, 36px);
+    padding: 3px;
+    gap: 4px;
+    border-radius: 999px;
+    background-color: var(--el-fill-color-light);
+    border: 1px solid var(--el-border-color-lighter);
+    box-sizing: border-box;
+
+    &.is-disabled {
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+  }
+
+  .gender-toggle-btn {
+    flex: 1;
+    height: 100%;
+    padding: 0 14px;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--el-text-color-regular);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition:
+      background-color 0.2s ease,
+      color 0.2s ease,
+      box-shadow 0.2s ease;
+
+    &:hover:not(.is-active):not(:disabled) {
+      color: var(--el-text-color-primary);
+      background-color: var(--el-fill-color);
+    }
+
+    &.is-active {
+      background-color: var(--el-color-primary);
+      color: #fff;
+      box-shadow: 0 2px 6px color-mix(in srgb, var(--el-color-primary) 32%, transparent);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--el-color-primary);
+      outline-offset: 1px;
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+    }
+  }
+
+  .birth-date-field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+
+    :deep(.date-scroll-picker) {
+      min-width: 0;
+    }
+  }
+
+  .calculated-age {
+    white-space: nowrap;
+    color: var(--el-text-color-secondary);
+    font-size: 13px;
+    text-align: left;
+  }
+
+  .address-field {
+    display: flex;
+    gap: 8px;
+    width: 100%;
+
+    > * {
+      min-width: 0;
+    }
+  }
+</style>

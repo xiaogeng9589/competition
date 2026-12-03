@@ -79,7 +79,15 @@
       return [createBreadcrumbItem(currentRoute)]
     }
 
-    return items
+    // 同名的父级和子页只显示一次，保留子页的位置。
+    return items.filter((item, index) => {
+      const nextItem = items[index + 1]
+      return (
+        !nextItem ||
+        formatMenuTitle(String(item.meta?.title || '')) !==
+          formatMenuTitle(String(nextItem.meta?.title || ''))
+      )
+    })
   })
 
   // 辅助函数：判断是否为包裹容器路由

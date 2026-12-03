@@ -6,7 +6,7 @@ export const platformRoutes: AppRouteRecord[] = [
     name: 'Platform',
     component: '/index/index',
     meta: {
-      title: '平台概览',
+      title: 'menus.platform.dashboard',
       icon: 'ri:dashboard-line',
       workspaceTypes: ['platform']
     },

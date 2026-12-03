@@ -1,5 +1,5 @@
 <template>
-  <section class="rx-editor" aria-label="开处方">
+  <section ref="editorElement" class="rx-editor" aria-label="开处方">
     <header v-if="!primarySectionKind" :ref="setToolbarElement" class="rx-toolbar art-card-xs">
       <strong>开处方</strong>
       <ElButton size="small" :disabled="readonly" @click="showTemplates = true">处方模板</ElButton>
@@ -111,7 +111,11 @@
               </ElButton>
               <template #dropdown>
                 <ElDropdownMenu>
-                  <ElDropdownItem v-for="itemKind in kinds" :key="itemKind.key" :command="itemKind.key">
+                  <ElDropdownItem
+                    v-for="itemKind in kinds"
+                    :key="itemKind.key"
+                    :command="itemKind.key"
+                  >
                     <ArtSvgIcon :icon="itemKind.icon" :class="['kind-icon', itemKind.key]" />{{
                       itemKind.label
                     }}
@@ -281,134 +285,149 @@
           <span class="herbal-total">总克数 {{ herbWeight }} g</span>
         </div>
 
-        <ElPopover
-          v-if="!readonly"
-          :visible="activeSearch === kind.key"
-          placement="bottom-start"
-          :width="searchWidth"
-          trigger="click"
-          :show-arrow="false"
-          popper-class="rx-search-popper"
-          :virtual-triggering="kind.key === 'infusion'"
-          :virtual-ref="kind.key === 'infusion' ? infusionSearchElement : undefined"
-          @after-leave="searchError = ''"
+        <div
+          v-if="!readonly && kind.key !== 'infusion'"
+          class="rx-search"
+          :class="{ active: activeSearch === kind.key }"
         >
-          <template v-if="kind.key !== 'infusion'" #reference>
-            <div
-              class="rx-search"
-              :class="{ active: activeSearch === kind.key }"
-              :ref="(el) => setSearchElement(kind.key, el)"
-            >
-              <button
-                type="button"
-                class="search-leading"
-                title="药品目录"
-                aria-label="药品目录"
-                @click.stop="openDrugCatalog(kind.key)"
-                ><ArtSvgIcon icon="ri:file-list-2-line"
-              /></button>
-              <ElInput
-                :model-value="activeSearch === kind.key ? keyword : ''"
-                :placeholder="
-                  kind.key === 'herbal'
-                    ? '药品名称 | 药品编码 | 医保码'
-                    : '请输入药品名称、编码搜索'
-                "
-                @focus="openSearch(kind.key)"
-                @click="openSearch(kind.key)"
-                @update:model-value="searchChanged"
-                @keydown.down.prevent="moveHighlight(1)"
-                @keydown.up.prevent="moveHighlight(-1)"
-                @keydown.enter.prevent="selectHighlighted"
-                @keydown.esc="closeSearch()"
-              >
-                <template #prefix><ArtSvgIcon icon="ri:search-line" /></template>
-              </ElInput>
-              <span class="section-amount">
-                ¥{{
-                  (kind.key === 'herbal'
-                    ? herbalAmount
-                    : sectionLines(kind.key).reduce((sum, item) => sum + linePrice(item), 0)
-                  ).toFixed(2)
-                }}
-              </span>
-            </div>
-          </template>
-          <div v-loading="loading" class="search-results" @mousedown.prevent>
-            <div v-if="searchError" class="search-message"
-              >{{ searchError }}
-              <ElButton link type="primary" @click="loadResults">重试</ElButton></div
-            >
-            <ElTable
-              v-else
-              :data="results"
-              max-height="280"
-              size="small"
-              :row-class-name="resultRowClass"
-              @row-click="selectResult"
-              @cell-mouse-enter="(row) => (highlighted = results.indexOf(row))"
-            >
-              <ElTableColumn
-                :label="activeSearch === 'service' ? '项目名称' : '药品名称'"
-                min-width="200"
-                show-overflow-tooltip
-                ><template #default="{ row }"
-                  ><span>{{ row.name }}</span
-                  ><small class="result-spec">{{
-                    row.spec || row.category?.name || row.service?.category
-                  }}</small></template
-                ></ElTableColumn
-              >
-              <ElTableColumn
-                v-if="activeSearch !== 'service'"
-                prop="medicare_code"
-                label="医保码"
-                min-width="90"
-                show-overflow-tooltip
-                ><template #default="{ row }">{{
-                  row.medicare_code || row.medicine?.medical_insurance_code || '—'
-                }}</template></ElTableColumn
-              >
-              <ElTableColumn
-                v-if="activeSearch !== 'service'"
-                prop="manufacturer"
-                label="厂家"
-                min-width="120"
-                show-overflow-tooltip
-              />
-              <ElTableColumn v-if="activeSearch !== 'service'" label="库存" width="80" align="right"
-                ><template #default="{ row }"
-                  >{{ Number(row.stock || 0) }}{{ row.unit }}</template
-                ></ElTableColumn
-              >
-              <ElTableColumn label="价格" width="70" align="right"
-                ><template #default="{ row }">{{
-                  Number(row.sell_price || 0).toFixed(2)
-                }}</template></ElTableColumn
-              >
-              <ElTableColumn v-if="activeSearch !== 'service'" label="最近效期" width="112"
-                ><template #default="{ row }">{{
-                  row.nearest_expiry_date?.slice(0, 10) || '—'
-                }}</template></ElTableColumn
-              >
-              <template #empty>{{ loading ? '正在加载…' : '没有匹配的项目' }}</template>
-            </ElTable>
-            <ElPagination
-              v-if="activeSearch !== 'service' && total > pageSize"
-              small
-              :current-page="page"
-              :page-size="pageSize"
-              :total="total"
-              layout="prev, pager, next"
-              @current-change="changePage"
-            />
-          </div>
-        </ElPopover>
+          <button
+            type="button"
+            class="search-leading"
+            title="药品目录"
+            aria-label="药品目录"
+            @click.stop="openDrugCatalog(kind.key)"
+            ><ArtSvgIcon icon="ri:file-list-2-line"
+          /></button>
+          <ElInput
+            :model-value="activeSearch === kind.key ? keyword : ''"
+            :placeholder="
+              kind.key === 'herbal' ? '药品名称 | 药品编码 | 医保码' : '请输入药品名称、编码搜索'
+            "
+            @focus="openSearch(kind.key, $event)"
+            @click="openSearch(kind.key, $event)"
+            @update:model-value="searchChanged"
+            @keydown.down.prevent="moveHighlight(1)"
+            @keydown.up.prevent="moveHighlight(-1)"
+            @keydown.enter.prevent="selectHighlighted"
+            @keydown.esc="closeSearch()"
+          >
+            <template #prefix><ArtSvgIcon icon="ri:search-line" /></template>
+          </ElInput>
+          <span class="section-amount">
+            ¥{{
+              (kind.key === 'herbal'
+                ? herbalAmount
+                : sectionLines(kind.key).reduce((sum, item) => sum + linePrice(item), 0)
+              ).toFixed(2)
+            }}
+          </span>
+        </div>
         <div v-if="readonly && kind.key === 'herbal'" class="herbal-readonly-total">
           ¥{{ herbalAmount.toFixed(2) }}
         </div>
       </article>
     </template>
+
+    <Teleport to="body">
+      <section
+        v-if="activeSearch && !readonly && searchPanel.width && searchPanel.height"
+        ref="searchPanelElement"
+        class="rx-search-popper"
+        aria-label="处方搜索结果"
+        :style="{
+          left: `${searchPanel.left}px`,
+          top: `${searchPanel.top}px`,
+          width: `${searchPanel.width}px`,
+          maxHeight: `${searchPanel.height}px`,
+          zIndex: searchZIndex
+        }"
+        @keydown.esc.stop="closeSearch()"
+      >
+        <div v-loading="loading" class="search-results">
+          <div v-if="searchError" class="search-message"
+            >{{ searchError }}
+            <ElButton link type="primary" @click="loadResults">重试</ElButton></div
+          >
+          <ElTable
+            v-else
+            :data="results"
+            :max-height="searchTableHeight"
+            @mousedown.prevent
+            size="small"
+            :row-class-name="resultRowClass"
+            @row-click="selectResult"
+            @cell-mouse-enter="(row) => (highlighted = results.indexOf(row))"
+          >
+            <ElTableColumn
+              :label="activeSearch === 'service' ? '项目名称' : '药品名称'"
+              :min-width="searchColumnWidth('name')"
+              show-overflow-tooltip
+              ><template #default="{ row }"
+                ><span>{{ row.name }}</span
+                ><small class="result-spec">{{
+                  row.spec || row.category?.name || row.service?.category
+                }}</small></template
+              ></ElTableColumn
+            >
+            <ElTableColumn
+              v-if="activeSearch !== 'service'"
+              prop="medicare_code"
+              label="医保码"
+              :min-width="searchColumnWidth('medicare')"
+              show-overflow-tooltip
+              ><template #default="{ row }">{{
+                row.medicare_code || row.medicine?.medical_insurance_code || '—'
+              }}</template></ElTableColumn
+            >
+            <ElTableColumn
+              v-if="activeSearch !== 'service'"
+              prop="manufacturer"
+              label="厂家"
+              :min-width="searchColumnWidth('manufacturer')"
+              show-overflow-tooltip
+            />
+            <ElTableColumn
+              v-if="activeSearch !== 'service'"
+              label="库存"
+              :width="searchColumnWidth('stock')"
+              align="right"
+              show-overflow-tooltip
+              ><template #default="{ row }"
+                >{{ Number(row.stock || 0) }}{{ row.unit }}</template
+              ></ElTableColumn
+            >
+            <ElTableColumn
+              label="价格"
+              :width="searchColumnWidth('price')"
+              align="right"
+              show-overflow-tooltip
+              ><template #default="{ row }">{{
+                Number(row.sell_price || 0).toFixed(2)
+              }}</template></ElTableColumn
+            >
+            <ElTableColumn
+              v-if="activeSearch !== 'service'"
+              label="最近效期"
+              :width="searchColumnWidth('expiry')"
+              show-overflow-tooltip
+              ><template #default="{ row }">{{
+                row.nearest_expiry_date?.slice(0, 10) || '—'
+              }}</template></ElTableColumn
+            >
+            <template #empty>{{ loading ? '正在加载…' : '没有匹配的项目' }}</template>
+          </ElTable>
+          <ElPagination
+            v-if="showSearchPagination"
+            small
+            :current-page="page"
+            :page-size="pageSize"
+            :total="total"
+            layout="prev, pager, next"
+            @current-change="changePage"
+          />
+        </div>
+      </section>
+    </Teleport>
 
     <DrugCatalogDialog
       v-model="showDrugCatalog"
@@ -444,8 +463,8 @@
 
 <script setup lang="ts">
   import { herbalStockIssue } from '../utils/aiHerbalPrescription'
-  import { computed, onBeforeUnmount, ref, watch } from 'vue'
-  import { ElMessage, ElMessageBox } from 'element-plus'
+  import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+  import { ElMessage, ElMessageBox, useZIndex } from 'element-plus'
   import { useElementSize, useEventListener, useResizeObserver } from '@vueuse/core'
   import { fetchGetDrugList, fetchGetDrugDetail } from '@/api/drug'
   import { fetchClinicServiceItems } from '@/api/clinic-service-items'
@@ -466,6 +485,7 @@
   } from './prescriptionTypes'
 
   const props = defineProps<{ readonly: boolean }>()
+  const editorElement = ref<HTMLElement>()
   const toolbarElement = ref<HTMLElement>()
   const setToolbarElement = (el: unknown) => {
     if (el instanceof HTMLElement) toolbarElement.value = el
@@ -599,19 +619,12 @@
   }
 
   const infusionGroup = ref(1)
-  const infusionSearchElement = ref<HTMLElement>()
   const infusionRegimen = ref<InfusionRegimen>({})
   function searchInfusionGroup(group: number, regimen: InfusionRegimen, event: Event) {
     if (props.readonly) return
-    const element =
-      event.target instanceof Element ? event.target.closest<HTMLElement>('.rx-search') : null
-    if (!element) return
-    if (activeSearch.value === 'infusion' && infusionGroup.value !== group) closeSearch(false)
-    infusionSearchElement.value = element
-    searchElements.set('infusion', element)
     infusionGroup.value = group
     infusionRegimen.value = { ...regimen }
-    openSearch('infusion')
+    openSearch('infusion', event)
   }
   const activeSearch = ref<PrescriptionKind | null>(null)
   const keyword = ref(''),
@@ -622,41 +635,118 @@
     total = ref(0),
     highlighted = ref(0)
   const pageSize = 30
-  const searchWidth = ref(900)
-  const searchElements = new Map<PrescriptionKind, HTMLElement>()
-  const setSearchElement = (kind: PrescriptionKind, el: unknown) => {
-    if (el instanceof HTMLElement) searchElements.set(kind, el)
-    else searchElements.delete(kind)
-  }
-  const activeSearchElement = computed(() =>
-    activeSearch.value ? searchElements.get(activeSearch.value) : undefined
+  const searchPanelElement = ref<HTMLElement>()
+  const activeSearchAnchor = ref<HTMLElement>()
+  const searchViewport = computed(() =>
+    editorElement.value?.closest<HTMLElement>('.medical-cards-wrapper')
   )
-  function updateSearchWidth() {
-    const width = activeSearchElement.value?.getBoundingClientRect().width
-    if (width) searchWidth.value = Math.min(width, window.innerWidth - 32)
+  const searchPanel = reactive({ left: 0, top: 0, width: 0, height: 0 })
+  const searchZIndex = ref(0)
+  const { nextZIndex } = useZIndex()
+  const showSearchPagination = computed(
+    () => activeSearch.value !== 'service' && total.value > pageSize
+  )
+  const searchTableHeight = computed(() =>
+    Math.max(0, searchPanel.height - 2 - (showSearchPagination.value ? 40 : 0))
+  )
+  const searchColumnWidths = {
+    name: 200,
+    medicare: 90,
+    manufacturer: 120,
+    stock: 80,
+    price: 70,
+    expiry: 112
   }
-  useResizeObserver(activeSearchElement, updateSearchWidth)
-  useEventListener(window, 'resize', updateSearchWidth)
+  const preferredDrugResultWidth = Object.values(searchColumnWidths).reduce(
+    (sum, width) => sum + width,
+    0
+  )
+  const searchColumnWidth = (column: keyof typeof searchColumnWidths) => {
+    const preferredTableWidth =
+      activeSearch.value === 'service'
+        ? searchColumnWidths.name + searchColumnWidths.price
+        : preferredDrugResultWidth
+    // 外框两侧各占 1px，列宽向下取整后由弹性列分配余量。
+    const availableWidth = Math.max(1, searchPanel.width - 2)
+    return Math.max(
+      1,
+      Math.floor(searchColumnWidths[column] * Math.min(1, availableWidth / preferredTableWidth))
+    )
+  }
+  function updateSearchPanel(reserveRoom = false) {
+    const anchor = activeSearchAnchor.value
+    if (!anchor || !editorElement.value) return
+    const editor = editorElement.value.getBoundingClientRect()
+    const viewport = searchViewport.value?.getBoundingClientRect()
+    const { clientWidth, clientHeight } = document.documentElement
+    const left = Math.max(8, Math.ceil(editor.left))
+    const right = Math.min(clientWidth - 8, Math.floor(editor.right))
+    const viewportTop = Math.max(0, viewport?.top ?? 0)
+    const bottom = Math.min(clientHeight, Math.floor(viewport?.bottom ?? clientHeight)) - 8
+    let anchorBottom = anchor.getBoundingClientRect().bottom
+    if (reserveRoom) {
+      const scrollWrap = searchViewport.value?.querySelector<HTMLElement>(
+        ':scope > .el-scrollbar__wrap'
+      )
+      const minResultHeight = Math.min(200, Math.max(0, (bottom - viewportTop) / 2))
+      const missingRoom = Math.ceil(anchorBottom + 6 + minResultHeight - bottom)
+      if (scrollWrap && missingRoom > 0) {
+        scrollWrap.scrollTop += missingRoom
+        anchorBottom = anchor.getBoundingClientRect().bottom
+      }
+    }
+    const top = Math.ceil(anchorBottom + 6)
+    Object.assign(searchPanel, {
+      left,
+      top,
+      width: Math.max(0, right - left),
+      height: anchorBottom > viewportTop ? Math.max(0, Math.min(320, bottom - top)) : 0
+    })
+  }
+  useResizeObserver(
+    () => [editorElement.value, searchViewport.value, activeSearchAnchor.value],
+    () => updateSearchPanel()
+  )
+  useEventListener(window, 'resize', () => updateSearchPanel())
+  useEventListener(
+    window,
+    'scroll',
+    (event) => {
+      if (event.target instanceof Node && searchPanelElement.value?.contains(event.target)) return
+      updateSearchPanel()
+    },
+    { capture: true, passive: true }
+  )
   let requestId = 0
   let disposed = false
   let searchTimer: ReturnType<typeof setTimeout> | undefined
-  let leaveSearchTimer: ReturnType<typeof setTimeout> | undefined
-  function closeSearch(blur = true) {
-    clearTimeout(leaveSearchTimer)
-    leaveSearchTimer = undefined
+  function closeSearch() {
     const focused = document.activeElement
-    if (blur && focused instanceof HTMLElement && focused.closest('.rx-search')) focused.blur()
+    if (
+      focused instanceof HTMLElement &&
+      editorElement.value?.contains(focused) &&
+      focused.closest('.rx-search')
+    ) {
+      focused.blur()
+    }
     activeSearch.value = null
+    activeSearchAnchor.value = undefined
     requestId++
     clearTimeout(searchTimer)
     loading.value = false
   }
-  function openSearch(kind: PrescriptionKind) {
-    if (props.readonly || activeSearch.value === kind) return
+  function openSearch(kind: PrescriptionKind, event: Event) {
+    const anchor =
+      event.target instanceof Element ? event.target.closest<HTMLElement>('.rx-search') : null
+    if (props.readonly || !anchor || activeSearchAnchor.value === anchor) return
+    clearTimeout(searchTimer)
     activeSearch.value = kind
+    activeSearchAnchor.value = anchor
     keyword.value = ''
     page.value = 1
-    updateSearchWidth()
+    total.value = 0
+    searchZIndex.value = nextZIndex()
+    updateSearchPanel(true)
     loadResults()
   }
   function searchChanged(value: string) {
@@ -784,23 +874,11 @@
   }
   const isInsideSearch = (target: EventTarget | null) =>
     target instanceof Element &&
-    (target.closest('.rx-search') || target.closest('.rx-search-popper'))
+    (searchPanelElement.value?.contains(target) ||
+      (editorElement.value?.contains(target) && target.closest('.rx-search')))
 
   useEventListener(document, 'pointerdown', (event) => {
-    if (!isInsideSearch(event.target)) closeSearch()
-  })
-  useEventListener(document, 'pointermove', (event) => {
-    if (!activeSearch.value || event.pointerType === 'touch') return
-    if (isInsideSearch(event.target)) {
-      clearTimeout(leaveSearchTimer)
-      leaveSearchTimer = undefined
-    } else if (!leaveSearchTimer) {
-      // 给鼠标从输入框跨过间隙进入药品列表留出时间。
-      leaveSearchTimer = setTimeout(() => {
-        leaveSearchTimer = undefined
-        closeSearch()
-      }, 150)
-    }
+    if (activeSearch.value && !isInsideSearch(event.target)) closeSearch()
   })
   useEventListener(document, 'focusin', (event) => {
     if (activeSearch.value && !isInsideSearch(event.target)) closeSearch()
@@ -1124,7 +1202,8 @@
     align-self: center;
     margin-left: auto;
     padding: 8px 12px;
-    color: var(--el-text-color-secondary);
+    font-weight: 600;
+    color: color-mix(in srgb, var(--el-color-primary) 75%, var(--el-text-color-primary));
   }
   .rx-search {
     display: flex;
@@ -1346,7 +1425,11 @@
     padding: 10px 12px;
     text-align: right;
     font-size: 12px;
-    color: var(--el-text-color-secondary);
+  }
+  .herbal-section .section-amount,
+  .herbal-readonly-total {
+    font-weight: 600;
+    color: color-mix(in srgb, var(--el-color-danger) 75%, var(--el-text-color-primary));
   }
   .herbal-regimen > .herbal-volume {
     width: 116px;
@@ -1442,16 +1525,17 @@
 </style>
 
 <style lang="scss">
-  .el-popover.el-popper.rx-search-popper {
-    max-width: calc(100vw - 32px);
-    padding: 0;
+  .rx-search-popper {
+    position: fixed;
+    box-sizing: border-box;
     overflow: hidden;
-    border-color: var(--art-card-border);
+    background-color: var(--el-bg-color-overlay);
+    border: 1px solid var(--art-card-border, var(--el-border-color-light));
     border-radius: calc(var(--custom-radius) / 2 + 2px);
     box-shadow: var(--el-box-shadow);
   }
-  .rx-search-popper .search-results {
-    min-height: 90px;
+  .rx-search-popper .el-scrollbar__wrap {
+    overscroll-behavior: contain;
   }
   .rx-search-popper .el-table {
     --el-table-header-bg-color: var(--el-fill-color-light);

@@ -208,7 +208,6 @@
             v-loading="loading"
             :data="registerRows"
             row-key="id"
-            border
             height="100%"
             highlight-current-row
             :current-row-key="selectedRegisterId"
@@ -1251,10 +1250,9 @@
     flex: 1;
     flex-direction: column;
     min-height: 0;
+    margin: 0;
     overflow: hidden;
     background: var(--default-box-color);
-    border-radius: 0;
-    margin: 0;
   }
 
   .status-toolbar {
@@ -1301,32 +1299,44 @@
 
   .registration-table {
     flex: 1;
-    min-height: 0;
     width: 100%;
+    min-height: 0;
+    border: 0 !important;
+    border-radius: 0 !important;
   }
+
+  .registration-table :deep(.el-table__inner-wrapper::before),
+  .registration-table :deep(.el-table__inner-wrapper::after) {
+    display: none;
+  }
+
   .registration-table :deep(.el-table__cell) {
     padding: 9px 0;
     font-size: 12px;
   }
+
   .registration-table :deep(.el-table__header .cell) {
     font-size: 13px;
     font-weight: 400;
     color: var(--el-text-color-secondary);
   }
+
   .registration-patient-link {
     display: inline-flex;
     gap: 6px;
-    font-weight: 400;
     font-size: 13px;
+    font-weight: 400;
+
     .art-svg-icon {
       font-size: 16px;
     }
   }
+
   .registration-status {
     display: inline-flex;
+    gap: 5px;
     align-items: center;
     justify-content: center;
-    gap: 5px;
     padding: 3px 7px;
     font-size: 11px;
     font-weight: 600;
@@ -1337,8 +1347,8 @@
     i {
       width: 5px;
       height: 5px;
+      background: currentcolor;
       border-radius: 50%;
-      background: currentColor;
     }
 
     &.status-1,

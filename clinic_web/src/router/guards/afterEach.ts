@@ -1,16 +1,21 @@
 import { nextTick } from 'vue'
 import { useSettingStore } from '@/store/modules/setting'
+import { useMenuStore } from '@/store/modules/menu'
 import { Router } from 'vue-router'
 import NProgress from 'nprogress'
 import { useCommon } from '@/hooks/core/useCommon'
 import { loadingService } from '@/utils/ui'
+import { setPageTitle } from '@/utils/router'
 import { getPendingLoading, resetPendingLoading } from './beforeEach'
 
 /** 路由全局后置守卫 */
 export function setupAfterEachGuard(router: Router) {
   const { scrollToTop } = useCommon()
 
-  router.afterEach(() => {
+  router.afterEach((to, _from, failure) => {
+    if (!failure) {
+      setPageTitle(to, useMenuStore().menuList)
+    }
     scrollToTop()
 
     // 关闭进度条

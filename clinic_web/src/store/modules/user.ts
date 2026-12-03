@@ -108,8 +108,8 @@ export const useUserStore = defineStore(
      * @param lang 语言枚举值
      */
     const setLanguage = (lang: LanguageEnum) => {
-      setPageTitle(router.currentRoute.value)
       language.value = lang
+      setPageTitle(router.currentRoute.value, useMenuStore().menuList)
     }
 
     /**

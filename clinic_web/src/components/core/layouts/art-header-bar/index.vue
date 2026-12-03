@@ -144,6 +144,7 @@
   import { useWorkspaceStore } from '@/store/modules/workspace'
   import { languageOptions } from '@/locales'
   import { mittBus } from '@/utils/sys'
+  import { findActiveSidebarMenu } from '@/utils/router'
   import { themeAnimation } from '@/utils/ui/animation'
   import { useCommon } from '@/hooks/core/useCommon'
   import { useHeaderBar } from '@/hooks/core/useHeaderBar'
@@ -190,18 +191,6 @@
     () => showMenuButton.value && width.value <= MOBILE_SIDEBAR_BREAKPOINT
   )
 
-  const currentActivePath = computed(() =>
-    String(router.currentRoute.value.meta.activePath || router.currentRoute.value.path)
-  )
-
-  const isMenuItemActive = (item: AppRouteRecord): boolean => {
-    if (item.path === currentActivePath.value) {
-      return true
-    }
-
-    return item.children?.some((child) => isMenuItemActive(child)) ?? false
-  }
-
   const filterMenuItems = (items: AppRouteRecord[]): AppRouteRecord[] => {
     return items
       .filter((item) => {
@@ -222,7 +211,7 @@
   }
 
   const currentRootMenu = computed(() =>
-    menuList.value.find((item) => !item.meta.isHide && isMenuItemActive(item))
+    findActiveSidebarMenu(router.currentRoute.value, menuList.value)
   )
 
   const shouldHideCurrentTopSubMenu = computed(() => !!currentRootMenu.value?.meta?.hideTopSubMenu)

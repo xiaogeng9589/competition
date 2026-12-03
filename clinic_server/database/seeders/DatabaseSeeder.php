@@ -39,6 +39,7 @@ class DatabaseSeeder extends Seeder
             ExecutionDemoSeeder::class,
             WorkbenchDemoSeeder::class,
             PatientNameSearchSeeder::class,
+            ReportDemoSeeder::class,
         ]);
     }
 }

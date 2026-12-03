@@ -68,18 +68,18 @@
     will-change: transform, opacity;
   }
 
-  /* ==================== 暗黑模式：Gemini 思考态极光毛玻璃 ==================== */
+  /* ==================== 暗黑模式：克制通透的深海极光毛玻璃 ==================== */
   .art-dark-shell-backdrop.is-dark {
     .aurora-base {
       background:
-        radial-gradient(90% 65% at 15% 0%, rgb(37 99 235 / 34%) 0%, transparent 58%),
-        radial-gradient(85% 65% at 85% 0%, rgb(109 40 217 / 32%) 0%, transparent 56%),
-        radial-gradient(65% 80% at 0% 72%, rgb(59 130 246 / 30%) 0%, transparent 58%),
-        linear-gradient(145deg, #060914 0%, #0b1226 48%, #070b18 100%);
+        radial-gradient(85% 58% at 12% 0%, rgb(37 99 235 / 24%) 0%, transparent 56%),
+        radial-gradient(75% 55% at 88% 0%, rgb(99 102 241 / 20%) 0%, transparent 54%),
+        radial-gradient(55% 65% at 0% 78%, rgb(56 189 248 / 16%) 0%, transparent 56%),
+        linear-gradient(155deg, #060a13 0%, #0a1122 50%, #070b15 100%);
     }
 
     .aurora-orbs-layer {
-      filter: blur(22px) saturate(150%);
+      filter: blur(28px) saturate(125%);
     }
 
     .aurora-orb {
@@ -89,8 +89,8 @@
     .aurora-orb--top-blue {
       background: radial-gradient(
         ellipse at center,
-        rgb(66 133 244 / 88%) 0%,
-        rgb(59 130 246 / 46%) 46%,
+        rgb(59 130 246 / 52%) 0%,
+        rgb(59 130 246 / 24%) 46%,
         transparent 74%
       );
     }
@@ -98,8 +98,8 @@
     .aurora-orb--top-violet {
       background: radial-gradient(
         ellipse at center,
-        rgb(139 92 246 / 84%) 0%,
-        rgb(99 102 241 / 42%) 46%,
+        rgb(129 140 248 / 42%) 0%,
+        rgb(99 102 241 / 18%) 46%,
         transparent 74%
       );
     }
@@ -107,8 +107,8 @@
     .aurora-orb--top-cyan {
       background: radial-gradient(
         ellipse at center,
-        rgb(56 189 248 / 80%) 0%,
-        rgb(34 211 238 / 36%) 48%,
+        rgb(56 189 248 / 44%) 0%,
+        rgb(34 211 238 / 18%) 48%,
         transparent 74%
       );
     }
@@ -116,18 +116,18 @@
     .aurora-orb--side-blue {
       background: radial-gradient(
         ellipse at center,
-        rgb(79 140 255 / 82%) 0%,
-        rgb(59 130 246 / 38%) 48%,
+        rgb(59 130 246 / 40%) 0%,
+        rgb(59 130 246 / 16%) 48%,
         transparent 74%
       );
     }
 
-    /* 主画布斜向流光带：透射到毛玻璃卡片背后的 Gemini 蓝紫极光 */
+    /* 主画布中区保持低饱和沉静氛围，避免高饱和色块干扰数据阅读 */
     .aurora-orb--center-ribbon {
       background: radial-gradient(
         ellipse at center,
-        rgb(79 140 255 / 54%) 0%,
-        rgb(124 92 255 / 34%) 46%,
+        rgb(59 130 246 / 16%) 0%,
+        rgb(99 102 241 / 10%) 46%,
         transparent 72%
       );
     }
@@ -135,8 +135,8 @@
     .aurora-orb--center-glow {
       background: radial-gradient(
         ellipse at center,
-        rgb(56 189 248 / 46%) 0%,
-        rgb(168 85 247 / 28%) 48%,
+        rgb(56 189 248 / 14%) 0%,
+        rgb(129 140 248 / 8%) 48%,
         transparent 74%
       );
     }
@@ -144,8 +144,8 @@
     .aurora-orb--bottom-orchid {
       background: radial-gradient(
         ellipse at center,
-        rgb(168 85 247 / 76%) 0%,
-        rgb(124 58 237 / 36%) 48%,
+        rgb(129 140 248 / 26%) 0%,
+        rgb(99 102 241 / 12%) 48%,
         transparent 74%
       );
     }
@@ -153,8 +153,8 @@
     .aurora-orb--bottom-aqua {
       background: radial-gradient(
         ellipse at center,
-        rgb(14 165 233 / 74%) 0%,
-        rgb(99 102 241 / 36%) 50%,
+        rgb(14 165 233 / 24%) 0%,
+        rgb(59 130 246 / 12%) 50%,
         transparent 75%
       );
     }
@@ -162,35 +162,35 @@
     .aurora-shimmer-wave {
       background: linear-gradient(
         112deg,
-        transparent 30%,
-        rgb(66 133 244 / 22%) 43%,
-        rgb(167 139 250 / 28%) 50%,
-        rgb(56 189 248 / 22%) 57%,
-        transparent 70%
+        transparent 32%,
+        rgb(59 130 246 / 10%) 44%,
+        rgb(129 140 248 / 12%) 50%,
+        rgb(56 189 248 / 10%) 56%,
+        transparent 68%
       );
-      opacity: 0.82;
+      opacity: 0.42;
     }
 
     .aurora-glass-veil {
       background: linear-gradient(
         140deg,
-        rgb(14 22 42 / 14%) 0%,
-        rgb(8 12 24 / 22%) 50%,
-        rgb(14 20 38 / 16%) 100%
+        rgb(10 16 30 / 26%) 0%,
+        rgb(7 11 20 / 36%) 50%,
+        rgb(10 15 28 / 28%) 100%
       );
-      backdrop-filter: blur(22px) saturate(160%);
+      backdrop-filter: blur(22px) saturate(130%);
     }
 
     .aurora-glass-grain {
       mix-blend-mode: overlay;
-      opacity: 0.06;
+      opacity: 0.03;
     }
 
     .aurora-glass-sheen {
       background:
-        linear-gradient(180deg, rgb(255 255 255 / 10%) 0%, rgb(255 255 255 / 0%) 13%),
-        linear-gradient(90deg, rgb(186 218 255 / 7%) 0%, rgb(255 255 255 / 0%) 8%);
-      box-shadow: inset 0 1px 0 rgb(255 255 255 / 14%);
+        linear-gradient(180deg, rgb(255 255 255 / 7%) 0%, rgb(255 255 255 / 0%) 12%),
+        linear-gradient(90deg, rgb(186 218 255 / 5%) 0%, rgb(255 255 255 / 0%) 8%);
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / 10%);
     }
   }
 

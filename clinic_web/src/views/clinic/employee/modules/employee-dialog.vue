@@ -19,9 +19,8 @@
         </ElFormItem>
         <ElFormItem label="性别" prop="gender">
           <ElSelect v-model="formData.gender">
-            <ElOption label="未知" value="0" />
-            <ElOption label="男" value="1" />
-            <ElOption label="女" value="2" />
+            <ElOption label="男" :value="1" />
+            <ElOption label="女" :value="2" />
           </ElSelect>
         </ElFormItem>
         <ElFormItem label="诊所" prop="clinic_id">
@@ -103,7 +102,7 @@
     username: '',
     real_name: '',
     phone: '',
-    gender: 0, // 0-未知，1-男，2-女
+    gender: 1, // 1-男，2-女
     clinic_id: null as number | null,
     role_id: null as number | null,
     password: ''
@@ -164,11 +163,8 @@
     const isEdit = props.type === 'edit' && props.userData
     const row = props.userData
 
-    // 处理性别值，确保为整数类型
-    let genderValue = 0 // 默认未知
-    if (isEdit && row && row.gender !== undefined) {
-      genderValue = Number(row.gender) || 0
-    }
+    // 处理性别值，默认男
+    const genderValue = isEdit && row && Number(row.gender) === 2 ? 2 : 1
 
     Object.assign(formData, {
       username: isEdit && row ? row.username || '' : '',

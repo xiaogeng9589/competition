@@ -1,169 +1,224 @@
 <template>
-  <div class="art-card p-5 h-128 overflow-hidden mb-5 max-sm:mb-4">
-    <div class="art-card-header">
-      <div class="title">
-        <h4>新患者</h4>
-        <p>这个月增长<span class="text-success">+20%</span></p>
+  <div class="queue-card art-card">
+    <div class="panel-header">
+      <div class="panel-title">
+        <h4>{{ queue.is_today ? '今日就诊队列' : '最近挂号记录' }}</h4>
+        <p>{{
+          queue.is_today
+            ? `展示今日最新 ${queue.items.length} 条挂号与候诊状态`
+            : '今日暂无新增挂号，展示近期真实挂号记录'
+        }}</p>
       </div>
-      <ElRadioGroup v-model="radio2">
-        <ElRadioButton value="本月" label="本月"></ElRadioButton>
-        <ElRadioButton value="上月" label="上月"></ElRadioButton>
-        <ElRadioButton value="今年" label="今年"></ElRadioButton>
-      </ElRadioGroup>
+      <div class="panel-actions">
+        <ElButton link type="primary" size="small" @click="router.push('/outpatient/manage')">
+          前往门诊 ›
+        </ElButton>
+      </div>
     </div>
-    <ArtTable
-      class="w-full"
-      :data="tableData"
-      style="width: 100%"
-      size="large"
-      :border="false"
-      :stripe="false"
-      :header-cell-style="{ background: 'transparent' }"
-    >
-      <template #default>
-        <ElTableColumn label="头像" prop="avatar" width="150px">
-          <template #default="scope">
-            <div style="display: flex; align-items: center">
-              <img class="size-9 rounded-lg" :src="scope.row.avatar" alt="avatar" />
-              <span class="ml-2">{{ scope.row.username }}</span>
+
+    <div class="queue-body">
+      <ElTable
+        v-if="queue.items.length"
+        :data="queue.items"
+        size="small"
+        height="100%"
+        class="queue-table"
+        @row-click="openOutpatient"
+      >
+        <ElTableColumn prop="queue_no" label="号序" width="108" show-overflow-tooltip>
+          <template #default="{ row }">
+            <span class="queue-no">{{ row.queue_no }}</span>
+          </template>
+        </ElTableColumn>
+        <ElTableColumn label="患者" min-width="124">
+          <template #default="{ row }">
+            <div class="patient-cell">
+              <strong>{{ row.patient_name }}</strong>
+              <span>{{ genderLabel(row.gender) }} · {{ row.age_label }}</span>
             </div>
           </template>
         </ElTableColumn>
-        <ElTableColumn label="地区" prop="province" />
-        <ElTableColumn label="性别" prop="avatar">
-          <template #default="scope">
-            <div style="display: flex; align-items: center">
-              <span style="margin-left: 10px">{{ scope.row.sex === 1 ? '男' : '女' }}</span>
+        <ElTableColumn label="接诊医生 / 科室" min-width="124">
+          <template #default="{ row }">
+            <div class="doctor-cell">
+              <span>{{ row.doctor_name }}</span>
+              <small>{{ row.dept_name }}</small>
             </div>
           </template>
         </ElTableColumn>
-        <ElTableColumn label="进度" width="240">
-          <template #default="scope">
-            <ElProgress
-              :percentage="scope.row.pro"
-              :color="scope.row.color"
-              :stroke-width="4"
-              :aria-label="`${scope.row.username}的完成进度: ${scope.row.pro}%`"
-            />
+        <ElTableColumn label="来源" width="76">
+          <template #default="{ row }">
+            <span class="source-text">
+              {{ row.register_type === 'appointment' ? '小程序' : '现场' }}
+            </span>
           </template>
         </ElTableColumn>
-      </template>
-    </ArtTable>
+        <ElTableColumn label="状态" width="88" align="right">
+          <template #default="{ row }">
+            <span class="status-cell" :class="statusToneClass(row.status)">
+              <span class="status-dot" aria-hidden="true" />
+              <span>{{ row.status_label }}</span>
+            </span>
+          </template>
+        </ElTableColumn>
+      </ElTable>
+      <ElEmpty v-else :image-size="68" description="暂无挂号与就诊记录" />
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-  import avatar1 from '@/assets/images/avatar/avatar1.webp'
-  import avatar2 from '@/assets/images/avatar/avatar2.webp'
-  import avatar3 from '@/assets/images/avatar/avatar3.webp'
-  import avatar4 from '@/assets/images/avatar/avatar4.webp'
-  import avatar5 from '@/assets/images/avatar/avatar5.webp'
-  import avatar6 from '@/assets/images/avatar/avatar6.webp'
+  import { useRouter } from 'vue-router'
+  import type { DashboardQueueItem } from '@/api/dashboard'
 
-  interface UserTableItem {
-    username: string
-    province: string
-    sex: 0 | 1
-    age: number
-    percentage: number
-    pro: number
-    color: string
-    avatar: string
-  }
-
-  const ANIMATION_DELAY = 100
-
-  const radio2 = ref('本月')
-
-  /**
-   * 新用户表格数据
-   * 包含用户基本信息和完成进度
-   */
-  const tableData = reactive<UserTableItem[]>([
-    {
-      username: '中小鱼',
-      province: '北京',
-      sex: 0,
-      age: 22,
-      percentage: 60,
-      pro: 0,
-      color: 'var(--art-primary)',
-      avatar: avatar1
-    },
-    {
-      username: '何小荷',
-      province: '深圳',
-      sex: 1,
-      age: 21,
-      percentage: 20,
-      pro: 0,
-      color: 'var(--art-secondary)',
-      avatar: avatar2
-    },
-    {
-      username: '誶誶淰',
-      province: '上海',
-      sex: 1,
-      age: 23,
-      percentage: 60,
-      pro: 0,
-      color: 'var(--art-warning)',
-      avatar: avatar3
-    },
-    {
-      username: '发呆草',
-      province: '长沙',
-      sex: 0,
-      age: 28,
-      percentage: 50,
-      pro: 0,
-      color: 'var(--art-info)',
-      avatar: avatar4
-    },
-    {
-      username: '甜筒',
-      province: '浙江',
-      sex: 1,
-      age: 26,
-      percentage: 70,
-      pro: 0,
-      color: 'var(--art-error)',
-      avatar: avatar5
-    },
-    {
-      username: '冷月呆呆',
-      province: '湖北',
-      sex: 1,
-      age: 25,
-      percentage: 90,
-      pro: 0,
-      color: 'var(--art-success)',
-      avatar: avatar6
+  defineProps<{
+    queue: {
+      is_today: boolean
+      items: DashboardQueueItem[]
     }
-  ])
+  }>()
 
-  /**
-   * 添加进度条动画效果
-   * 延迟后将进度值从 0 更新到目标百分比，触发动画
-   */
-  const addAnimation = (): void => {
-    setTimeout(() => {
-      tableData.forEach((item) => {
-        item.pro = item.percentage
-      })
-    }, ANIMATION_DELAY)
+  const router = useRouter()
+
+  const genderLabel = (gender: number) => (gender === 1 ? '男' : gender === 2 ? '女' : '未知')
+
+  const statusToneClass = (status: number) => {
+    if (status === 2) return 'is-active'
+    if (status === 1 || status === 5) return 'is-waiting'
+    return 'is-muted'
   }
 
-  onMounted(() => {
-    addAnimation()
-  })
+  const openOutpatient = () => {
+    void router.push('/outpatient/manage')
+  }
 </script>
 
-<style lang="scss" scoped>
-  .art-card {
-    :deep(.el-radio-button__original-radio:checked + .el-radio-button__inner) {
-      color: var(--el-color-primary) !important;
-      background: transparent !important;
+<style scoped lang="scss">
+  .queue-card {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    height: 368px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+
+  .panel-header {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .panel-title {
+    min-width: 0;
+
+    h4 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--el-text-color-primary);
+    }
+
+    p {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: var(--el-text-color-secondary);
+    }
+  }
+
+  .queue-body {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+  }
+
+  .queue-table {
+    width: 100%;
+
+    :deep(.el-table__row) {
+      cursor: pointer;
+    }
+  }
+
+  .queue-no {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--el-text-color-secondary);
+  }
+
+  .patient-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+
+    strong {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--el-text-color-primary);
+    }
+
+    span {
+      font-size: 11px;
+      color: var(--el-text-color-secondary);
+    }
+  }
+
+  .doctor-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 12px;
+    color: var(--el-text-color-regular);
+
+    small {
+      font-size: 11px;
+      color: var(--el-text-color-secondary);
+    }
+  }
+
+  .source-text {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .status-cell {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 12px;
+    font-weight: 500;
+
+    .status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+    }
+
+    &.is-active {
+      color: var(--el-color-primary);
+
+      .status-dot {
+        background: var(--el-color-primary);
+      }
+    }
+
+    &.is-waiting {
+      color: var(--el-text-color-regular);
+
+      .status-dot {
+        background: color-mix(in srgb, var(--el-color-primary) 50%, var(--el-text-color-secondary));
+      }
+    }
+
+    &.is-muted {
+      color: var(--el-text-color-secondary);
+
+      .status-dot {
+        background: var(--el-text-color-placeholder);
+      }
     }
   }
 </style>

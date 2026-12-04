@@ -92,7 +92,8 @@
 <style scoped lang="scss">
   .fee-page {
     display: grid;
-    grid-template-columns: var(--art-business-sidebar-width) minmax(0, 1fr) 260px;
+    grid-template-columns:
+      var(--art-business-sidebar-width) minmax(0, 1fr) var(--art-business-sidebar-width);
     gap: 12px;
     height: calc(100vh - var(--app-navigation-size, 60px) - 32px);
     min-height: 560px;

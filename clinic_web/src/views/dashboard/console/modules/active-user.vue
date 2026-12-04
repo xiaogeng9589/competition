@@ -1,46 +1,156 @@
 <template>
-  <div class="art-card h-105 p-4 box-border mb-5 max-sm:mb-4">
-    <ArtBarChart
-      class="box-border p-2"
-      barWidth="50%"
-      height="13.7rem"
-      :showAxisLine="false"
-      :data="chartData"
-      :xAxisData="xAxisLabels"
-    />
-    <div class="ml-1">
-      <h3 class="mt-5 text-lg font-medium">用户概述</h3>
-      <p class="mt-1 text-sm">比上周 <span class="text-success font-medium">+23%</span></p>
+  <div class="visit-card art-card">
+    <div class="visit-heading">
+      <div>
+        <h4>门诊接诊概览</h4>
+        <p>
+          近 7 天接诊较上周
+          <span :class="weekChangeClass">{{ weekChangeText }}</span>
+        </p>
+      </div>
+      <ElButton link type="primary" size="small" @click="router.push('/report/business')">
+        业务报表 ›
+      </ElButton>
     </div>
-    <div class="flex-b mt-2">
-      <div class="flex-1" v-for="(item, index) in list" :key="index">
-        <p class="text-2xl text-g-900">{{ item.num }}</p>
-        <p class="text-xs text-g-500">{{ item.name }}</p>
+
+    <div class="visit-chart-wrap">
+      <ArtBarChart
+        barWidth="42%"
+        height="100%"
+        :showAxisLine="false"
+        :data="visitChart.data"
+        :xAxisData="visitChart.labels"
+      />
+    </div>
+
+    <div class="summary-grid">
+      <div v-for="item in summaryList" :key="item.label" class="summary-item">
+        <strong class="summary-value">{{ item.value }}</strong>
+        <span class="summary-label">{{ item.label }}</span>
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-  interface UserStatItem {
-    name: string
-    num: string
+  import { computed } from 'vue'
+  import { useRouter } from 'vue-router'
+  import type { DashboardVisitChart } from '@/api/dashboard'
+
+  const props = defineProps<{
+    visitChart: DashboardVisitChart
+  }>()
+
+  const router = useRouter()
+
+  const weekChangeText = computed(() => {
+    const pct = props.visitChart.week_change_pct
+    if (pct === 0) return '持平'
+    return `${pct > 0 ? '+' : ''}${pct}%`
+  })
+
+  const weekChangeClass = computed(() => {
+    const pct = props.visitChart.week_change_pct
+    if (pct > 0) return 'is-accent'
+    return 'is-muted'
+  })
+
+  const summaryList = computed(() => [
+    { label: '累计建档患者', value: String(props.visitChart.summary.total_patients) },
+    { label: '本月新增患者', value: String(props.visitChart.summary.monthly_new_patients) },
+    { label: '近90天复诊率', value: `${props.visitChart.summary.return_rate}%` },
+    { label: '小程序预约占比', value: `${props.visitChart.summary.online_booking_rate}%` }
+  ])
+</script>
+
+<style scoped lang="scss">
+  .visit-card {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    height: 400px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
   }
 
-  // 最近9个月
-  const xAxisLabels = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月']
+  .visit-heading {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 12px;
 
-  // 每月活跃用户数
-  const chartData = [160, 100, 150, 80, 190, 100, 175, 120, 160]
+    h4 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--el-text-color-primary);
+    }
 
-  /**
-   * 用户统计数据列表
-   * 包含总用户量、总访问量、日访问量和周同比等关键指标
-   */
-  const list: UserStatItem[] = [
-    { name: '总用户量', num: '32k' },
-    { name: '总访问量', num: '128k' },
-    { name: '日访问量', num: '1.2k' },
-    { name: '周同比', num: '+5%' }
-  ]
-</script>
+    p {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: var(--el-text-color-secondary);
+
+      .is-accent {
+        font-weight: 500;
+        color: var(--el-color-primary);
+      }
+
+      .is-muted {
+        font-weight: 500;
+        color: var(--el-text-color-regular);
+      }
+    }
+  }
+
+  .visit-chart-wrap {
+    flex: 1;
+    min-height: 0;
+    padding: 2px 0;
+  }
+
+  .summary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    padding-top: 14px;
+    margin-top: 10px;
+    border-top: 1px solid var(--el-border-color-lighter);
+  }
+
+  .summary-item {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .summary-value {
+    font-size: 18px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    color: var(--el-text-color-primary);
+  }
+
+  .summary-label {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    white-space: nowrap;
+  }
+
+  @media (width <= 540px) {
+    .visit-card {
+      height: auto;
+    }
+
+    .visit-chart-wrap {
+      height: 210px;
+    }
+
+    .summary-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

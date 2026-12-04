@@ -127,32 +127,109 @@
       >
     </template>
   </ElDialog>
-  <ElDialog v-model="receiptVisible" title="收费小票" width="420px">
-    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
-      ><div class="receipt-preview">
-        <h3>{{ receipt.title }}</h3>
-        <p>收费时间：{{ receipt.time }}</p>
-        <p>患者：{{ receipt.patient }}</p>
-        <div v-for="(item, index) in receipt.items" :key="index" class="receipt-line"
-          ><span>{{ item.name }}</span
-          ><span>¥{{ item.amount }}</span></div
-        >
-        <div class="receipt-total"
-          ><span>合计</span><b>¥{{ receipt.total }}</b></div
-        >
-        <p v-if="receipt.footer" class="receipt-footer">{{ receipt.footer }}</p>
-      </div></ElScrollbar
-    >
-    <template #footer
-      ><ElButton @click="receiptVisible = false">关闭</ElButton
-      ><ElButton type="primary" @click="printReceipt">打印</ElButton></template
-    >
+  <ElDialog
+    v-model="receiptVisible"
+    width="400px"
+    align-center
+    append-to-body
+    :show-close="false"
+    class="receipt-paper-dialog"
+  >
+    <div class="receipt-stage">
+      <div class="receipt-stage-bar">
+        <span class="stage-title">收费小票预览</span>
+        <span class="stage-paper-tag">{{ receipt.paper }} 热敏纸</span>
+      </div>
+
+      <ElScrollbar class="app-dialog-scroll receipt-scroll" max-height="calc(84dvh - 170px)">
+        <div class="receipt-slot-wrap">
+          <div class="printer-slot" aria-hidden="true"></div>
+          <div class="thermal-paper">
+            <div class="thermal-paper-body">
+              <div class="paper-header">
+                <h3>{{ receipt.title }}</h3>
+                <span class="paper-subtitle">门诊收费凭证</span>
+              </div>
+
+              <div class="paper-divider is-double"></div>
+
+              <dl class="paper-meta">
+                <div>
+                  <dt>单据号</dt>
+                  <dd>{{ receipt.no }}</dd>
+                </div>
+                <div>
+                  <dt>收费时间</dt>
+                  <dd>{{ receipt.time }}</dd>
+                </div>
+                <div>
+                  <dt>患者姓名</dt>
+                  <dd>{{ receipt.patient }}</dd>
+                </div>
+                <div v-if="receipt.payMethod">
+                  <dt>支付方式</dt>
+                  <dd>{{ receipt.payMethod }}</dd>
+                </div>
+              </dl>
+
+              <div class="paper-divider"></div>
+
+              <div class="paper-items-head">
+                <span>收费项目</span>
+                <span>金额(元)</span>
+              </div>
+              <div class="paper-items">
+                <div v-for="(item, index) in receipt.items" :key="index" class="receipt-line">
+                  <span class="line-name">{{ item.name }}</span>
+                  <span class="line-dots" aria-hidden="true"></span>
+                  <span class="line-amount">¥{{ item.amount }}</span>
+                </div>
+              </div>
+
+              <div class="paper-divider"></div>
+
+              <div class="paper-summary">
+                <div v-if="Number(receipt.discountAmount) > 0" class="summary-row">
+                  <span>原价合计</span>
+                  <span>¥{{ receipt.originalTotal }}</span>
+                </div>
+                <div v-if="Number(receipt.discountAmount) > 0" class="summary-row">
+                  <span>优惠减免</span>
+                  <span>-¥{{ receipt.discountAmount }}</span>
+                </div>
+                <div class="receipt-total">
+                  <span>实收合计</span>
+                  <b>¥{{ receipt.total }}</b>
+                </div>
+                <div v-if="Number(receipt.changeAmount) > 0" class="summary-row">
+                  <span>找零</span>
+                  <span>¥{{ receipt.changeAmount }}</span>
+                </div>
+              </div>
+
+              <div class="paper-barcode" aria-hidden="true">
+                <div class="barcode-bars"></div>
+                <span class="barcode-code">{{ receipt.no }}</span>
+              </div>
+
+              <p v-if="receipt.footer" class="receipt-footer">{{ receipt.footer }}</p>
+            </div>
+            <div class="paper-zigzag" aria-hidden="true"></div>
+          </div>
+        </div>
+      </ElScrollbar>
+
+      <div class="receipt-stage-footer">
+        <ElButton @click="receiptVisible = false">关闭</ElButton>
+        <ElButton type="primary" :icon="Printer" @click="printReceipt">打印小票</ElButton>
+      </div>
+    </div>
   </ElDialog>
 </template>
 
 <script setup lang="ts">
   import { ref, computed, watch, reactive } from 'vue'
-  import { CircleCheckFilled } from '@element-plus/icons-vue'
+  import { CircleCheckFilled, Printer } from '@element-plus/icons-vue'
   import { ElMessage } from 'element-plus'
   import { fetchGetFeeDetail, fetchCharge } from '@/api/finance'
   import { fetchClinicSettings, type FeeSettings } from '@/api/clinic-settings'
@@ -210,11 +287,16 @@
   }
   const receiptVisible = ref(false)
   const receipt = ref({
+    no: '',
     title: '',
     patient: '',
     time: '',
+    payMethod: '',
     footer: '',
     paper: '80mm',
+    originalTotal: '0.00',
+    discountAmount: '0.00',
+    changeAmount: '0.00',
     total: '0.00',
     items: [] as Array<{ name: string; amount: string }>
   })
@@ -366,13 +448,23 @@
             name: fee.type || '费用',
             amount: Number(fee.settled_amount || 0).toFixed(2)
           }))
+          const now = new Date()
+          const fallbackNo = `SF${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`
+          const actualPay = Number(result.settlement.actual_pay || 0)
+          const originalVal = Number(props.totalAmount || actualPay)
+          const discountVal = Math.max(0, originalVal - actualPay)
           receipt.value = {
+            no: (result.settlement as any)?.settlement_no || fallbackNo,
             title: settings.printing.receipt_title || settings.clinic.name,
             patient: (details[0] as any)?.patient?.name || '患者',
-            time: new Date().toLocaleString('zh-CN'),
+            time: now.toLocaleString('zh-CN'),
+            payMethod: payments.map((p) => p.method).join(' / '),
             footer: settings.printing.receipt_footer || '',
             paper: settings.printing.receipt_paper,
-            total: Number(result.settlement.actual_pay).toFixed(2),
+            originalTotal: originalVal.toFixed(2),
+            discountAmount: discountVal.toFixed(2),
+            changeAmount: Number(result.change_amount || 0).toFixed(2),
+            total: actualPay.toFixed(2),
             items
           }
           receiptVisible.value = true
@@ -414,57 +506,327 @@
 </script>
 
 <style scoped lang="scss">
-  .receipt-preview {
-    max-width: 280px;
-    margin: 0 auto;
-    font-size: 13px;
+  :global(.receipt-paper-dialog.el-dialog) {
+    max-width: calc(100vw - 24px);
+    padding: 0 !important;
+    overflow: hidden;
+    background: var(--el-fill-color-light) !important;
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 16px !important;
+    box-shadow: 0 24px 60px rgb(15 23 42 / 26%) !important;
   }
-  .receipt-preview h3 {
+
+  :global(.receipt-paper-dialog .el-dialog__header) {
+    display: none;
+  }
+
+  :global(.receipt-paper-dialog .el-dialog__body) {
+    padding: 0 !important;
+  }
+
+  .receipt-stage {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .receipt-stage-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px 10px;
+  }
+
+  .stage-title {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+  }
+
+  .stage-paper-tag {
+    padding: 2px 8px;
+    font-size: 11px;
+    color: var(--el-text-color-secondary);
+    background: var(--el-bg-color);
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 999px;
+  }
+
+  .receipt-scroll {
+    padding: 0 18px;
+  }
+
+  .receipt-slot-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 6px 0 20px;
+  }
+
+  .printer-slot {
+    position: relative;
+    z-index: 2;
+    width: 326px;
+    max-width: 100%;
+    height: 12px;
+    background: linear-gradient(180deg, #1f2937 0%, #374151 55%, #111827 100%);
+    border-radius: 999px;
+    box-shadow:
+      inset 0 2px 4px rgb(0 0 0 / 60%),
+      0 2px 6px rgb(15 23 42 / 22%);
+  }
+
+  .thermal-paper {
+    position: relative;
+    z-index: 1;
+    width: 304px;
+    max-width: calc(100% - 16px);
+    margin-top: -5px;
+    font-family:
+      'JetBrains Mono', SFMono-Regular, Consolas, 'Liberation Mono', 'Microsoft YaHei', monospace;
+    color: #1f2937;
+    filter: drop-shadow(0 12px 22px rgb(15 23 42 / 18%));
+    animation: receipt-print-out 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  @keyframes receipt-print-out {
+    from {
+      opacity: 0;
+      transform: translateY(-22px);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .thermal-paper {
+      animation: none;
+    }
+  }
+
+  .thermal-paper-body {
+    padding: 20px 18px 18px;
+    font-size: 12px;
+    line-height: 1.55;
+    background:
+      linear-gradient(180deg, rgb(15 23 42 / 10%) 0%, rgb(15 23 42 / 0%) 16px),
+      linear-gradient(180deg, #fcfcfa 0%, #f8f7f2 100%);
+  }
+
+  .paper-header {
     text-align: center;
-    margin: 0 0 14px;
-    font-size: 17px;
+
+    h3 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      color: #111827;
+      letter-spacing: 0.04em;
+    }
   }
-  .receipt-preview p {
-    margin: 8px 0;
+
+  .paper-subtitle {
+    display: inline-block;
+    margin-top: 3px;
+    font-size: 11px;
+    color: #6b7280;
+    letter-spacing: 0.18em;
   }
-  .receipt-line,
-  .receipt-total {
+
+  .paper-divider {
+    height: 0;
+    margin: 11px 0;
+    border-top: 1px dashed #cbd5e1;
+
+    &.is-double {
+      height: 3px;
+      border-top: 1px dashed #94a3b8;
+      border-bottom: 1px dashed #94a3b8;
+    }
+  }
+
+  .paper-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+
+    > div {
+      display: flex;
+      gap: 8px;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+
+    dt {
+      flex-shrink: 0;
+      color: #6b7280;
+    }
+
+    dd {
+      margin: 0;
+      font-variant-numeric: tabular-nums;
+      color: #1f2937;
+      text-align: right;
+    }
+  }
+
+  .paper-items-head {
     display: flex;
     justify-content: space-between;
-    gap: 12px;
-    padding: 7px 0;
+    margin-bottom: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #6b7280;
   }
-  .receipt-total,
-  .receipt-footer {
-    border-top: 1px dashed var(--el-border-color);
+
+  .paper-items {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
   }
+
+  .receipt-line {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    font-size: 12px;
+    color: #1f2937;
+  }
+
+  .line-name {
+    flex-shrink: 0;
+    max-width: 65%;
+  }
+
+  .line-dots {
+    flex: 1;
+    height: 1px;
+    border-bottom: 1px dotted #cbd5e1;
+  }
+
+  .line-amount {
+    flex-shrink: 0;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .paper-summary {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .summary-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: #4b5563;
+  }
+
+  .receipt-total {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding-top: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #111827;
+
+    b {
+      font-size: 18px;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+    }
+  }
+
+  .paper-barcode {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    align-items: center;
+    padding-top: 12px;
+    margin-top: 12px;
+    border-top: 1px dashed #cbd5e1;
+  }
+
+  .barcode-bars {
+    width: 210px;
+    height: 30px;
+    background: repeating-linear-gradient(
+      90deg,
+      #111827 0 2px,
+      transparent 2px 4px,
+      #111827 4px 5px,
+      transparent 5px 8px,
+      #111827 8px 11px,
+      transparent 11px 13px,
+      #111827 13px 14px,
+      transparent 14px 16px,
+      #111827 16px 19px,
+      transparent 19px 22px
+    );
+    opacity: 0.85;
+  }
+
+  .barcode-code {
+    font-size: 10px;
+    font-variant-numeric: tabular-nums;
+    color: #6b7280;
+    letter-spacing: 0.14em;
+  }
+
   .receipt-footer {
-    padding-top: 10px;
+    margin: 10px 0 0;
+    font-size: 11px;
+    color: #6b7280;
     text-align: center;
   }
+
+  .paper-zigzag {
+    height: 10px;
+    background:
+      linear-gradient(-45deg, transparent 7px, #f8f7f2 0) 0 0 / 14px 10px repeat-x,
+      linear-gradient(45deg, transparent 7px, #f8f7f2 0) 0 0 / 14px 10px repeat-x;
+  }
+
+  .receipt-stage-footer {
+    display: flex;
+    gap: 10px;
+    justify-content: flex-end;
+    padding: 12px 18px 14px;
+    background: var(--el-bg-color);
+    border-top: 1px solid var(--el-border-color-lighter);
+  }
+
   .pay-tabs {
     display: flex;
     align-items: center;
+    padding-bottom: 10px;
     margin-bottom: 16px;
     border-bottom: 1px solid var(--el-border-color-lighter);
-    padding-bottom: 10px;
 
     .pay-tab {
       padding: 6px 18px;
+      margin-right: 8px;
       font-size: 14px;
+      color: var(--el-text-color-regular);
       cursor: pointer;
       border: 1px solid var(--el-border-color);
       border-radius: calc(var(--custom-radius) / 2 + 2px);
-      margin-right: 8px;
-      color: var(--el-text-color-regular);
       transition: all 0.2s;
+
       &.active {
+        font-weight: 500;
+        color: var(--el-color-primary);
         background: var(--el-color-primary-light-9);
         border-color: var(--el-color-primary);
-        color: var(--el-color-primary);
-        font-weight: 500;
       }
     }
+
     .pay-tab-spacer {
       flex: 1;
     }
@@ -479,46 +841,50 @@
     .pay-method-card {
       position: relative;
       display: flex;
-      align-items: center;
       gap: 10px;
+      align-items: center;
       padding: 12px 14px;
+      cursor: pointer;
       border: 2px solid var(--el-border-color-lighter);
       border-radius: calc(var(--custom-radius) / 2 + 2px);
-      cursor: pointer;
       transition: all 0.15s;
 
       &:hover {
         border-color: var(--el-color-primary-light-5);
       }
+
       &.active {
-        border-color: var(--el-color-primary);
         background: var(--el-color-primary-light-9);
+        border-color: var(--el-color-primary);
       }
 
       .method-icon {
-        font-size: 24px;
-        flex-shrink: 0;
-        width: 28px;
-        height: 28px;
         display: inline-flex;
+        flex-shrink: 0;
         align-items: center;
         justify-content: center;
+        width: 28px;
+        height: 28px;
+        font-size: 24px;
+
         :deep(svg) {
           width: 28px;
           height: 28px;
           border-radius: calc(var(--custom-radius) / 2 + 2px);
         }
       }
+
       .method-name {
         font-size: 14px;
         font-weight: 500;
       }
+
       .check-icon {
         position: absolute;
-        bottom: 2px;
         right: 2px;
-        color: var(--el-color-primary);
+        bottom: 2px;
         font-size: 16px;
+        color: var(--el-color-primary);
       }
     }
   }
@@ -531,9 +897,10 @@
 
     .input-group {
       display: flex;
-      align-items: center;
       gap: 6px;
+      align-items: center;
     }
+
     .input-label {
       font-size: 14px;
       font-weight: 500;
@@ -542,13 +909,14 @@
   }
 
   .pay-summary {
-    margin-top: 20px;
     padding-top: 16px;
-    border-top: 1px solid var(--el-border-color-lighter);
+    margin-top: 20px;
     font-size: 15px;
+    border-top: 1px solid var(--el-border-color-lighter);
+
     .text-danger {
-      color: var(--el-color-danger);
       font-size: 18px;
+      color: var(--el-color-danger);
     }
   }
 </style>

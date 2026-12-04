@@ -146,7 +146,7 @@
     height: 48px;
     overflow: hidden;
     background: var(--el-bg-color);
-    border: 1px solid var(--el-border-color);
+    border: 0;
     border-radius: var(--quick-field-radius);
     box-sizing: border-box;
 
@@ -318,20 +318,24 @@
     font-size: 16px;
     color: var(--el-text-color-regular);
     background: var(--el-bg-color);
-    border-color: var(--el-border-color);
+    border: 0;
     border-radius: calc(var(--custom-radius) / 2 + 2px);
     box-sizing: border-box;
 
     --el-button-size: 48px;
 
+    &:hover {
+      border: 0;
+    }
+
     &.quick-delete-btn {
       color: var(--el-text-color-regular);
       background: var(--el-bg-color);
-      border-color: var(--el-border-color);
+      border: 0;
 
       &:hover {
         color: var(--el-color-danger);
-        border-color: var(--el-color-danger-light-5);
+        border: 0;
         background: var(--el-color-danger-light-9);
       }
     }
@@ -538,7 +542,7 @@
       height: 48px;
       overflow: hidden;
       background: var(--el-bg-color);
-      border: 1px solid var(--el-border-color);
+      border: 0;
       border-radius: 6px;
       box-sizing: border-box;
 
@@ -603,7 +607,7 @@
       margin-left: 0;
       color: var(--el-text-color-regular);
       background: var(--el-bg-color);
-      border-color: var(--el-border-color);
+      border: 0;
       border-radius: calc(var(--custom-radius) / 2 + 2px);
       font-size: 18px;
       flex-shrink: 0;
@@ -612,7 +616,7 @@
 
       &:hover {
         color: var(--el-color-primary);
-        border-color: var(--el-color-primary-light-5);
+        border: 0;
         background: var(--el-bg-color);
       }
     }
@@ -640,7 +644,7 @@
       height: 48px;
       overflow: hidden;
       background: var(--el-bg-color);
-      border: 1px solid var(--el-border-color);
+      border: 0;
       border-radius: 6px;
       box-sizing: border-box;
 
@@ -702,7 +706,7 @@
       margin-left: 0;
       color: var(--el-text-color-regular);
       background: var(--el-bg-color);
-      border-color: var(--el-border-color);
+      border: 0;
       border-radius: calc(var(--custom-radius) / 2 + 2px);
       font-size: 18px;
       flex-shrink: 0;
@@ -711,7 +715,7 @@
 
       &:hover {
         color: var(--el-color-primary);
-        border-color: var(--el-color-primary-light-5);
+        border: 0;
         background: var(--el-bg-color);
       }
     }

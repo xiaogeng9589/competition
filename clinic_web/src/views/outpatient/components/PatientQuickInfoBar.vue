@@ -243,7 +243,7 @@
     flex-shrink: 0;
     overflow: hidden;
     background: var(--el-bg-color);
-    border: 1px solid var(--el-border-color);
+    border: 0;
     border-radius: var(--quick-field-radius);
     box-sizing: border-box;
 
@@ -505,7 +505,7 @@
       height: 44px;
       overflow: hidden;
       background: var(--el-bg-color);
-      border: 1px solid var(--el-border-color);
+      border: 0;
       border-radius: calc(var(--custom-radius) / 2 + 2px);
       box-sizing: border-box;
 

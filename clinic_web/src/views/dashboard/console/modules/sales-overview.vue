@@ -1,43 +1,171 @@
 <template>
-  <div class="art-card h-105 p-5 mb-5 max-sm:mb-4">
-    <div class="art-card-header">
-      <div class="title">
-        <h4>访问量</h4>
-        <p>今年增长<span class="text-success">+15%</span></p>
+  <div class="revenue-card art-card">
+    <div class="revenue-header">
+      <div class="revenue-title">
+        <h4>诊所营收趋势</h4>
+        <p>
+          {{ rangeSummaryLabel }}累计实收
+          <strong
+            >¥{{
+              revenueChart.total_revenue.toLocaleString('zh-CN', { minimumFractionDigits: 2 })
+            }}</strong
+          >
+          <span class="revenue-change" :class="changeClass">{{ changeText }}</span>
+        </p>
+      </div>
+      <div class="range-pills" role="tablist" aria-label="营收统计周期">
+        <button
+          v-for="opt in rangeOptions"
+          :key="opt.value"
+          type="button"
+          role="tab"
+          :aria-selected="range === opt.value"
+          class="range-pill"
+          :class="{ 'is-active': range === opt.value }"
+          @click="$emit('update:range', opt.value)"
+        >
+          {{ opt.label }}
+        </button>
       </div>
     </div>
-    <ArtLineChart
-      height="calc(100% - 56px)"
-      :data="data"
-      :xAxisData="xAxisData"
-      :showAreaColor="true"
-      :showAxisLine="false"
-    />
+
+    <div class="revenue-chart-body">
+      <ArtLineChart
+        height="100%"
+        :data="revenueChart.data"
+        :xAxisData="revenueChart.labels"
+        :showAreaColor="true"
+        :showAxisLine="false"
+      />
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-  /**
-   * 全年访问量数据
-   * 记录每月的访问量统计
-   */
-  const data = [50, 25, 40, 20, 70, 35, 65, 30, 35, 20, 40, 44]
+  import { computed } from 'vue'
+  import type { DashboardRevenueChart, DashboardRevenueRange } from '@/api/dashboard'
 
-  /**
-   * X 轴月份标签
-   */
-  const xAxisData = [
-    '1月',
-    '2月',
-    '3月',
-    '4月',
-    '5月',
-    '6月',
-    '7月',
-    '8月',
-    '9月',
-    '10月',
-    '11月',
-    '12月'
+  const props = defineProps<{
+    revenueChart: DashboardRevenueChart
+    range: DashboardRevenueRange
+  }>()
+
+  defineEmits<{
+    'update:range': [value: DashboardRevenueRange]
+  }>()
+
+  const rangeOptions: Array<{ value: DashboardRevenueRange; label: string }> = [
+    { value: '7d', label: '近 7 天' },
+    { value: '30d', label: '近 30 天' },
+    { value: 'year', label: '本年' }
   ]
+
+  const rangeSummaryLabel = computed(() =>
+    props.range === 'year' ? '本年' : props.range === '30d' ? '近 30 天' : '近 7 天'
+  )
+
+  const changeText = computed(() => {
+    const pct = props.revenueChart.change_pct
+    if (pct === 0) return '较上期持平'
+    return `较上期 ${pct > 0 ? '+' : ''}${pct}%`
+  })
+
+  const changeClass = computed(() => {
+    const pct = props.revenueChart.change_pct
+    if (pct > 0) return 'is-accent'
+    return 'is-muted'
+  })
 </script>
+
+<style scoped lang="scss">
+  .revenue-card {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    height: 400px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+  }
+
+  .revenue-header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+
+  .revenue-title {
+    min-width: 0;
+
+    h4 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--el-text-color-primary);
+    }
+
+    p {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: baseline;
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: var(--el-text-color-secondary);
+
+      strong {
+        font-size: 14px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: var(--el-text-color-primary);
+      }
+    }
+  }
+
+  .revenue-change {
+    font-weight: 500;
+
+    &.is-accent {
+      color: var(--el-color-primary);
+    }
+
+    &.is-muted {
+      color: var(--el-text-color-regular);
+    }
+  }
+
+  .range-pills {
+    display: inline-flex;
+    gap: 2px;
+    padding: 3px;
+    background: color-mix(in srgb, var(--el-text-color-primary) 5%, transparent);
+    border-radius: 999px;
+  }
+
+  .range-pill {
+    padding: 4px 11px;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--el-text-color-secondary);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 999px;
+    transition:
+      background-color 0.18s ease,
+      color 0.18s ease;
+
+    &.is-active {
+      color: var(--el-text-color-primary);
+      background: var(--el-bg-color);
+      box-shadow: 0 1px 3px rgb(15 23 42 / 8%);
+    }
+  }
+
+  .revenue-chart-body {
+    flex: 1;
+    min-height: 0;
+  }
+</style>

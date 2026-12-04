@@ -2,78 +2,251 @@
   <ElDialog
     v-model="dialogVisible"
     :title="dialogType === 'view' ? '就诊详情' : serviceLabel"
-    width="860px"
+    :width="showCompanionWindow ? '1060px' : '740px'"
     align-center
     append-to-body
     :close-on-click-modal="dialogType === 'view'"
     :show-close="false"
     class="register-unified-dialog"
   >
-    <div class="register-dialog-shell">
-      <header class="register-unified-header">
-        <div class="header-left-group">
-          <div class="side-tabs">
-            <button
-              type="button"
-              class="side-tab"
-              :class="{ active: sideActiveTab === 'profile' }"
-              @click="sideActiveTab = 'profile'"
-              >患者信息</button
-            >
-            <button
-              type="button"
-              class="side-tab"
-              :class="{ active: sideActiveTab === 'history' }"
-              @click="sideActiveTab = 'history'"
-              >就诊历史</button
-            >
-          </div>
-          <div v-if="dialogType !== 'view' && selectedPatientInfo && patientPanelMode === 'view'" class="patient-side-actions">
+    <div class="register-dialog-stage">
+      <Transition name="companion-pop">
+        <aside
+          v-if="showCompanionWindow && companionPatient"
+          class="patient-companion-window"
+          aria-label="患者档案与会员信息"
+        >
+          <header class="companion-header">
+            <div class="companion-identity">
+              <span class="companion-avatar" :class="{ female: companionPatient.gender === 2 }">
+                {{ companionPatient.name?.slice(0, 1) || '患' }}
+              </span>
+              <div class="companion-title-block">
+                <div class="companion-name-row">
+                  <strong class="companion-name">{{ companionPatient.name }}</strong>
+                  <span class="companion-tag">
+                    {{ companionPatient.gender === 2 ? '女' : '男' }}
+                    <template v-if="getPatientAge(companionPatient) != null">
+                      · {{ getPatientAge(companionPatient) }}岁
+                    </template>
+                  </span>
+                </div>
+                <span class="companion-phone">
+                  {{ companionPatient.phone ? maskPhone(companionPatient.phone) : '未填写手机号' }}
+                </span>
+              </div>
+            </div>
             <ElButton
+              text
+              circle
+              size="small"
+              class="dialog-close-btn"
+              aria-label="收起患者档案弹窗"
+              @click="companionDismissed = true"
+            >
+              <ElIcon :size="15"><Close /></ElIcon>
+            </ElButton>
+          </header>
+
+          <div
+            v-if="!selectedPatientInfo && matchedPreviewPatient && dialogType !== 'view'"
+            class="companion-match-banner"
+          >
+            <span>已匹配到档案库中同名患者</span>
+            <ElButton
+              type="primary"
+              size="small"
+              @click="selectPatientName(matchedPreviewPatient)"
+            >
+              关联此患者
+            </ElButton>
+          </div>
+
+          <ElScrollbar class="companion-scroll">
+            <div class="companion-body">
+              <!-- 会员信息卡片 -->
+              <div class="companion-member-card" :class="companionMemberInfo.tierClass">
+                <div class="member-card-top">
+                  <span class="member-badge">{{ companionMemberInfo.level }}</span>
+                  <span class="member-no">{{ companionMemberInfo.cardNo }}</span>
+                </div>
+                <div class="member-metrics">
+                  <div class="member-metric">
+                    <strong>{{ companionMemberInfo.visitCount }}</strong>
+                    <span>就诊次数</span>
+                  </div>
+                  <div class="member-metric">
+                    <strong>¥{{ companionMemberInfo.totalSpend }}</strong>
+                    <span>累计消费</span>
+                  </div>
+                  <div class="member-metric">
+                    <strong>{{ companionMemberInfo.points }}</strong>
+                    <span>可用积分</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 过敏史重点提醒 -->
+              <div v-if="companionPatient.allergy_history" class="companion-allergy-alert">
+                <span class="allergy-label">过敏史</span>
+                <p>{{ companionPatient.allergy_history }}</p>
+              </div>
+
+              <!-- 患者其他信息 -->
+              <div class="companion-section">
+                <div class="companion-section-title">
+                  <span>患者档案</span>
+                  <ElButton
+                    v-if="
+                      dialogType !== 'view' &&
+                      selectedPatientInfo &&
+                      patientPanelMode === 'view'
+                    "
+                    link
+                    type="primary"
+                    size="small"
+                    :disabled="submitting || patientSaving"
+                    @click="startEditPatient"
+                  >
+                    编辑资料
+                  </ElButton>
+                </div>
+                <dl class="companion-info-list">
+                  <div>
+                    <dt>出生日期</dt>
+                    <dd>{{ companionPatient.birth_date || '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>身高体重</dt>
+                    <dd>
+                      {{
+                        companionPatient.height || companionPatient.weight
+                          ? `${companionPatient.height || '-'}cm / ${companionPatient.weight || '-'}kg`
+                          : '—'
+                      }}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>医保号</dt>
+                    <dd>{{ companionPatient.insurance_no || '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>身份证号</dt>
+                    <dd>{{ companionPatient.id_card || '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>家庭住址</dt>
+                    <dd>{{ companionPatient.address || '—' }}</dd>
+                  </div>
+                  <div>
+                    <dt>既往病史</dt>
+                    <dd>{{ companionPatient.past_history || '无' }}</dd>
+                  </div>
+                </dl>
+              </div>
+
+              <!-- 近期就诊记录 -->
+              <div class="companion-section" v-loading="historyLoading">
+                <div class="companion-section-title">
+                  <span>近期就诊</span>
+                  <span class="section-count">{{ visitHistoryList.length }} 条</span>
+                </div>
+                <div v-if="visitHistoryList.length" class="companion-history-list">
+                  <div
+                    v-for="record in visitHistoryList.slice(0, 5)"
+                    :key="record.id"
+                    class="visit-history-card"
+                  >
+                    <div class="visit-history-head">
+                      <span>{{ formatHistoryDate(record.visit_time || record.created_at) }}</span>
+                      <ElTag size="small" type="info">{{
+                        record.department?.name || '未分科'
+                      }}</ElTag>
+                    </div>
+                    <div class="visit-history-meta">
+                      <span>{{ record.doctor?.real_name || record.doctor?.name || '未知医生' }}</span>
+                      <strong>¥{{ getVisitRecordFee(record).toFixed(2) }}</strong>
+                    </div>
+                    <div class="visit-history-diagnosis">
+                      {{
+                        record.diagnosis ||
+                        record.chief_complaint ||
+                        record.complaint ||
+                        '暂无诊疗摘要'
+                      }}
+                    </div>
+                  </div>
+                </div>
+                <div v-else-if="!historyLoading" class="companion-empty-text">暂无历史就诊记录</div>
+              </div>
+            </div>
+          </ElScrollbar>
+        </aside>
+      </Transition>
+
+      <div class="register-dialog-shell">
+        <header class="register-unified-header">
+          <div class="header-left-group">
+            <span class="register-dialog-title">{{
+              dialogType === 'view' ? '就诊详情' : serviceLabel
+            }}</span>
+            <ElButton
+              v-if="companionPatient && companionDismissed"
               text
               bg
               size="small"
               type="primary"
-              :disabled="submitting || patientSaving"
-              @click="startEditPatient"
-              >编辑</ElButton
+              @click="companionDismissed = false"
             >
+              展开患者档案
+            </ElButton>
+            <div
+              v-if="dialogType !== 'view' && selectedPatientInfo && patientPanelMode === 'view'"
+              class="patient-side-actions"
+            >
+              <ElButton
+                text
+                bg
+                size="small"
+                type="primary"
+                :disabled="submitting || patientSaving"
+                @click="startEditPatient"
+                >编辑资料</ElButton
+              >
+            </div>
           </div>
-        </div>
 
-        <div class="header-right-group">
-          <span v-if="dialogType === 'view'" class="register-dialog-title">就诊详情</span>
-          <ArtPillTabs
-            v-else
-            v-model="serviceMode"
-            :items="serviceTabs"
-            size="small"
-            class="registration-mode-tabs"
-            aria-label="挂号或预约"
-          />
-          <ElButton
-            text
-            circle
-            class="dialog-close-btn"
-            aria-label="关闭挂号弹窗"
-            :disabled="submitting || patientSaving"
-            @click="dialogVisible = false"
-            ><ElIcon :size="18"><Close /></ElIcon
-          ></ElButton>
-        </div>
-      </header>
+          <div class="header-right-group">
+            <ArtPillTabs
+              v-if="dialogType !== 'view'"
+              v-model="serviceMode"
+              :items="serviceTabs"
+              size="small"
+              class="registration-mode-tabs"
+              aria-label="挂号或预约"
+            />
+            <ElButton
+              text
+              circle
+              class="dialog-close-btn"
+              aria-label="关闭挂号弹窗"
+              :disabled="submitting || patientSaving"
+              @click="dialogVisible = false"
+              ><ElIcon :size="18"><Close /></ElIcon
+            ></ElButton>
+          </div>
+        </header>
 
-      <ElScrollbar class="register-unified-scroll">
-        <div class="register-dialog-layout">
-          <section class="registration-col patient-info-col">
-            <ElForm
-              v-if="sideActiveTab === 'profile'"
-              class="patient-profile-form"
-              label-position="left"
-              label-width="82px"
-              require-asterisk-position="right"
-              :model="patientProfileForm"
-            >
+        <ElScrollbar class="register-unified-scroll">
+          <div class="register-dialog-layout">
+            <section class="registration-col patient-info-col">
+              <ElForm
+                class="patient-profile-form"
+                label-position="left"
+                label-width="74px"
+                require-asterisk-position="right"
+                :model="patientProfileForm"
+              >
               <ElFormItem label="姓名" required>
                 <div class="name-gender-inline">
                   <ElInput
@@ -263,44 +436,6 @@
                 />
               </ElFormItem>
             </ElForm>
-
-            <template v-if="sideActiveTab === 'history' && selectedPatientInfo">
-              <div class="visit-history-list" v-loading="historyLoading">
-                <div v-if="visitHistoryList.length" class="visit-history-count">
-                  门诊 {{ visitHistoryList.length }} 次，消费 ¥{{ historyTotalFee.toFixed(2) }}
-                </div>
-                <div v-for="record in visitHistoryList" :key="record.id" class="visit-history-card">
-                  <div class="visit-history-head">
-                    <span>{{ formatHistoryDate(record.visit_time || record.created_at) }}</span>
-                    <ElTag size="small" type="info">{{
-                      record.department?.name || '未分科'
-                    }}</ElTag>
-                  </div>
-                  <div class="visit-history-meta">
-                    {{ record.doctor?.real_name || record.doctor?.name || '未知医生' }}
-                    <span>¥{{ getVisitRecordFee(record).toFixed(2) }}</span>
-                  </div>
-                  <div class="visit-history-diagnosis">
-                    {{
-                      record.diagnosis ||
-                      record.chief_complaint ||
-                      record.complaint ||
-                      '暂无诊疗摘要'
-                    }}
-                  </div>
-                </div>
-                <ElEmpty
-                  v-if="!historyLoading && !visitHistoryList.length"
-                  description="暂无就诊历史"
-                  :image-size="80"
-                />
-              </div>
-            </template>
-            <ElEmpty
-              v-else-if="sideActiveTab === 'history'"
-              description="选择患者后展示历史"
-              :image-size="60"
-            />
           </section>
 
           <section class="registration-col registration-info-col">
@@ -308,7 +443,7 @@
               ref="formRef"
               class="register-main-form"
               label-position="left"
-              label-width="82px"
+              label-width="74px"
               require-asterisk-position="right"
               :model="formData"
               :rules="rules"
@@ -354,70 +489,169 @@
               </ElFormItem>
 
               <ElFormItem
-                :label="serviceMode === 'appointment' ? '预约日期' : '就诊日期'"
-                prop="visit_date"
-              >
-                <ElDatePicker
-                  v-model="formData.visit_date"
-                  type="date"
-                  value-format="YYYY-MM-DD"
-                  :clearable="false"
-                  :disabled-date="
-                    (date: Date) => date < new Date(new Date().setHours(0, 0, 0, 0))
-                  "
-                  @change="handleVisitDateChange"
-                  :aria-label="serviceMode === 'appointment' ? '预约日期' : '就诊日期'"
-                  placeholder="请选择日期"
-                />
-              </ElFormItem>
-
-              <ElFormItem
                 :label="serviceMode === 'appointment' ? '预约时间' : '就诊时间'"
                 prop="time_period"
+                required
               >
-                <ElSelect
-                  v-if="serviceMode === 'register'"
-                  v-model="registrationTimeChoice"
-                  aria-label="就诊时段"
-                  placeholder="请选择就诊时段"
+                <ElPopover
+                  v-model:visible="visitPickerOpen"
+                  trigger="click"
+                  placement="bottom-start"
+                  :width="520"
+                  :disabled="isVisitPickerDisabled"
+                  popper-class="visit-datetime-popover"
+                  @before-enter="syncVisitCalendarCursor"
                 >
-                  <template #label>{{
-                    directRegistration ? directTimeLabel : '指定时间，占用号源'
-                  }}</template>
-                  <ElOption
-                    v-for="period in directPeriods"
-                    :key="period.key"
-                    :value="period.key"
-                    :label="`${period.label} ${period.start}-${period.end}`"
-                    :disabled="isDirectPeriodExpired(period.key)"
-                  />
-                  <ElOption
-                    class="specified-time-option"
-                    value="specified"
-                    label="指定时间，占用号源"
-                  />
-                </ElSelect>
-                <ElSelect
-                  v-if="!directRegistration"
-                  :class="{ 'specified-slot-picker': serviceMode === 'register' }"
-                  v-model="selectedBookingSlot"
-                  :placeholder="bookingMode === 'period' ? '请选择就诊班次' : '请选择时间'"
-                  :disabled="!bookingSlotOptions.length"
-                  :loading="slotsLoading"
-                  aria-label="就诊时间"
-                >
-                  <ElOption
-                    v-for="slot in bookingSlotOptions"
-                    :key="slot.key"
-                    :value="slot.key"
-                    :label="slot.label"
-                    :disabled="slot.remaining <= 0 || isBookingSlotExpired(slot)"
-                    ><span>{{ slot.label }}</span
-                    ><span class="slot-remaining">{{
-                      slot.remaining > 0 ? `余${slot.remaining}` : '已满'
-                    }}</span></ElOption
-                  >
-                </ElSelect>
+                  <template #reference>
+                    <button
+                      type="button"
+                      class="visit-datetime-trigger"
+                      :class="{ 'is-open': visitPickerOpen, 'is-disabled': isVisitPickerDisabled }"
+                      :disabled="isVisitPickerDisabled"
+                      :aria-label="serviceMode === 'appointment' ? '预约日期与时间' : '就诊日期与时间'"
+                    >
+                      <ElIcon class="trigger-prefix-icon"><Calendar /></ElIcon>
+                      <span class="trigger-value">
+                        <span :class="{ 'is-placeholder': !formData.visit_date }">{{
+                          formData.visit_date || '请选择日期'
+                        }}</span>
+                        <span class="trigger-sep">·</span>
+                        <span :class="{ 'is-placeholder': !selectedVisitTimeText }">{{
+                          selectedVisitTimeText ||
+                          (bookingMode === 'period' && !directRegistration
+                            ? '请选择班次'
+                            : '请选择时段')
+                        }}</span>
+                      </span>
+                      <ElIcon class="trigger-arrow" :class="{ 'is-open': visitPickerOpen }">
+                        <ArrowDown />
+                      </ElIcon>
+                    </button>
+                  </template>
+
+                  <div class="visit-picker-panel">
+                    <div class="visit-picker-calendar">
+                      <div class="picker-cal-head">
+                        <button
+                          type="button"
+                          class="cal-nav-btn"
+                          :disabled="isPrevMonthDisabled"
+                          aria-label="上个月"
+                          @click="shiftVisitCalendarMonth(-1)"
+                        >
+                          <ElIcon><ArrowLeft /></ElIcon>
+                        </button>
+                        <span class="cal-month-label">{{ visitCalendarMonthLabel }}</span>
+                        <div class="cal-head-right">
+                          <button
+                            type="button"
+                            class="cal-today-btn"
+                            @click="selectVisitDate(getTodayDate())"
+                          >
+                            今天
+                          </button>
+                          <button
+                            type="button"
+                            class="cal-nav-btn"
+                            aria-label="下个月"
+                            @click="shiftVisitCalendarMonth(1)"
+                          >
+                            <ElIcon><ArrowRight /></ElIcon>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div class="picker-cal-weekdays">
+                        <span v-for="day in calendarWeekdays" :key="day">{{ day }}</span>
+                      </div>
+
+                      <div class="picker-cal-grid">
+                        <button
+                          v-for="cell in visitCalendarDays"
+                          :key="cell.date"
+                          type="button"
+                          class="cal-day-btn"
+                          :class="{
+                            'is-other-month': !cell.inMonth,
+                            'is-today': cell.isToday,
+                            'is-selected': formData.visit_date === cell.date
+                          }"
+                          :disabled="cell.disabled"
+                          @click="selectVisitDate(cell.date)"
+                        >
+                          {{ cell.day }}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div class="visit-picker-slots">
+                      <div class="picker-slots-head">
+                        <span class="slots-date-label">{{ selectedDateReadable }}</span>
+                        <span class="slots-mode-tip">{{
+                          serviceMode === 'appointment' ? '选择号源' : '选择时段'
+                        }}</span>
+                      </div>
+
+                      <div v-if="serviceMode === 'register'" class="direct-period-list">
+                        <button
+                          v-for="period in directPeriods"
+                          :key="period.key"
+                          type="button"
+                          class="slot-choice-btn"
+                          :class="{
+                            'is-active': !occupiesSlot && formData.time_period === period.key
+                          }"
+                          :disabled="isDirectPeriodExpired(period.key)"
+                          @click="selectDirectPeriod(period.key)"
+                        >
+                          <span class="slot-choice-title">{{ period.label }}</span>
+                          <span class="slot-choice-sub">{{ period.start }}-{{ period.end }}</span>
+                        </button>
+
+                        <div class="slot-section-divider">
+                          <button
+                            type="button"
+                            class="specified-toggle-btn"
+                            :class="{ 'is-active': occupiesSlot }"
+                            @click="toggleSpecifiedSlotMode"
+                          >
+                            <span>指定时间，占用号源</span>
+                            <span class="toggle-indicator">{{ occupiesSlot ? '已开启' : '展开' }}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      <div
+                        v-if="!directRegistration"
+                        v-loading="slotsLoading"
+                        class="booking-slot-list"
+                      >
+                        <template v-if="bookingSlotOptions.length">
+                          <button
+                            v-for="slot in bookingSlotOptions"
+                            :key="slot.key"
+                            type="button"
+                            class="slot-choice-btn"
+                            :class="{ 'is-active': selectedBookingSlot === slot.key }"
+                            :disabled="slot.remaining <= 0 || isBookingSlotExpired(slot)"
+                            @click="selectBookingSlotOption(slot.key)"
+                          >
+                            <span class="slot-choice-title">{{ slot.label }}</span>
+                            <span
+                              class="slot-remaining-pill"
+                              :class="{ 'is-full': slot.remaining <= 0 }"
+                            >
+                              {{ slot.remaining > 0 ? `余${slot.remaining}` : '已满' }}
+                            </span>
+                          </button>
+                        </template>
+                        <div v-else-if="!slotsLoading" class="picker-slots-empty">
+                          {{ slotsEmptyReason || '该医生当天暂无可用号源' }}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </ElPopover>
                 <span
                   v-if="
                     !slotsLoading && !directRegistration && (slotsEmptyReason || !hasSchedule)
@@ -471,11 +705,7 @@
 
       <footer class="register-unified-footer">
         <div class="footer-left-actions">
-          <template
-            v-if="
-              sideActiveTab === 'profile' && patientPanelMode === 'edit' && dialogType !== 'view'
-            "
-          >
+          <template v-if="patientPanelMode === 'edit' && dialogType !== 'view'">
             <ElButton
               v-if="selectedPatientInfo"
               :disabled="submitting || patientSaving"
@@ -512,6 +742,7 @@
           >
         </div>
       </footer>
+      </div>
     </div>
     <ElDialog
       v-model="preDiagnosisVisible"
@@ -556,7 +787,7 @@
 <script setup lang="ts">
   import { ref, computed, reactive, watch, nextTick, onUnmounted } from 'vue'
   import { ElMessage } from 'element-plus'
-  import { Close } from '@element-plus/icons-vue'
+  import { ArrowDown, ArrowLeft, ArrowRight, Calendar, Close } from '@element-plus/icons-vue'
   import type { FormInstance, FormRules } from 'element-plus'
   import { fetchAddRegister, fetchGetAvailableSlots } from '@/api/register'
   import {
@@ -589,7 +820,6 @@
   }
 
   type PatientPanelMode = 'view' | 'create' | 'edit'
-  type SideActiveTab = 'profile' | 'history'
   type PatientOption = {
     id: number
     name: string
@@ -658,8 +888,7 @@
 
   const genderOptions = [
     { label: '男', value: 1 },
-    { label: '女', value: 2 },
-    { label: '未知', value: 0 }
+    { label: '女', value: 2 }
   ]
   const visitKindOptions = ['初诊', '复诊'] as const
   const isPatientNameDisabled = computed(
@@ -689,7 +918,8 @@
   let doctorLoadPromise: Promise<void> | null = null
   let dialogOpenSeq = 0
 
-  const sideActiveTab = ref<SideActiveTab>('profile')
+  const matchedPreviewPatient = ref<PatientOption | null>(null)
+  const companionDismissed = ref(false)
   const historyLoading = ref(false)
   const visitHistoryList = ref<any[]>([])
   const patientPanelMode = ref<PatientPanelMode>('view')
@@ -906,6 +1136,40 @@
     return fallback && fallback.id === selectedId ? fallback : null
   })
 
+  const companionPatient = computed<PatientOption | null>(
+    () => selectedPatientInfo.value || matchedPreviewPatient.value
+  )
+
+  const showCompanionWindow = computed(() => !!companionPatient.value && !companionDismissed.value)
+
+  const companionMemberInfo = computed(() => {
+    const patient = companionPatient.value as any
+    const visitCount = visitHistoryList.value.length
+    const totalSpend = historyTotalFee.value
+    const points = Number(patient?.points ?? Math.floor(totalSpend))
+    let level = '普通会员'
+    let tierClass = 'is-standard'
+    if (patient?.member_level) {
+      level = String(patient.member_level)
+      tierClass = 'is-gold'
+    } else if (totalSpend >= 500 || visitCount >= 5) {
+      level = '黄金会员'
+      tierClass = 'is-gold'
+    } else if (visitCount >= 2 || totalSpend >= 150) {
+      level = '银卡会员'
+      tierClass = 'is-silver'
+    }
+    const cardNo = patient?.id ? `VIP-${String(patient.id).padStart(6, '0')}` : 'VIP-000000'
+    return {
+      level,
+      tierClass,
+      cardNo,
+      visitCount,
+      totalSpend: totalSpend.toFixed(2),
+      points
+    }
+  })
+
   const getVisitRecordFee = (record: any) => {
     return Number(record?.fee || record?.register_fee || record?.register?.fee || 0)
   }
@@ -933,28 +1197,28 @@
     return value
   }
 
-  const loadVisitHistory = async () => {
-    if (!formData.patient_id) {
+  const loadVisitHistory = async (targetPatientId?: number) => {
+    const patientId = targetPatientId ?? companionPatient.value?.id
+    if (!patientId) {
       visitHistoryList.value = []
       historyLoading.value = false
       return
     }
 
-    const patientId = formData.patient_id
     historyLoading.value = true
     try {
       const res: any = await fetchGetPatientVisitRecords(patientId, { scope: 'current' })
-      if (patientId !== formData.patient_id) return
+      if (patientId !== companionPatient.value?.id) return
       visitHistoryList.value = res?.list || res || []
-      if (dialogType.value !== 'view') {
+      if (dialogType.value !== 'view' && patientId === formData.patient_id) {
         formData.visit_kind = visitHistoryList.value.length ? '复诊' : '初诊'
       }
     } catch (error) {
-      if (patientId !== formData.patient_id) return
+      if (patientId !== companionPatient.value?.id) return
       console.error('加载就诊历史失败:', error)
       visitHistoryList.value = []
     } finally {
-      if (patientId === formData.patient_id) historyLoading.value = false
+      if (patientId === companionPatient.value?.id) historyLoading.value = false
     }
   }
 
@@ -989,7 +1253,7 @@
   const resetPatientProfileForm = (patient?: PatientOption | null) => {
     Object.assign(patientProfileForm, {
       name: patient?.name || '',
-      gender: patient?.gender ?? 1,
+      gender: patient?.gender === 2 ? 2 : 1,
       age: getPatientAge(patient),
       age_months: patient?.age_months ?? undefined,
       phone: patient?.phone || '',
@@ -1007,7 +1271,6 @@
 
   const startEditPatient = () => {
     if (!selectedPatientInfo.value) return
-    sideActiveTab.value = 'profile'
     patientPanelMode.value = 'edit'
     resetPatientProfileForm(selectedPatientInfo.value)
   }
@@ -1277,22 +1540,164 @@
     }
   })
 
+  const visitPickerOpen = ref(false)
+  const isVisitPickerDisabled = computed(
+    () => dialogType.value === 'view' || submitting.value || patientSaving.value
+  )
+  const calendarWeekdays = ['一', '二', '三', '四', '五', '六', '日']
+  const visitCalendarCursor = ref(new Date())
+
+  const formatDateKey = (date: Date) =>
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+
+  const syncVisitCalendarCursor = () => {
+    const base = formData.visit_date
+      ? new Date(`${formData.visit_date}T00:00:00`)
+      : new Date()
+    visitCalendarCursor.value = Number.isNaN(base.getTime())
+      ? new Date()
+      : new Date(base.getFullYear(), base.getMonth(), 1)
+  }
+
+  const visitCalendarMonthLabel = computed(
+    () =>
+      `${visitCalendarCursor.value.getFullYear()}年${visitCalendarCursor.value.getMonth() + 1}月`
+  )
+
+  const isPrevMonthDisabled = computed(() => {
+    const now = new Date()
+    const curYear = visitCalendarCursor.value.getFullYear()
+    const curMonth = visitCalendarCursor.value.getMonth()
+    return curYear < now.getFullYear() || (curYear === now.getFullYear() && curMonth <= now.getMonth())
+  })
+
+  const shiftVisitCalendarMonth = (delta: number) => {
+    const next = new Date(
+      visitCalendarCursor.value.getFullYear(),
+      visitCalendarCursor.value.getMonth() + delta,
+      1
+    )
+    visitCalendarCursor.value = next
+  }
+
+  const visitCalendarDays = computed(() => {
+    const year = visitCalendarCursor.value.getFullYear()
+    const month = visitCalendarCursor.value.getMonth()
+    const firstDay = new Date(year, month, 1)
+    const startOffset = (firstDay.getDay() + 6) % 7
+    const todayKey = getTodayDate()
+    const todayStart = new Date(`${todayKey}T00:00:00`).getTime()
+    const cells: Array<{
+      date: string
+      day: number
+      inMonth: boolean
+      isToday: boolean
+      disabled: boolean
+    }> = []
+
+    for (let i = 0; i < 42; i++) {
+      const current = new Date(year, month, 1 - startOffset + i)
+      const dateKey = formatDateKey(current)
+      cells.push({
+        date: dateKey,
+        day: current.getDate(),
+        inMonth: current.getMonth() === month,
+        isToday: dateKey === todayKey,
+        disabled: current.getTime() < todayStart
+      })
+    }
+    return cells
+  })
+
+  const selectedDateReadable = computed(() => {
+    if (!formData.visit_date) return '请先选择日期'
+    const date = new Date(`${formData.visit_date}T00:00:00`)
+    if (Number.isNaN(date.getTime())) return formData.visit_date
+    const weekNames = ['周日', '周一', '周二', '周三', '周四', '周五', '周六']
+    const month = String(date.getMonth() + 1).padStart(2, '0')
+    const day = String(date.getDate()).padStart(2, '0')
+    return `${month}月${day}日 ${weekNames[date.getDay()]}`
+  })
+
+  const selectedVisitTimeText = computed(() => {
+    if (directRegistration.value) {
+      return directTimeLabel.value
+    }
+    const matched = bookingSlotOptions.value.find((item) => item.key === selectedBookingSlot.value)
+    if (matched) return matched.label
+    if (formData.time_period) {
+      const periodLabel =
+        directPeriods.find((item) => item.key === formData.time_period)?.label ||
+        formData.time_period
+      return formData.visit_time ? `${periodLabel} ${formData.visit_time}` : periodLabel
+    }
+    return ''
+  })
+
+  const selectVisitDate = (dateKey: string) => {
+    if (formData.visit_date === dateKey) return
+    formData.visit_date = dateKey
+    syncVisitCalendarCursor()
+    handleVisitDateChange()
+  }
+
+  const selectDirectPeriod = (periodKey: string) => {
+    registrationTimeChoice.value = periodKey
+    visitPickerOpen.value = false
+  }
+
+  const toggleSpecifiedSlotMode = () => {
+    if (occupiesSlot.value) {
+      occupiesSlot.value = false
+      setDefaultDirectTime()
+    } else {
+      registrationTimeChoice.value = 'specified'
+    }
+  }
+
+  const selectBookingSlotOption = (slotKey: string) => {
+    selectedBookingSlot.value = slotKey
+    formRef.value?.clearValidate('time_period')
+    visitPickerOpen.value = false
+  }
+
+  watch(dialogVisible, (open) => {
+    if (!open) visitPickerOpen.value = false
+  })
+
   let patientNameSearchSeq = 0
+  const syncMatchedPreview = (name: string, patients: PatientOption[]) => {
+    if (formData.patient_id) {
+      matchedPreviewPatient.value = null
+      return
+    }
+    const exact = patients.find((item) => item.name.trim() === name) || null
+    matchedPreviewPatient.value = exact
+    if (exact) companionDismissed.value = false
+  }
+
   const fetchPatientNameSuggestions = (
     keyword: string,
     callback: (items: Array<PatientOption & { value: string }>) => void
   ) => {
     const seq = ++patientNameSearchSeq
     const name = keyword.trim()
-    if (!name) return callback([])
+    if (!name) {
+      matchedPreviewPatient.value = null
+      return callback([])
+    }
     const cacheKey = normalizeKeyword(name)
     const cached = patientSearchCache.get(cacheKey)
-    if (cached) return callback(cached.map((item) => ({ ...item, value: item.name })))
+    if (cached) {
+      syncMatchedPreview(name, cached)
+      return callback(cached.map((item) => ({ ...item, value: item.name })))
+    }
     void fetchGetPatientList({ clinic_id: clinicId.value, size: 20, name })
       .then((response) => {
         const patients: PatientOption[] = (response as any).list || []
         patientSearchCache.set(cacheKey, patients)
         if (seq === patientNameSearchSeq) {
+          syncMatchedPreview(name, patients)
           callback(patients.map((item) => ({ ...item, value: item.name })))
         }
       })
@@ -1303,15 +1708,21 @@
   }
 
   const handlePatientNameInput = (name: string | number) => {
+    const text = String(name)
+    if (!text.trim() || (matchedPreviewPatient.value && matchedPreviewPatient.value.name !== text.trim())) {
+      matchedPreviewPatient.value = null
+    }
     if (patientPanelMode.value !== 'view' || !formData.patient_id) return
     formData.patient_id = undefined
     patientPanelMode.value = 'create'
     resetPatientProfileForm(null)
-    patientProfileForm.name = String(name)
+    patientProfileForm.name = text
   }
 
   const selectPatientName = (patient: Record<string, any>) => {
     upsertPatient(patient as PatientOption)
+    matchedPreviewPatient.value = null
+    companionDismissed.value = false
     formData.patient_id = patient.id
     patientPanelMode.value = 'view'
     resetPatientProfileForm(patient as PatientOption)
@@ -1319,6 +1730,8 @@
 
   const clearSelectedPatient = () => {
     formData.patient_id = undefined
+    matchedPreviewPatient.value = null
+    companionDismissed.value = false
     patientPanelMode.value = 'create'
     visitHistoryList.value = []
     if (dialogType.value !== 'view') {
@@ -1431,7 +1844,8 @@
 
   const initFormData = () => {
     const isView = props.type === 'view' && props.registerData
-    sideActiveTab.value = 'profile'
+    matchedPreviewPatient.value = null
+    companionDismissed.value = false
     patientPanelMode.value = isView ? 'view' : 'create'
     doctorSearchKeyword.value = ''
     settingsReady.value = false
@@ -1500,17 +1914,18 @@
     () => formData.patient_id,
     (patientId) => {
       patientPanelMode.value = patientId || dialogType.value === 'view' ? 'view' : 'create'
-      if (patientId) resetPatientProfileForm(selectedPatientInfo.value)
-      loadVisitHistory()
+      if (patientId) {
+        matchedPreviewPatient.value = null
+        companionDismissed.value = false
+        resetPatientProfileForm(selectedPatientInfo.value)
+      }
     }
   )
 
   watch(
-    () => sideActiveTab.value,
-    (tab) => {
-      if (tab === 'history') {
-        loadVisitHistory()
-      }
+    () => companionPatient.value?.id,
+    (patientId) => {
+      loadVisitHistory(patientId)
     }
   )
 
@@ -1649,12 +2064,295 @@
 </script>
 
 <style scoped lang="scss">
-  .register-dialog-shell {
+  .register-dialog-stage {
     display: flex;
-    flex-direction: column;
+    gap: 14px;
+    align-items: stretch;
+    width: 100%;
     height: min(590px, calc(88dvh - 32px));
     min-height: 0;
+  }
+
+  .patient-companion-window {
+    display: flex;
+    flex: 0 0 306px;
+    flex-direction: column;
+    min-width: 0;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
     background: var(--el-bg-color);
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 16px;
+    box-shadow: 0 24px 60px rgb(15 23 42 / 22%);
+  }
+
+  .companion-pop-enter-active,
+  .companion-pop-leave-active {
+    transition:
+      opacity 0.22s ease,
+      transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .companion-pop-enter-from,
+  .companion-pop-leave-to {
+    opacity: 0;
+    transform: translateX(18px) scale(0.98);
+  }
+
+  .companion-header {
+    display: flex;
+    flex-shrink: 0;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 14px 12px 16px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+  }
+
+  .companion-identity {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    min-width: 0;
+  }
+
+  .companion-avatar {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--el-color-primary);
+    background: color-mix(in srgb, var(--el-color-primary) 13%, transparent);
+    border-radius: 10px;
+
+    &.female {
+      color: var(--el-color-danger);
+      background: color-mix(in srgb, var(--el-color-danger) 12%, transparent);
+    }
+  }
+
+  .companion-title-block {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .companion-name-row {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    min-width: 0;
+  }
+
+  .companion-name {
+    overflow: hidden;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .companion-tag {
+    flex-shrink: 0;
+    font-size: 11px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .companion-phone {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--el-text-color-secondary);
+  }
+
+  .companion-match-banner {
+    display: flex;
+    flex-shrink: 0;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 14px;
+    font-size: 12px;
+    color: var(--el-color-primary);
+    background: color-mix(in srgb, var(--el-color-primary) 8%, transparent);
+    border-bottom: 1px solid var(--el-border-color-lighter);
+  }
+
+  .companion-scroll {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .companion-body {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 14px 16px 16px;
+  }
+
+  .companion-member-card {
+    padding: 12px 14px;
+    color: #fff;
+    background: linear-gradient(125deg, var(--el-color-primary) 0%, var(--el-color-primary-light-3) 100%);
+    border-radius: 12px;
+    box-shadow: 0 8px 18px -6px color-mix(in srgb, var(--el-color-primary) 42%, transparent);
+
+    &.is-gold {
+      background: linear-gradient(125deg, #b45309 0%, #d97706 55%, #f59e0b 100%);
+      box-shadow: 0 8px 18px -6px rgb(217 119 6 / 40%);
+    }
+
+    &.is-silver {
+      background: linear-gradient(125deg, #334155 0%, #475569 55%, #64748b 100%);
+      box-shadow: 0 8px 18px -6px rgb(71 85 105 / 38%);
+    }
+  }
+
+  .member-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .member-badge {
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 600;
+    background: rgb(255 255 255 / 20%);
+    border-radius: 999px;
+  }
+
+  .member-no {
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: rgb(255 255 255 / 82%);
+    letter-spacing: 0.04em;
+  }
+
+  .member-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .member-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+
+    strong {
+      font-size: 14px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    span {
+      font-size: 11px;
+      color: rgb(255 255 255 / 78%);
+    }
+  }
+
+  .companion-allergy-alert {
+    padding: 9px 11px;
+    background: color-mix(in srgb, var(--el-color-warning) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--el-color-warning) 28%, transparent);
+    border-radius: 10px;
+
+    .allergy-label {
+      display: inline-block;
+      margin-bottom: 3px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--el-color-warning-dark-2);
+    }
+
+    p {
+      margin: 0;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--el-text-color-primary);
+    }
+  }
+
+  .companion-section {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .companion-section-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+  }
+
+  .section-count {
+    font-weight: 400;
+    color: var(--el-text-color-secondary);
+  }
+
+  .companion-info-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    font-size: 12px;
+
+    > div {
+      display: flex;
+      gap: 10px;
+      align-items: baseline;
+      justify-content: space-between;
+    }
+
+    dt {
+      flex-shrink: 0;
+      color: var(--el-text-color-secondary);
+    }
+
+    dd {
+      margin: 0;
+      color: var(--el-text-color-primary);
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  .companion-history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .companion-empty-text {
+    padding: 14px 0;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    text-align: center;
+  }
+
+  .register-dialog-shell {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--el-bg-color);
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 16px;
+    box-shadow: 0 24px 60px rgb(15 23 42 / 22%);
   }
 
   .register-unified-header {
@@ -1664,7 +2362,7 @@
     align-items: center;
     justify-content: space-between;
     height: 54px;
-    padding: 0 24px;
+    padding: 0 20px;
     border-bottom: 1px solid var(--el-border-color-lighter);
   }
 
@@ -1708,9 +2406,9 @@
   .register-dialog-layout {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 36px;
+    gap: 24px;
     align-items: start;
-    padding: 22px 24px 12px;
+    padding: 20px 20px 10px;
     background: var(--el-bg-color);
   }
 
@@ -1725,7 +2423,7 @@
     align-items: center;
     justify-content: space-between;
     height: 60px;
-    padding: 0 24px;
+    padding: 0 20px;
     background: var(--el-bg-color);
     border-top: 1px solid var(--el-border-color-lighter);
   }
@@ -1836,16 +2534,16 @@
 
   .name-gender-inline {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 124px;
-    gap: 8px;
+    grid-template-columns: minmax(0, 1fr) 84px;
+    gap: 6px;
     align-items: center;
     width: 100%;
   }
 
   .doctor-kind-inline {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 104px;
-    gap: 8px;
+    grid-template-columns: minmax(0, 1fr) 92px;
+    gap: 6px;
     align-items: center;
     width: 100%;
   }
@@ -1889,6 +2587,7 @@
     background: transparent;
     border: 0;
     border-radius: 4px;
+    outline: none;
     transition: all 0.16s ease;
 
     &:hover:not(:disabled, .is-active) {
@@ -2061,12 +2760,373 @@
     }
   }
 
-  .specified-time-option {
-    border-top: 1px solid var(--el-border-color-lighter);
+  .visit-datetime-trigger {
+    box-sizing: border-box;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    width: 100%;
+    min-height: 36px;
+    padding: 0 11px;
+    font-size: 14px;
+    color: var(--el-text-color-regular);
+    text-align: left;
+    cursor: pointer;
+    background: var(--el-fill-color-blank);
+    border: 0;
+    border-radius: 6px;
+    outline: none;
+    box-shadow: 0 0 0 1px var(--el-border-color) inset;
+    transition: box-shadow var(--el-transition-duration-fast);
+
+    &:hover:not(:disabled) {
+      box-shadow: 0 0 0 1px var(--el-border-color-hover) inset;
+    }
+
+    &.is-open {
+      box-shadow: 0 0 0 1px var(--el-color-primary) inset;
+    }
+
+    &.is-disabled {
+      color: var(--el-disabled-text-color);
+      cursor: not-allowed;
+      background: var(--el-disabled-bg-color);
+      box-shadow: 0 0 0 1px var(--el-disabled-border-color) inset;
+    }
   }
 
-  .specified-slot-picker {
+  .trigger-prefix-icon {
+    flex-shrink: 0;
+    font-size: 14px;
+    color: var(--el-text-color-placeholder);
+  }
+
+  .trigger-value {
+    display: inline-flex;
+    flex: 1;
+    gap: 6px;
+    align-items: center;
+    min-width: 0;
+    overflow: hidden;
+    font-variant-numeric: tabular-nums;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    .is-placeholder {
+      color: var(--el-text-color-placeholder);
+    }
+  }
+
+  .trigger-sep {
+    color: var(--el-text-color-placeholder);
+  }
+
+  .trigger-arrow {
+    flex-shrink: 0;
+    font-size: 13px;
+    color: var(--el-text-color-placeholder);
+    transition: transform 0.18s ease;
+
+    &.is-open {
+      transform: rotate(180deg);
+    }
+  }
+
+  :global(.visit-datetime-popover.el-popover) {
+    max-width: calc(100vw - 24px);
+    padding: 0 !important;
+    overflow: hidden;
+    border-radius: 12px !important;
+  }
+
+  .visit-picker-panel {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    min-height: 286px;
+  }
+
+  .visit-picker-calendar {
+    padding: 14px 14px 12px;
+    border-right: 1px solid var(--el-border-color-lighter);
+  }
+
+  .picker-cal-head {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .cal-month-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+  }
+
+  .cal-head-right {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+  }
+
+  .cal-nav-btn,
+  .cal-today-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 24px;
+    padding: 0 6px;
+    font-size: 12px;
+    color: var(--el-text-color-regular);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    outline: none;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+
+    &:hover:not(:disabled) {
+      color: var(--el-color-primary);
+      background: var(--el-fill-color-light);
+    }
+
+    &:disabled {
+      color: var(--el-disabled-text-color);
+      cursor: not-allowed;
+    }
+  }
+
+  .cal-today-btn {
+    font-weight: 500;
+    color: var(--el-color-primary);
+  }
+
+  .picker-cal-weekdays {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    margin-bottom: 4px;
+    text-align: center;
+
+    span {
+      font-size: 11px;
+      line-height: 24px;
+      color: var(--el-text-color-secondary);
+    }
+  }
+
+  .picker-cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+  }
+
+  .cal-day-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 30px;
+    padding: 0;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--el-text-color-primary);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+    outline: none;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+
+    &:hover:not(:disabled, .is-selected) {
+      color: var(--el-color-primary);
+      background: var(--el-fill-color-light);
+    }
+
+    &.is-other-month {
+      color: var(--el-text-color-placeholder);
+    }
+
+    &.is-today:not(.is-selected) {
+      font-weight: 600;
+      color: var(--el-color-primary);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--el-color-primary) 42%, transparent);
+    }
+
+    &.is-selected {
+      font-weight: 600;
+      color: #fff;
+      background: var(--el-color-primary);
+    }
+
+    &:disabled {
+      color: var(--el-disabled-text-color);
+      cursor: not-allowed;
+      opacity: 0.45;
+    }
+  }
+
+  .visit-picker-slots {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    padding: 14px 12px 12px;
+  }
+
+  .picker-slots-head {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+  }
+
+  .slots-date-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+  }
+
+  .slots-mode-tip {
+    font-size: 11px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .direct-period-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .slot-section-divider {
+    padding-top: 8px;
+    margin-top: 4px;
+    border-top: 1px dashed var(--el-border-color-lighter);
+  }
+
+  .specified-toggle-btn {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 7px 10px;
+    font-size: 12px;
+    color: var(--el-text-color-regular);
+    cursor: pointer;
+    background: var(--el-fill-color-light);
+    border: 0;
+    border-radius: 7px;
+    outline: none;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+
+    &:hover {
+      color: var(--el-color-primary);
+      background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+    }
+
+    &.is-active {
+      font-weight: 500;
+      color: var(--el-color-primary);
+      background: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+    }
+  }
+
+  .toggle-indicator {
+    font-size: 11px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .booking-slot-list {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 6px;
+    max-height: 200px;
     margin-top: 8px;
+    overflow-y: auto;
+  }
+
+  .slot-choice-btn {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 8px 10px;
+    font-size: 12px;
+    color: var(--el-text-color-primary);
+    text-align: left;
+    cursor: pointer;
+    background: transparent;
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 7px;
+    outline: none;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease,
+      color 0.15s ease;
+
+    &:hover:not(:disabled, .is-active) {
+      background: color-mix(in srgb, var(--el-color-primary) 6%, transparent);
+      border-color: var(--el-color-primary-light-5);
+    }
+
+    &.is-active {
+      color: #fff;
+      background: var(--el-color-primary);
+      border-color: var(--el-color-primary);
+
+      .slot-choice-sub,
+      .slot-remaining-pill {
+        color: rgb(255 255 255 / 88%);
+        background: rgb(255 255 255 / 18%);
+      }
+    }
+
+    &:disabled {
+      color: var(--el-disabled-text-color);
+      cursor: not-allowed;
+      background: var(--el-fill-color-extra-light);
+      opacity: 0.6;
+    }
+  }
+
+  .slot-choice-title {
+    font-weight: 500;
+  }
+
+  .slot-choice-sub {
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: var(--el-text-color-secondary);
+  }
+
+  .slot-remaining-pill {
+    padding: 1px 6px;
+    font-size: 11px;
+    color: var(--el-color-primary);
+    background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+    border-radius: 999px;
+
+    &.is-full {
+      color: var(--el-text-color-secondary);
+      background: var(--el-fill-color);
+    }
+  }
+
+  .picker-slots-empty {
+    padding: 20px 8px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    text-align: center;
   }
 
   .slots-hint {
@@ -2229,11 +3289,12 @@
     max-width: calc(100vw - 32px);
     max-height: calc(100dvh - 32px);
     padding: 0 !important;
-    overflow: hidden;
-    background: var(--el-bg-color) !important;
-    border: 1px solid var(--el-border-color-lighter);
-    border-radius: 16px !important;
-    box-shadow: 0 24px 60px rgb(15 23 42 / 22%) !important;
+    overflow: visible !important;
+    background: transparent !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    transition: width 0.24s cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   :global(.register-unified-dialog .el-dialog__header) {
@@ -2246,13 +3307,44 @@
     flex-direction: column;
     min-height: 0;
     padding: 0 !important;
-    overflow: hidden;
+    overflow: visible !important;
+  }
+
+  @media (width <= 960px) {
+    .register-dialog-stage {
+      flex-direction: column;
+      height: auto;
+      max-height: calc(88dvh - 32px);
+      overflow-y: auto;
+    }
+
+    .patient-companion-window {
+      flex: none;
+      width: 100%;
+      height: auto;
+      max-height: 300px;
+    }
+
+    .register-dialog-shell {
+      height: auto;
+    }
   }
 
   @media (width <= 760px) {
     .register-dialog-layout {
       grid-template-columns: minmax(0, 1fr);
       gap: 20px;
+    }
+  }
+
+  @media (width <= 600px) {
+    .visit-picker-panel {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .visit-picker-calendar {
+      border-right: 0;
+      border-bottom: 1px solid var(--el-border-color-lighter);
     }
   }
 </style>

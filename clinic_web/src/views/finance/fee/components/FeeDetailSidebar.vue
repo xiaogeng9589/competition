@@ -169,11 +169,12 @@
     cursor: pointer;
     background: transparent;
     border: 0;
+    outline: none;
   }
 
   .detail-tabs button.active {
     font-weight: 600;
-    color: var(--el-text-color-primary);
+    color: var(--el-color-primary);
   }
 
   .detail-tabs button.active::after {
@@ -184,6 +185,7 @@
     height: 3px;
     content: '';
     background: var(--el-color-primary);
+    border-radius: 2px 2px 0 0;
   }
 
   .detail-tabs button:focus-visible,

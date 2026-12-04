@@ -560,9 +560,9 @@
   .page-header,
   .section-heading {
     display: flex;
+    gap: 12px;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
   }
 
   h2,
@@ -570,12 +570,15 @@
   p {
     margin: 0;
   }
+
   h2 {
     font-size: 19px;
   }
+
   h3 {
     font-size: 16px;
   }
+
   .page-header p,
   .section-heading p {
     margin-top: 5px;
@@ -587,8 +590,8 @@
   .workbench-grid {
     display: grid;
     flex: 1;
-    grid-template-columns: var(--art-business-sidebar-width) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-columns: var(--art-business-sidebar-width) minmax(0, 1fr);
     gap: 12px;
     min-height: 0;
   }
@@ -600,24 +603,28 @@
   }
 
   .queue-panel {
-    grid-row: 1 / span 2;
     display: flex;
     flex-direction: column;
+    grid-row: 1 / span 2;
     height: 100%;
     overflow: hidden;
   }
+
   .queue-search {
     padding: 14px;
   }
+
   .queue-tabs {
     flex-shrink: 0;
     border-bottom: 1px solid var(--el-border-color-lighter);
   }
+
   .queue-tab-items {
     display: flex;
     min-width: 0;
     overflow: hidden;
   }
+
   .queue-tabs button {
     flex: 1 0 auto;
     min-width: max-content;
@@ -628,10 +635,12 @@
     background: transparent;
     border: 0;
     border-bottom: 2px solid transparent;
+    outline: none;
     transition:
       color 0.2s,
       border-color 0.2s;
   }
+
   .pending-badge :deep(.el-badge__content.is-fixed) {
     right: 0;
     min-width: 17px;
@@ -645,52 +654,172 @@
   .queue-tab-items button {
     white-space: nowrap;
   }
+
   .queue-tabs button:hover {
     color: var(--el-color-primary);
   }
+
   .queue-tabs button.active {
+    font-weight: 500;
     color: var(--el-color-primary);
     border-bottom-color: var(--el-color-primary);
-    font-weight: 500;
   }
+
   .queue-list {
     flex: 1;
     min-height: 0;
-    padding: 8px;
+    padding: 10px;
     overflow: hidden;
   }
+
   .queue-item {
+    position: relative;
     display: block;
     width: 100%;
     padding: 12px;
-    margin-bottom: 6px;
+    margin-bottom: 8px;
+    overflow: hidden;
     color: var(--el-text-color-primary);
     text-align: left;
     cursor: pointer;
     background: transparent;
     border: 0;
-    border-radius: 8px;
+    border-radius: calc(var(--custom-radius) / 2 + 2px);
+    outline: none;
+    transition:
+      background-color 0.2s ease,
+      box-shadow 0.2s ease;
   }
-  .queue-item:hover {
-    background: color-mix(in srgb, var(--el-color-primary) 13%, transparent);
+
+  .queue-item:hover:not(.active) {
+    background: color-mix(in srgb, var(--el-color-primary) 8%, transparent);
   }
+
   .queue-item.active {
-    background: color-mix(in srgb, var(--el-color-primary) 20%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--el-color-primary) 34%, transparent);
+    color: #fff;
+    background: var(--el-color-primary);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 22%),
+      0 6px 16px -4px color-mix(in srgb, var(--el-color-primary) 34%, transparent);
   }
+
+  .queue-item.active > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .queue-item.active::before,
+  .queue-item.active::after {
+    position: absolute;
+    pointer-events: none;
+    content: '';
+    filter: blur(16px);
+    border-radius: 44% 56% 52% 48% / 46% 42% 58% 54%;
+  }
+
+  .queue-item.active::before {
+    inset: -55% -35%;
+    background:
+      radial-gradient(
+        circle at 28% 35%,
+        var(--el-color-primary-light-5) 0%,
+        transparent 56%
+      ),
+      radial-gradient(
+        circle at 76% 68%,
+        rgb(255 255 255 / 28%) 0%,
+        transparent 52%
+      );
+    animation: queue-water-a 8.3s ease-in-out infinite alternate;
+  }
+
+  .queue-item.active::after {
+    inset: -60% -40%;
+    background:
+      radial-gradient(
+        circle at 72% 28%,
+        var(--el-color-primary-light-3) 0%,
+        transparent 58%
+      ),
+      radial-gradient(
+        circle at 24% 74%,
+        color-mix(in srgb, var(--el-color-primary-dark-2) 72%, transparent) 0%,
+        transparent 56%
+      );
+    animation: queue-water-b 11.7s ease-in-out infinite alternate-reverse;
+  }
+
+  @keyframes queue-water-a {
+    0% {
+      transform: translate(-12%, -8%) scale(1) rotate(0deg);
+    }
+
+    33% {
+      transform: translate(10%, -14%) scale(1.12, 0.94) rotate(22deg);
+    }
+
+    68% {
+      transform: translate(-6%, 12%) scale(0.95, 1.1) rotate(-18deg);
+    }
+
+    100% {
+      transform: translate(14%, 6%) scale(1.08, 1.02) rotate(32deg);
+    }
+  }
+
+  @keyframes queue-water-b {
+    0% {
+      transform: translate(10%, 10%) scale(1.06, 0.96) rotate(0deg);
+    }
+
+    38% {
+      transform: translate(-14%, 6%) scale(0.94, 1.12) rotate(-26deg);
+    }
+
+    72% {
+      transform: translate(8%, -12%) scale(1.1, 0.95) rotate(19deg);
+    }
+
+    100% {
+      transform: translate(-8%, -6%) scale(1, 1.08) rotate(-14deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .queue-item.active::before,
+    .queue-item.active::after {
+      animation: none;
+    }
+  }
+
   .queue-item-head,
   .queue-item-foot {
     display: flex;
+    gap: 8px;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
   }
+
   .queue-item-head small,
   .queue-item-no,
   .queue-item-foot > span:not(.pharmacy-status-tag) {
     font-size: 12px;
     color: var(--el-text-color-secondary);
+    transition: color 0.2s ease;
   }
+
+  .queue-item.active .queue-item-head small,
+  .queue-item.active .queue-item-no,
+  .queue-item.active .queue-item-foot > span:not(.pharmacy-status-tag) {
+    color: rgb(255 255 255 / 86%);
+  }
+
+  .queue-item.active .pharmacy-status-tag {
+    color: #fff;
+    background: rgb(255 255 255 / 18%);
+    border-color: rgb(255 255 255 / 42%);
+  }
+
   .queue-item-no {
     display: block;
     margin: 6px 0;
@@ -700,6 +829,7 @@
     color: var(--el-tag-text-color);
     border-color: currentcolor;
   }
+
   .queue-feedback {
     display: flex;
     flex-direction: column;
@@ -712,36 +842,44 @@
     gap: 12px;
     overflow: hidden;
   }
+
   .summary-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 16px;
     margin: 18px 0;
   }
+
   .summary-grid span,
   .summary-grid strong {
     display: block;
     overflow-wrap: anywhere;
   }
+
   .summary-grid span {
     margin-bottom: 5px;
     font-size: 12px;
     color: var(--el-text-color-secondary);
   }
+
   .summary-grid strong {
     font-size: 13px;
   }
+
   .medicine-card .section-heading {
     margin-bottom: 14px;
   }
+
   .medicine-card .section-heading > strong {
     color: var(--el-color-primary);
   }
+
   .medicine-table small {
     display: block;
     font-size: 12px;
     color: var(--el-text-color-secondary);
   }
+
   .advice-card p {
     margin-top: 10px;
     font-size: 13px;
@@ -750,8 +888,8 @@
   }
 
   .empty-detail {
-    grid-row: 1 / span 2;
     display: grid;
+    grid-row: 1 / span 2;
     place-items: center;
   }
 
@@ -759,33 +897,38 @@
     .workbench-grid {
       grid-template-columns: var(--art-business-sidebar-width) minmax(0, 1fr);
     }
+
     .queue-panel {
       grid-row: 1 / span 2;
     }
+
     .summary-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
+
   @media (width <= 850px) {
     .pharmacy-page {
       height: auto;
     }
+
     .workbench-grid {
+      grid-template-rows: auto;
       grid-template-columns: 1fr;
     }
+
     .queue-panel,
     .empty-detail {
       grid-row: auto;
     }
+
     .queue-panel {
       height: auto;
       max-height: 350px;
     }
+
     .prescription-detail {
       overflow: visible;
-    }
-    .workbench-grid {
-      grid-template-rows: auto;
     }
   }
 </style>

@@ -17,15 +17,19 @@
     type ExecutionItem
   } from '@/api/execution'
   import ExecutionOrderDialog from './modules/execution-order-dialog.vue'
+
   defineOptions({ name: 'ExecutionWorkbench' })
+
   const user = useUserStore()
   const workspace = useWorkspaceStore()
+
   const canCreate = computed(() =>
     [...workspace.permissions, ...workspace.buttons].includes('EXECUTION_CREATE')
   )
   const canPerform = computed(() =>
     [...workspace.permissions, ...workspace.buttons].includes('EXECUTION_PERFORM')
   )
+
   const orders = ref<ExecutionOrder[]>([])
   const selectedId = ref<number>()
   const detail = ref<ExecutionOrder>()
@@ -58,18 +62,19 @@
     },
     ...datePresets.map(({ text, days, offset }) => ({
       text,
-      value: () => presetRange(days, offset).map((date) => date.toDate())
+      value: () => presetRange(days, offset).map((d) => d.toDate())
     }))
   ]
   const dateLabel = computed(() => {
     if (!dates.value) return '全部'
     for (const { text, days, offset } of datePresets) {
-      const range = presetRange(days, offset).map((date) => date.format('YYYY-MM-DD'))
+      const range = presetRange(days, offset).map((d) => d.format('YYYY-MM-DD'))
       if (range[0] === dates.value[0] && range[1] === dates.value[1]) return text
     }
     return `${dates.value[0]} 至 ${dates.value[1]}`
   })
   const disableFutureDate = (value: Date) => dayjs(value).isAfter(dayjs(), 'day')
+
   const loading = ref(false)
   const failed = ref(false)
   const detailLoading = ref(false)
@@ -79,9 +84,11 @@
   const selection = ref<ExecutionItem[]>([])
   const tableRef = ref<TableInstance>()
   const remark = ref('')
+
   let queueVersion = 0
   let detailVersion = 0
   let pendingRequest: { key: string; orderId: number; ids: number[]; remark: string } | undefined
+
   const pendingCount = computed(() => orders.value.filter((o) => !o.completed_at).length)
   const visibleOrders = computed(() =>
     orders.value.filter((o) => {
@@ -95,6 +102,48 @@
       )
     })
   )
+
+  const orderProgress = (order: ExecutionOrder) => {
+    const executed = order.items.reduce((sum, item) => sum + item.executed_times, 0)
+    const total = order.items.reduce((sum, item) => sum + item.total_times, 0)
+    const percent = total > 0 ? Math.min(100, Math.round((executed / total) * 100)) : 0
+    return { executed, total, percent }
+  }
+
+  const orderStateMeta = (order: ExecutionOrder) => {
+    if (order.completed_at) return { label: '已完成', type: 'success' as const }
+    const { executed } = orderProgress(order)
+    if (executed > 0) return { label: '进行中', type: 'primary' as const }
+    return { label: '待执行', type: 'warning' as const }
+  }
+
+  const detailProgress = computed(() =>
+    detail.value ? orderProgress(detail.value) : { executed: 0, total: 0, percent: 0 }
+  )
+
+  const executableItems = computed(() =>
+    (detail.value?.items || []).filter((item) => remaining(item))
+  )
+
+  const allExecutableSelected = computed(
+    () =>
+      executableItems.value.length > 0 &&
+      executableItems.value.every((item) => selection.value.some((sel) => sel.id === item.id))
+  )
+
+  const timelineCount = computed(() => (detail.value ? (detail.value.records?.length || 0) + 1 : 0))
+
+  function toggleSelectAllExecutable() {
+    if (!tableRef.value || !executableItems.value.length) return
+    if (allExecutableSelected.value) {
+      tableRef.value.clearSelection()
+    } else {
+      executableItems.value.forEach((row) => {
+        tableRef.value?.toggleRowSelection(row, true)
+      })
+    }
+  }
+
   watch(visibleOrders, (list) => {
     if (!list.some((o) => o.id === selectedId.value)) selectedId.value = list[0]?.id
   })
@@ -104,6 +153,7 @@
   onMounted(() => {
     void loadQueue()
   })
+
   async function loadQueue() {
     const id = ++queueVersion
     loading.value = true
@@ -132,6 +182,7 @@
       if (id === queueVersion) loading.value = false
     }
   }
+
   async function loadDetail() {
     const id = ++detailVersion
     const orderId = selectedId.value
@@ -154,12 +205,21 @@
       if (id === detailVersion) detailLoading.value = false
     }
   }
+
   function date(value?: string | null) {
     return value ? dayjs(value).format('YYYY-MM-DD HH:mm') : '-'
   }
+
   function remaining(item: ExecutionItem) {
     return item.executed_times < item.total_times
   }
+
+  function itemPercent(item: ExecutionItem) {
+    return item.total_times > 0
+      ? Math.min(100, Math.round((item.executed_times / item.total_times) * 100))
+      : 0
+  }
+
   async function execute() {
     const order = detail.value
     if (!order || saving.value || !selection.value.length) return
@@ -209,6 +269,7 @@
       saving.value = false
     }
   }
+
   function created(order: ExecutionOrder) {
     dates.value = null
     keyword.value = ''
@@ -217,12 +278,14 @@
     selectedId.value = order.id
     void loadQueue()
   }
+
   function escape(value: unknown) {
     return String(value ?? '').replace(
       /[&<>"']/g,
       (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!
     )
   }
+
   function printOrder() {
     if (!detail.value) return
     const order = detail.value
@@ -236,30 +299,40 @@
     win.print()
   }
 </script>
+
 <template>
   <div class="execution-page">
+    <!-- 左栏：执行队列 -->
     <aside class="execution-queue art-card-xs">
-      <div class="queue-search"
-        ><ElInput v-model="keyword" placeholder="搜索患者或执行单号" clearable
-          ><template #prefix><ArtSvgIcon icon="ri:search-line" /></template></ElInput
-      ></div>
-      <div class="queue-tabs app-tab-header" role="tablist" aria-label="执行队列分类"
-        ><button
+      <div class="queue-search">
+        <ElInput v-model="keyword" placeholder="搜索患者或执行单号" clearable>
+          <template #prefix><ArtSvgIcon icon="ri:search-line" /></template>
+        </ElInput>
+      </div>
+
+      <div class="queue-tabs app-tab-header" role="tablist" aria-label="执行队列分类">
+        <button
+          type="button"
           role="tab"
           :aria-selected="status === 'all'"
           :class="{ active: status === 'all' }"
           @click="status = 'all'"
-          >全部</button
-        ><button
+        >
+          <span>全部</span>
+          <em v-if="orders.length" class="tab-count">{{ orders.length }}</em>
+        </button>
+        <button
+          type="button"
           role="tab"
           :aria-selected="status === 'pending'"
           :class="{ active: status === 'pending' }"
           @click="status = 'pending'"
-          ><ElBadge :value="pendingCount" :hidden="!pendingCount" type="danger"
-            >待执行</ElBadge
-          ></button
-        ></div
-      >
+        >
+          <span>待执行</span>
+          <em v-if="pendingCount" class="tab-count is-pending">{{ pendingCount }}</em>
+        </button>
+      </div>
+
       <div class="queue-filters">
         <div class="execution-date-filter">
           <ElDatePicker
@@ -291,9 +364,11 @@
             :aria-expanded="datePickerVisible"
             :title="dateLabel"
             @click="datePickerVisible ? datePickerRef?.handleClose() : datePickerRef?.handleOpen()"
-            ><span>{{ dateLabel }}</span
-            ><ArtSvgIcon icon="ri:arrow-down-s-fill"
-          /></button>
+          >
+            <ArtSvgIcon icon="ri:calendar-line" />
+            <span>{{ dateLabel }}</span>
+            <ArtSvgIcon icon="ri:arrow-down-s-fill" />
+          </button>
         </div>
         <ElButton
           v-if="canCreate"
@@ -301,184 +376,300 @@
           type="primary"
           size="small"
           @click="dialogVisible = true"
-          >开立执行单</ElButton
         >
+          <ArtSvgIcon icon="ri:add-line" class="create-btn-icon" />
+          <span>开立执行单</span>
+        </ElButton>
       </div>
-      <ElScrollbar class="queue-scroll" v-loading="loading">
-        <div class="queue-items"
-          ><div v-if="failed" class="feedback"
-            ><ElEmpty description="执行队列加载失败" :image-size="60" /><ElButton
-              type="primary"
-              link
-              @click="loadQueue"
-              >重试</ElButton
-            ></div
-          ><ElEmpty
-            v-else-if="!loading && !visibleOrders.length"
-            description="暂无执行单"
-            :image-size="60"
-          />
+
+      <ElScrollbar class="queue-scroll" view-style="min-height: 100%" v-loading="loading">
+        <div v-if="failed" class="empty-state">
+          <ElEmpty description="执行队列加载失败" :image-size="60" />
+          <ElButton type="primary" link @click="loadQueue">重新加载</ElButton>
+        </div>
+        <div v-else-if="!loading && !visibleOrders.length" class="empty-state">
+          <ElEmpty description="暂无执行单" :image-size="64" />
+        </div>
+        <div v-else class="queue-items">
           <button
             v-for="order in visibleOrders"
             :key="order.id"
+            type="button"
             :disabled="saving"
             :class="['queue-item', { active: selectedId === order.id }]"
             @click="selectedId = order.id"
-            ><div class="queue-item-head"
-              ><strong>{{ order.patient.name }}</strong
-              ><time>{{ dayjs(order.created_at).format('MM-DD HH:mm') }}</time></div
-            ><div class="queue-item-foot"
-              ><span>{{ order.items.map((i) => i.name).join('、') }}</span
-              ><ElTag
-                size="small"
-                effect="plain"
-                :type="order.completed_at ? 'success' : 'warning'"
-                >{{ order.completed_at ? '已完成' : '待执行' }}</ElTag
-              ></div
-            ></button
           >
+            <div class="queue-item-head">
+              <div class="queue-patient">
+                <strong>{{ order.patient.name }}</strong>
+                <span class="queue-age">
+                  {{
+                    order.patient.gender === 1 ? '男' : order.patient.gender === 2 ? '女' : '未知'
+                  }}
+                  · {{ order.patient.age ?? '-' }}岁
+                </span>
+              </div>
+              <ElTag size="small" effect="light" :type="orderStateMeta(order).type">
+                {{ orderStateMeta(order).label }}
+              </ElTag>
+            </div>
+
+            <p class="queue-item-services">{{ order.items.map((i) => i.name).join('、') }}</p>
+
+            <div class="queue-item-progress">
+              <div class="mini-progress-track">
+                <div
+                  class="mini-progress-fill"
+                  :class="{ 'is-done': !!order.completed_at }"
+                  :style="{ width: `${orderProgress(order).percent}%` }"
+                />
+              </div>
+              <span class="progress-text">
+                {{ orderProgress(order).executed }}/{{ orderProgress(order).total }} 次
+              </span>
+              <time>{{ dayjs(order.created_at).format('MM-DD HH:mm') }}</time>
+            </div>
+          </button>
         </div>
       </ElScrollbar>
     </aside>
+
+    <!-- 中栏：执行单详情与临床操作 -->
     <main class="execution-main" v-loading="detailLoading">
       <section v-if="detail" class="execution-header art-card-xs">
-        <section class="patient-summary"
-          ><span class="patient-avatar"><ArtSvgIcon icon="ri:user-3-line" /></span
-          ><div class="patient-info"
-            ><div class="patient-title"
-              ><h3>{{ detail.patient.name }}</h3
-              ><span>{{
-                detail.patient.gender === 1 ? '男' : detail.patient.gender === 2 ? '女' : '未知'
-              }}</span
-              ><span>{{ detail.patient.age ?? '-' }}岁</span
-              ><span>{{
-                detail.patient.phone?.replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2') || '-'
-              }}</span></div
-            ><dl class="patient-meta"
-              ><div
-                ><dt>创建时间</dt><dd>{{ date(detail.created_at) }}</dd></div
-              ><div
-                ><dt>来源</dt><dd>{{ detail.source }}</dd></div
-              ><div
-                ><dt>开立人</dt><dd>{{ detail.creator_name }}</dd></div
-              ><div class="diagnosis"
-                ><dt>诊断 / 说明</dt><dd>{{ detail.diagnosis || '未记录' }}</dd></div
-              ></dl
-            ></div
-          ></section
-        >
+        <div class="patient-summary">
+          <span class="patient-avatar"><ArtSvgIcon icon="ri:user-3-line" /></span>
+          <div class="patient-info">
+            <div class="patient-header-row">
+              <div class="patient-title">
+                <h3>{{ detail.patient.name }}</h3>
+                <span class="meta-chip">{{
+                  detail.patient.gender === 1 ? '男' : detail.patient.gender === 2 ? '女' : '未知'
+                }}</span>
+                <span class="meta-chip">{{ detail.patient.age ?? '-' }}岁</span>
+                <span class="patient-phone">{{
+                  detail.patient.phone?.replace(/^(\d{3})\d{4}(\d{4})$/, '$1****$2') || '-'
+                }}</span>
+              </div>
+
+              <div class="order-progress-summary">
+                <span class="order-no-text">{{ detail.no }}</span>
+                <ElTag size="small" effect="light" :type="orderStateMeta(detail).type">
+                  {{ orderStateMeta(detail).label }} · {{ detailProgress.executed }}/{{
+                    detailProgress.total
+                  }}
+                  次
+                </ElTag>
+              </div>
+            </div>
+
+            <div class="patient-meta-strip">
+              <span
+                ><ArtSvgIcon icon="ri:time-line" />开立时间：{{ date(detail.created_at) }}</span
+              >
+              <span><ArtSvgIcon icon="ri:hospital-line" />来源：{{ detail.source }}</span>
+              <span
+                ><ArtSvgIcon icon="ri:stethoscope-line" />开立医生：{{ detail.creator_name }}</span
+              >
+            </div>
+
+            <div class="diagnosis-banner">
+              <span class="diagnosis-label">诊断 / 说明</span>
+              <p>{{ detail.diagnosis || '未填写诊断或特殊执行说明' }}</p>
+            </div>
+          </div>
+        </div>
       </section>
+
       <section class="execution-content art-card-xs">
-        <ElScrollbar class="detail-scroll"
-          ><div class="detail-body">
-            <section v-if="detail" class="items-panel"
-              ><div class="items-heading"
-                ><h3>诊疗项目</h3><span>选择已完成操作的项目，每次登记一次执行</span></div
-              ><ElTable
+        <ElScrollbar class="detail-scroll" view-style="min-height: 100%">
+          <div v-if="detail" class="detail-body">
+            <section class="items-panel">
+              <div class="items-heading">
+                <div class="items-heading-left">
+                  <h3>待执行诊疗项目</h3>
+                  <span>勾选已完成操作的项目，每次点击「确认执行」登记 1 次</span>
+                </div>
+                <div
+                  v-if="canPerform && executableItems.length && !detail.completed_at"
+                  class="items-heading-actions"
+                >
+                  <span v-if="selection.length" class="selected-pill">
+                    已选 {{ selection.length }} 项
+                  </span>
+                  <ElButton
+                    size="small"
+                    plain
+                    :disabled="saving"
+                    @click="toggleSelectAllExecutable"
+                  >
+                    {{ allExecutableSelected ? '取消全选' : '全选未完成' }}
+                  </ElButton>
+                </div>
+              </div>
+
+              <ElTable
                 ref="tableRef"
                 :data="detail.items"
                 row-key="id"
                 @selection-change="selection = $event"
-                ><ElTableColumn
+              >
+                <ElTableColumn
                   type="selection"
                   width="44"
                   :selectable="(row) => canPerform && !saving && remaining(row)"
-                /><ElTableColumn prop="name" label="诊疗项目" min-width="150" /><ElTableColumn
-                  label="频次 / 疗程"
-                  min-width="140"
-                  ><template #default="{ row }"
-                    >{{ row.frequency || '1日1次'
-                    }}{{ row.days ? ` · 共${row.days}天` : '' }}</template
-                  ></ElTableColumn
-                ><ElTableColumn label="数量" width="80"
-                  ><template #default="{ row }">{{ row.total_times }}次</template></ElTableColumn
-                ><ElTableColumn label="备注" min-width="150"
-                  ><template #default="{ row }">{{ row.remark || '-' }}</template></ElTableColumn
-                ><ElTableColumn label="执行次数" width="100"
-                  ><template #default="{ row }"
-                    ><span :class="['execution-count', { done: !remaining(row) }]"
-                      >{{ row.executed_times }}/{{ row.total_times }}</span
-                    ></template
-                  ></ElTableColumn
-                ></ElTable
-              ></section
-            >
-            <div v-else class="feedback"
-              ><ElEmpty :description="detailFailed ? '执行单加载失败' : '请选择执行单'" /><ElButton
-                v-if="detailFailed"
-                type="primary"
-                link
-                @click="loadDetail"
-                >重试</ElButton
-              ></div
-            >
-          </div></ElScrollbar
-        >
-        <footer v-if="detail" class="execution-footer"
-          ><div class="operator"
-            ><span>执行人</span><strong>{{ user.info.real_name || user.info.username }}</strong
-            ><span>{{ user.info.username }} · {{ workspace.role?.name }}</span></div
-          ><ElInput
+                />
+                <ElTableColumn prop="name" label="诊疗项目" min-width="136">
+                  <template #default="{ row }">
+                    <strong class="item-name-text">{{ row.name }}</strong>
+                  </template>
+                </ElTableColumn>
+                <ElTableColumn label="频次 / 疗程" min-width="130">
+                  <template #default="{ row }">
+                    <span class="freq-text">
+                      {{ row.frequency || '1日1次' }}{{ row.days ? ` · 共${row.days}天` : '' }}
+                    </span>
+                  </template>
+                </ElTableColumn>
+                <ElTableColumn label="备注" min-width="160">
+                  <template #default="{ row }">
+                    <span class="item-remark-text">{{ row.remark || '—' }}</span>
+                  </template>
+                </ElTableColumn>
+                <ElTableColumn label="执行进度" width="142" align="right">
+                  <template #default="{ row }">
+                    <div class="row-progress-cell">
+                      <span :class="['execution-count', { done: !remaining(row) }]">
+                        {{
+                          remaining(row)
+                            ? `${row.executed_times} / ${row.total_times} 次`
+                            : '已完成'
+                        }}
+                      </span>
+                      <div class="row-progress-bar">
+                        <div
+                          class="row-progress-fill"
+                          :class="{ 'is-done': !remaining(row) }"
+                          :style="{ width: `${itemPercent(row)}%` }"
+                        />
+                      </div>
+                    </div>
+                  </template>
+                </ElTableColumn>
+              </ElTable>
+            </section>
+          </div>
+          <div v-else class="empty-state">
+            <ElEmpty :description="detailFailed ? '执行单加载失败' : '请选择左侧执行单'" />
+            <ElButton v-if="detailFailed" type="primary" link @click="loadDetail">重新加载</ElButton>
+          </div>
+        </ElScrollbar>
+
+        <footer v-if="detail" class="execution-footer">
+          <div class="operator">
+            <span class="operator-badge"><ArtSvgIcon icon="ri:nurse-line" /></span>
+            <div class="operator-text">
+              <strong>{{ user.info.real_name || user.info.username }}</strong>
+              <span>{{ workspace.role?.name || user.info.username }}</span>
+            </div>
+          </div>
+          <ElInput
             v-if="canPerform && !detail.completed_at"
             v-model="remark"
             maxlength="500"
-            placeholder="本次执行备注（可选）"
+            placeholder="填写本次护理执行观察与备注（可选）"
             :disabled="saving"
             class="execution-remark"
-          /><div class="footer-buttons"
-            ><ElButton :disabled="saving" @click="printOrder">打印</ElButton
-            ><ElButton
+          />
+          <div class="footer-buttons">
+            <ElButton :disabled="saving" @click="printOrder">打印执行单</ElButton>
+            <ElButton
               v-if="canPerform"
               type="primary"
               :loading="saving"
               :disabled="!selection.length || !!detail.completed_at"
               @click="execute"
-              >{{ detail.completed_at ? '已完成' : '执行' }}</ElButton
-            ></div
-          ></footer
-        >
+            >
+              {{
+                detail.completed_at
+                  ? '已全部完成'
+                  : selection.length
+                    ? `确认执行 (${selection.length})`
+                    : '确认执行'
+              }}
+            </ElButton>
+          </div>
+        </footer>
       </section>
     </main>
-    <aside class="execution-records art-card-xs"
-      ><header class="panel-heading"><h3>执行记录</h3></header
-      ><ElScrollbar class="records-scroll" v-loading="detailLoading"
-        ><div class="record-list"
-          ><template v-if="detail"
-            ><article class="record-item"
-              ><time>{{ date(detail.created_at) }}</time
-              ><p><strong>开立执行单</strong> · {{ detail.creator_name }}</p
-              ><span
-                >{{ detail.creator_username }} ·
-                {{ detail.creator_role_name || '未记录角色' }}</span
-              ></article
-            ><article
-              v-for="record in [...(detail.records || [])].reverse()"
-              :key="record.id"
-              class="record-item"
-              ><time>{{ date(record.created_at) }}</time
-              ><p><strong>执行</strong> · {{ record.operator_name }}</p
-              ><span
-                >{{ record.operator_username }} ·
-                {{ record.operator_role_name || '未记录角色' }}</span
-              ><ul
-                ><li v-for="item in record.items" :key="item.id"
-                  >{{ item.name }} <b>{{ item.sequence }}/{{ item.total_times }}</b></li
-                ></ul
-              ><p v-if="record.remark" class="record-remark">{{ record.remark }}</p></article
-            ></template
-          ><ElEmpty v-else description="暂无执行记录" :image-size="50" /></div></ElScrollbar
-    ></aside>
+
+    <!-- 右栏：执行记录时间轴（与左栏严格等宽） -->
+    <aside class="execution-records art-card-xs">
+      <header class="panel-heading">
+        <h3>执行记录</h3>
+        <span v-if="detail" class="record-count-pill">共 {{ timelineCount }} 条</span>
+      </header>
+      <ElScrollbar class="records-scroll" view-style="min-height: 100%" v-loading="detailLoading">
+        <div v-if="detail" class="record-timeline">
+          <article class="timeline-node is-created">
+            <span class="timeline-dot" aria-hidden="true" />
+            <div class="timeline-card">
+              <div class="timeline-head">
+                <span class="node-badge is-create">开立执行单</span>
+                <time>{{ date(detail.created_at) }}</time>
+              </div>
+              <p class="timeline-actor">
+                <strong>{{ detail.creator_name }}</strong>
+                <span>{{ detail.creator_role_name || detail.creator_username }}</span>
+              </p>
+            </div>
+          </article>
+
+          <article
+            v-for="record in [...(detail.records || [])].reverse()"
+            :key="record.id"
+            class="timeline-node is-executed"
+          >
+            <span class="timeline-dot" aria-hidden="true" />
+            <div class="timeline-card">
+              <div class="timeline-head">
+                <span class="node-badge is-done">护理执行</span>
+                <time>{{ date(record.created_at) }}</time>
+              </div>
+              <p class="timeline-actor">
+                <strong>{{ record.operator_name }}</strong>
+                <span>{{ record.operator_role_name || record.operator_username }}</span>
+              </p>
+              <div class="timeline-items">
+                <span v-for="item in record.items" :key="item.id" class="timeline-item-chip">
+                  {{ item.name }}
+                  <b>{{ item.sequence }}/{{ item.total_times }}</b>
+                </span>
+              </div>
+              <p v-if="record.remark" class="record-remark">{{ record.remark }}</p>
+            </div>
+          </article>
+        </div>
+        <div v-else class="empty-state">
+          <ElEmpty description="暂无执行记录" :image-size="56" />
+        </div>
+      </ElScrollbar>
+    </aside>
+
     <ExecutionOrderDialog v-model="dialogVisible" @created="created" />
   </div>
 </template>
+
 <style scoped lang="scss">
   .execution-page {
     display: grid;
-    grid-template-columns: var(--art-business-sidebar-width) minmax(0, 1fr) 260px;
+    grid-template-columns:
+      var(--art-business-sidebar-width) minmax(0, 1fr) var(--art-business-sidebar-width);
     gap: 12px;
-    height: calc(100vh - var(--app-navigation-size, 60px) - 32px);
+    height: calc(100dvh - var(--app-navigation-size, 60px) - 36px);
     min-height: 560px;
     color: var(--el-text-color-primary);
+    background: transparent;
   }
 
   .execution-queue,
@@ -490,7 +681,6 @@
     min-width: 0;
     min-height: 0;
     overflow: hidden;
-    background: var(--el-bg-color);
   }
 
   .execution-main {
@@ -509,8 +699,9 @@
     flex: 1;
   }
 
+  /* 左栏：搜索、标签与筛选 */
   .queue-search {
-    padding: 14px;
+    padding: 12px 12px 8px;
   }
 
   .queue-tabs {
@@ -519,19 +710,46 @@
     border-bottom: 1px solid var(--el-border-color-lighter);
 
     button {
+      display: inline-flex;
       flex: 1;
-      padding: 18px 12px 10px;
+      gap: 6px;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 12px;
       font-size: 13px;
-      color: var(--el-text-color-regular);
+      font-weight: 500;
+      color: var(--el-text-color-secondary);
       cursor: pointer;
       background: transparent;
       border: 0;
       border-bottom: 2px solid transparent;
+      transition:
+        color 0.18s ease,
+        border-color 0.18s ease;
 
       &.active {
+        font-weight: 600;
         color: var(--el-color-primary);
         border-bottom-color: var(--el-color-primary);
       }
+    }
+  }
+
+  .tab-count {
+    min-width: 18px;
+    padding: 0 5px;
+    font-size: 11px;
+    font-style: normal;
+    font-weight: 600;
+    line-height: 16px;
+    color: var(--el-text-color-secondary);
+    text-align: center;
+    background: color-mix(in srgb, var(--el-border-color) 32%, transparent);
+    border-radius: 999px;
+
+    &.is-pending {
+      color: var(--el-color-warning);
+      background: color-mix(in srgb, var(--el-color-warning) 16%, transparent);
     }
   }
 
@@ -540,7 +758,7 @@
     gap: 8px;
     align-items: center;
     justify-content: space-between;
-    padding: 12px;
+    padding: 10px 12px;
   }
 
   .execution-date-filter {
@@ -559,17 +777,20 @@
 
   .execution-date-trigger {
     display: inline-flex;
-    gap: 4px;
+    gap: 5px;
     align-items: center;
     max-width: 100%;
-    min-height: 32px;
-    padding: 0 4px;
+    min-height: 30px;
+    padding: 0 8px;
     font-size: 12px;
     color: var(--el-text-color-secondary);
     cursor: pointer;
-    background: transparent;
+    background: color-mix(in srgb, var(--el-color-primary) 6%, transparent);
     border: 0;
-    border-radius: 4px;
+    border-radius: 6px;
+    transition:
+      color 0.18s ease,
+      background-color 0.18s ease;
 
     span {
       overflow: hidden;
@@ -580,21 +801,49 @@
     &:hover,
     &[aria-expanded='true'] {
       color: var(--el-color-primary);
-    }
-
-    &:focus-visible {
-      outline: 2px solid var(--el-color-primary);
-      outline-offset: 2px;
+      background: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
     }
 
     &:disabled {
       cursor: not-allowed;
+      opacity: 0.6;
     }
   }
 
   .create-order-button {
     flex-shrink: 0;
+    height: 30px;
+    padding: 0 11px;
     margin-left: auto;
+    font-size: 12px;
+    font-weight: 500;
+    background: linear-gradient(
+      135deg,
+      var(--el-color-primary) 0%,
+      color-mix(in srgb, var(--el-color-primary) 76%, #38bdf8) 100%
+    );
+    border: 0;
+    border-radius: 7px;
+    box-shadow: 0 4px 12px -2px color-mix(in srgb, var(--el-color-primary) 42%, transparent);
+    transition:
+      transform 0.18s ease,
+      box-shadow 0.18s ease,
+      filter 0.18s ease;
+
+    &:hover {
+      filter: brightness(1.06);
+      box-shadow: 0 6px 16px -2px color-mix(in srgb, var(--el-color-primary) 52%, transparent);
+      transform: translateY(-1px);
+    }
+
+    &:active {
+      transform: translateY(0);
+    }
+  }
+
+  .create-btn-icon {
+    margin-right: 3px;
+    font-size: 14px;
   }
 
   .queue-scroll,
@@ -604,171 +853,386 @@
     min-height: 0;
   }
 
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100%;
+    padding: 24px 16px;
+  }
+
   .queue-items {
-    padding: 0 8px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 2px 10px 12px;
   }
 
   .queue-item {
-    display: block;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
     width: 100%;
-    padding: 16px 12px;
-    margin-bottom: 6px;
+    padding: 12px 12px 11px;
+    overflow: hidden;
     text-align: left;
     cursor: pointer;
     background: transparent;
     border: 0;
-    border-radius: 8px;
+    border-radius: calc(var(--custom-radius) / 2 + 2px);
+    outline: none;
+    transition:
+      background-color 0.2s ease,
+      box-shadow 0.2s ease;
 
-    &:hover {
-      background: var(--el-fill-color-light);
+    &:hover:not(.active) {
+      background: color-mix(in srgb, var(--el-color-primary) 8%, transparent);
     }
 
     &.active {
-      background: color-mix(in srgb, var(--el-color-primary) 12%, var(--el-bg-color));
+      color: #fff;
+      background: var(--el-color-primary);
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 22%),
+        0 6px 16px -4px color-mix(in srgb, var(--el-color-primary) 34%, transparent);
+
+      > * {
+        position: relative;
+        z-index: 1;
+      }
+
+      &::before,
+      &::after {
+        position: absolute;
+        pointer-events: none;
+        content: '';
+        filter: blur(16px);
+        border-radius: 44% 56% 52% 48% / 46% 42% 58% 54%;
+      }
+
+      &::before {
+        inset: -55% -35%;
+        background:
+          radial-gradient(
+            circle at 28% 35%,
+            var(--el-color-primary-light-5) 0%,
+            transparent 56%
+          ),
+          radial-gradient(
+            circle at 76% 68%,
+            rgb(255 255 255 / 28%) 0%,
+            transparent 52%
+          );
+        animation: queue-water-a 8.3s ease-in-out infinite alternate;
+      }
+
+      &::after {
+        inset: -60% -40%;
+        background:
+          radial-gradient(
+            circle at 72% 28%,
+            var(--el-color-primary-light-3) 0%,
+            transparent 58%
+          ),
+          radial-gradient(
+            circle at 24% 74%,
+            color-mix(in srgb, var(--el-color-primary-dark-2) 72%, transparent) 0%,
+            transparent 56%
+          );
+        animation: queue-water-b 11.7s ease-in-out infinite alternate-reverse;
+      }
+
+      .queue-patient strong {
+        color: #fff;
+      }
+
+      .queue-age,
+      .queue-item-services,
+      .progress-text,
+      .queue-item-progress time {
+        color: rgb(255 255 255 / 86%);
+      }
+
+      .mini-progress-track {
+        background: rgb(255 255 255 / 26%);
+      }
+
+      .mini-progress-fill {
+        background: #fff;
+
+        &.is-done {
+          background: #6ee7b7;
+        }
+      }
+
+      :deep(.el-tag) {
+        color: #fff;
+        background: rgb(255 255 255 / 18%);
+        border-color: rgb(255 255 255 / 40%);
+      }
     }
   }
 
-  .queue-item-head,
-  .queue-item-foot {
+  @keyframes queue-water-a {
+    0% {
+      transform: translate(-12%, -8%) scale(1) rotate(0deg);
+    }
+
+    33% {
+      transform: translate(10%, -14%) scale(1.12, 0.94) rotate(22deg);
+    }
+
+    68% {
+      transform: translate(-6%, 12%) scale(0.95, 1.1) rotate(-18deg);
+    }
+
+    100% {
+      transform: translate(14%, 6%) scale(1.08, 1.02) rotate(32deg);
+    }
+  }
+
+  @keyframes queue-water-b {
+    0% {
+      transform: translate(10%, 10%) scale(1.06, 0.96) rotate(0deg);
+    }
+
+    38% {
+      transform: translate(-14%, 6%) scale(0.94, 1.12) rotate(-26deg);
+    }
+
+    72% {
+      transform: translate(8%, -12%) scale(1.1, 0.95) rotate(19deg);
+    }
+
+    100% {
+      transform: translate(-8%, -6%) scale(1, 1.08) rotate(-14deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .queue-item.active::before,
+    .queue-item.active::after {
+      animation: none;
+    }
+  }
+
+  .queue-item-head {
     display: flex;
-    gap: 10px;
+    gap: 8px;
     align-items: center;
     justify-content: space-between;
-
-    strong {
-      font-size: 14px;
-      color: var(--el-text-color-primary);
-    }
-
-    time {
-      flex-shrink: 0;
-      font-size: 11px;
-      color: var(--el-text-color-secondary);
-    }
   }
 
-  .queue-item-foot {
-    margin-top: 10px;
+  .queue-patient {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    min-width: 0;
 
-    > span:first-child {
-      min-width: 0;
+    strong {
       overflow: hidden;
-      font-size: 12px;
-      color: var(--el-text-color-secondary);
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--el-text-color-primary);
       text-overflow: ellipsis;
       white-space: nowrap;
     }
-
-    :deep(.el-tag) {
-      flex-shrink: 0;
-      border-color: currentcolor;
-    }
   }
 
-  .panel-heading {
+  .queue-age {
+    flex-shrink: 0;
+    font-size: 11px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .queue-item-services {
+    margin: 0;
+    overflow: hidden;
+    font-size: 12px;
+    color: var(--el-text-color-regular);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .queue-item-progress {
     display: flex;
-    flex: 0 0 auto;
-    gap: 12px;
+    gap: 8px;
     align-items: center;
-    justify-content: space-between;
-    min-height: 48px;
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--el-border-color-lighter);
 
-    h2,
-    h3 {
-      margin: 0;
-      font-size: 16px;
-      font-weight: 600;
-    }
-
-    > span {
+    time {
+      flex-shrink: 0;
+      margin-left: auto;
       font-size: 11px;
       color: var(--el-text-color-secondary);
-      overflow-wrap: anywhere;
     }
   }
 
-  .detail-body {
-    padding: 20px;
+  .mini-progress-track {
+    flex: 1;
+    height: 4px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--el-border-color) 42%, transparent);
+    border-radius: 999px;
   }
 
+  .mini-progress-fill {
+    height: 100%;
+    background: var(--el-color-primary);
+    border-radius: 999px;
+    transition: width 0.25s ease;
+
+    &.is-done {
+      background: var(--el-color-success);
+    }
+  }
+
+  .progress-text {
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--el-text-color-secondary);
+  }
+
+  /* 中栏：患者摘要与诊疗项目 */
   .patient-summary {
     display: flex;
-    gap: 16px;
-    padding: 18px;
+    gap: 14px;
+    padding: 16px 18px;
   }
 
   .patient-avatar {
     display: grid;
     flex-shrink: 0;
     place-items: center;
-    width: 52px;
-    height: 52px;
-    font-size: 28px;
+    width: 46px;
+    height: 46px;
+    font-size: 22px;
     color: var(--el-color-primary);
-    background: color-mix(in srgb, var(--el-color-primary) 12%, var(--el-bg-color));
-    border-radius: 10px;
+    background: color-mix(in srgb, var(--el-color-primary) 13%, transparent);
+    border-radius: calc(var(--custom-radius) / 2 + 2px);
   }
 
   .patient-info {
+    display: flex;
     flex: 1;
+    flex-direction: column;
+    gap: 10px;
     min-width: 0;
+  }
+
+  .patient-header-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
   }
 
   .patient-title {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    gap: 8px;
     align-items: center;
-    font-size: 13px;
 
     h3 {
       margin: 0;
-      font-size: 18px;
+      font-size: 17px;
       font-weight: 600;
+      color: var(--el-text-color-primary);
     }
   }
 
-  .patient-meta {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
-    margin: 16px 0 0;
+  .meta-chip {
+    padding: 1px 7px;
+    font-size: 11px;
+    color: var(--el-text-color-secondary);
+    background: color-mix(in srgb, var(--el-border-color) 28%, transparent);
+    border-radius: 999px;
+  }
 
-    div {
-      min-width: 0;
+  .patient-phone {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .order-progress-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .order-no-text {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .patient-meta-strip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 18px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+
+    span {
+      display: inline-flex;
+      gap: 4px;
+      align-items: center;
     }
+  }
 
-    dt {
-      font-size: 12px;
-      color: var(--el-text-color-secondary);
-    }
+  .diagnosis-banner {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    padding: 8px 12px;
+    background: color-mix(in srgb, var(--el-color-primary) 6%, transparent);
+    border-radius: calc(var(--custom-radius) / 2);
 
-    dd {
-      margin: 5px 0 0;
+    p {
+      margin: 0;
       font-size: 12px;
-      line-height: 1.6;
+      line-height: 1.55;
+      color: var(--el-text-color-regular);
       overflow-wrap: anywhere;
     }
+  }
 
-    .diagnosis {
-      grid-column: 1 / -1;
-    }
+  .diagnosis-label {
+    flex-shrink: 0;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--el-color-primary);
+  }
+
+  .detail-body {
+    padding: 16px 18px 20px;
   }
 
   .items-heading {
     display: flex;
     flex-wrap: wrap;
-    gap: 12px;
+    gap: 10px;
     align-items: center;
     justify-content: space-between;
     margin-bottom: 12px;
+  }
+
+  .items-heading-left {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+    align-items: baseline;
 
     h3 {
       margin: 0;
       font-size: 14px;
       font-weight: 600;
+      color: var(--el-text-color-primary);
     }
 
     span {
@@ -777,12 +1241,66 @@
     }
   }
 
-  .execution-count {
+  .items-heading-actions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .selected-pill {
+    padding: 2px 9px;
+    font-size: 12px;
     font-weight: 600;
+    color: var(--el-color-primary);
+    background: color-mix(in srgb, var(--el-color-primary) 13%, transparent);
+    border-radius: 999px;
+  }
+
+  .item-name-text {
+    font-weight: 500;
+    color: var(--el-text-color-primary);
+  }
+
+  .freq-text,
+  .item-remark-text {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .row-progress-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    align-items: flex-end;
+  }
+
+  .execution-count {
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
     color: var(--el-color-primary);
 
     &.done {
       color: var(--el-color-success);
+    }
+  }
+
+  .row-progress-bar {
+    width: 78px;
+    height: 4px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--el-border-color) 42%, transparent);
+    border-radius: 999px;
+  }
+
+  .row-progress-fill {
+    height: 100%;
+    background: var(--el-color-primary);
+    border-radius: 999px;
+    transition: width 0.25s ease;
+
+    &.is-done {
+      background: var(--el-color-success);
     }
   }
 
@@ -792,26 +1310,47 @@
     flex-wrap: wrap;
     gap: 12px;
     align-items: center;
-    padding: 14px 16px;
+    padding: 12px 16px;
     border-top: 1px solid var(--el-border-color-lighter);
   }
 
   .operator {
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px 8px;
+    gap: 8px;
     align-items: center;
-    font-size: 12px;
-    color: var(--el-text-color-secondary);
+  }
+
+  .operator-badge {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    font-size: 15px;
+    color: var(--el-color-primary);
+    background: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+    border-radius: 8px;
+  }
+
+  .operator-text {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
 
     strong {
+      font-size: 12px;
+      font-weight: 600;
       color: var(--el-text-color-primary);
+    }
+
+    span {
+      font-size: 11px;
+      color: var(--el-text-color-secondary);
     }
   }
 
   .execution-remark {
     flex: 1;
-    min-width: 160px;
+    min-width: 180px;
   }
 
   .footer-buttons {
@@ -820,52 +1359,169 @@
     margin-left: auto;
   }
 
-  .record-list {
-    padding: 16px;
-  }
-
-  .record-item {
-    padding: 0 0 18px;
-    margin-bottom: 18px;
+  /* 右栏：执行记录时间轴 */
+  .panel-heading {
+    display: flex;
+    flex: 0 0 auto;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 48px;
+    padding: 12px 16px;
     border-bottom: 1px solid var(--el-border-color-lighter);
 
-    time,
-    > span {
-      font-size: 12px;
+    h3 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+  }
+
+  .record-count-pill {
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--el-text-color-secondary);
+    background: color-mix(in srgb, var(--el-border-color) 28%, transparent);
+    border-radius: 999px;
+  }
+
+  .record-timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px 14px 18px;
+  }
+
+  .timeline-node {
+    position: relative;
+    padding-left: 18px;
+
+    &::before {
+      position: absolute;
+      top: 14px;
+      bottom: -14px;
+      left: 4px;
+      width: 1.5px;
+      content: '';
+      background: var(--el-border-color-lighter);
+    }
+
+    &:last-child::before {
+      display: none;
+    }
+  }
+
+  .timeline-dot {
+    position: absolute;
+    top: 12px;
+    left: 0;
+    width: 9px;
+    height: 9px;
+    background: var(--el-color-primary);
+    border-radius: 50%;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--el-color-primary) 18%, transparent);
+  }
+
+  .timeline-node.is-executed .timeline-dot {
+    background: var(--el-color-success);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--el-color-success) 18%, transparent);
+  }
+
+  .timeline-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 11px 12px;
+    background: color-mix(in srgb, var(--el-color-primary) 5%, transparent);
+    border-radius: calc(var(--custom-radius) / 2 + 2px);
+  }
+
+  .timeline-head {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+
+    time {
+      font-size: 11px;
       color: var(--el-text-color-secondary);
     }
+  }
 
-    p {
-      margin: 8px 0 6px;
-      font-size: 13px;
+  .node-badge {
+    padding: 1px 7px;
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 999px;
+
+    &.is-create {
+      color: var(--el-color-primary);
+      background: color-mix(in srgb, var(--el-color-primary) 14%, transparent);
     }
 
-    ul {
-      padding-left: 18px;
-      margin: 12px 0 0;
-      font-size: 12px;
-      line-height: 1.8;
+    &.is-done {
+      color: var(--el-color-success);
+      background: color-mix(in srgb, var(--el-color-success) 15%, transparent);
     }
+  }
+
+  .timeline-actor {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    margin: 0;
+    font-size: 12px;
+
+    strong {
+      font-weight: 600;
+      color: var(--el-text-color-primary);
+    }
+
+    span {
+      font-size: 11px;
+      color: var(--el-text-color-secondary);
+    }
+  }
+
+  .timeline-items {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .timeline-item-chip {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    padding: 3px 8px;
+    font-size: 11px;
+    color: var(--el-text-color-regular);
+    background: color-mix(in srgb, var(--el-bg-color) 75%, transparent);
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 6px;
 
     b {
-      margin-left: 6px;
+      font-weight: 700;
       color: var(--el-color-primary);
     }
   }
 
   .record-remark {
+    padding: 6px 8px;
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
     color: var(--el-text-color-secondary);
     overflow-wrap: anywhere;
+    background: color-mix(in srgb, var(--el-border-color) 20%, transparent);
+    border-radius: 6px;
   }
 
-  .feedback {
-    text-align: center;
-  }
-
-  @media (width <= 1200px) {
+  @media (width <= 1280px) {
     .execution-page {
-      grid-template-rows: minmax(560px, 1fr) 240px;
-      grid-template-columns: 240px minmax(0, 1fr);
+      grid-template-rows: minmax(520px, 1fr) 280px;
+      grid-template-columns: var(--art-business-sidebar-width) minmax(0, 1fr);
       height: auto;
       min-height: 800px;
     }
@@ -875,7 +1531,7 @@
     }
 
     .execution-main {
-      min-height: 560px;
+      min-height: 520px;
     }
 
     .execution-records {
@@ -883,35 +1539,30 @@
     }
   }
 
-  @media (width <= 720px) {
+  @media (width <= 760px) {
     .execution-page {
-      grid-template-rows: 320px 650px 300px;
+      grid-template-rows: 340px auto auto;
       grid-template-columns: minmax(0, 1fr);
       height: auto;
+      min-height: 0;
     }
 
     .execution-queue {
       grid-row: auto;
     }
 
+    .execution-main {
+      min-height: 0;
+    }
+
     .execution-records {
       grid-column: 1;
+      max-height: 420px;
     }
 
-    .detail-body {
-      padding: 12px;
-    }
-
+    .detail-body,
     .patient-summary {
       padding: 14px;
-    }
-
-    .patient-meta {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .panel-heading > span {
-      max-width: 65%;
     }
   }
 </style>

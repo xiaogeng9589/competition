@@ -1,79 +1,145 @@
 <template>
-  <div class="art-card h-128 p-5 mb-5 max-sm:mb-4">
-    <div class="art-card-header">
-      <div class="title">
-        <h4>动态</h4>
-        <p>新增<span class="text-success">+6</span></p>
+  <div class="activity-card art-card">
+    <div class="panel-header">
+      <div class="panel-title">
+        <h4>诊所实时动态</h4>
+        <p>聚合挂号、收费结算与药房发药流水</p>
       </div>
     </div>
 
-    <div class="h-9/10 mt-2 overflow-hidden">
-      <ElScrollbar>
-        <div
-          class="h-17.5 leading-17.5 border-b border-g-300 text-sm overflow-hidden last:border-b-0"
-          v-for="(item, index) in list"
-          :key="index"
-        >
-          <span class="text-g-800 font-medium">{{ item.username }}</span>
-          <span class="mx-2 text-g-600">{{ item.type }}</span>
-          <span class="text-theme">{{ item.target }}</span>
-        </div>
-      </ElScrollbar>
-    </div>
+    <ElScrollbar v-if="activities.length" class="activity-scroll app-scrollbar">
+      <ul class="activity-list">
+        <li v-for="(item, index) in activities" :key="item.id" class="activity-item">
+          <span class="activity-dot" :class="{ 'is-latest': index === 0 }" aria-hidden="true" />
+          <div class="activity-content">
+            <p class="activity-text">
+              <strong>{{ item.actor }}</strong>
+              <span>{{ item.action }}</span>
+              <em v-if="item.target">{{ item.target }}</em>
+            </p>
+            <span class="activity-time">{{ item.time }}</span>
+          </div>
+        </li>
+      </ul>
+    </ElScrollbar>
+    <ElEmpty v-else :image-size="64" description="暂无最新业务动态" />
   </div>
 </template>
 
 <script setup lang="ts">
-  interface DynamicItem {
-    username: string
-    type: string
-    target: string
+  import type { DashboardActivityItem } from '@/api/dashboard'
+
+  defineProps<{
+    activities: DashboardActivityItem[]
+  }>()
+</script>
+
+<style scoped lang="scss">
+  .activity-card {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    height: 368px;
+    padding: 18px 20px;
+    margin-bottom: 16px;
   }
 
-  /**
-   * 用户动态列表
-   * 记录用户的关注、发文、提问、兑换等各类活动
-   */
-  const list = reactive<DynamicItem[]>([
-    {
-      username: '中小鱼',
-      type: '关注了',
-      target: '誶誶淰'
-    },
-    {
-      username: '何小荷',
-      type: '发表文章',
-      target: 'Vue3 + Typescript + Vite 项目实战笔记'
-    },
-    {
-      username: '中小鱼',
-      type: '关注了',
-      target: '誶誶淰'
-    },
-    {
-      username: '何小荷',
-      type: '发表文章',
-      target: 'Vue3 + Typescript + Vite 项目实战笔记'
-    },
-    {
-      username: '誶誶淰',
-      type: '提出问题',
-      target: '主题可以配置吗'
-    },
-    {
-      username: '发呆草',
-      type: '兑换了物品',
-      target: '《奇特的一生》'
-    },
-    {
-      username: '甜筒',
-      type: '关闭了问题',
-      target: '发呆草'
-    },
-    {
-      username: '冷月呆呆',
-      type: '兑换了物品',
-      target: '《高效人士的七个习惯》'
+  .panel-header {
+    margin-bottom: 12px;
+  }
+
+  .panel-title {
+    min-width: 0;
+
+    h4 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--el-text-color-primary);
     }
-  ])
-</script>
+
+    p {
+      margin: 4px 0 0;
+      font-size: 12px;
+      color: var(--el-text-color-secondary);
+    }
+  }
+
+  .activity-scroll {
+    flex: 1;
+    min-height: 0;
+  }
+
+  .activity-list {
+    display: flex;
+    flex-direction: column;
+    padding: 0 4px 0 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .activity-item {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--el-border-color-extra-light);
+
+    &:first-child {
+      padding-top: 4px;
+    }
+
+    &:last-child {
+      padding-bottom: 0;
+      border-bottom: 0;
+    }
+  }
+
+  .activity-dot {
+    flex-shrink: 0;
+    width: 6px;
+    height: 6px;
+    margin-top: 6px;
+    background: var(--el-border-color-darker);
+    border-radius: 50%;
+
+    &.is-latest {
+      background: var(--el-color-primary);
+    }
+  }
+
+  .activity-content {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .activity-text {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--el-text-color-regular);
+    overflow-wrap: anywhere;
+
+    strong {
+      margin-right: 4px;
+      font-weight: 600;
+      color: var(--el-text-color-primary);
+    }
+
+    em {
+      margin-left: 4px;
+      font-style: normal;
+      font-weight: 500;
+      color: var(--el-text-color-primary);
+    }
+  }
+
+  .activity-time {
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: var(--el-text-color-secondary);
+  }
+</style>

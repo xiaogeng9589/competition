@@ -136,7 +136,7 @@
               placeholder="请输入姓名" /></ElFormItem
           ><ElFormItem label="性别"
             ><ElSelect v-model="form.gender"
-              ><ElOption label="未填写" :value="0" /><ElOption label="男" :value="1" /><ElOption
+              ><ElOption label="男" :value="1" /><ElOption
                 label="女"
                 :value="2" /></ElSelect></ElFormItem
           ><ElFormItem label="手机号" prop="phone"
@@ -261,7 +261,7 @@
   const editVisible = ref(false),
     profileSaving = ref(false),
     profileFormRef = ref<FormInstance>()
-  const form = reactive({ real_name: '', phone: '', gender: 0 })
+  const form = reactive({ real_name: '', phone: '', gender: 1 })
   const rules: FormRules = {
     real_name: [{ required: true, whitespace: true, message: '请输入姓名', trigger: 'blur' }],
     phone: [{ pattern: /^1[3-9]\d{9}$/, message: '请输入正确的手机号', trigger: 'blur' }]
@@ -302,7 +302,7 @@
     Object.assign(form, {
       real_name: userInfo.value.real_name || '',
       phone: userInfo.value.phone || '',
-      gender: userInfo.value.gender || 0
+      gender: userInfo.value.gender === 2 ? 2 : 1
     })
     editVisible.value = true
     await nextTick()

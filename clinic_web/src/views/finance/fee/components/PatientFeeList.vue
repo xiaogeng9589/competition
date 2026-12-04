@@ -47,26 +47,30 @@
         ><ElButton link type="primary" @click="refresh">重新加载</ElButton></div
       >
       <ElEmpty v-else-if="!loading && !list.length" description="暂无收费单" :image-size="52" />
-      <button
-        v-for="item in list"
-        :key="item.patient_id"
-        class="patient-card"
-        :class="{ active: selectedId === item.patient_id }"
-        @click="selectPatient(item)"
-      >
-        <ElIcon class="patient-avatar" :class="{ female: item.gender === 2 }"><UserFilled /></ElIcon
-        ><span class="patient-name">{{ item.patient_name }}</span
-        ><span class="patient-time">{{ time(item.latest_time) }}</span
-        ><span class="patient-status">{{
-          activeTab === 'history'
-            ? '历史'
-            : item.has_arrears
-              ? '欠费'
-              : item.has_held
-                ? '挂单'
-                : '待收'
-        }}</span>
-      </button>
+      <div v-else class="patient-card-list">
+        <button
+          v-for="item in list"
+          :key="item.patient_id"
+          type="button"
+          class="patient-card"
+          :class="{ active: selectedId === item.patient_id }"
+          @click="selectPatient(item)"
+        >
+          <span class="patient-card-head">
+            <span class="patient-title">
+              <strong class="patient-name">{{ item.patient_name }}</strong>
+              <span class="patient-gender">{{ item.gender === 2 ? '女' : '男' }}</span>
+            </span>
+            <ElTag size="small" effect="light" :type="statusType(item)">
+              {{ statusLabel(item) }}
+            </ElTag>
+          </span>
+          <span class="patient-card-foot">
+            <span class="patient-amount">¥{{ money(item.total_amount) }}</span>
+            <time class="patient-time">{{ time(item.latest_time) }}</time>
+          </span>
+        </button>
+      </div>
     </ElScrollbar>
     <div class="queue-tools">
       <button
@@ -87,7 +91,7 @@
 </template>
 <script setup lang="ts">
   import { ref, onMounted, onUnmounted, onActivated, onDeactivated } from 'vue'
-  import { Search, Plus, UserFilled, Clock, Tickets, ArrowRight } from '@element-plus/icons-vue'
+  import { Search, Plus, Clock, Tickets, ArrowRight } from '@element-plus/icons-vue'
   import { fetchGetPatientFeeList, type PatientFeeSummary } from '@/api/finance'
   import { useWorkspaceStore } from '@/store/modules/workspace'
   import echo from '@/utils/echo'
@@ -116,6 +120,23 @@
   }
   const filterDate = ref<string | null>(today())
   const time = (value: string) => value?.replace('T', ' ').slice(11, 16) || '--:--'
+  const money = (value: number | string) => Number(value || 0).toFixed(2)
+  const statusLabel = (item: PatientFeeSummary) =>
+    activeTab.value === 'history'
+      ? '历史'
+      : item.has_arrears
+        ? '欠费'
+        : item.has_held
+          ? '挂单'
+          : '待收'
+  const statusType = (item: PatientFeeSummary): 'info' | 'danger' | 'warning' | 'primary' =>
+    activeTab.value === 'history'
+      ? 'info'
+      : item.has_arrears
+        ? 'danger'
+        : item.has_held
+          ? 'warning'
+          : 'primary'
   let requestId = 0
   let timer: ReturnType<typeof setInterval> | undefined
   let searchTimer: ReturnType<typeof setTimeout> | undefined
@@ -245,6 +266,7 @@
     cursor: pointer;
     background: transparent;
     border: 0;
+    outline: none;
   }
 
   .queue-tabs > button.active {
@@ -280,73 +302,198 @@
     min-height: 0;
   }
 
+  .patient-card-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px 10px 12px;
+  }
+
   .patient-card {
-    display: grid;
-    grid-template-columns: 22px minmax(0, 1fr) auto;
+    position: relative;
+    display: flex;
+    flex-direction: column;
     gap: 8px;
-    align-items: center;
     width: 100%;
-    min-height: 80px;
-    padding: 16px 14px;
+    padding: 12px 12px 11px;
+    overflow: hidden;
     font-size: 13px;
     color: var(--el-text-color-primary);
     text-align: left;
     cursor: pointer;
     background: transparent;
     border: 0;
-    border-left: 3px solid transparent;
+    border-radius: calc(var(--custom-radius) / 2 + 2px);
+    outline: none;
+    transition:
+      background-color 0.2s ease,
+      box-shadow 0.2s ease;
+
+    &:hover:not(.active) {
+      background: color-mix(in srgb, var(--el-color-primary) 8%, transparent);
+    }
+
+    &.active {
+      color: #fff;
+      background: var(--el-color-primary);
+      box-shadow:
+        inset 0 1px 0 rgb(255 255 255 / 22%),
+        0 6px 16px -4px color-mix(in srgb, var(--el-color-primary) 34%, transparent);
+
+      > * {
+        position: relative;
+        z-index: 1;
+      }
+
+      &::before,
+      &::after {
+        position: absolute;
+        pointer-events: none;
+        content: '';
+        filter: blur(16px);
+        border-radius: 44% 56% 52% 48% / 46% 42% 58% 54%;
+      }
+
+      &::before {
+        inset: -55% -35%;
+        background:
+          radial-gradient(
+            circle at 28% 35%,
+            var(--el-color-primary-light-5) 0%,
+            transparent 56%
+          ),
+          radial-gradient(
+            circle at 76% 68%,
+            rgb(255 255 255 / 28%) 0%,
+            transparent 52%
+          );
+        animation: fee-water-a 8.3s ease-in-out infinite alternate;
+      }
+
+      &::after {
+        inset: -60% -40%;
+        background:
+          radial-gradient(
+            circle at 72% 28%,
+            var(--el-color-primary-light-3) 0%,
+            transparent 58%
+          ),
+          radial-gradient(
+            circle at 24% 74%,
+            color-mix(in srgb, var(--el-color-primary-dark-2) 72%, transparent) 0%,
+            transparent 56%
+          );
+        animation: fee-water-b 11.7s ease-in-out infinite alternate-reverse;
+      }
+
+      .patient-name,
+      .patient-amount {
+        color: #fff;
+      }
+
+      .patient-gender,
+      .patient-time {
+        color: rgb(255 255 255 / 86%);
+      }
+
+      :deep(.el-tag) {
+        color: #fff;
+        background: rgb(255 255 255 / 18%);
+        border-color: rgb(255 255 255 / 40%);
+      }
+    }
   }
 
-  .patient-card:hover {
-    background: var(--el-fill-color-light);
+  @keyframes fee-water-a {
+    0% {
+      transform: translate(-12%, -8%) scale(1) rotate(0deg);
+    }
+
+    33% {
+      transform: translate(10%, -14%) scale(1.12, 0.94) rotate(22deg);
+    }
+
+    68% {
+      transform: translate(-6%, 12%) scale(0.95, 1.1) rotate(-18deg);
+    }
+
+    100% {
+      transform: translate(14%, 6%) scale(1.08, 1.02) rotate(32deg);
+    }
   }
 
-  .patient-card.active {
-    background: var(--el-color-primary-light-9);
-    border-left-color: var(--el-color-primary);
+  @keyframes fee-water-b {
+    0% {
+      transform: translate(10%, 10%) scale(1.06, 0.96) rotate(0deg);
+    }
+
+    38% {
+      transform: translate(-14%, 6%) scale(0.94, 1.12) rotate(-26deg);
+    }
+
+    72% {
+      transform: translate(8%, -12%) scale(1.1, 0.95) rotate(19deg);
+    }
+
+    100% {
+      transform: translate(-8%, -6%) scale(1, 1.08) rotate(-14deg);
+    }
   }
 
-  .patient-card:focus-visible,
-  .queue-tools button:focus-visible {
-    outline: 2px solid var(--el-color-primary);
-    outline-offset: -2px;
+  @media (prefers-reduced-motion: reduce) {
+    .patient-card.active::before,
+    .patient-card.active::after {
+      animation: none;
+    }
   }
 
-  .patient-avatar {
-    width: 21px;
-    height: 21px;
-    padding: 3px;
-    color: var(--el-color-primary-light-3);
-    background: var(--el-color-primary-light-9);
-    border-radius: 4px;
+  .patient-card-head,
+  .patient-card-foot {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
   }
 
-  .patient-avatar.female {
-    color: var(--el-color-danger);
-    background: var(--el-color-danger-light-9);
+  .patient-title {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+    min-width: 0;
   }
 
   .patient-name {
     min-width: 0;
     overflow: hidden;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
-  .patient-card.active .patient-name {
-    font-weight: 600;
-  }
-
-  .patient-time {
+  .patient-gender {
+    flex-shrink: 0;
     font-size: 11px;
     color: var(--el-text-color-secondary);
   }
 
-  .patient-status {
-    grid-column: 2 / 4;
-    font-size: 12px;
+  .patient-amount {
+    font-size: 13px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--el-color-warning);
+  }
+
+  .patient-time {
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
     color: var(--el-text-color-secondary);
-    text-align: right;
+  }
+
+  .queue-tools button:focus-visible {
+    outline: 2px solid var(--el-color-primary);
+    outline-offset: -2px;
   }
 
   .queue-tools {

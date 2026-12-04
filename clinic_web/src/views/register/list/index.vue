@@ -1144,7 +1144,8 @@
   .view-switch {
     display: flex;
     padding: 3px;
-    background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+    background: var(--el-fill-color-light);
+    border: 1px solid var(--el-border-color-lighter);
     border-radius: 9px;
 
     button {
@@ -1160,13 +1161,15 @@
       border-radius: 7px;
       transition:
         color 0.18s ease,
-        background-color 0.18s ease;
+        background-color 0.18s ease,
+        box-shadow 0.18s ease;
     }
 
     button.is-active {
-      color: var(--el-color-primary);
-      background: color-mix(in srgb, var(--el-color-primary) 20%, transparent);
-      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--el-color-primary) 32%, transparent);
+      font-weight: 600;
+      color: var(--el-text-color-primary);
+      background: var(--el-bg-color);
+      box-shadow: 0 1px 4px rgb(15 23 42 / 10%);
     }
   }
 

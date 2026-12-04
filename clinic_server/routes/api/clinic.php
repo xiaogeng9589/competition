@@ -1,10 +1,16 @@
 <?php
 
 use App\Http\Controllers\Clinic\ClinicController;
+use App\Http\Controllers\Clinic\DashboardController;
 use App\Http\Controllers\Clinic\EmployeeScheduleController;
 use App\Http\Controllers\Clinic\DoctorScheduleRequestController;
 use App\Http\Controllers\Clinic\EmployeeSalaryController;
 use Illuminate\Support\Facades\Route;
+
+// ==================== 诊所工作台概览接口 ====================
+Route::middleware(['auth:sanctum', 'workspace:organization,clinic'])->group(function () {
+    Route::get('/dashboard/overview', [DashboardController::class, 'overview']);
+});
 
 // ==================== 诊所管理接口 ====================
 Route::middleware(['auth:sanctum'])->group(function () {

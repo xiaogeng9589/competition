@@ -18,7 +18,12 @@
       </div>
     </div>
 
-    <ElScrollbar class="art-page-body app-scrollbar" view-style="height: 100%">
+    <ElScrollbar
+      class="art-page-body app-scrollbar"
+      :class="{ 'is-scrolling': isPageScrolling }"
+      view-style="height: 100%"
+      @scroll="handlePageScroll"
+    >
       <RouterView v-if="isRefresh" :key="workspaceKey" v-slot="{ Component, route }">
         <!-- 缓存路由动画 -->
         <Transition :name="showTransitionMask ? '' : actualTransition" mode="out-in" appear>
@@ -78,6 +83,16 @@
   const isRefresh = shallowRef(true)
   const isOpenRouteInfo = import.meta.env.VITE_OPEN_ROUTE_INFO
   const showTransitionMask = ref(false)
+  const isPageScrolling = ref(false)
+  let pageScrollTimer: ReturnType<typeof setTimeout> | null = null
+
+  const handlePageScroll = () => {
+    isPageScrolling.value = true
+    if (pageScrollTimer) clearTimeout(pageScrollTimer)
+    pageScrollTimer = setTimeout(() => {
+      isPageScrolling.value = false
+    }, 900)
+  }
 
   // 标记是否是首次加载（浏览器刷新）
   const isFirstLoad = ref(true)
@@ -151,6 +166,13 @@
       isFirstLoad.value = false
     })
   })
+
+  onBeforeUnmount(() => {
+    if (pageScrollTimer) {
+      clearTimeout(pageScrollTimer)
+      pageScrollTimer = null
+    }
+  })
 </script>
 
 <style scoped lang="scss">
@@ -169,5 +191,16 @@
     flex: 1;
     min-height: 0;
     overflow: hidden;
+
+    :deep(> .el-scrollbar__bar.is-vertical) {
+      opacity: 0 !important;
+      transition: opacity 0.25s ease;
+    }
+
+    &.is-scrolling :deep(> .el-scrollbar__bar.is-vertical),
+    :deep(> .el-scrollbar__bar.is-vertical:hover),
+    :deep(> .el-scrollbar__bar.is-vertical:active) {
+      opacity: 1 !important;
+    }
   }
 </style>

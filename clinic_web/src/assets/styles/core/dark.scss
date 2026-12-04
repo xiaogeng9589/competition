@@ -3,62 +3,62 @@
 * 单页面移除深色主题 document.getElementsByTagName("html")[0].removeAttribute('class')
 */
 
-$font-color: #d6e0f0;
+$font-color: #d4d4d8;
 
-/* 覆盖element-plus默认深色变量：统一为冷调深靛蓝灰系，消除暖灰/脏灰混色并提升数据可读性 */
+/* 覆盖element-plus默认深色变量：统一为纯正中性炭黑灰系（去深蓝偏色），保证清晰层次与高对比度 */
 html.dark {
-  // 背景层级（深海靛蓝底 -> 清晰卡片面 -> 抬升浮层面）
+  // 背景层级（深曜石黑底 -> 实色炭黑卡片面 -> 抬升浮层面）
   --el-bg-color: var(--default-box-color);
   --el-bg-color-page: var(--default-bg-color);
-  --el-bg-color-overlay: #182236;
+  --el-bg-color-overlay: #1b1b1f;
 
-  // 填充层级（取代 Element Plus 默认暖灰 #262727 / #1d1d1d）
-  --el-fill-color-darker: #2a3752;
-  --el-fill-color-dark: #232f47;
-  --el-fill-color: #1d273d;
-  --el-fill-color-light: #192338;
-  --el-fill-color-lighter: #151e30;
-  --el-fill-color-extra-light: #111929;
+  // 填充层级（中性炭黑灰阶）
+  --el-fill-color-darker: #2c2c32;
+  --el-fill-color-dark: #25252b;
+  --el-fill-color: #1e1e23;
+  --el-fill-color-light: #1a1a1f;
+  --el-fill-color-lighter: #16161a;
+  --el-fill-color-extra-light: #121215;
   --el-fill-color-blank: transparent;
 
-  // 边框层级（冷灰蓝细线，干净不发脏）
-  --el-border-color-darker: #3b4b6b;
-  --el-border-color-dark: #33425e;
-  --el-border-color: #2b3852;
-  --el-border-color-light: #253149;
-  --el-border-color-lighter: #1f2a40;
-  --el-border-color-extra-light: #192336;
+  // 边框层级（中性细灰线，干净沉稳不发蓝）
+  --el-border-color-darker: #3a3a42;
+  --el-border-color-dark: #313138;
+  --el-border-color: #28282e;
+  --el-border-color-light: #232329;
+  --el-border-color-lighter: #1e1e23;
+  --el-border-color-extra-light: #18181c;
 
   // 文字对比度层级（拉开“已填数据 / 标签 / 占位提示”三档明度差）
-  --el-text-color-primary: #f1f5f9;
+  --el-text-color-primary: #f4f4f5;
   --el-text-color-regular: #{$font-color};
-  --el-text-color-secondary: #8ea0bc;
-  --el-text-color-placeholder: #5a6c8a;
-  --el-text-color-disabled: #475672;
-  --el-input-text-color: #f1f5f9;
-  --el-mask-color: rgb(7 11 20 / 72%);
+  --el-text-color-secondary: #9898a3;
+  --el-text-color-placeholder: #62626d;
+  --el-text-color-disabled: #4a4a54;
+  --el-input-text-color: #f4f4f5;
+  --el-mask-color: rgb(0 0 0 / 72%);
 
-  // 空态插画统一冷蓝灰，消除发黑脏块
-  --el-empty-fill-color-0: #101726;
-  --el-empty-fill-color-1: #2a3958;
-  --el-empty-fill-color-2: #22304b;
-  --el-empty-fill-color-3: #1c2840;
-  --el-empty-fill-color-4: #182338;
-  --el-empty-fill-color-5: #141e31;
-  --el-empty-fill-color-6: #182338;
-  --el-empty-fill-color-7: #1f2d47;
-  --el-empty-fill-color-8: #1a263d;
-  --el-empty-fill-color-9: #141d30;
+  // 空态插画统一中性炭黑灰阶
+  --el-empty-fill-color-0: #101013;
+  --el-empty-fill-color-1: #2a2a30;
+  --el-empty-fill-color-2: #242429;
+  --el-empty-fill-color-3: #1e1e23;
+  --el-empty-fill-color-4: #1a1a1f;
+  --el-empty-fill-color-5: #151519;
+  --el-empty-fill-color-6: #1a1a1f;
+  --el-empty-fill-color-7: #222228;
+  --el-empty-fill-color-8: #1c1c21;
+  --el-empty-fill-color-9: #141418;
 
   // 富文本编辑器
   // 工具栏背景颜色
-  --w-e-toolbar-bg-color: #141c2e;
+  --w-e-toolbar-bg-color: #16161a;
   // 输入区域背景颜色
-  --w-e-textarea-bg-color: #0e1524;
+  --w-e-textarea-bg-color: #101013;
   // 工具栏文字颜色
   --w-e-toolbar-color: var(--art-gray-600);
   // 选中菜单颜色
-  --w-e-toolbar-active-bg-color: #1f2b44;
+  --w-e-toolbar-active-bg-color: #222228;
   // 弹窗边框颜色
   --w-e-toolbar-border-color: var(--default-border-dashed);
   // 分割线颜色
@@ -66,9 +66,9 @@ html.dark {
   // 链接输入框边框颜色
   --w-e-modal-button-border-color: var(--default-border-dashed);
   // 表格头颜色
-  --w-e-textarea-slight-bg-color: #111929;
+  --w-e-textarea-slight-bg-color: #141418;
   // 按钮背景颜色
-  --w-e-modal-button-bg-color: #141c2e;
+  --w-e-modal-button-bg-color: #16161a;
   // hover toolbar 背景颜色
   --w-e-toolbar-active-color: var(--art-gray-800);
 }

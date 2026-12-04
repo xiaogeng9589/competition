@@ -20,7 +20,6 @@
           </ElFormItem>
           <ElFormItem label="性别" prop="gender">
             <ElSelect v-model="formData.gender">
-              <ElOption label="未知" :value="0" />
               <ElOption label="男" :value="1" />
               <ElOption label="女" :value="2" />
             </ElSelect>
@@ -177,7 +176,7 @@
       username: row?.username || '',
       real_name: row?.real_name || '',
       phone: row?.phone || '',
-      gender: Number(row?.gender ?? 1),
+      gender: Number(row?.gender) === 2 ? 2 : 1,
       password: '',
       memberships: [selected || { clinic_id: undefined, role_id: undefined }]
     })

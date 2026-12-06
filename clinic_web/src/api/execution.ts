@@ -59,6 +59,7 @@ export const fetchExecutionQueue = (params: {
   size: number
   start_date?: string
   end_date?: string
+  include_active?: number | boolean
 }) => request.get<{ list: ExecutionOrder[]; total: number }>({ url: '/api/executions', params })
 export const fetchExecutionOrder = (id: number) =>
   request.get<ExecutionOrder>({ url: `/api/executions/${id}` })

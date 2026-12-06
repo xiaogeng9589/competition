@@ -33,14 +33,19 @@ export const usePatientHandoffStore = defineStore('patientHandoffStore', () => {
     return Boolean(userStore.isLogin && workspaceStore.type === 'clinic')
   }
 
+  function clearActive() {
+    activeSessionId.value = null
+    activeDetail.value = null
+    detailLoading.value = false
+  }
+
   function reset() {
     sessions.value = []
     pendingCount.value = 0
     aiHandledCount.value = 0
     humanActiveCount.value = 0
     hasRedCard.value = false
-    activeSessionId.value = null
-    activeDetail.value = null
+    clearActive()
   }
 
   async function refreshList(silent = true) {
@@ -152,6 +157,7 @@ export const usePatientHandoffStore = defineStore('patientHandoffStore', () => {
     sending,
     refreshList,
     loadDetail,
+    clearActive,
     sendReply,
     resolveSession,
     startPolling,

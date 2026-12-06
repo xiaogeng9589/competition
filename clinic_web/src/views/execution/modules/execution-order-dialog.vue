@@ -82,7 +82,7 @@
   <ElDialog
     v-model="visible"
     title="开立执行单"
-    width="min(820px, 94vw)"
+    width="min(600px, 92vw)"
     align-center
     :show-close="!saving"
     :close-on-click-modal="!saving"
@@ -92,7 +92,7 @@
       <ElForm
         class="execution-order-form"
         label-position="left"
-        label-width="112px"
+        label-width="104px"
         :disabled="saving"
       >
         <ElFormItem label="患者" required
@@ -118,6 +118,7 @@
         v-if="visible"
         v-model="items"
         standalone
+        compact
         :readonly="saving"
         :show-save="false"
         @clear="clearItems"
@@ -135,7 +136,7 @@
 <style scoped lang="scss">
   .execution-order-form {
     :deep(.el-form-item) {
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
 
     :deep(.el-form-item__content) {
@@ -146,6 +147,7 @@
   .execution-order-hint {
     margin: 8px 0 0;
     font-size: 12px;
+    line-height: 1.5;
     color: var(--el-text-color-secondary);
   }
 </style>

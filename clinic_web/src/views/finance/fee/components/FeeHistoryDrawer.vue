@@ -7,8 +7,6 @@
     size="480px"
     :close-on-click-modal="true"
     :modal="true"
-    :append-to-body="true"
-    :z-index="2000"
   >
     <template #header>
       <div class="drawer-header">

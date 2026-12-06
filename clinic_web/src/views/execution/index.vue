@@ -9,6 +9,7 @@
   } from 'element-plus'
   import { useUserStore } from '@/store/modules/user'
   import { useWorkspaceStore } from '@/store/modules/workspace'
+  import { useSidebarBadgeStore } from '@/store/modules/sidebarBadge'
   import {
     fetchExecutionQueue,
     fetchExecutionOrder,
@@ -22,6 +23,7 @@
 
   const user = useUserStore()
   const workspace = useWorkspaceStore()
+  const sidebarBadgeStore = useSidebarBadgeStore()
 
   const canCreate = computed(() =>
     [...workspace.permissions, ...workspace.buttons].includes('EXECUTION_CREATE')
@@ -89,12 +91,27 @@
   let detailVersion = 0
   let pendingRequest: { key: string; orderId: number; ids: number[]; remark: string } | undefined
 
-  const pendingCount = computed(() => orders.value.filter((o) => !o.completed_at).length)
+  const orderCourseDays = (order: ExecutionOrder) => {
+    const maxDays = Math.max(0, ...order.items.map((item) => Number(item.days || 0)))
+    return maxDays > 0 ? maxDays : 1
+  }
+
+  const isOrderExpired = (order: ExecutionOrder) => {
+    if (order.completed_at) return false
+    const validUntil = dayjs(order.created_at)
+      .startOf('day')
+      .add(orderCourseDays(order) - 1, 'day')
+    return validUntil.isBefore(dayjs().startOf('day'))
+  }
+
+  const pendingCount = computed(
+    () => orders.value.filter((o) => !o.completed_at && !isOrderExpired(o)).length
+  )
   const visibleOrders = computed(() =>
     orders.value.filter((o) => {
       const term = keyword.value.trim().toLowerCase()
       return (
-        (status.value !== 'pending' || !o.completed_at) &&
+        (status.value !== 'pending' || (!o.completed_at && !isOrderExpired(o))) &&
         (!term ||
           [o.patient.name, o.patient.phone, o.no].some((v) =>
             (v || '').toLowerCase().includes(term)
@@ -112,6 +129,7 @@
 
   const orderStateMeta = (order: ExecutionOrder) => {
     if (order.completed_at) return { label: '已完成', type: 'success' as const }
+    if (isOrderExpired(order)) return { label: '已过期', type: 'info' as const }
     const { executed } = orderProgress(order)
     if (executed > 0) return { label: '进行中', type: 'primary' as const }
     return { label: '待执行', type: 'warning' as const }
@@ -160,6 +178,8 @@
     failed.value = false
     try {
       const range = dates.value ? [...dates.value] : null
+      const todayStr = today()
+      const isTodayRange = !!range && range[0] === todayStr && range[1] === todayStr
       const all: ExecutionOrder[] = []
       let page = 1
       let total = 0
@@ -167,7 +187,8 @@
         const res = await fetchExecutionQueue({
           page,
           size: 100,
-          ...(range ? { start_date: range[0], end_date: range[1] } : {})
+          ...(range ? { start_date: range[0], end_date: range[1] } : {}),
+          ...(isTodayRange ? { include_active: 1 } : {})
         })
         if (id !== queueVersion) return
         if (!res.list.length) break
@@ -263,6 +284,7 @@
         remark.value = ''
       }
       ElMessage.success('执行已记录')
+      void sidebarBadgeStore.refresh(true)
     } catch {
       /* 保留请求标识，重试不会重复计数。 */
     } finally {
@@ -270,13 +292,20 @@
     }
   }
 
-  function created(order: ExecutionOrder) {
+  function showAllDates() {
     dates.value = null
+    status.value = 'all'
+    void loadQueue()
+  }
+
+  function created(order: ExecutionOrder) {
+    dates.value = [today(), today()]
     keyword.value = ''
     status.value = 'all'
     orders.value = [order, ...orders.value]
     selectedId.value = order.id
     void loadQueue()
+    void sidebarBadgeStore.refresh(true)
   }
 
   function escape(value: unknown) {
@@ -388,7 +417,8 @@
           <ElButton type="primary" link @click="loadQueue">重新加载</ElButton>
         </div>
         <div v-else-if="!loading && !visibleOrders.length" class="empty-state">
-          <ElEmpty description="暂无执行单" :image-size="64" />
+          <ElEmpty :description="dates ? '当前日期范围内暂无执行单' : '暂无执行单'" :image-size="64" />
+          <ElButton v-if="dates" type="primary" link @click="showAllDates">查看全部历史记录</ElButton>
         </div>
         <div v-else class="queue-items">
           <button

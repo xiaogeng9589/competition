@@ -10,8 +10,13 @@
   import { fetchExecutionCatalog } from '@/api/execution'
 
   const props = withDefaults(
-    defineProps<{ readonly?: boolean; standalone?: boolean; showSave?: boolean }>(),
-    { readonly: false, standalone: false, showSave: true }
+    defineProps<{
+      readonly?: boolean
+      standalone?: boolean
+      showSave?: boolean
+      compact?: boolean
+    }>(),
+    { readonly: false, standalone: false, showSave: true, compact: false }
   )
   const items = defineModel<ClinicServiceLine[]>({ required: true })
   const emit = defineEmits<{ save: []; clear: [] }>()
@@ -135,7 +140,12 @@
 </script>
 
 <template>
-  <section ref="root" class="clinic-service-editor art-card-xs" aria-label="诊疗项目">
+  <section
+    ref="root"
+    class="clinic-service-editor art-card-xs"
+    :class="{ 'is-compact': compact }"
+    aria-label="诊疗项目"
+  >
     <header class="service-header">
       <div class="service-title">
         <ArtSvgIcon icon="ri:hand-heart-fill" class="service-icon" />
@@ -190,7 +200,7 @@
             <strong>{{ item.name }}</strong
             ><small v-if="item.feeId">已录入费用</small>
           </div>
-          <div class="service-cell" role="cell">
+          <div class="service-cell service-frequency" role="cell">
             <ElSelect
               :model-value="item.frequency || '1日1次'"
               size="small"
@@ -548,6 +558,74 @@
 
   .service-cell :deep(.el-select__wrapper) {
     padding: 0 8px;
+  }
+
+  .clinic-service-editor.is-compact {
+    .service-header {
+      min-height: 38px;
+      padding: 5px 12px;
+    }
+
+    .service-row {
+      grid-template-columns: 26px 96px 88px 66px minmax(0, 1fr) 28px;
+      grid-template-rows: auto auto;
+      min-width: 0;
+    }
+
+    .service-grip {
+      grid-row: 1 / span 2;
+      grid-column: 1;
+    }
+
+    .service-name {
+      grid-row: 1;
+      grid-column: 2 / span 3;
+      min-height: 34px;
+      padding: 0 10px;
+      border-bottom: 1px dashed var(--el-border-color-lighter);
+    }
+
+    .service-price {
+      grid-row: 1;
+      grid-column: 5;
+      justify-content: flex-end;
+      min-height: 34px;
+      padding: 0 10px;
+      font-weight: 500;
+      border-bottom: 1px dashed var(--el-border-color-lighter);
+      border-left: 0;
+    }
+
+    .service-action {
+      grid-row: 1 / span 2;
+      grid-column: 6;
+      border-left: 1px solid var(--el-border-color-lighter) !important;
+    }
+
+    .service-frequency {
+      grid-row: 2;
+      grid-column: 2;
+      min-height: 34px;
+      border-left: 1px solid var(--el-border-color-lighter);
+    }
+
+    .service-course {
+      grid-row: 2;
+      grid-column: 3;
+      min-height: 34px;
+    }
+
+    .service-quantity {
+      grid-row: 2;
+      grid-column: 4;
+      min-height: 34px;
+    }
+
+    .service-note {
+      grid-row: 2;
+      grid-column: 5;
+      min-height: 34px;
+    }
   }
 </style>
 

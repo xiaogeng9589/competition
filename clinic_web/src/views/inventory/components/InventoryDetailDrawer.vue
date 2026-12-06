@@ -1,9 +1,8 @@
 <template>
   <ElDrawer
     v-model="visible"
-    size="min(1040px, 92vw)"
+    size="min(960px, 92%)"
     class="inventory-detail-drawer"
-    append-to-body
     destroy-on-close
     :before-close="handleBeforeClose"
   >
@@ -1318,7 +1317,7 @@
 
   @media (width <= 1024px) {
     :global(.inventory-detail-drawer) {
-      width: min(860px, 94vw) !important;
+      width: min(860px, 96%) !important;
     }
 
     .footer-btn {
@@ -1329,7 +1328,7 @@
 
   @media (width <= 768px) {
     :global(.inventory-detail-drawer) {
-      width: 96vw !important;
+      width: 100% !important;
     }
 
     .detail-tabs :deep(> .el-tabs__header) {

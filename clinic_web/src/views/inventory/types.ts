@@ -116,7 +116,12 @@ export interface InventoryStock {
 }
 
 export interface InventoryStockPage extends PageResult<InventoryStock> {
-  summary: { item_count: number; stock_value: number; retail_value: number }
+  summary: {
+    item_count: number
+    disabled_count?: number
+    stock_value: number
+    retail_value: number
+  }
   manufacturers: string[]
 }
 

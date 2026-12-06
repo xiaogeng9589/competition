@@ -63,7 +63,7 @@ class InventoryController extends Controller
 
     public function stocks(Request $request): JsonResponse
     {
-        return $this->success('库存余额获取成功', $this->queries->stocks($request->user(), $request->only(['page', 'size', 'keyword', 'item_type', 'drug_type', 'manufacturer', 'movement_type', 'warning'])));
+        return $this->success('库存余额获取成功', $this->queries->stocks($request->user(), $request->only(['page', 'size', 'keyword', 'item_type', 'drug_type', 'manufacturer', 'movement_type', 'warning', 'status'])));
     }
 
     public function batchStocks(Request $request): JsonResponse

@@ -27,7 +27,7 @@
       @submit="chargeSubmitted"
     />
     <CreateChargeDialog v-model="createVisible" @created="created" />
-    <ElDrawer v-model="catalogVisible" title="收费项目" size="300px" append-to-body
+    <ElDrawer v-model="catalogVisible" title="收费项目" size="300px"
       ><ChargeItemCatalog
         v-if="catalogVisible"
         :query="catalogQuery"

@@ -22,13 +22,34 @@ class ExecutionController extends Controller
 
     public function index(Request $request)
     {
-        $data = $request->validate(['page' => 'nullable|integer|min:1', 'size' => 'nullable|integer|min:1|max:100', 'start_date' => 'nullable|date_format:Y-m-d', 'end_date' => 'nullable|date_format:Y-m-d|after_or_equal:start_date']);
-        $q = ExecutionOrder::where('clinic_id', $this->context()->clinicId)->with(['patient', 'items']);
-        if (! empty($data['start_date'])) {
-            $q->whereDate('created_at', '>=', $data['start_date']);
-        }
-        if (! empty($data['end_date'])) {
-            $q->whereDate('created_at', '<=', $data['end_date']);
+        $data = $request->validate([
+            'page' => 'nullable|integer|min:1',
+            'size' => 'nullable|integer|min:1|max:100',
+            'start_date' => 'nullable|date_format:Y-m-d',
+            'end_date' => 'nullable|date_format:Y-m-d|after_or_equal:start_date',
+            'include_active' => 'nullable|boolean',
+        ]);
+        $clinicId = $this->context()->clinicId;
+        $q = ExecutionOrder::where('clinic_id', $clinicId)->with(['patient', 'items']);
+        if (! empty($data['start_date']) || ! empty($data['end_date'])) {
+            $activeIds = ! empty($data['include_active'])
+                ? ExecutionOrder::activePendingIds($clinicId)
+                : [];
+
+            $q->where(function ($sub) use ($data, $activeIds) {
+                $sub->where(function ($dateQuery) use ($data) {
+                    if (! empty($data['start_date'])) {
+                        $dateQuery->whereDate('created_at', '>=', $data['start_date']);
+                    }
+                    if (! empty($data['end_date'])) {
+                        $dateQuery->whereDate('created_at', '<=', $data['end_date']);
+                    }
+                });
+
+                if (! empty($activeIds)) {
+                    $sub->orWhereIn('id', $activeIds);
+                }
+            });
         }
 
         return $this->paginateData($q->orderByDesc('created_at')->orderByDesc('id')->paginate($data['size'] ?? 100), '执行队列获取成功');

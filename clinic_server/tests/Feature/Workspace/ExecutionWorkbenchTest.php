@@ -101,3 +101,77 @@ test('execution course and remarks persist with the catalog price snapshot', fun
         $this->postJson('/api/executions', [...$input, 'items' => [[...$input['items'][0], ...$invalid]]])->assertUnprocessable();
     }
 });
+
+test('sidebar badges and today queue include active cross-day courses and exclude expired orders', function () {
+    $user = User::where('username', 'admin')->firstOrFail();
+    Sanctum::actingAs($user);
+    $clinicId = $user->clinic_id;
+
+    ExecutionOrder::where('clinic_id', $clinicId)->delete();
+
+    $input = executionInput($clinicId);
+    $serviceId = $input['items'][0]['service_item_id'];
+
+    // 1. 今日开立的当日执行单（有效）
+    $todayOrder = $this->postJson('/api/executions', [
+        'patient_id' => $input['patient_id'],
+        'diagnosis' => '今日执行单',
+        'items' => [['service_item_id' => $serviceId, 'total_times' => 1]],
+    ])->assertCreated()->json('data');
+
+    // 2. 3天前开立的4天疗程执行单（今日仍在疗程内，有效）
+    $crossDayOrder = $this->postJson('/api/executions', [
+        'patient_id' => $input['patient_id'],
+        'diagnosis' => '跨日4天疗程',
+        'items' => [['service_item_id' => $serviceId, 'total_times' => 4, 'days' => 4]],
+    ])->assertCreated()->json('data');
+    ExecutionOrder::whereKey($crossDayOrder['id'])->update(['created_at' => now()->subDays(3)]);
+
+    // 3. 5天前开立的无疗程执行单（已过期，不应堆积在红点中）
+    $expiredSingleOrder = $this->postJson('/api/executions', [
+        'patient_id' => $input['patient_id'],
+        'diagnosis' => '历史过期单',
+        'items' => [['service_item_id' => $serviceId, 'total_times' => 1]],
+    ])->assertCreated()->json('data');
+    ExecutionOrder::whereKey($expiredSingleOrder['id'])->update(['created_at' => now()->subDays(5)]);
+
+    // 4. 5天前开立的3天疗程执行单（已超出3天疗程，已过期）
+    $expiredCourseOrder = $this->postJson('/api/executions', [
+        'patient_id' => $input['patient_id'],
+        'diagnosis' => '历史超期疗程单',
+        'items' => [['service_item_id' => $serviceId, 'total_times' => 3, 'days' => 3]],
+    ])->assertCreated()->json('data');
+    ExecutionOrder::whereKey($expiredCourseOrder['id'])->update(['created_at' => now()->subDays(5)]);
+
+    // 角标与工作台概览均只统计 2 笔有效待执行单
+    $this->getJson('/api/dashboard/sidebar-badges')
+        ->assertOk()
+        ->assertJsonPath('data.counts.execution', 2);
+
+    $this->getJson('/api/dashboard/overview')
+        ->assertOk()
+        ->assertJsonPath('data.kpis.pending_execution_count', 2);
+
+    // 今日视图（include_active=1）可见今日单 + 跨日有效疗程单，不含已过期单
+    $todayStr = today()->toDateString();
+    $queueIds = array_column(
+        $this->getJson("/api/executions?start_date={$todayStr}&end_date={$todayStr}&include_active=1")
+            ->assertOk()
+            ->json('data.list'),
+        'id'
+    );
+    expect($queueIds)->toContain($todayOrder['id'], $crossDayOrder['id']);
+    expect($queueIds)->not->toContain($expiredSingleOrder['id'], $expiredCourseOrder['id']);
+
+    // 不带日期筛选（全部历史）仍可查到所有 4 条历史记录
+    $allIds = array_column(
+        $this->getJson('/api/executions')->assertOk()->json('data.list'),
+        'id'
+    );
+    expect($allIds)->toContain(
+        $todayOrder['id'],
+        $crossDayOrder['id'],
+        $expiredSingleOrder['id'],
+        $expiredCourseOrder['id']
+    );
+});

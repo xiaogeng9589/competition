@@ -83,10 +83,7 @@ class DashboardService
             ])
             ->count();
 
-        $pendingExecutionCount = ExecutionOrder::query()
-            ->where('clinic_id', $clinicId)
-            ->whereNull('completed_at')
-            ->count();
+        $pendingExecutionCount = ExecutionOrder::countActivePending($clinicId);
 
         // 4. 库存与效期预警（直接复用库存查询服务，确保与库存设置阈值口径一致）
         $lowStockCount = 0;
@@ -179,11 +176,8 @@ class DashboardService
             ])
             ->count();
 
-        // 4. 执行：未完成执行单数
-        $executionPending = ExecutionOrder::query()
-            ->where('clinic_id', $clinicId)
-            ->whereNull('completed_at')
-            ->count();
+        // 4. 执行：仍在有效执行期内的未完成执行单数（今日开立 + 疗程期内跨日单）
+        $executionPending = ExecutionOrder::countActivePending($clinicId);
 
         // 5. 收费：待收费项目 + 待审核退费申请
         $unpaidFeeCount = FeeItem::query()

@@ -156,9 +156,16 @@ class InventoryQueryService
             ->when($filters['item_type'] ?? null, fn ($q, $type) => $q->where('i.item_type', $type))
             ->when($filters['drug_type'] ?? null, fn ($q, $type) => $q->where('d.type', $type))
             ->when($filters['manufacturer'] ?? null, fn ($q, $value) => $q->where('i.manufacturer', $value))
+            ->when($filters['status'] ?? null, function ($q, $status) {
+                if ($status === 'enabled') {
+                    $q->where('i.enabled', true);
+                } elseif ($status === 'disabled') {
+                    $q->where('i.enabled', false);
+                }
+            })
             ->when($filters['keyword'] ?? null, function ($q, $keyword) {
                 $q->where(function ($inner) use ($keyword) {
-                    foreach (['i.name', 'i.item_code', 'i.generic_name', 'med.barcode', 'med.approval_number', 'd.medicare_code'] as $field) {
+                    foreach (['i.name', 'i.item_code', 'i.generic_name', 'i.manufacturer', 'med.barcode', 'med.approval_number', 'd.medicare_code'] as $field) {
                         $inner->orWhere($field, 'like', "%{$keyword}%");
                     }
                 });
@@ -201,11 +208,13 @@ class InventoryQueryService
         // Summary covers all filtered rows, rather than only the current page.
         $summary = DB::query()->fromSub(clone $query, 'rows')->selectRaw('
             SUM(CASE WHEN enabled = 1 THEN 1 ELSE 0 END) as item_count,
+            SUM(CASE WHEN enabled = 0 THEN 1 ELSE 0 END) as disabled_count,
             COALESCE(SUM(stock_value), 0) as stock_value,
             COALESCE(SUM(total_qty * COALESCE(unit_retail_price, 0)), 0) as retail_value')->first();
         $result = $this->paginate($query->orderByDesc('i.id'), $filters);
         $result['summary'] = [
             'item_count' => (int) $summary->item_count,
+            'disabled_count' => (int) ($summary->disabled_count ?? 0),
             'stock_value' => round((float) $summary->stock_value, 2),
             'retail_value' => round((float) $summary->retail_value, 2),
         ];

@@ -6,22 +6,23 @@
           <section class="stock-content">
             <div class="stock-toolbar">
               <div class="stock-filters">
+                <ElInput v-model="stockFilters.keyword" class="keyword-input" clearable
+                  placeholder="搜索商品名 / 编码 / 生产厂家 / 条形码" @input="scheduleStockSearch"
+                  @keyup.enter="searchStocks" @clear="searchStocks">
+                  <template #prefix>
+                    <ArtSvgIcon icon="ri:search-line" />
+                  </template>
+                </ElInput>
                 <ElSelect v-model="stockFilters.category" class="category-select" clearable :value-on-clear="''"
-                  placeholder="全部" aria-label="商品类型" @change="searchStocks">
+                  placeholder="全部类型" aria-label="商品类型" @change="searchStocks">
                   <ElOption label="药品" value="drug" />
                   <ElOption v-for="type in ['西药', '中成药', '中药饮片', '中药颗粒']" :key="type" :label="type" :value="type" />
                   <ElOption label="医疗耗材" value="consumable" />
                 </ElSelect>
-                <ElInput v-model="stockFilters.keyword" class="keyword-input" clearable
-                  placeholder="商品名 / 编码 / 条形码 / 国药准字 / 医保码" @keyup.enter="searchStocks" />
-                <ElSelect v-model="stockFilters.manufacturer" class="manufacturer-select" clearable filterable
-                  :value-on-clear="''" placeholder="全部生产厂家" aria-label="生产厂家" @change="searchStocks">
-                  <ElOption v-for="name in stocks.manufacturers" :key="name" :label="name" :value="name" />
-                </ElSelect>
-                <ElSelect v-model="stockFilters.movement_type" class="reason-select" clearable :value-on-clear="''"
-                  placeholder="全部变动原因" aria-label="变动原因" @change="searchStocks">
-                  <ElOption v-for="option in movementOptions" :key="option.value" :label="option.label"
-                    :value="option.value" />
+                <ElSelect v-model="stockFilters.status" class="status-select" clearable :value-on-clear="''"
+                  placeholder="全部状态" aria-label="启用状态" @change="searchStocks">
+                  <ElOption label="启用中" value="enabled" />
+                  <ElOption label="已停用" value="disabled" />
                 </ElSelect>
                 <ElSelect v-model="stockFilters.warning" class="warning-select" clearable :value-on-clear="''"
                   placeholder="全部预警" aria-label="预警信息" @change="searchStocks">
@@ -29,7 +30,6 @@
                   <ElOption label="近效期" value="expiry" />
                   <ElOption label="已过期" value="expired" />
                 </ElSelect>
-                <ElButton type="primary" plain :loading="loading" @click="searchStocks">搜索</ElButton>
                 <ElButton @click="resetStockFilters">重置</ElButton>
               </div>
               <div class="stock-actions">
@@ -51,59 +51,98 @@
               </div>
             </div>
             <ElTable v-loading="loading" :data="stocks.list" border height="100%" class="stock-table"
-              @row-click="showStock" empty-text="暂无库存数据">
-              <ElTableColumn prop="item_code" label="编码" width="110" show-overflow-tooltip />
-              <ElTableColumn label="药品名" min-width="215" show-overflow-tooltip><template #default="{ row }">
-                  <ElButton link type="primary" @click.stop="showStock(row)">{{
-                    row.name
-                  }}</ElButton>
-                </template></ElTableColumn>
-              <ElTableColumn prop="type_label" label="类型" width="100" />
-              <ElTableColumn prop="specification" label="规格" min-width="145" show-overflow-tooltip />
-              <ElTableColumn prop="manufacturer" label="生产厂家" min-width="170" show-overflow-tooltip />
-              <ElTableColumn label="最近一次进价" width="130" align="right"><template #default="{ row }">{{
-                row.latest_purchase_price == null
-                  ? '--'
-                  : `¥${money(row.latest_purchase_price)}/${row.minimum_unit}`
-                  }}</template></ElTableColumn>
-              <ElTableColumn prop="retail_price" label="零售价" width="105" sortable :sort-method="(a: InventoryStock, b: InventoryStock) =>
+              :row-class-name="stockRowClassName" @row-click="showStock" empty-text="暂无库存数据">
+              <ElTableColumn label="药品 / 耗材" min-width="240">
+                <template #default="{ row }">
+                  <div class="item-primary-cell">
+                    <div class="item-name-line">
+                      <ElButton link type="primary" class="item-name-btn" @click.stop="showStock(row)">{{
+                        row.name
+                      }}</ElButton>
+                      <span class="item-type-pill">{{ row.type_label }}</span>
+                    </div>
+                    <div class="item-sub-line">
+                      <span>{{ row.item_code }}</span>
+                      <span v-if="row.manufacturer" class="item-sub-sep">·</span>
+                      <span v-if="row.manufacturer" class="item-manufacturer">{{ row.manufacturer }}</span>
+                    </div>
+                  </div>
+                </template>
+              </ElTableColumn>
+              <ElTableColumn prop="specification" label="规格" min-width="115" show-overflow-tooltip>
+                <template #default="{ row }">{{ row.specification || '--' }}</template>
+              </ElTableColumn>
+              <ElTableColumn prop="retail_price" label="售价 / 进价" width="148" sortable :sort-method="(a: InventoryStock, b: InventoryStock) =>
                 Number(a.retail_price ?? -1) - Number(b.retail_price ?? -1)
-                " align="right"><template #default="{ row }">{{
-                  row.retail_price == null ? '--' : `¥${money(row.retail_price)}`
-                }}</template></ElTableColumn>
-              <ElTableColumn label="拆零售价" width="105" align="right"><template #default="{ row }">{{
-                row.split_price == null ? '--' : `¥${money(row.split_price)}`
-                  }}</template></ElTableColumn>
-              <ElTableColumn prop="total_qty" label="库存总量" width="125" sortable :sort-method="(a: InventoryStock, b: InventoryStock) =>
-                Number(a.total_qty ?? -1) - Number(b.total_qty ?? -1)
-                " align="right"><template #default="{ row }">{{ quantity(row.total_qty) }}{{ row.minimum_unit
-                }}</template></ElTableColumn>
-              <ElTableColumn prop="saleable_qty" label="可售库存" width="125" sortable :sort-method="(a: InventoryStock, b: InventoryStock) =>
+                " align="right">
+                <template #default="{ row }">
+                  <div class="dual-metric-cell">
+                    <strong class="metric-main">{{
+                      row.retail_price == null ? '--' : `¥${money(row.retail_price)}`
+                    }}</strong>
+                    <span class="metric-sub">{{
+                      row.latest_purchase_price == null
+                        ? '进价 --'
+                        : `进价 ¥${money(row.latest_purchase_price)}/${row.minimum_unit}`
+                    }}</span>
+                  </div>
+                </template>
+              </ElTableColumn>
+              <ElTableColumn prop="saleable_qty" label="可售库存" width="136" sortable :sort-method="(a: InventoryStock, b: InventoryStock) =>
                 Number(a.saleable_qty ?? -1) - Number(b.saleable_qty ?? -1)
-                " align="right"><template #default="{ row }"><span :class="{
-                  'stock-warning': Number(row.saleable_qty) <= Number(row.warning_quantity)
-                }">{{ quantity(row.saleable_qty) }}{{ row.minimum_unit }}</span></template></ElTableColumn>
-              <ElTableColumn label="库存成本" width="120" align="right"><template #default="{ row }">¥{{
-                money(row.stock_value) }}</template></ElTableColumn>
-              <ElTableColumn prop="nearest_expiry_date" label="最近有效期" width="145" sortable><template
-                  #default="{ row }">{{
+                " align="right">
+                <template #default="{ row }">
+                  <div class="dual-metric-cell">
+                    <strong class="metric-main" :class="{
+                      'stock-warning': isRowEnabled(row) && Number(row.saleable_qty) <= Number(row.warning_quantity)
+                    }">{{ quantity(row.saleable_qty) }}{{ row.minimum_unit }}</strong>
+                    <span v-if="Number(row.total_qty) !== Number(row.saleable_qty)" class="metric-sub">
+                      总库存 {{ quantity(row.total_qty) }}{{ row.minimum_unit }}
+                    </span>
+                    <span v-else-if="isRowEnabled(row) && Number(row.saleable_qty) <= Number(row.warning_quantity)"
+                      class="metric-sub stock-warning">
+                      低于预警 {{ quantity(row.warning_quantity) }}
+                    </span>
+                  </div>
+                </template>
+              </ElTableColumn>
+              <ElTableColumn prop="nearest_expiry_date" label="最近有效期" width="122" align="center" sortable>
+                <template #default="{ row }">
+                  <span :class="expiryToneClass(row.nearest_expiry_date)">{{
                     row.nearest_expiry_date || '--'
-                  }}</template></ElTableColumn>
-              <ElTableColumn prop="daily_consumption" label="日均消耗" width="120" sortable :sort-method="(a: InventoryStock, b: InventoryStock) =>
-                Number(a.daily_consumption ?? -1) - Number(b.daily_consumption ?? -1)
-                " align="right"><template #default="{ row }">{{
-                  quantity(row.daily_consumption)
-                }}</template></ElTableColumn>
-              <ElTableColumn prop="turnover_days" label="周转天数" width="120" sortable :sort-method="(a: InventoryStock, b: InventoryStock) =>
-                Number(a.turnover_days ?? -1) - Number(b.turnover_days ?? -1)
-                " align="right"><template #default="{ row }">{{
-                  row.turnover_days ?? '--'
-                }}</template></ElTableColumn>
+                  }}</span>
+                </template>
+              </ElTableColumn>
+              <ElTableColumn label="状态" width="88" align="center">
+                <template #default="{ row }">
+                  <ElTag size="small" effect="light" :type="isRowEnabled(row) ? 'success' : 'info'">
+                    {{ isRowEnabled(row) ? '启用中' : '已停用' }}
+                  </ElTag>
+                </template>
+              </ElTableColumn>
+              <ElTableColumn label="操作" width="122" align="center" class-name="stock-action-col">
+                <template #default="{ row }">
+                  <div class="row-actions" @click.stop>
+                    <ElButton link type="primary" @click="showStock(row)">详情</ElButton>
+                    <ElButton v-if="canPermission('INVENTORY_RECEIPT')" link
+                      :type="isRowEnabled(row) ? 'danger' : 'success'"
+                      :loading="togglingItemId === row.id"
+                      @click="toggleRowEnabled(row)">
+                      {{ isRowEnabled(row) ? '停用' : '启用' }}
+                    </ElButton>
+                  </div>
+                </template>
+              </ElTableColumn>
             </ElTable>
             <div class="stock-footer">
-              <div class="stock-summary"><span>品种：<b>{{ stocks.summary.item_count }}</b>（不包括停用）</span><span>库内总成本：<b>¥{{
-                money(stocks.summary.stock_value) }}</b></span><span>总售价：<b>¥{{ money(stocks.summary.retail_value)
-                    }}</b></span>
+              <div class="stock-summary">
+                <span>在用 <b>{{ stocks.summary.item_count }}</b> 项</span>
+                <button v-if="(stocks.summary.disabled_count || 0) > 0" type="button" class="disabled-summary-pill"
+                  :class="{ active: stockFilters.status === 'disabled' }" @click="toggleDisabledFilter">
+                  已停用 <b>{{ stocks.summary.disabled_count }}</b> 项
+                </button>
+                <span>库内总成本：<b>¥{{ money(stocks.summary.stock_value) }}</b></span>
+                <span>总售价：<b>¥{{ money(stocks.summary.retail_value) }}</b></span>
               </div>
               <ElPagination v-model:current-page="stocks.page" v-model:page-size="stocks.size" :total="stocks.total"
                 :page-sizes="[20, 50, 100]" layout="total, prev, pager, next, sizes" @current-change="loadStocks"
@@ -114,98 +153,183 @@
       </ElTabPane>
       <ElTabPane v-for="tab in documentTabs" :key="tab.name" :label="tab.label" :name="tab.name">
         <ElScrollbar height="100%" view-style="height: 100%">
-          <section class="tab-content">
-            <div class="panel-header">
-              <div class="filter-row">
-                <ElSelect v-model="documentFilters[tab.type].status" clearable :value-on-clear="''" placeholder="全部状态"
-                  :aria-label="`${tab.label}状态`" @change="searchDocuments(tab.type)">
+          <section class="stock-content">
+            <div class="stock-toolbar">
+              <div class="stock-filters">
+                <ElInput v-model="documentFilters[tab.type].keyword" class="keyword-input" clearable
+                  :placeholder="tab.type === 'issue' ? '搜索单据号 / 领用科室' : '搜索单据号'"
+                  @input="scheduleDocumentSearch(tab.type)"
+                  @keyup.enter="searchDocuments(tab.type)" @clear="searchDocuments(tab.type)">
+                  <template #prefix>
+                    <ArtSvgIcon icon="ri:search-line" />
+                  </template>
+                </ElInput>
+                <ElSelect v-model="documentFilters[tab.type].status" class="status-select" clearable :value-on-clear="''"
+                  placeholder="全部状态" :aria-label="`${tab.label}状态`" @change="searchDocuments(tab.type)">
                   <ElOption v-for="option in documentStatusOptions" :key="option.value" :label="option.label"
                     :value="option.value" />
                 </ElSelect>
-                <ElButton v-if="tab.name !== 'purchase'" v-auth="tab.permission" :disabled="!tab.operation"
+                <ElButton @click="resetDocumentFilters(tab.type)">重置</ElButton>
+              </div>
+              <div class="stock-actions">
+                <ElDropdown v-if="tab.name === 'purchase' && canPermission('INVENTORY_RECEIPT')" trigger="click"
+                  placement="bottom-end" @command="handlePurchaseEntry">
+                  <ElButton type="primary" :disabled="submitting">
+                    新增采购入库
+                    <ArtSvgIcon icon="ri:arrow-down-s-line" class="purchase-arrow" />
+                  </ElButton>
+                  <template #dropdown>
+                    <ElDropdownMenu>
+                      <ElDropdownItem command="manual">手动入库</ElDropdownItem>
+                      <ElDropdownItem command="photo">拍单入库</ElDropdownItem>
+                      <ElDropdownItem command="excel">Excel导入</ElDropdownItem>
+                      <ElDropdownItem command="trace">码上放心入库</ElDropdownItem>
+                    </ElDropdownMenu>
+                  </template>
+                </ElDropdown>
+                <ElButton v-else-if="tab.name !== 'purchase'" v-auth="tab.permission" :disabled="!tab.operation"
                   type="primary" @click="openOperation(tab.operation)">
                   <ArtSvgIcon icon="ri:add-line" />新建{{ tab.label }}
                 </ElButton>
               </div>
-              <ElDropdown v-if="tab.name === 'purchase' && canPermission('INVENTORY_RECEIPT')" trigger="click"
-                placement="bottom-end" @command="handlePurchaseEntry">
-                <ElButton type="primary" :disabled="submitting">
-                  新增采购入库
-                  <ArtSvgIcon icon="ri:arrow-down-s-line" class="purchase-arrow" />
-                </ElButton>
-                <template #dropdown>
-                  <ElDropdownMenu>
-                    <ElDropdownItem command="manual">手动入库</ElDropdownItem>
-                    <ElDropdownItem command="photo">拍单入库</ElDropdownItem>
-                    <ElDropdownItem command="excel">Excel导入</ElDropdownItem>
-                    <ElDropdownItem command="trace">码上放心入库</ElDropdownItem>
-                  </ElDropdownMenu>
-                </template>
-              </ElDropdown>
             </div>
-            <ElTable v-loading="loading" :data="documents[tab.type].list" border empty-text="暂无业务单据">
-              <ElTableColumn prop="document_no" label="单据号" width="205" />
-              <ElTableColumn label="明细" min-width="230"><template #default="{ row }">{{ documentSummary(row)
-              }}</template>
+            <ElTable v-loading="loading" :data="documents[tab.type].list" border height="100%" class="stock-table"
+              :row-class-name="documentRowClassName" @row-click="showDocument" empty-text="暂无业务单据">
+              <ElTableColumn label="单据信息" min-width="260">
+                <template #default="{ row }">
+                  <div class="item-primary-cell">
+                    <div class="item-name-line">
+                      <ElButton link type="primary" class="item-name-btn" @click.stop="showDocument(row)">{{
+                        row.document_no
+                      }}</ElButton>
+                      <span v-if="row.items?.length" class="item-type-pill">共 {{ row.items.length }} 项</span>
+                    </div>
+                    <div class="item-sub-line">
+                      <span class="item-manufacturer">{{ documentSummary(row) }}</span>
+                    </div>
+                  </div>
+                </template>
               </ElTableColumn>
-              <ElTableColumn v-if="tab.type === 'issue'" prop="department_name" label="领用科室" width="130" />
-              <ElTableColumn label="金额" width="105" align="right"><template #default="{ row }">¥{{
-                money(row.total_amount) }}</template></ElTableColumn>
-              <ElTableColumn label="状态" width="110" align="center"><template #default="{ row }">
-                  <ElTag :type="documentStatusTag(row.status)">{{
+              <ElTableColumn v-if="tab.type === 'issue'" prop="department_name" label="领用科室" width="130"
+                show-overflow-tooltip>
+                <template #default="{ row }">{{ row.department_name || '--' }}</template>
+              </ElTableColumn>
+              <ElTableColumn label="单据金额" width="130" align="right">
+                <template #default="{ row }">
+                  <strong class="metric-main">¥{{ money(row.total_amount) }}</strong>
+                </template>
+              </ElTableColumn>
+              <ElTableColumn prop="created_at" label="创建时间" width="168" align="center">
+                <template #default="{ row }">
+                  <span class="metric-time">{{ row.created_at || '--' }}</span>
+                </template>
+              </ElTableColumn>
+              <ElTableColumn label="状态" width="96" align="center">
+                <template #default="{ row }">
+                  <ElTag size="small" effect="light" :type="documentStatusTag(row.status)">{{
                     documentStatusLabel(row.status)
                   }}</ElTag>
-                </template></ElTableColumn>
-              <ElTableColumn prop="created_at" label="创建时间" width="170" />
-              <ElTableColumn label="操作" width="230" fixed="right">
+                </template>
+              </ElTableColumn>
+              <ElTableColumn label="操作" width="175" align="center" class-name="stock-action-col">
                 <template #default="{ row }">
-                  <ElButton link type="primary" @click="showDocument(row)">详情</ElButton>
-                  <ElButton v-if="tab.type === 'issue' && row.status === 'draft'" link type="success"
-                    @click="documentAction(tab.type, row, 'complete')">完成</ElButton>
-                  <ElButton v-if="
-                    ['damage', 'count'].includes(tab.type) &&
-                    ['draft', 'rejected'].includes(row.status)
-                  " link type="success" @click="documentAction(tab.type, row, 'submit')">提交</ElButton>
-                  <ElButton v-if="['damage', 'count'].includes(tab.type) && row.status === 'submitted'" v-auth="tab.type === 'damage' ? 'INVENTORY_DAMAGE_APPROVE' : 'INVENTORY_COUNT_APPROVE'
-                    " link type="success" @click="documentAction(tab.type, row, 'approve')">审核</ElButton>
-                  <ElButton v-if="['draft', 'inspected', 'submitted', 'rejected'].includes(row.status)" link
-                    type="danger" @click="documentAction(tab.type, row, 'cancel')">取消</ElButton>
+                  <div class="row-actions" @click.stop>
+                    <ElButton link type="primary" @click="showDocument(row)">详情</ElButton>
+                    <ElButton v-if="tab.type === 'issue' && row.status === 'draft'" link type="success"
+                      @click="documentAction(tab.type, row, 'complete')">完成</ElButton>
+                    <ElButton v-if="
+                      ['damage', 'count'].includes(tab.type) &&
+                      ['draft', 'rejected'].includes(row.status)
+                    " link type="success" @click="documentAction(tab.type, row, 'submit')">提交</ElButton>
+                    <ElButton v-if="['damage', 'count'].includes(tab.type) && row.status === 'submitted'" v-auth="tab.type === 'damage' ? 'INVENTORY_DAMAGE_APPROVE' : 'INVENTORY_COUNT_APPROVE'
+                      " link type="success" @click="documentAction(tab.type, row, 'approve')">审核</ElButton>
+                    <ElButton v-if="['draft', 'inspected', 'submitted', 'rejected'].includes(row.status)" link
+                      type="danger" @click="documentAction(tab.type, row, 'cancel')">取消</ElButton>
+                  </div>
                 </template>
               </ElTableColumn>
             </ElTable>
-            <ElPagination v-model:current-page="documents[tab.type].page" :page-size="documents[tab.type].size"
-              :total="documents[tab.type].total" layout="total, prev, pager, next"
-              @current-change="loadDocuments(tab.type)" />
+            <div class="stock-footer">
+              <div class="stock-summary">
+                <span>共 <b>{{ documents[tab.type].total }}</b> 笔{{ tab.label }}单</span>
+                <span>本页合计金额：<b>¥{{ money(documentPageAmount(tab.type)) }}</b></span>
+              </div>
+              <ElPagination v-model:current-page="documents[tab.type].page" v-model:page-size="documents[tab.type].size"
+                :total="documents[tab.type].total" :page-sizes="[20, 50, 100]" layout="total, prev, pager, next, sizes"
+                @current-change="loadDocuments(tab.type)" @size-change="searchDocuments(tab.type)" />
+            </div>
           </section>
         </ElScrollbar>
       </ElTabPane>
 
       <ElTabPane v-if="canPermission('INVENTORY_SUPPLIER')" label="供应商" name="supplier">
         <ElScrollbar height="100%" view-style="height: 100%">
-          <section class="tab-content">
-            <div class="panel-header">
-              <div class="filter-row">
-                <ElInput v-model="supplierKeyword" clearable placeholder="供应商名称 / 编码" @keyup.enter="searchSuppliers" />
-                <ElButton @click="searchSuppliers">搜索</ElButton>
+          <section class="stock-content">
+            <div class="stock-toolbar">
+              <div class="stock-filters">
+                <ElInput v-model="supplierKeyword" class="keyword-input" clearable placeholder="搜索供应商名称 / 编码"
+                  @input="scheduleSupplierSearch" @keyup.enter="searchSuppliers" @clear="searchSuppliers">
+                  <template #prefix>
+                    <ArtSvgIcon icon="ri:search-line" />
+                  </template>
+                </ElInput>
+                <ElButton @click="resetSuppliers">重置</ElButton>
               </div>
-              <ElButton v-auth="'INVENTORY_SUPPLIER'" type="primary" @click="supplierDialogVisible = true">新增供应商
-              </ElButton>
+              <div class="stock-actions">
+                <ElButton v-auth="'INVENTORY_SUPPLIER'" type="primary" @click="supplierDialogVisible = true">
+                  <ArtSvgIcon icon="ri:add-line" />新增供应商
+                </ElButton>
+              </div>
             </div>
-            <ElTable v-loading="loading" :data="suppliers.list" border empty-text="暂无供应商">
-              <ElTableColumn prop="supplier_code" label="编码" width="140" />
-              <ElTableColumn prop="supplier_name" label="供应商" min-width="200" />
-              <ElTableColumn prop="uscc" label="统一信用代码" width="190" />
-              <ElTableColumn prop="license_no" label="许可证" width="180" />
-              <ElTableColumn prop="qualification_valid_to" label="最近资质有效期" width="145" />
-              <ElTableColumn label="状态" width="90"><template #default="{ row }">
-                  <ElTag :type="row.status === 1 ? 'success' : 'info'">{{
-                    row.status === 1 ? '启用' : '停用'
+            <ElTable v-loading="loading" :data="suppliers.list" border height="100%" class="stock-table"
+              :row-class-name="supplierRowClassName" empty-text="暂无供应商">
+              <ElTableColumn label="供应商" min-width="230">
+                <template #default="{ row }">
+                  <div class="item-primary-cell">
+                    <div class="item-name-line">
+                      <strong class="supplier-name">{{ row.supplier_name }}</strong>
+                    </div>
+                    <div class="item-sub-line">
+                      <span>{{ row.supplier_code || '--' }}</span>
+                      <template v-if="row.contact_name || row.contact_phone">
+                        <span class="item-sub-sep">·</span>
+                        <span class="item-manufacturer">{{
+                          [row.contact_name, row.contact_phone].filter(Boolean).join(' ')
+                        }}</span>
+                      </template>
+                    </div>
+                  </div>
+                </template>
+              </ElTableColumn>
+              <ElTableColumn prop="uscc" label="统一信用代码" min-width="185" show-overflow-tooltip>
+                <template #default="{ row }">{{ row.uscc || '--' }}</template>
+              </ElTableColumn>
+              <ElTableColumn prop="license_no" label="许可证号" min-width="165" show-overflow-tooltip>
+                <template #default="{ row }">{{ row.license_no || '--' }}</template>
+              </ElTableColumn>
+              <ElTableColumn prop="qualification_valid_to" label="最近资质有效期" width="136" align="center">
+                <template #default="{ row }">
+                  <span :class="expiryToneClass(row.qualification_valid_to)">{{
+                    row.qualification_valid_to || '--'
+                  }}</span>
+                </template>
+              </ElTableColumn>
+              <ElTableColumn label="状态" width="90" align="center">
+                <template #default="{ row }">
+                  <ElTag size="small" effect="light" :type="row.status === 1 ? 'success' : 'info'">{{
+                    row.status === 1 ? '启用中' : '已停用'
                   }}</ElTag>
-                </template></ElTableColumn>
+                </template>
+              </ElTableColumn>
             </ElTable>
-            <ElPagination v-model:current-page="suppliers.page" v-model:page-size="suppliers.size"
-              :total="suppliers.total" layout="total, prev, pager, next, sizes" @current-change="loadSuppliers"
-              @size-change="searchSuppliers" />
+            <div class="stock-footer">
+              <div class="stock-summary">
+                <span>共 <b>{{ suppliers.total }}</b> 家供应商</span>
+              </div>
+              <ElPagination v-model:current-page="suppliers.page" v-model:page-size="suppliers.size"
+                :total="suppliers.total" :page-sizes="[20, 50, 100]" layout="total, prev, pager, next, sizes"
+                @current-change="loadSuppliers" @size-change="searchSuppliers" />
+            </div>
           </section>
         </ElScrollbar>
       </ElTabPane>
@@ -314,15 +438,17 @@
     </ElDialog>
 
     <InventoryDetailDrawer v-model:visible="stockDetailVisible" :item-id="selectedStock?.id"
-      :can-edit="canPermission('INVENTORY_RECEIPT')" @saved="loadStocks" />
+      :can-edit="canPermission('INVENTORY_RECEIPT')" @saved="handleDetailSaved" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
+import dayjs from 'dayjs'
 import { useWorkspaceStore } from '@/store/modules/workspace'
+import { useSidebarBadgeStore } from '@/store/modules/sidebarBadge'
 import InventoryOperationDialog from './components/InventoryOperationDialog.vue'
 import InventoryDetailDrawer from './components/InventoryDetailDrawer.vue'
 import {
@@ -335,7 +461,8 @@ import {
   fetchInventoryStocks,
   fetchInventorySuppliers,
   inspectInventoryReceipt,
-  runInventoryDocumentAction
+  runInventoryDocumentAction,
+  updateInventoryItemDetail
 } from '@/api/inventory'
 import type {
   InventoryBatchStock,
@@ -356,6 +483,7 @@ defineOptions({ name: 'InventoryWorkbench' })
 
 const router = useRouter()
 const workspaceStore = useWorkspaceStore()
+const sidebarBadgeStore = useSidebarBadgeStore()
 const canPermission = (permission: string) => {
   return [...workspaceStore.permissions, ...workspaceStore.buttons].includes(permission)
 }
@@ -364,17 +492,17 @@ const emptyPage = <T,>(): PageResult<T> => ({ list: [], page: 1, size: 20, total
 const activeName = ref('overview')
 const loading = ref(false)
 const submitting = ref(false)
+const togglingItemId = ref<number | null>(null)
 const errorMessage = ref('')
 const stockFilters = reactive({
   category: '',
   keyword: '',
-  manufacturer: '',
-  movement_type: '',
+  status: '',
   warning: ''
 })
 const stocks = reactive<InventoryStockPage>({
   ...emptyPage<InventoryStock>(),
-  summary: { item_count: 0, stock_value: 0, retail_value: 0 },
+  summary: { item_count: 0, disabled_count: 0, stock_value: 0, retail_value: 0 },
   manufacturers: []
 })
 const supplierKeyword = ref('')
@@ -389,11 +517,11 @@ const documents = reactive<Record<InventoryDocumentType, PageResult<InventoryDoc
   damage: emptyPage(),
   count: emptyPage()
 })
-const documentFilters = reactive<Record<InventoryDocumentType, { status: string }>>({
-  receipt: { status: '' },
-  issue: { status: '' },
-  damage: { status: '' },
-  count: { status: '' }
+const documentFilters = reactive<Record<InventoryDocumentType, { status: string; keyword: string }>>({
+  receipt: { status: '', keyword: '' },
+  issue: { status: '', keyword: '' },
+  damage: { status: '', keyword: '' },
+  count: { status: '', keyword: '' }
 })
 
 const documentTabs = computed(() =>
@@ -477,57 +605,134 @@ const captureError = (error: unknown) => {
   errorMessage.value = error instanceof Error ? error.message : '库存数据加载失败，请稍后重试'
 }
 
+let stockSearchTimer: number | null = null
+let supplierSearchTimer: number | null = null
+const documentSearchTimers: Partial<Record<InventoryDocumentType, number>> = {}
+let stockRequestVersion = 0
+let supplierRequestVersion = 0
+const documentRequestVersions: Record<InventoryDocumentType, number> = {
+  receipt: 0,
+  issue: 0,
+  damage: 0,
+  count: 0
+}
+
+const clearStockSearchTimer = () => {
+  if (stockSearchTimer !== null) {
+    window.clearTimeout(stockSearchTimer)
+    stockSearchTimer = null
+  }
+}
+const clearDocumentSearchTimer = (type: InventoryDocumentType) => {
+  const timer = documentSearchTimers[type]
+  if (timer !== undefined) {
+    window.clearTimeout(timer)
+    delete documentSearchTimers[type]
+  }
+}
+const clearSupplierSearchTimer = () => {
+  if (supplierSearchTimer !== null) {
+    window.clearTimeout(supplierSearchTimer)
+    supplierSearchTimer = null
+  }
+}
+
 const loadStocks = async () => {
+  const version = ++stockRequestVersion
   loading.value = true
   errorMessage.value = ''
   try {
-    Object.assign(
-      stocks,
-      await fetchInventoryStocks({
-        page: stocks.page,
-        size: stocks.size,
-        keyword: stockFilters.keyword.trim() || undefined,
-        item_type: ['drug', 'consumable'].includes(stockFilters.category)
+    const res = await fetchInventoryStocks({
+      page: stocks.page,
+      size: stocks.size,
+      keyword: stockFilters.keyword.trim() || undefined,
+      item_type: ['drug', 'consumable'].includes(stockFilters.category)
+        ? stockFilters.category
+        : undefined,
+      drug_type:
+        stockFilters.category && !['drug', 'consumable'].includes(stockFilters.category)
           ? stockFilters.category
           : undefined,
-        drug_type:
-          stockFilters.category && !['drug', 'consumable'].includes(stockFilters.category)
-            ? stockFilters.category
-            : undefined,
-        manufacturer: stockFilters.manufacturer || undefined,
-        movement_type: stockFilters.movement_type || undefined,
-        warning: stockFilters.warning || undefined
-      })
-    )
+      status: stockFilters.status || undefined,
+      warning: stockFilters.warning || undefined
+    })
+    if (version !== stockRequestVersion) return
+    Object.assign(stocks, res)
   } catch (error) {
-    captureError(error)
+    if (version === stockRequestVersion) captureError(error)
   } finally {
-    loading.value = false
+    if (version === stockRequestVersion) loading.value = false
   }
 }
 const searchStocks = () => {
+  clearStockSearchTimer()
   stocks.page = 1
   return loadStocks()
 }
+const scheduleStockSearch = () => {
+  clearStockSearchTimer()
+  stockSearchTimer = window.setTimeout(() => {
+    stockSearchTimer = null
+    void searchStocks()
+  }, 240)
+}
 const resetStockFilters = () => {
+  clearStockSearchTimer()
   Object.assign(stockFilters, {
     category: '',
     keyword: '',
-    manufacturer: '',
-    movement_type: '',
+    status: '',
     warning: ''
   })
   return searchStocks()
 }
-const movementOptions = [
-  { value: 'receipt', label: '采购入库' },
-  { value: 'issue', label: '领用' },
-  { value: 'damage', label: '报损' },
-  { value: 'count_gain', label: '盘盈' },
-  { value: 'count_loss', label: '盘亏' },
-  { value: 'dispense', label: '发药' },
-  { value: 'opening', label: '期初入库' }
-]
+const isRowEnabled = (row: InventoryStock) => Boolean(Number(row.enabled))
+const stockRowClassName = ({ row }: { row: InventoryStock }) =>
+  isRowEnabled(row) ? '' : 'is-disabled-row'
+const expiryToneClass = (date?: string | null) => {
+  if (!date) return 'metric-muted'
+  const diffDays = dayjs(date).startOf('day').diff(dayjs().startOf('day'), 'day')
+  if (diffDays < 0) return 'expiry-danger'
+  if (diffDays <= 90) return 'expiry-warning'
+  return ''
+}
+const toggleDisabledFilter = () => {
+  stockFilters.status = stockFilters.status === 'disabled' ? '' : 'disabled'
+  void searchStocks()
+}
+const handleDetailSaved = () => {
+  void loadStocks()
+  void sidebarBadgeStore.refresh(true)
+}
+const toggleRowEnabled = async (row: InventoryStock) => {
+  if (togglingItemId.value !== null) return
+  const nextEnabled = !isRowEnabled(row)
+  try {
+    await ElMessageBox.confirm(
+      nextEnabled
+        ? `确认重新启用「${row.name}」吗？`
+        : `停用后「${row.name}」将不再计入在用品种，也不会参与常规预警，确认停用吗？`,
+      nextEnabled ? '确认启用' : '确认停用',
+      {
+        type: nextEnabled ? 'info' : 'warning',
+        confirmButtonText: nextEnabled ? '确认启用' : '确认停用'
+      }
+    )
+  } catch {
+    return
+  }
+  togglingItemId.value = row.id
+  try {
+    await updateInventoryItemDetail(row.id, { enabled: nextEnabled })
+    ElMessage.success(nextEnabled ? '已重新启用' : '已停用')
+    await loadStocks()
+    void sidebarBadgeStore.refresh(true)
+  } catch (error) {
+    ElMessage.error(error instanceof Error ? error.message : '状态更新失败，请重试')
+  } finally {
+    togglingItemId.value = null
+  }
+}
 const addStockAction = (command: string) => {
   if (command === 'consumable') itemDialogVisible.value = true
   else if (command === 'drug') router.push('/drug/list')
@@ -566,40 +771,82 @@ const showStock = (row: InventoryStock) => {
   stockDetailVisible.value = true
 }
 const loadDocuments = async (type: InventoryDocumentType) => {
+  const version = ++documentRequestVersions[type]
   loading.value = true
   errorMessage.value = ''
   try {
-    assignPage(
-      documents[type],
-      await fetchInventoryDocuments(type, {
-        page: documents[type].page,
-        size: documents[type].size,
-        status: documentFilters[type].status || undefined
-      })
-    )
+    const res = await fetchInventoryDocuments(type, {
+      page: documents[type].page,
+      size: documents[type].size,
+      keyword: documentFilters[type].keyword.trim() || undefined,
+      status: documentFilters[type].status || undefined
+    })
+    if (version !== documentRequestVersions[type]) return
+    assignPage(documents[type], res)
   } catch (error) {
-    captureError(error)
+    if (version === documentRequestVersions[type]) captureError(error)
   } finally {
-    loading.value = false
+    if (version === documentRequestVersions[type]) loading.value = false
   }
 }
 const searchDocuments = (type: InventoryDocumentType) => {
+  clearDocumentSearchTimer(type)
   documents[type].page = 1
   return loadDocuments(type)
 }
+const scheduleDocumentSearch = (type: InventoryDocumentType) => {
+  clearDocumentSearchTimer(type)
+  documentSearchTimers[type] = window.setTimeout(() => {
+    delete documentSearchTimers[type]
+    void searchDocuments(type)
+  }, 240)
+}
+const resetDocumentFilters = (type: InventoryDocumentType) => {
+  clearDocumentSearchTimer(type)
+  documentFilters[type].keyword = ''
+  documentFilters[type].status = ''
+  return searchDocuments(type)
+}
+const documentPageAmount = (type: InventoryDocumentType) =>
+  documents[type].list.reduce((sum, item) => sum + Number(item.total_amount || 0), 0)
+const documentRowClassName = ({ row }: { row: InventoryDocument }) =>
+  row.status === 'cancelled' ? 'is-disabled-row' : ''
+const supplierRowClassName = ({ row }: { row: InventorySupplier }) =>
+  row.status === 1 ? '' : 'is-disabled-row'
 const loadSuppliers = async () => {
-  assignPage(
-    suppliers,
-    await fetchInventorySuppliers({
+  const version = ++supplierRequestVersion
+  loading.value = true
+  errorMessage.value = ''
+  try {
+    const res = await fetchInventorySuppliers({
       page: suppliers.page,
       size: suppliers.size,
-      keyword: supplierKeyword.value || undefined
+      keyword: supplierKeyword.value.trim() || undefined
     })
-  )
+    if (version !== supplierRequestVersion) return
+    assignPage(suppliers, res)
+  } catch (error) {
+    if (version === supplierRequestVersion) captureError(error)
+  } finally {
+    if (version === supplierRequestVersion) loading.value = false
+  }
 }
 const searchSuppliers = () => {
+  clearSupplierSearchTimer()
   suppliers.page = 1
-  return refreshCurrent()
+  return loadSuppliers()
+}
+const scheduleSupplierSearch = () => {
+  clearSupplierSearchTimer()
+  supplierSearchTimer = window.setTimeout(() => {
+    supplierSearchTimer = null
+    void searchSuppliers()
+  }, 240)
+}
+const resetSuppliers = () => {
+  clearSupplierSearchTimer()
+  supplierKeyword.value = ''
+  return searchSuppliers()
 }
 
 const handleTabChange = async (name: string | number) => {
@@ -810,6 +1057,13 @@ const documentSummary = (document: InventoryDocument) =>
     )
     .join('；') || '无明细'
 onMounted(loadStocks)
+onBeforeUnmount(() => {
+  clearStockSearchTimer()
+  clearSupplierSearchTimer()
+  ;(['receipt', 'issue', 'damage', 'count'] as InventoryDocumentType[]).forEach(
+    clearDocumentSearchTimer
+  )
+})
 </script>
 
 <style scoped lang="scss">
@@ -913,24 +1167,20 @@ onMounted(loadStocks)
 }
 
 .category-select {
-  flex: 0 0 128px;
-  width: 128px;
+  flex: 0 0 118px;
+  width: 118px;
 }
 
 .keyword-input {
-  width: clamp(240px, 25vw, 480px);
+  width: clamp(220px, 24vw, 340px);
 }
 
-.manufacturer-select {
-  width: 150px;
-}
-
-.reason-select {
-  width: 135px;
+.status-select {
+  width: 112px;
 }
 
 .warning-select {
-  width: 115px;
+  width: 112px;
 }
 
 .stock-table {
@@ -942,17 +1192,143 @@ onMounted(loadStocks)
   cursor: pointer;
 }
 
+.stock-table :deep(.el-table__row.is-disabled-row > td:not(.stock-action-col)) {
+  opacity: 0.56;
+}
+
 .stock-table :deep(.el-table__cell) {
-  height: 52px;
-  padding: 8px 0;
+  padding: 9px 0;
   font-size: 13px;
 }
 
 .stock-table :deep(th.el-table__cell) {
   height: 42px;
-  background: var(--el-fill-color-light);
   color: var(--el-text-color-secondary);
-  font-weight: 400;
+  font-weight: 500;
+}
+
+.item-primary-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.item-name-line {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.item-name-btn {
+  padding: 0;
+  height: auto;
+  font-weight: 500;
+}
+
+.item-type-pill {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--el-text-color-secondary);
+  background: var(--el-fill-color-light);
+  border-radius: 4px;
+}
+
+.item-sub-line {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  min-width: 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--el-text-color-secondary);
+}
+
+.item-manufacturer {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item-sub-sep {
+  opacity: 0.6;
+}
+
+.dual-metric-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+  font-variant-numeric: tabular-nums;
+}
+
+.metric-main {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--el-text-color-primary);
+}
+
+.metric-sub {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--el-text-color-secondary);
+}
+
+.metric-muted {
+  color: var(--el-text-color-placeholder);
+}
+
+.metric-time {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--el-text-color-secondary);
+}
+
+.supplier-name {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--el-text-color-primary);
+}
+
+.expiry-warning {
+  color: var(--el-color-warning);
+  font-weight: 500;
+}
+
+.expiry-danger {
+  color: var(--el-color-danger);
+  font-weight: 600;
+}
+
+.row-actions {
+  display: inline-flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: center;
+}
+
+.disabled-summary-pill {
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  padding: 2px 8px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+  cursor: pointer;
+  background: var(--el-fill-color-light);
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 999px;
+  transition: border-color 0.16s ease, color 0.16s ease;
+
+  &:hover,
+  &.active {
+    color: var(--el-color-primary);
+    border-color: var(--el-color-primary-light-5);
+  }
 }
 
 .stock-table :deep(.el-button.is-link) {

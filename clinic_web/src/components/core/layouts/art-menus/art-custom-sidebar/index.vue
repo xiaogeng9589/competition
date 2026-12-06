@@ -14,10 +14,24 @@
         class="nav-item"
         :class="{ 'is-active': index === activeIndex }"
         @click="handleNav(item)"
-        @mouseenter="showTip($event, formatMenuTitle(item.meta.title))"
+        @mouseenter="showTip($event, item)"
         @mouseleave="hideTip"
       >
-        <ArtSvgIcon :icon="item.meta.icon" class="nav-icon" />
+        <div class="nav-icon-wrap">
+          <ArtSvgIcon :icon="item.meta.icon" class="nav-icon" />
+          <span
+            v-if="badgeOf(item).mode === 'count'"
+            class="nav-badge-count"
+            :class="[`is-${badgeOf(item).tone}`, { 'is-wide': badgeOf(item).text.length > 1 }]"
+          >
+            {{ badgeOf(item).text }}
+          </span>
+          <span
+            v-else-if="badgeOf(item).mode === 'dot'"
+            class="nav-badge-dot"
+            :class="`is-${badgeOf(item).tone}`"
+          />
+        </div>
         <span class="nav-label">{{ formatMenuTitle(item.meta.title) }}</span>
       </div>
     </ElScrollbar>
@@ -31,17 +45,22 @@
       :style="{ top: tipState.top + 'px', left: tipState.left + 'px' }"
     >
       <span class="tip-arrow" />
-      {{ tipState.text }}
+      <span class="tip-title">{{ tipState.text }}</span>
+      <span v-if="tipState.badgeText" class="tip-badge" :class="`is-${tipState.badgeTone}`">
+        {{ tipState.badgeText }}
+      </span>
     </div>
   </Teleport>
 </template>
 
 <script setup lang="ts">
-  import { computed, reactive, ref, onMounted, nextTick } from 'vue'
+  import { computed, reactive, ref, onMounted, onUnmounted, nextTick, watch } from 'vue'
   import { useRoute } from 'vue-router'
   import { storeToRefs } from 'pinia'
   import { useMenuStore } from '@/store/modules/menu'
   import { useSettingStore } from '@/store/modules/setting'
+  import { useSidebarBadgeStore } from '@/store/modules/sidebarBadge'
+  import { useWorkspaceStore } from '@/store/modules/workspace'
   import { handleMenuJump } from '@/utils/navigation'
   import { findActiveSidebarMenu, formatMenuTitle } from '@/utils/router'
   import type { AppRouteRecord } from '@/types/router'
@@ -50,6 +69,8 @@
 
   const route = useRoute()
   const menuStore = useMenuStore()
+  const workspaceStore = useWorkspaceStore()
+  const sidebarBadgeStore = useSidebarBadgeStore()
   const { isDark } = storeToRefs(useSettingStore())
 
   const navItems = computed(() => menuStore.menuList.filter((menu) => !menu.meta.isHide))
@@ -62,7 +83,24 @@
 
   // 首次挂载后才启用过渡，避免初次渲染从顶部滑入
   const isMounted = ref(false)
-  onMounted(() => nextTick(() => (isMounted.value = true)))
+  onMounted(() => {
+    nextTick(() => (isMounted.value = true))
+    sidebarBadgeStore.startPolling()
+  })
+
+  onUnmounted(() => {
+    sidebarBadgeStore.stopPolling()
+  })
+
+  // 路由切换或工作空间变化时自动刷新未处理角标
+  watch(
+    () => [route.fullPath, workspaceStore.type, workspaceStore.current?.clinic_id],
+    () => {
+      void sidebarBadgeStore.refresh()
+    }
+  )
+
+  const badgeOf = (item: AppRouteRecord) => sidebarBadgeStore.getBadgeForPath(item.path)
 
   // 选中块与导航项同起点，顶部齐平内容主容器
   const indicatorStyle = computed(() => {
@@ -75,13 +113,23 @@
     }
   })
 
-  const tipState = reactive({ show: false, text: '', top: 0, left: 0 })
+  const tipState = reactive({
+    show: false,
+    text: '',
+    badgeText: '',
+    badgeTone: 'danger' as 'danger' | 'warning',
+    top: 0,
+    left: 0
+  })
 
-  const showTip = (event: MouseEvent, text: string) => {
+  const showTip = (event: MouseEvent, item: AppRouteRecord) => {
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+    const badge = badgeOf(item)
     tipState.top = rect.top + rect.height / 2
     tipState.left = rect.right + 12
-    tipState.text = text
+    tipState.text = formatMenuTitle(item.meta.title)
+    tipState.badgeText = badge.tipText
+    tipState.badgeTone = badge.tone
     tipState.show = true
   }
 
@@ -189,10 +237,67 @@
         border-color 0.2s ease,
         box-shadow 0.2s ease;
 
+      .nav-icon-wrap {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+      }
+
       .nav-icon {
         flex-shrink: 0;
         font-size: 20px;
         transition: transform 0.22s cubic-bezier(0.34, 1.25, 0.64, 1);
+      }
+
+      .nav-badge-count {
+        position: absolute;
+        top: -5px;
+        right: -10px;
+        z-index: 2;
+        box-sizing: border-box;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 14px;
+        height: 14px;
+        padding: 0 3.5px;
+        font-size: 9px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        line-height: 1;
+        color: #fff;
+        letter-spacing: -0.02em;
+        pointer-events: none;
+        background: #ef4444;
+        border: 0;
+        border-radius: 999px;
+
+        &.is-wide {
+          right: -13px;
+          padding: 0 4px;
+        }
+
+        &.is-warning {
+          background: #f59e0b;
+        }
+      }
+
+      .nav-badge-dot {
+        position: absolute;
+        top: -1px;
+        right: -4px;
+        z-index: 2;
+        width: 6px;
+        height: 6px;
+        pointer-events: none;
+        background: #ef4444;
+        border: 0;
+        border-radius: 50%;
+
+        &.is-warning {
+          background: #f59e0b;
+        }
       }
 
       .nav-label {
@@ -269,6 +374,9 @@
 
     position: fixed;
     z-index: 9999;
+    display: inline-flex;
+    gap: 8px;
+    align-items: center;
     padding: 6px 12px;
     font-size: 12px;
     line-height: 1.4;
@@ -285,6 +393,20 @@
       opacity 0.16s,
       transform 0.16s;
     transform: translateY(-50%) translateX(-4px);
+
+    .tip-badge {
+      padding: 1px 6px;
+      font-size: 11px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: #fff;
+      background: linear-gradient(135deg, #ff6370 0%, #ef4444 100%);
+      border-radius: 999px;
+
+      &.is-warning {
+        background: linear-gradient(135deg, #fb923c 0%, #f97316 100%);
+      }
+    }
 
     &.is-visible {
       opacity: 1;

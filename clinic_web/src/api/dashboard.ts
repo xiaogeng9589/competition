@@ -85,8 +85,30 @@ export interface DashboardOverview {
   todos: DashboardTodoItem[]
 }
 
+export interface SidebarBadgeCounts {
+  patient: number
+  register: number
+  outpatient: number
+  inventory: number
+  pharmacy: number
+  execution: number
+  finance: number
+}
+
+export interface SidebarBadges {
+  updated_at: string
+  counts: SidebarBadgeCounts
+  total: number
+}
+
 export const fetchDashboardOverview = (range: DashboardRevenueRange = '7d') =>
   request.get<DashboardOverview>({
     url: '/api/dashboard/overview',
     params: { range }
+  })
+
+export const fetchSidebarBadges = () =>
+  request.get<SidebarBadges>({
+    url: '/api/dashboard/sidebar-badges',
+    showErrorMessage: false
   })

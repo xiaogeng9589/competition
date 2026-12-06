@@ -81,6 +81,15 @@ test('register and profile API helpers send expected methods and surface validat
   assert.equal(cancelled.register.status, 4)
   assert.ok(calls[2].url.endsWith('/registers/9/cancel'))
 })
+test('asset URL resolver and photo labels handle relative and absolute paths', () => {
+  const { resolveAssetUrl, photoTypeLabel } = load('api/portal.ts', {})
+  assert.equal(resolveAssetUrl(''), '')
+  assert.equal(resolveAssetUrl('/storage/avatars/1/doc.jpg'), 'http://127.0.0.1:3006/storage/avatars/1/doc.jpg')
+  assert.equal(resolveAssetUrl('https://cdn.example.com/a.png'), 'https://cdn.example.com/a.png')
+  assert.equal(photoTypeLabel('front'), '门面照片')
+  assert.equal(photoTypeLabel('interior'), '室内照片')
+  assert.equal(photoTypeLabel('other'), '其他照片')
+})
 test('all pages, TDesign imports, tab icons and UI regression guards pass', () => {
   const app = JSON.parse(fs.readFileSync(path.join(root, 'app.json'), 'utf8'))
   const forbiddenTags = ['<t-button', '<t-input', '<t-cell', '<t-tag', '<t-empty', '<t-checkbox', '<t-textarea']

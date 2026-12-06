@@ -76,20 +76,35 @@
           </div>
         </ArtIconButton>
 
-        <!-- 聊天按钮 -->
-        <ArtIconButton
+        <!-- AI 身边医生 · 患者咨询接管按钮 -->
+        <ElTooltip
           v-if="shouldShowChat && isClinicWorkspace"
-          icon="ri:message-3-line"
-          class="chat-button relative"
-          @click="openChat"
+          :content="
+            patientHandoffStore.pendingCount > 0
+              ? patientHandoffStore.hasRedCard
+                ? `AI 身边医生红牌预警：有 ${patientHandoffStore.pendingCount} 条患者咨询待人工接管`
+                : `AI 身边医生：有 ${patientHandoffStore.pendingCount} 条患者咨询待人工接管`
+              : 'AI 身边医生 · 患者咨询接管'
+          "
+          placement="bottom"
         >
-          <div
-            v-if="chatStore.totalUnreadCount > 0"
-            class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-danger text-white text-[10px] flex items-center justify-center rounded-full border-2 border-background font-bold"
+          <ArtIconButton
+            icon="ri:message-3-line"
+            class="chat-button relative"
+            :class="{
+              'is-urgent-handoff': patientHandoffStore.pendingCount > 0,
+              'is-red-card': patientHandoffStore.hasRedCard
+            }"
+            @click="openChat"
           >
-            {{ chatStore.totalUnreadCount > 99 ? '99+' : chatStore.totalUnreadCount }}
-          </div>
-        </ArtIconButton>
+            <div
+              v-if="patientHandoffStore.pendingCount > 0"
+              class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-danger text-white text-[10px] flex items-center justify-center rounded-full border-2 border-background font-bold"
+            >
+              {{ patientHandoffStore.pendingCount > 99 ? '99+' : patientHandoffStore.pendingCount }}
+            </div>
+          </ArtIconButton>
+        </ElTooltip>
 
         <!-- 设置按钮 -->
         <div v-if="shouldShowSettings">
@@ -139,7 +154,7 @@
   import { useSettingStore } from '@/store/modules/setting'
   import { useUserStore } from '@/store/modules/user'
   import { useMenuStore } from '@/store/modules/menu'
-  import { useChatStore } from '@/store/modules/chat'
+  import { usePatientHandoffStore } from '@/store/modules/patientHandoff'
   import { useNotificationStore } from '@/store/modules/notification'
   import { useWorkspaceStore } from '@/store/modules/workspace'
   import { languageOptions } from '@/locales'
@@ -162,7 +177,7 @@
   const settingStore = useSettingStore()
   const userStore = useUserStore()
   const menuStore = useMenuStore()
-  const chatStore = useChatStore()
+  const patientHandoffStore = usePatientHandoffStore()
   const notificationStore = useNotificationStore()
   const workspaceStore = useWorkspaceStore()
   const isClinicWorkspace = computed(() => workspaceStore.type === 'clinic')
@@ -230,10 +245,12 @@
   onMounted(() => {
     initLanguage()
     document.addEventListener('click', bodyCloseNotice)
+    patientHandoffStore.startPolling()
   })
 
   onUnmounted(() => {
     document.removeEventListener('click', bodyCloseNotice)
+    patientHandoffStore.stopPolling()
   })
 
   /**
@@ -536,6 +553,64 @@
 
   .chat-button:hover :deep(.art-svg-icon) {
     animation: shake 0.5s ease-in-out;
+  }
+
+  .chat-button.is-urgent-handoff {
+    color: var(--el-color-danger);
+    background: color-mix(in srgb, var(--el-color-danger) 12%, transparent);
+    border-radius: 50%;
+    animation: handoff-ring-pulse 1.8s ease-out infinite;
+
+    :deep(.art-svg-icon) {
+      color: var(--el-color-danger);
+      animation: handoff-urgent-shake 2.2s ease-in-out infinite;
+    }
+  }
+
+  .chat-button.is-urgent-handoff.is-red-card {
+    background: color-mix(in srgb, var(--el-color-danger) 18%, transparent);
+  }
+
+  @keyframes handoff-urgent-shake {
+    0%,
+    55%,
+    100% {
+      transform: rotate(0deg) scale(1);
+    }
+
+    62% {
+      transform: rotate(-16deg) scale(1.1);
+    }
+
+    70% {
+      transform: rotate(15deg) scale(1.12);
+    }
+
+    78% {
+      transform: rotate(-12deg) scale(1.08);
+    }
+
+    86% {
+      transform: rotate(9deg) scale(1.04);
+    }
+
+    93% {
+      transform: rotate(-4deg) scale(1.01);
+    }
+  }
+
+  @keyframes handoff-ring-pulse {
+    0% {
+      box-shadow: 0 0 0 0 rgb(239 68 68 / 42%);
+    }
+
+    70% {
+      box-shadow: 0 0 0 9px rgb(239 68 68 / 0%);
+    }
+
+    100% {
+      box-shadow: 0 0 0 0 rgb(239 68 68 / 0%);
+    }
   }
 
   /* Breathing animation for chat dot */

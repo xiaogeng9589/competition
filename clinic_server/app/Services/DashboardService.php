@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\Clinic\ClinicInfo;
 use App\Models\Fee\FeeItem;
+use App\Models\Fee\RefundApply;
 use App\Models\Fee\SettlementRecord;
 use App\Models\Patient\ExecutionOrder;
 use App\Models\Patient\PatientInfo;
@@ -13,6 +14,7 @@ use App\Models\Patient\RegisterRecord;
 use App\Services\Inventory\InventoryQueryService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class DashboardService
 {
@@ -140,6 +142,91 @@ class DashboardService
             'today_queue' => $todayQueue,
             'recent_activities' => $recentActivities,
             'todos' => $todos,
+        ];
+    }
+
+    /**
+     * 侧边栏各模块未处理事件角标统计（轻量化只做聚合计数）
+     */
+    public function sidebarBadges(object $user, int $clinicId): array
+    {
+        $todayStr = today()->toDateString();
+
+        // 1. 门诊：今日待就诊与过号复呼人数；挂号：今日及未来待就诊挂号/预约数
+        $todayWaiting = RegisterRecord::query()
+            ->where('clinic_id', $clinicId)
+            ->whereDate('visit_date', $todayStr)
+            ->whereIn('status', [1, 5])
+            ->count();
+
+        $upcomingRegisterWaiting = RegisterRecord::query()
+            ->where('clinic_id', $clinicId)
+            ->whereDate('visit_date', '>=', $todayStr)
+            ->whereIn('status', [1, 5])
+            ->count();
+
+        // 2. 患者端留言与咨询已统一收口至右上角消息抽屉，左侧「患者」栏不再单独亮待回复角标
+        $patientPending = 0;
+
+        // 3. 药房：待审方 + 待发药处方数（与药房工作台口径完全一致）
+        $pharmacyPending = PrescriptionOrder::query()
+            ->where('clinic_id', $clinicId)
+            ->whereIn('status', [
+                PrescriptionOrder::STATUS_PENDING,
+                PrescriptionOrder::STATUS_AUDITED,
+                PrescriptionOrder::STATUS_DISPENSING,
+                PrescriptionOrder::STATUS_READY,
+            ])
+            ->count();
+
+        // 4. 执行：未完成执行单数
+        $executionPending = ExecutionOrder::query()
+            ->where('clinic_id', $clinicId)
+            ->whereNull('completed_at')
+            ->count();
+
+        // 5. 收费：待收费项目 + 待审核退费申请
+        $unpaidFeeCount = FeeItem::query()
+            ->where('clinic_id', $clinicId)
+            ->where('status', FeeItem::STATUS_UNPAID)
+            ->where(function ($q) {
+                $q->whereNull('is_held')->orWhere('is_held', false);
+            })
+            ->count();
+
+        $pendingRefundCount = 0;
+        if (Schema::hasTable('refund_applies')) {
+            $pendingRefundCount = RefundApply::query()
+                ->where('clinic_id', $clinicId)
+                ->where('status', 0)
+                ->count();
+        }
+        $financePending = $unpaidFeeCount + $pendingRefundCount;
+
+        // 6. 库存：低库存 + 近效期预警
+        $inventoryAlerts = 0;
+        try {
+            $inventoryDashboard = $this->inventoryQueryService->dashboard($user);
+            $inventoryAlerts = (int) ($inventoryDashboard['metrics']['low_stock_count'] ?? 0)
+                + (int) ($inventoryDashboard['metrics']['expiry_alert_count'] ?? 0);
+        } catch (\Throwable) {
+            $inventoryAlerts = 0;
+        }
+
+        $total = $todayWaiting + $patientPending + $pharmacyPending + $executionPending + $financePending + $inventoryAlerts;
+
+        return [
+            'updated_at' => now()->format('H:i:s'),
+            'counts' => [
+                'patient' => $patientPending,
+                'register' => $upcomingRegisterWaiting,
+                'outpatient' => $todayWaiting,
+                'inventory' => $inventoryAlerts,
+                'pharmacy' => $pharmacyPending,
+                'execution' => $executionPending,
+                'finance' => $financePending,
+            ],
+            'total' => $total,
         ];
     }
 

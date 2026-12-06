@@ -118,6 +118,49 @@
               </div>
             </div>
 
+            <!-- 在店医生（与真实小程序首页同步） -->
+            <template v-if="previewDoctors.length">
+              <div class="wx-section-head">
+                <div class="wx-section-title-group">
+                  <strong>在店医生</strong>
+                  <small>{{ onDutyDoctorCount > 0 ? `${onDutyDoctorCount} 位今日在诊` : `共 ${previewDoctors.length} 位` }}</small>
+                </div>
+                <span>去挂号 ›</span>
+              </div>
+              <ElScrollbar class="wx-doctor-scroll">
+                <div class="wx-doctor-track">
+                  <div v-for="doc in previewDoctors" :key="doc.doctor_id" class="wx-doctor-card">
+                    <div class="wx-doctor-photo-wrap">
+                      <img
+                        v-if="doc.avatar"
+                        :src="doc.avatar"
+                        :alt="doc.name"
+                        class="wx-doctor-photo"
+                      />
+                      <div v-else class="wx-doctor-photo-fallback">
+                        <span>{{ doc.name.slice(0, 1) || '医' }}</span>
+                      </div>
+                      <span class="wx-duty-badge" :class="doc.on_duty_today ? 'is-on' : 'is-off'">
+                        <i v-if="doc.on_duty_today" class="wx-duty-dot" aria-hidden="true" />
+                        {{ doc.on_duty_today ? '今日在诊' : '可预约' }}
+                      </span>
+                    </div>
+                    <div class="wx-doctor-body">
+                      <div class="wx-doctor-top">
+                        <strong>{{ doc.name }}</strong>
+                        <span>¥{{ doc.fee }}</span>
+                      </div>
+                      <div class="wx-doctor-meta">
+                        <span class="wx-tag">{{ doc.dept_name }}</span>
+                        <small>{{ doc.title || '执业医师' }}</small>
+                      </div>
+                      <div class="wx-doctor-btn">预约</div>
+                    </div>
+                  </div>
+                </div>
+              </ElScrollbar>
+            </template>
+
             <!-- 我的就诊 -->
             <div class="wx-section-head">
               <strong>我的就诊</strong>
@@ -214,7 +257,7 @@
           </div>
         </ElScrollbar>
 
-        <!-- 小程序底部 TabBar -->
+        <!-- 小程序底部 TabBar（与真实小程序 app.json 4 栏一致） -->
         <div class="wx-tabbar">
           <button
             type="button"
@@ -226,12 +269,12 @@
             <span>首页</span>
           </button>
           <span class="wx-tab-item">
-            <ArtSvgIcon icon="ri:stethoscope-line" />
+            <ArtSvgIcon icon="ri:file-list-3-line" />
             <span>就诊</span>
           </span>
           <span class="wx-tab-item">
-            <ArtSvgIcon icon="ri:message-3-line" />
-            <span>消息</span>
+            <ArtSvgIcon icon="ri:heart-3-line" />
+            <span>诊后</span>
           </span>
           <button
             type="button"
@@ -239,29 +282,64 @@
             :class="{ 'is-active': activeView === 'detail' }"
             @click="activeView = 'detail'"
           >
-            <ArtSvgIcon icon="ri:hospital-line" />
-            <span>门店</span>
+            <ArtSvgIcon icon="ri:user-3-line" />
+            <span>我的</span>
           </button>
         </div>
         <div class="wx-home-indicator" aria-hidden="true"><span /></div>
       </div>
     </div>
 
-    <p class="mp-preview-note">左侧修改执业科目、机构代码或门店照片时，此处画面同步更新。</p>
+    <p class="mp-preview-note">
+      修改执业科目、门店照片或医生个人形象照后，此处画面与患者端小程序同步更新。
+    </p>
   </aside>
 </template>
 
 <script setup lang="ts">
-  import { computed, ref, watch } from 'vue'
-  import type { ClinicPhoto, ClinicProfileSettings } from '@/api/clinic-settings'
+  import { computed, onMounted, ref, watch } from 'vue'
+  import {
+    fetchClinicPortalDoctors,
+    type ClinicPhoto,
+    type ClinicProfileSettings,
+    type PortalPreviewDoctor
+  } from '@/api/clinic-settings'
+  import { useUserStore } from '@/store/modules/user'
 
   const props = defineProps<{
     clinic: ClinicProfileSettings
     scopes: string[]
   }>()
 
+  const userStore = useUserStore()
   const activeView = ref<'home' | 'detail'>('home')
   const currentSlide = ref(0)
+  const previewDoctors = ref<PortalPreviewDoctor[]>([])
+
+  const onDutyDoctorCount = computed(
+    () => previewDoctors.value.filter((item) => item.on_duty_today).length
+  )
+
+  async function loadPreviewDoctors() {
+    if (!props.clinic.id) return
+    try {
+      const res = await fetchClinicPortalDoctors(props.clinic.id)
+      previewDoctors.value = res.doctors || []
+    } catch {
+      previewDoctors.value = []
+    }
+  }
+
+  onMounted(() => {
+    void loadPreviewDoctors()
+  })
+
+  watch(
+    () => [props.clinic.id, userStore.info?.avatar],
+    () => {
+      void loadPreviewDoctors()
+    }
+  )
 
   const services = [
     { name: '我的挂号', char: '号', tone: 'blue' },
@@ -972,5 +1050,155 @@
     line-height: 1.5;
     color: var(--el-text-color-secondary);
     text-align: center;
+  }
+
+  .wx-section-title-group {
+    display: flex;
+    gap: 5px;
+    align-items: baseline;
+
+    small {
+      font-size: 10px;
+      color: #7a867f;
+    }
+  }
+
+  .wx-doctor-scroll {
+    margin-bottom: 10px;
+  }
+
+  .wx-doctor-track {
+    display: flex;
+    gap: 8px;
+    padding: 2px 1px 4px;
+  }
+
+  .wx-doctor-card {
+    flex-shrink: 0;
+    width: 112px;
+    overflow: hidden;
+    background: #fff;
+    border-radius: 11px;
+    box-shadow: 0 2px 8px rgb(31 45 39 / 4%);
+  }
+
+  .wx-doctor-photo-wrap {
+    position: relative;
+    width: 100%;
+    height: 106px;
+    overflow: hidden;
+    background: #e8f1ed;
+  }
+
+  .wx-doctor-photo {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .wx-doctor-photo-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    background: #e8f1ed;
+
+    span {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff;
+      background: #1f6b55;
+      border-radius: 50%;
+    }
+  }
+
+  .wx-duty-badge {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    display: inline-flex;
+    gap: 3px;
+    align-items: center;
+    padding: 2px 6px;
+    font-size: 9px;
+    font-weight: 600;
+    color: #fff;
+    border-radius: 999px;
+
+    &.is-on {
+      background: rgb(20 32 28 / 64%);
+    }
+
+    &.is-off {
+      background: rgb(20 32 28 / 45%);
+    }
+  }
+
+  .wx-duty-dot {
+    width: 5px;
+    height: 5px;
+    background: #4ade80;
+    border-radius: 50%;
+  }
+
+  .wx-doctor-body {
+    padding: 8px;
+  }
+
+  .wx-doctor-top {
+    display: flex;
+    gap: 4px;
+    align-items: baseline;
+    justify-content: space-between;
+
+    strong {
+      overflow: hidden;
+      font-size: 12px;
+      font-weight: 700;
+      color: #1f2d27;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    span {
+      flex-shrink: 0;
+      font-size: 10px;
+      font-weight: 700;
+      color: #1f6b55;
+    }
+  }
+
+  .wx-doctor-meta {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    margin-top: 4px;
+
+    small {
+      overflow: hidden;
+      font-size: 9px;
+      color: #7a867f;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .wx-doctor-btn {
+    height: 24px;
+    margin-top: 7px;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 24px;
+    color: #1f6b55;
+    text-align: center;
+    background: #e8f1ed;
+    border-radius: 6px;
   }
 </style>

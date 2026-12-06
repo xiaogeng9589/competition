@@ -24,10 +24,9 @@
           </div>
           <span
             class="todo-count"
-            :class="{
-              'is-empty': item.count === 0,
-              'is-alert': item.count > 0 && item.level === 'danger'
-            }"
+            :class="[
+              item.count === 0 ? 'is-empty' : `level-${item.level}`
+            ]"
           >
             {{ item.count }}
           </span>
@@ -79,8 +78,8 @@
       color: var(--el-text-color-secondary);
 
       strong {
-        font-weight: 600;
-        color: var(--el-text-color-primary);
+        font-weight: 700;
+        color: #f59e0b;
       }
     }
   }
@@ -145,20 +144,39 @@
 
   .todo-count {
     flex-shrink: 0;
-    min-width: 24px;
-    font-size: 15px;
-    font-weight: 600;
+    min-width: 30px;
+    padding: 2px 9px;
+    font-size: 13px;
+    font-weight: 700;
     font-variant-numeric: tabular-nums;
-    color: var(--el-text-color-primary);
-    text-align: right;
+    text-align: center;
+    border-radius: 999px;
 
     &.is-empty {
+      padding: 0 4px;
       font-weight: 500;
       color: var(--el-text-color-placeholder);
+      background: transparent;
     }
 
-    &.is-alert {
-      color: var(--el-color-danger);
+    &.level-danger {
+      color: #dc2626;
+      background: rgb(239 68 68 / 12%);
+    }
+
+    &.level-warning {
+      color: #d97706;
+      background: rgb(245 158 11 / 14%);
+    }
+
+    &.level-primary {
+      color: #2563eb;
+      background: rgb(59 130 246 / 12%);
+    }
+
+    &.level-success {
+      color: #059669;
+      background: rgb(16 185 129 / 12%);
     }
   }
 </style>

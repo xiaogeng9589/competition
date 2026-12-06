@@ -6,7 +6,15 @@
     <template v-else>
       <section class="identity-card" :class="{ 'art-card-sm': !embedded }">
         <div class="avatar-editor">
-          <ElAvatar :size="72" :src="userInfo.avatar || ''">{{ displayName.slice(0, 1) }}</ElAvatar>
+          <ElImage
+            v-if="userInfo.avatar"
+            class="identity-avatar-img"
+            :src="userInfo.avatar"
+            :preview-src-list="[userInfo.avatar]"
+            preview-teleported
+            fit="cover"
+          />
+          <ElAvatar v-else :size="72">{{ displayName.slice(0, 1) }}</ElAvatar>
           <ElButton
             text
             type="primary"
@@ -14,7 +22,7 @@
             :loading="avatarSaving"
             :disabled="!userInfo.id"
             @click="avatarInput?.click()"
-            >更换头像</ElButton
+            >{{ userInfo.avatar ? '更换照片' : '上传照片' }}</ElButton
           >
           <input
             ref="avatarInput"
@@ -34,6 +42,73 @@
           ></div
         >
         <ElButton type="primary" @click="openEdit" :disabled="!userInfo.id">编辑资料</ElButton>
+      </section>
+
+      <section class="profile-panel photo-showcase-panel" :class="{ 'art-card-sm': !embedded }">
+        <h3>
+          <span class="panel-icon"><ArtSvgIcon icon="ri:portrait-line" /></span>个人形象照片
+          <ElTag
+            class="panel-status-tag"
+            size="small"
+            effect="light"
+            :type="userInfo.avatar ? 'success' : 'info'"
+          >
+            {{ userInfo.avatar ? '已上传 · 患者端同步展示' : '未上传' }}
+          </ElTag>
+        </h3>
+        <div class="photo-showcase-body">
+          <div class="portrait-frame">
+            <ElImage
+              v-if="userInfo.avatar"
+              class="portrait-image"
+              :src="userInfo.avatar"
+              :preview-src-list="[userInfo.avatar]"
+              preview-teleported
+              fit="cover"
+            >
+              <template #error>
+                <div class="portrait-placeholder">
+                  <ArtSvgIcon icon="ri:image-line" />
+                  <span>图片加载失败</span>
+                </div>
+              </template>
+            </ElImage>
+            <button
+              v-else
+              type="button"
+              class="portrait-placeholder is-clickable"
+              :disabled="!userInfo.id || avatarSaving"
+              @click="avatarInput?.click()"
+            >
+              <ArtSvgIcon icon="ri:user-smile-line" />
+              <span>暂未上传个人照片</span>
+              <small>点击上传形象照</small>
+            </button>
+          </div>
+          <div class="portrait-meta">
+            <h4>用于个人资料与小程序「在店医生」名片展示</h4>
+            <p class="portrait-desc">
+              {{
+                userInfo.avatar
+                  ? '点击左侧照片可查看大图；更换照片后，患者端小程序首页「在店医生」与预约挂号列表将自动同步最新形象照。'
+                  : '上传清晰的正面或半身职业形象照后，系统会在个人中心与患者端小程序首页「在店医生」栏目中为您展示。'
+              }}
+            </p>
+            <div class="portrait-actions">
+              <ElButton
+                type="primary"
+                plain
+                :loading="avatarSaving"
+                :disabled="!userInfo.id"
+                @click="avatarInput?.click()"
+              >
+                <ArtSvgIcon icon="ri:upload-cloud-2-line" class="mr-1" />
+                {{ userInfo.avatar ? '更换个人照片' : '上传个人照片' }}
+              </ElButton>
+              <span class="portrait-tip">支持 JPG / PNG / WebP，不超过 2MB，建议竖版 3:4 或 1:1 清晰人像</span>
+            </div>
+          </div>
+        </div>
       </section>
       <div class="profile-grid">
         <section class="profile-panel" :class="{ 'art-card-sm': !embedded }">
@@ -378,6 +453,120 @@
     align-items: center;
   }
 
+  .identity-avatar-img {
+    width: 72px;
+    height: 72px;
+    overflow: hidden;
+    cursor: pointer;
+    border: 2px solid color-mix(in srgb, var(--el-color-primary) 24%, transparent);
+    border-radius: 50%;
+  }
+
+  .photo-showcase-panel {
+    margin-top: 16px;
+  }
+
+  .panel-status-tag {
+    margin-left: auto;
+  }
+
+  .photo-showcase-body {
+    display: flex;
+    gap: 24px;
+    align-items: center;
+  }
+
+  .portrait-frame {
+    position: relative;
+    flex-shrink: 0;
+    width: 148px;
+    height: 184px;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--el-color-primary) 6%, transparent);
+    border: 1px solid var(--art-card-border, var(--el-border-color-lighter));
+    border-radius: calc(var(--custom-radius) / 2 + 4px);
+  }
+
+  .portrait-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    cursor: zoom-in;
+  }
+
+  .portrait-placeholder {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    padding: 16px;
+    font-size: 13px;
+    color: var(--el-text-color-secondary);
+    text-align: center;
+    background: transparent;
+    border: 1px dashed var(--el-border-color);
+    border-radius: inherit;
+
+    :deep(svg) {
+      font-size: 32px;
+      color: var(--el-color-primary);
+      opacity: 0.72;
+    }
+
+    small {
+      font-size: 12px;
+      color: var(--el-color-primary);
+    }
+
+    &.is-clickable {
+      cursor: pointer;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+
+      &:hover:not(:disabled) {
+        background: color-mix(in srgb, var(--el-color-primary) 8%, transparent);
+        border-color: var(--el-color-primary);
+      }
+    }
+  }
+
+  .portrait-meta {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+
+    h4 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+  }
+
+  .portrait-desc {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.65;
+    color: var(--el-text-color-regular);
+  }
+
+  .portrait-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 16px;
+    align-items: center;
+    margin-top: 6px;
+  }
+
+  .portrait-tip {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--el-text-color-secondary);
+  }
+
   .security-row {
     display: flex;
     gap: 16px;
@@ -606,6 +795,11 @@
   @media (width <= 520px) {
     .identity-card > .el-button {
       margin-left: auto;
+    }
+
+    .photo-showcase-body {
+      flex-direction: column;
+      align-items: flex-start;
     }
 
     .info-grid {

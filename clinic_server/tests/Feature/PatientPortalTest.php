@@ -375,3 +375,43 @@ test('phone login resolves first clinic or X-Clinic-Id, matches existing db pati
         ->assertJsonPath('data.clinic.id', 2)
         ->assertJsonPath('data.clinic.name', '第二诊所');
 });
+
+it('exposes ordered clinic photos and doctor avatars for miniprogram display', function () {
+    Schema::table('clinic_infos', function (Blueprint $t) {
+        $t->json('clinic_photos')->nullable();
+        $t->integer('audit_status')->default(0);
+    });
+    DB::table('clinic_infos')->where('id', 1)->update([
+        'audit_status' => 2,
+        'clinic_photos' => json_encode([
+            ['url' => '/storage/clinic-photos/1/room.jpg', 'type' => 'interior'],
+            ['url' => '/storage/clinic-photos/1/front.jpg', 'type' => 'front'],
+        ]),
+    ]);
+
+    setupRegisterTables();
+    Schema::table('users', function (Blueprint $t) {
+        $t->string('avatar')->nullable();
+    });
+    DB::table('clinic_departments')->insert(['id' => 1, 'clinic_id' => 1, 'name' => '中医科']);
+    DB::table('users')->insert([
+        'id' => 11,
+        'clinic_id' => 1,
+        'real_name' => '林医生',
+        'avatar' => '/storage/avatars/11/doc.jpg',
+        'status' => 1,
+    ]);
+    DB::table('dept_doctor_relations')->insert(['dept_id' => 1, 'doctor_id' => 11, 'is_primary' => 1]);
+
+    $this->getJson('/api/patient-portal/clinic')
+        ->assertOk()
+        ->assertJsonPath('data.clinic.audit_status', 2)
+        ->assertJsonPath('data.clinic.front_photo', '/storage/clinic-photos/1/front.jpg')
+        ->assertJsonPath('data.clinic.clinic_photos.0.type', 'front');
+
+    $this->getJson('/api/patient-portal/doctors')
+        ->assertOk()
+        ->assertJsonPath('data.doctors.0.name', '林医生')
+        ->assertJsonPath('data.doctors.0.avatar', '/storage/avatars/11/doc.jpg')
+        ->assertJsonPath('data.doctors.0.on_duty_today', true);
+});

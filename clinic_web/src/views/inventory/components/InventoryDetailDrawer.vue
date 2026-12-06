@@ -5,6 +5,7 @@
     class="inventory-detail-drawer"
     append-to-body
     destroy-on-close
+    :before-close="handleBeforeClose"
   >
     <template #header>
       <div class="drawer-header">
@@ -516,7 +517,7 @@
           {{ detail.item.enabled ? '停用' : '启用' }}
         </ElButton>
         <div class="footer-actions">
-          <ElButton class="footer-btn" @click="visible = false">取消</ElButton>
+          <ElButton class="footer-btn" :disabled="saving" @click="requestClose">取消</ElButton>
           <ElButton
             v-if="canEdit"
             class="footer-btn"
@@ -576,6 +577,55 @@
     storage_condition: '',
     warning_quantity: 0
   })
+  const initialFormSnapshot = ref('')
+  const snapshotForm = () =>
+    JSON.stringify({
+      name: form.name,
+      generic_name: form.generic_name,
+      specification: form.specification,
+      manufacturer: form.manufacturer,
+      type: form.type,
+      sell_price: Number(form.sell_price || 0),
+      allow_split_sale: Boolean(form.allow_split_sale),
+      split_price: Number(form.split_price || 0),
+      medicare_code: form.medicare_code,
+      storage_condition: form.storage_condition,
+      warning_quantity: Number(form.warning_quantity || 0)
+    })
+  const isDirty = computed(
+    () =>
+      Boolean(props.canEdit && detail.value && !loading.value && initialFormSnapshot.value) &&
+      snapshotForm() !== initialFormSnapshot.value
+  )
+  let confirmDialogOpen = false
+  const handleBeforeClose = (done: () => void) => {
+    if (saving.value || confirmDialogOpen) return
+    if (!isDirty.value) {
+      done()
+      return
+    }
+    confirmDialogOpen = true
+    ElMessageBox.confirm('当前内容已修改但尚未保存，确定要退出吗？', '未保存提醒', {
+      type: 'warning',
+      confirmButtonText: '放弃修改并退出',
+      cancelButtonText: '继续编辑',
+      distinguishCancelAndClose: true
+    })
+      .then(() => {
+        done()
+      })
+      .catch(() => {
+        // 留在当前抽屉继续编辑
+      })
+      .finally(() => {
+        confirmDialogOpen = false
+      })
+  }
+  const requestClose = () => {
+    handleBeforeClose(() => {
+      visible.value = false
+    })
+  }
   const baseDrugTypes = ['西药', '中成药', '中药', '中药饮片', '中药颗粒', '其他']
   const drugTypeOptions = computed(() =>
     form.type && !baseDrugTypes.includes(form.type) ? [form.type, ...baseDrugTypes] : baseDrugTypes
@@ -619,6 +669,7 @@
       if (!open || !id) return
       activeTab.value = 'detail'
       detail.value = null
+      initialFormSnapshot.value = ''
       Object.assign(batches, page<InventoryBatchStock>())
       Object.assign(movements, page<InventoryMovement>())
       loading.value = true
@@ -640,6 +691,7 @@
           storage_condition: String(data.drug?.storage_condition || ''),
           warning_quantity: Number(data.item.warning_quantity)
         })
+        initialFormSnapshot.value = snapshotForm()
       } catch (error) {
         if (version === requestVersion) captureError(error)
       } finally {
@@ -695,6 +747,7 @@
           storage_condition: form.storage_condition || null
         })
       await updateInventoryItemDetail(props.itemId, data)
+      initialFormSnapshot.value = snapshotForm()
       ElMessage.success('保存成功')
       emit('saved')
       visible.value = false

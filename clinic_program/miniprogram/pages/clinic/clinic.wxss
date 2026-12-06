@@ -1,11 +1,51 @@
+.clinic-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12rpx;
+}
+
 .clinic-title {
   font-size: 36rpx;
   font-weight: 600;
   color: #1f2d27;
 }
+
 .scope-tags {
   display: flex;
   flex-wrap: wrap;
   gap: 12rpx;
   margin-top: 16rpx;
+}
+
+.gallery-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16rpx;
+}
+
+.gallery-item {
+  position: relative;
+  width: calc((100% - 16rpx) / 2);
+  height: 220rpx;
+  border-radius: 16rpx;
+  overflow: hidden;
+  background: #eff3f1;
+}
+
+.gallery-img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.gallery-label {
+  position: absolute;
+  left: 12rpx;
+  bottom: 12rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: rgba(17, 36, 30, 0.62);
+  color: #ffffff;
+  font-size: 20rpx;
 }

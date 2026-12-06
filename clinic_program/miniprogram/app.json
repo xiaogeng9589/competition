@@ -10,7 +10,8 @@
     "pages/form/form",
     "pages/detail/detail",
     "pages/clinic/clinic",
-    "pages/messages/messages"
+    "pages/messages/messages",
+    "pages/ai-doctor/ai-doctor"
   ],
   "window": {
     "navigationBarTitleText": "",

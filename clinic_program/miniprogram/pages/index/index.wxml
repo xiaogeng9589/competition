@@ -1,37 +1,143 @@
 <view class="page">
   <view wx:if="{{error}}" class="notice-error" bindtap="load">{{error}} · 点击重试</view>
 
-  <view class="card">
-    <view class="clinic-name">{{clinic ? clinic.name : '诊所服务'}}</view>
-    <view wx:if="{{clinic && clinic.address}}" class="muted ellipsis" style="margin-top: 10rpx">{{clinic.address}}</view>
+  <!-- 诊所门面 Hero 卡片（与 PC 端小程序门店预览一致） -->
+  <view class="hero-card">
+    <view class="hero-media">
+      <block wx:if="{{photos.length}}">
+        <swiper
+          class="hero-swiper"
+          circular
+          autoplay="{{photos.length > 1}}"
+          interval="4500"
+          duration="350"
+          bindchange="onPhotoChange"
+        >
+          <swiper-item wx:for="{{photos}}" wx:key="url">
+            <image
+              class="hero-photo"
+              src="{{item.url}}"
+              mode="aspectFill"
+              data-index="{{index}}"
+              bindtap="previewClinicPhoto"
+            />
+          </swiper-item>
+        </swiper>
+        <view class="hero-photo-badge">{{photos[currentPhoto].label}}</view>
+        <view class="hero-photo-counter">{{currentPhoto + 1}}/{{photos.length}}</view>
+        <view wx:if="{{photos.length > 1}}" class="hero-dots">
+          <view
+            wx:for="{{photos}}"
+            wx:key="url"
+            class="hero-dot {{index === currentPhoto ? 'is-active' : ''}}"
+          ></view>
+        </view>
+      </block>
 
-    <view wx:if="{{scopes.length}}" class="scope-row">
-      <view wx:for="{{scopes}}" wx:key="*this" class="tag tag-gray">{{item}}</view>
+      <view wx:else class="hero-empty" bindtap="openClinicDetail">
+        <view class="hero-empty-badge">{{clinicInitial}}</view>
+        <text class="hero-empty-text">诊所暂未上传门面照片</text>
+      </view>
     </view>
 
-    <view wx:if="{{clinic && (clinic.phone || clinic.address)}}" class="clinic-actions">
-      <view
-        wx:if="{{clinic.phone}}"
-        class="btn btn-light btn-sm"
-        hover-class="btn-hover"
-        bindtap="callClinic"
-      >拨打电话</view>
-      <view
-        wx:if="{{clinic.address}}"
-        class="btn btn-light btn-sm"
-        hover-class="btn-hover"
-        bindtap="copyAddress"
-      >复制地址</view>
-    </view>
+    <view class="hero-body">
+      <view class="clinic-title-row">
+        <text class="clinic-name ellipsis">{{clinic ? clinic.name : '诊所服务'}}</text>
+        <view wx:if="{{clinic && clinic.audit_status === 2}}" class="verified-tag">✓ 已认证</view>
+      </view>
 
-    <view
-      class="btn btn-primary"
-      style="margin-top: 28rpx"
-      hover-class="btn-hover"
-      bindtap="book"
-    >预约挂号</view>
+      <view wx:if="{{clinic && clinic.address}}" class="clinic-addr ellipsis">
+        {{clinic.address}}
+      </view>
+
+      <view wx:if="{{scopes.length}}" class="scope-row">
+        <view wx:for="{{visibleScopes}}" wx:key="*this" class="scope-tag">{{item}}</view>
+        <view wx:if="{{extraScopeCount > 0}}" class="scope-tag">+{{extraScopeCount}}</view>
+      </view>
+
+      <view wx:if="{{clinic && (clinic.phone || clinic.address)}}" class="clinic-actions">
+        <view
+          wx:if="{{clinic.phone}}"
+          class="clinic-btn-light"
+          hover-class="btn-hover"
+          bindtap="callClinic"
+        >拨打电话</view>
+        <view
+          wx:if="{{clinic.address}}"
+          class="clinic-btn-light"
+          hover-class="btn-hover"
+          bindtap="copyAddress"
+        >复制地址</view>
+      </view>
+
+      <view
+        class="btn btn-primary hero-book-btn"
+        hover-class="btn-hover"
+        bindtap="book"
+      >预约挂号</view>
+    </view>
   </view>
 
+  <!-- 在店医生展示区 -->
+  <block wx:if="{{doctors.length}}">
+    <view class="section-head">
+      <view class="section-title-group">
+        <text class="section-title">在店医生</text>
+        <text class="section-sub">{{onDutyCount > 0 ? onDutyCount + ' 位今日在诊' : '共 ' + doctors.length + ' 位'}}</text>
+      </view>
+      <text class="section-action" bindtap="book">去挂号 ›</text>
+    </view>
+
+    <scroll-view scroll-x enhanced show-scrollbar="{{false}}" class="doctor-scroll">
+      <view class="doctor-track">
+        <view
+          wx:for="{{doctors}}"
+          wx:key="doctor_id"
+          class="doctor-card"
+        >
+          <view
+            class="doctor-photo-wrap"
+            data-id="{{item.doctor_id}}"
+            data-avatar="{{item.avatarUrl}}"
+            bindtap="onDoctorPhotoTap"
+          >
+            <image
+              wx:if="{{item.avatarUrl}}"
+              class="doctor-photo"
+              src="{{item.avatarUrl}}"
+              mode="aspectFill"
+            />
+            <view wx:else class="doctor-photo-fallback">
+              <view class="doctor-initial-badge">{{item.initial}}</view>
+            </view>
+            <view class="duty-badge {{item.on_duty_today ? 'is-on' : 'is-off'}}">
+              <text wx:if="{{item.on_duty_today}}" class="duty-dot"></text>
+              <text>{{item.on_duty_today ? '今日在诊' : '可预约'}}</text>
+            </view>
+          </view>
+
+          <view class="doctor-card-body">
+            <view class="doctor-name-row">
+              <text class="doctor-name ellipsis">{{item.name}}</text>
+              <text class="doctor-fee">¥{{item.fee}}</text>
+            </view>
+            <view class="doctor-meta-row">
+              <view class="scope-tag doctor-dept-tag">{{item.dept_name}}</view>
+              <text class="doctor-title ellipsis">{{item.title}}</text>
+            </view>
+            <view
+              class="doctor-book-btn"
+              data-id="{{item.doctor_id}}"
+              hover-class="btn-hover"
+              bindtap="bookDoctor"
+            >预约</view>
+          </view>
+        </view>
+      </view>
+    </scroll-view>
+  </block>
+
+  <!-- 我的就诊 -->
   <view class="section-head">
     <text class="section-title">我的就诊</text>
     <text class="section-action" bindtap="visits">全部 ›</text>
@@ -91,6 +197,7 @@
     </view>
   </view>
 
+  <!-- 常用服务 -->
   <view class="section-head">
     <text class="section-title">常用服务</text>
   </view>

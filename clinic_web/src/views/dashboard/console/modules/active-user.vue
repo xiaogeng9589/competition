@@ -24,7 +24,12 @@
     </div>
 
     <div class="summary-grid">
-      <div v-for="item in summaryList" :key="item.label" class="summary-item">
+      <div
+        v-for="item in summaryList"
+        :key="item.label"
+        class="summary-item"
+        :class="`tone-${item.tone}`"
+      >
         <strong class="summary-value">{{ item.value }}</strong>
         <span class="summary-label">{{ item.label }}</span>
       </div>
@@ -51,15 +56,32 @@
 
   const weekChangeClass = computed(() => {
     const pct = props.visitChart.week_change_pct
-    if (pct > 0) return 'is-accent'
+    if (pct > 0) return 'is-up'
+    if (pct < 0) return 'is-down'
     return 'is-muted'
   })
 
   const summaryList = computed(() => [
-    { label: '累计建档患者', value: String(props.visitChart.summary.total_patients) },
-    { label: '本月新增患者', value: String(props.visitChart.summary.monthly_new_patients) },
-    { label: '近90天复诊率', value: `${props.visitChart.summary.return_rate}%` },
-    { label: '小程序预约占比', value: `${props.visitChart.summary.online_booking_rate}%` }
+    {
+      label: '累计建档患者',
+      value: String(props.visitChart.summary.total_patients),
+      tone: 'blue'
+    },
+    {
+      label: '本月新增患者',
+      value: String(props.visitChart.summary.monthly_new_patients),
+      tone: 'emerald'
+    },
+    {
+      label: '近90天复诊率',
+      value: `${props.visitChart.summary.return_rate}%`,
+      tone: 'violet'
+    },
+    {
+      label: '小程序预约占比',
+      value: `${props.visitChart.summary.online_booking_rate}%`,
+      tone: 'teal'
+    }
   ])
 </script>
 
@@ -92,9 +114,22 @@
       font-size: 12px;
       color: var(--el-text-color-secondary);
 
-      .is-accent {
-        font-weight: 500;
-        color: var(--el-color-primary);
+      .is-up {
+        padding: 1px 6px;
+        margin-left: 4px;
+        font-weight: 600;
+        color: #059669;
+        background: rgb(16 185 129 / 12%);
+        border-radius: 999px;
+      }
+
+      .is-down {
+        padding: 1px 6px;
+        margin-left: 4px;
+        font-weight: 600;
+        color: #dc2626;
+        background: rgb(239 68 68 / 10%);
+        border-radius: 999px;
       }
 
       .is-muted {
@@ -120,10 +155,31 @@
   }
 
   .summary-item {
+    --item-color: var(--el-color-primary);
+
     display: flex;
     flex-direction: column;
     gap: 3px;
     min-width: 0;
+    padding: 8px 10px;
+    background: color-mix(in srgb, var(--item-color) 7%, transparent);
+    border-radius: 10px;
+
+    &.tone-blue {
+      --item-color: #3b82f6;
+    }
+
+    &.tone-emerald {
+      --item-color: #10b981;
+    }
+
+    &.tone-violet {
+      --item-color: #8b5cf6;
+    }
+
+    &.tone-teal {
+      --item-color: #14b8a6;
+    }
   }
 
   .summary-value {
@@ -131,7 +187,7 @@
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
-    color: var(--el-text-color-primary);
+    color: var(--item-color);
   }
 
   .summary-label {

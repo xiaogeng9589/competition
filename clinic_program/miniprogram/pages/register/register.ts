@@ -7,9 +7,10 @@ import {
   getDoctors,
   getSlots,
   requireLogin,
+  resolveAssetUrl,
 } from "../../api/portal";
 
-type DoctorView = DoctorOption & { initial: string };
+type DoctorView = DoctorOption & { initial: string; avatarUrl: string };
 
 Page({
   data: {
@@ -35,7 +36,11 @@ Page({
     precheckNote: "",
   },
 
-  onLoad() {
+  preselectDoctorId: 0,
+
+  onLoad(options?: Record<string, string | undefined>) {
+    const incoming = Number(options?.doctor_id || 0);
+    this.preselectDoctorId = Number.isInteger(incoming) && incoming > 0 ? incoming : 0;
     this.loadMeta();
   },
 
@@ -46,8 +51,12 @@ Page({
       const doctors: DoctorView[] = (meta.doctors || []).map((d) => ({
         ...d,
         initial: (d.name || "医").slice(0, 1),
+        avatarUrl: resolveAssetUrl(d.avatar),
       }));
-      const firstDoctor = doctors[0] || null;
+      const matchedDoctor = this.preselectDoctorId
+        ? doctors.find((d) => d.doctor_id === this.preselectDoctorId) || null
+        : null;
+      const firstDoctor = matchedDoctor || doctors[0] || null;
       const firstDate = meta.available_dates[0] || null;
       this.setData({
         bookingEnabled: meta.booking_enabled,

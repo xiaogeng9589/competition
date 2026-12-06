@@ -807,4 +807,85 @@ class RegisterRecordController extends Controller
 
         return $this->success('患者已恢复就诊状态', $registerRecord->toArray());
     }
+
+    /**
+     * 获取挂号月历的每日预约/挂号汇总，用于左上角月历标红点与预约日期提醒
+     */
+    public function getCalendarSummary(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'start_date' => ['required', 'date_format:Y-m-d'],
+            'end_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:start_date'],
+            'doctor_id' => ['nullable', 'integer', 'min:1'],
+        ]);
+
+        $user = $request->user('sanctum');
+        $clinicId = app()->bound(\App\Support\Workspace\WorkspaceContext::class)
+            ? (int) (app(\App\Support\Workspace\WorkspaceContext::class)->clinicId ?: $user->clinic_id)
+            : (int) $user->clinic_id;
+
+        if ($clinicId <= 0) {
+            return $this->success('获取成功', [
+                'days' => [],
+                'upcoming_appointments' => [],
+                'upcoming_appointment_total' => 0,
+            ]);
+        }
+
+        $doctorId = isset($validated['doctor_id']) ? (int) $validated['doctor_id'] : null;
+
+        $rangeRows = RegisterRecord::query()
+            ->where('clinic_id', $clinicId)
+            ->whereBetween('visit_date', [$validated['start_date'], $validated['end_date']])
+            ->where('status', '!=', 4)
+            ->when($doctorId, fn ($q) => $q->where('doctor_id', $doctorId))
+            ->selectRaw("DATE(visit_date) as date_key, COUNT(*) as total, SUM(CASE WHEN register_type = 'appointment' THEN 1 ELSE 0 END) as appointment_count, SUM(CASE WHEN status IN (1, 5) THEN 1 ELSE 0 END) as waiting_count")
+            ->groupBy('date_key')
+            ->get();
+
+        $days = [];
+        foreach ($rangeRows as $row) {
+            $dateKey = substr((string) $row->date_key, 0, 10);
+            $days[$dateKey] = [
+                'total' => (int) $row->total,
+                'appointment_count' => (int) $row->appointment_count,
+                'waiting_count' => (int) $row->waiting_count,
+            ];
+        }
+
+        $todayStr = today()->toDateString();
+        $upcomingRows = RegisterRecord::query()
+            ->where('clinic_id', $clinicId)
+            ->whereDate('visit_date', '>=', $todayStr)
+            ->where('register_type', 'appointment')
+            ->where('status', '!=', 4)
+            ->when($doctorId, fn ($q) => $q->where('doctor_id', $doctorId))
+            ->selectRaw('DATE(visit_date) as date_key, COUNT(*) as appointment_count')
+            ->groupBy('date_key')
+            ->orderBy('date_key')
+            ->limit(6)
+            ->get();
+
+        $upcomingAppointments = [];
+        foreach ($upcomingRows as $row) {
+            $upcomingAppointments[] = [
+                'date' => substr((string) $row->date_key, 0, 10),
+                'count' => (int) $row->appointment_count,
+            ];
+        }
+
+        $upcomingAppointmentTotal = (int) RegisterRecord::query()
+            ->where('clinic_id', $clinicId)
+            ->whereDate('visit_date', '>=', $todayStr)
+            ->where('register_type', 'appointment')
+            ->where('status', '!=', 4)
+            ->when($doctorId, fn ($q) => $q->where('doctor_id', $doctorId))
+            ->count();
+
+        return $this->success('获取成功', [
+            'days' => $days,
+            'upcoming_appointments' => $upcomingAppointments,
+            'upcoming_appointment_total' => $upcomingAppointmentTotal,
+        ]);
+    }
 }

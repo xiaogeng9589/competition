@@ -79,7 +79,37 @@ export function fetchPauseForExamination(id: number) {
   })
 }
 
-// 恢复就诊（检查完成后继续）
+export interface RegisterCalendarDaySummary {
+  total: number
+  appointment_count: number
+  waiting_count: number
+}
+
+export interface RegisterUpcomingAppointment {
+  date: string
+  count: number
+}
+
+export interface RegisterCalendarSummary {
+  days: Record<string, RegisterCalendarDaySummary>
+  upcoming_appointments: RegisterUpcomingAppointment[]
+  upcoming_appointment_total: number
+}
+
+// 查询挂号月历每日预约/挂号汇总
+export function fetchRegisterCalendarSummary(params: {
+  start_date: string
+  end_date: string
+  doctor_id?: number
+}) {
+  return request.get<RegisterCalendarSummary>({
+    url: '/api/registers/calendar-summary',
+    params,
+    showErrorMessage: false
+  })
+}
+
+// 恢复就诊（检查完成后继续看诊）
 export function fetchResumeFromExamination(id: number) {
   return request.put({
     url: `/api/registers/${id}/resume`

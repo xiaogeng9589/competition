@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Route;
 // ==================== 诊所工作台概览接口 ====================
 Route::middleware(['auth:sanctum', 'workspace:organization,clinic'])->group(function () {
     Route::get('/dashboard/overview', [DashboardController::class, 'overview']);
+    Route::get('/dashboard/sidebar-badges', [DashboardController::class, 'sidebarBadges']);
 });
 
 // ==================== 诊所管理接口 ====================

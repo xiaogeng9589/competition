@@ -12,7 +12,7 @@ RUN composer install \
     --optimize-autoloader \
     --ignore-platform-reqs
 
-FROM php:8.2-fpm-alpine AS php
+FROM php:8.4-fpm-alpine AS php
 RUN apk add --no-cache \
         libpng-dev libjpeg-turbo-dev freetype-dev libzip-dev oniguruma-dev icu-dev \
     && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS \

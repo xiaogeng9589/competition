@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Models\Patient\PatientInfo;
+use Illuminate\Support\Enumerable;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
@@ -20,7 +21,7 @@ class PatientsExport implements FromCollection, WithHeadings, WithMapping
      * 获取要导出的数据集合
      * @return IlluminateSupportCollection
      */
-    public function collection()
+    public function collection(): Enumerable
     {
         return PatientInfo::where('clinic_id', $this->clinicId)->get();
     }
@@ -53,7 +54,7 @@ class PatientsExport implements FromCollection, WithHeadings, WithMapping
      * @param mixed $row
      * @return array
      */
-    public function map($row): array
+    public function map(mixed $row): array
     {
         // 性别映射
         $genderMap = [

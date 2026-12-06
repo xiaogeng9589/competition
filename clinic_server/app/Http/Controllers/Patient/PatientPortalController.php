@@ -3,17 +3,24 @@
 namespace App\Http\Controllers\Patient;
 
 use App\Http\Controllers\Controller;
+use App\Services\PatientAiDoctorService;
 use App\Services\PatientPortalService;
+use App\Support\Workspace\WorkspaceContext;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class PatientPortalController extends Controller
 {
-    public function __construct(private PatientPortalService $portal) {}
+    public function __construct(
+        private PatientPortalService $portal,
+        private PatientAiDoctorService $aiDoctor,
+    ) {}
 
     public function clinic()
     {
         $clinic = $this->portal->clinic();
+        $photos = $this->normalizeClinicPhotos($clinic->clinic_photos ?? null);
+
         return $this->success('获取成功', ['clinic' => [
             'id' => (int) $clinic->id,
             'name' => $clinic->name,
@@ -23,7 +30,47 @@ class PatientPortalController extends Controller
             'phone' => $clinic->phone ?? '',
             'hours' => $clinic->hours ?? '',
             'description' => $clinic->description ?? '',
+            'logo' => $clinic->logo ?? '',
+            'audit_status' => (int) ($clinic->audit_status ?? 0),
+            'medical_institution_code' => $clinic->medical_institution_code ?? '',
+            'clinic_photos' => $photos,
+            'front_photo' => $photos[0]['url'] ?? '',
         ], 'demo_enabled' => (bool) config('patient_portal.demo_enabled')]);
+    }
+
+    /**
+     * @return array<int, array{url: string, type: string}>
+     */
+    private function normalizeClinicPhotos(mixed $raw): array
+    {
+        if (is_string($raw) && $raw !== '') {
+            $decoded = json_decode($raw, true);
+            $raw = is_array($decoded) ? $decoded : [];
+        }
+        if (!is_array($raw)) {
+            return [];
+        }
+
+        $rank = ['front' => 0, 'interior' => 1, 'other' => 2];
+        $photos = [];
+        foreach ($raw as $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $url = trim((string) ($item['url'] ?? ''));
+            if ($url === '') {
+                continue;
+            }
+            $type = (string) ($item['type'] ?? 'other');
+            if (!array_key_exists($type, $rank)) {
+                $type = 'other';
+            }
+            $photos[] = ['url' => $url, 'type' => $type];
+        }
+
+        usort($photos, fn (array $a, array $b) => ($rank[$a['type']] ?? 2) <=> ($rank[$b['type']] ?? 2));
+
+        return array_values($photos);
     }
 
     public function doctors()
@@ -156,5 +203,80 @@ class PatientPortalController extends Controller
         $data = $request->validate(['reply' => 'required|string|max:2000']);
         $this->portal->reply((int) $request->user()->clinic_id, (int) $request->user()->id, $id, $data['reply']);
         return $this->success();
+    }
+
+    public function aiDoctorSession(Request $request)
+    {
+        $account = $this->portal->account($request);
+        return $this->success('获取成功', $this->aiDoctor->getOrCreatePatientSession($account));
+    }
+
+    public function aiDoctorSend(Request $request)
+    {
+        $account = $this->portal->account($request);
+        $data = $request->validate([
+            'content' => 'required|string|min:1|max:1000',
+            'scenario' => 'nullable|string|in:pre_visit,medication,diet_care,symptom_check',
+        ]);
+        return $this->success('发送成功', $this->aiDoctor->sendPatientMessage($account, (string) $data['content'], $data['scenario'] ?? null));
+    }
+
+    public function aiDoctorHandoff(Request $request)
+    {
+        $account = $this->portal->account($request);
+        $data = $request->validate([
+            'reason' => 'nullable|string|max:200',
+        ]);
+        return $this->success('已为您转接本诊所医师', $this->aiDoctor->requestManualHandoff($account, $data['reason'] ?? null));
+    }
+
+    public function aiDoctorResume(Request $request)
+    {
+        $account = $this->portal->account($request);
+        return $this->success('已恢复 AI 身边医生', $this->aiDoctor->resumeAiByPatient($account));
+    }
+
+    public function aiHandoffList(Request $request)
+    {
+        $clinicId = $this->resolveStaffClinicId($request);
+        return $this->success('获取成功', $this->aiDoctor->staffList($clinicId));
+    }
+
+    public function aiHandoffDetail(Request $request, int $sessionId)
+    {
+        $clinicId = $this->resolveStaffClinicId($request);
+        return $this->success('获取成功', $this->aiDoctor->staffDetail($clinicId, $sessionId));
+    }
+
+    public function aiHandoffReply(Request $request, int $sessionId)
+    {
+        $clinicId = $this->resolveStaffClinicId($request);
+        $data = $request->validate([
+            'content' => 'required|string|min:1|max:2000',
+        ]);
+        return $this->success('已回复患者', $this->aiDoctor->staffReply($clinicId, $request->user(), $sessionId, (string) $data['content']));
+    }
+
+    public function aiHandoffResolve(Request $request, int $sessionId)
+    {
+        $clinicId = $this->resolveStaffClinicId($request);
+        return $this->success('已结单并交回 AI 身边医生', $this->aiDoctor->staffResolve($clinicId, $request->user(), $sessionId));
+    }
+
+    public function aiHandoffDraft(Request $request, int $sessionId)
+    {
+        $clinicId = $this->resolveStaffClinicId($request);
+        return $this->success('生成成功', $this->aiDoctor->generateDoctorDraftWithBaichuan($clinicId, $request->user(), $sessionId));
+    }
+
+    private function resolveStaffClinicId(Request $request): int
+    {
+        if (app()->bound(WorkspaceContext::class)) {
+            $ctxId = (int) (app(WorkspaceContext::class)->clinicId ?? 0);
+            if ($ctxId > 0) {
+                return $ctxId;
+            }
+        }
+        return (int) $request->user()->clinic_id;
     }
 }

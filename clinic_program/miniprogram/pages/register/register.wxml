@@ -26,10 +26,17 @@
           data-id="{{item.doctor_id}}"
           bindtap="pickDoctor"
         >
-          <view class="doc-avatar">{{item.initial}}</view>
+          <image
+            wx:if="{{item.avatarUrl}}"
+            class="doc-avatar-img"
+            src="{{item.avatarUrl}}"
+            mode="aspectFill"
+          />
+          <view wx:else class="doc-avatar">{{item.initial}}</view>
           <view class="doc-mid">
             <text class="title">{{item.name}}</text>
             <view class="tag tag-gray">{{item.dept_name}}</view>
+            <view wx:if="{{item.on_duty_today}}" class="tag tag-success">今日在诊</view>
           </view>
           <text class="doc-fee">¥{{item.fee}}</text>
         </view>

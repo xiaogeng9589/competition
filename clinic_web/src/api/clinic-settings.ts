@@ -131,5 +131,24 @@ export const updateInventorySettings = (data: InventorySettings) =>
 export const updatePrintingSettings = (data: PrintingSettings) =>
   request.put<PrintingSettings>({ url: '/api/clinic-settings/printing', data })
 
+export interface PortalPreviewDoctor {
+  doctor_id: number
+  name: string
+  avatar?: string
+  gender?: number
+  title?: string
+  dept_id: number
+  dept_name: string
+  fee: string
+  on_duty_today?: boolean
+}
+
+export const fetchClinicPortalDoctors = (clinicId?: number) =>
+  request.get<{ doctors: PortalPreviewDoctor[] }>({
+    url: '/api/patient-portal/doctors',
+    headers: clinicId ? { 'X-Clinic-Id': String(clinicId) } : undefined,
+    showErrorMessage: false
+  })
+
 export const updateFeeSettings = (data: FeeSettings) =>
   request.put<FeeSettings>({ url: '/api/clinic-settings/fee', data })

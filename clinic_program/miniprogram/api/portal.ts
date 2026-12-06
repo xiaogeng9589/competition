@@ -1,7 +1,13 @@
 export const API_BASE = "http://127.0.0.1:3006/api/patient-portal";
+const API_ORIGIN = API_BASE.replace(/\/api\/patient-portal\/?$/, "");
 const TOKEN_KEY = "guizhen.patient.token";
 const CLINIC_KEY = "portal.clinic";
 const CLINIC_ID_KEY = "portal.clinic_id";
+
+export interface ClinicPhoto {
+  url: string;
+  type: "front" | "interior" | "other";
+}
 
 export interface Clinic {
   id?: number;
@@ -12,6 +18,24 @@ export interface Clinic {
   phone: string;
   hours: string;
   description: string;
+  logo?: string;
+  audit_status?: number;
+  medical_institution_code?: string;
+  clinic_photos?: ClinicPhoto[];
+  front_photo?: string;
+}
+
+export function resolveAssetUrl(url?: string | null): string {
+  const trimmed = (url || "").trim();
+  if (!trimmed) return "";
+  if (/^(https?:|data:|wxfile:)/i.test(trimmed)) return trimmed;
+  return `${API_ORIGIN}${trimmed.startsWith("/") ? "" : "/"}${trimmed}`;
+}
+
+export function photoTypeLabel(type?: string): string {
+  if (type === "front") return "门面照片";
+  if (type === "interior") return "室内照片";
+  return "其他照片";
 }
 
 export interface Profile {
@@ -29,9 +53,13 @@ export interface Profile {
 export interface DoctorOption {
   doctor_id: number;
   name: string;
+  avatar?: string;
+  gender?: number;
+  title?: string;
   dept_id: number;
   dept_name: string;
   fee: string;
+  on_duty_today?: boolean;
 }
 
 export interface AvailableDate {
@@ -152,6 +180,7 @@ export function request<T>(
   path: string,
   method: "GET" | "POST" | "PUT" = "GET",
   data?: object,
+  timeout = 15000,
 ): Promise<T> {
   const token = wx.getStorageSync(TOKEN_KEY);
   const clinicId = getClinicId();
@@ -169,7 +198,7 @@ export function request<T>(
       method,
       data,
       header,
-      timeout: 15000,
+      timeout,
       success(res) {
         if (res.statusCode === 401) clearSession();
         if (res.statusCode >= 200 && res.statusCode < 300) {
@@ -348,6 +377,71 @@ export function updateProfile(payload: {
   past_history?: string;
 }): Promise<{ profile: Profile }> {
   return request<{ profile: Profile }>("/profile", "PUT", payload);
+}
+
+export interface AiDoctorMessage {
+  id: number;
+  sender_type: "patient" | "ai" | "staff" | "system";
+  sender_name: string;
+  content: string;
+  is_red_card: boolean;
+  source_tag: string;
+  created_at: string;
+}
+
+export interface AiDoctorSession {
+  id: number;
+  status: "ai" | "handoff_pending" | "human_active" | "resolved";
+  red_card_flag: boolean;
+  red_card_reason: string;
+  assigned_staff_name: string;
+}
+
+export interface AiDoctorProfile {
+  name: string;
+  avatar: string;
+  title: string;
+  dept_name: string;
+}
+
+export interface AiConsultationScenario {
+  key: "pre_visit" | "medication" | "diet_care" | "symptom_check";
+  label: string;
+  desc: string;
+  prompt: string;
+}
+
+export interface AiDoctorPayload {
+  session: AiDoctorSession;
+  doctor?: AiDoctorProfile;
+  ai_model?: string;
+  scenarios?: AiConsultationScenario[];
+  quick_questions: string[];
+  messages: AiDoctorMessage[];
+}
+
+export function getAiDoctorSession(): Promise<AiDoctorPayload> {
+  return request<AiDoctorPayload>("/ai-doctor/session");
+}
+
+export function sendAiDoctorMessage(
+  content: string,
+  scenario?: AiConsultationScenario["key"],
+): Promise<AiDoctorPayload> {
+  return request<AiDoctorPayload>(
+    "/ai-doctor/messages",
+    "POST",
+    scenario ? { content, scenario } : { content },
+    40000,
+  );
+}
+
+export function requestAiDoctorHandoff(reason?: string): Promise<AiDoctorPayload> {
+  return request<AiDoctorPayload>("/ai-doctor/handoff", "POST", reason ? { reason } : {});
+}
+
+export function resumeAiDoctor(): Promise<AiDoctorPayload> {
+  return request<AiDoctorPayload>("/ai-doctor/resume-ai", "POST");
 }
 
 export function errorText(error: unknown) {

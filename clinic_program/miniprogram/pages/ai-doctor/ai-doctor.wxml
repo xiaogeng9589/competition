@@ -1,0 +1,134 @@
+<view class="ai-page">
+  <!-- 顶部主诊医生条（极简大白话，患者 1 秒看懂） -->
+  <view class="doctor-header">
+    <image
+      wx:if="{{doctorAvatar}}"
+      class="doctor-avatar-img"
+      src="{{doctorAvatar}}"
+      mode="aspectFill"
+    />
+    <view wx:else class="doctor-avatar-fallback">{{doctorInitial}}</view>
+    <view class="doctor-info">
+      <view class="doctor-name-line">
+        <text class="doctor-name">{{doctorName}}</text>
+        <text class="doctor-role">{{sessionStatus === 'human_active' ? '本人在线' : 'AI 助手值守'}}</text>
+      </view>
+      <text class="doctor-sub">{{simpleStatus}}</text>
+    </view>
+    <view
+      wx:if="{{sessionStatus === 'handoff_pending' || sessionStatus === 'human_active'}}"
+      class="handoff-pill is-back"
+      bindtap="resumeAi"
+    >问 AI</view>
+    <view wx:else class="handoff-pill" bindtap="handoff">找{{doctorName}}</view>
+  </view>
+
+  <view wx:if="{{error}}" class="notice-error" style="margin: 16rpx 24rpx 0" bindtap="loadSession">
+    {{error}} · 点击重试
+  </view>
+
+  <!-- 对话区 -->
+  <scroll-view
+    scroll-y
+    scroll-into-view="{{scrollTarget}}"
+    scroll-with-animation
+    class="chat-scroll"
+  >
+    <view class="chat-body">
+      <view wx:if="{{loading && !messages.length}}" class="muted" style="text-align: center; padding: 48rpx 0">
+        正在连接…
+      </view>
+
+      <!-- 就诊咨询情景卡片 + 咨询流程简明指引 -->
+      <view wx:if="{{scenarios.length}}" class="scenario-panel">
+        <view class="scenario-head">
+          <text class="scenario-title">选择就诊咨询情景</text>
+          <text class="scenario-flow">问 AI 秒解答 · 不适转{{doctorName}}</text>
+        </view>
+        <view class="scenario-grid">
+          <view
+            wx:for="{{scenarios}}"
+            wx:key="key"
+            class="scenario-card {{activeScenario === item.key ? 'is-active' : ''}}"
+            data-key="{{item.key}}"
+            data-prompt="{{item.prompt}}"
+            hover-class="btn-hover"
+            bindtap="tapScenario"
+          >
+            <text class="scenario-card-title">{{item.label}}</text>
+            <text class="scenario-card-desc">{{item.desc}}</text>
+          </view>
+        </view>
+      </view>
+
+      <block wx:for="{{messages}}" wx:key="id">
+        <view wx:if="{{item.sender_type === 'system'}}" id="msg-{{item.id}}" class="system-line">
+          <text class="system-pill">{{item.source_tag || item.content}}</text>
+        </view>
+
+        <view wx:else id="msg-{{item.id}}" class="msg-row from-{{item.sender_type}}">
+          <view class="msg-sender">
+            <text>{{item.senderLabel}}</text>
+            <text class="msg-time">{{item.timeLabel}}</text>
+          </view>
+          <view class="msg-bubble {{item.is_red_card ? 'is-red-card' : ''}}">
+            <text class="msg-content">{{item.content}}</text>
+            <view wx:if="{{item.is_red_card && clinicPhone}}" class="red-card-call" bindtap="callClinic">
+              紧急拨打诊所电话：{{clinicPhone}}
+            </view>
+          </view>
+        </view>
+      </block>
+
+      <!-- AI 真实思考中状态气泡 -->
+      <view wx:if="{{thinking}}" id="msg-thinking" class="msg-row from-ai">
+        <view class="msg-sender">
+          <text>AI 助手</text>
+        </view>
+        <view class="msg-bubble thinking-bubble">
+          <view class="thinking-dots">
+            <view class="dot dot-1"></view>
+            <view class="dot dot-2"></view>
+            <view class="dot dot-3"></view>
+          </view>
+          <text class="thinking-text">AI 正在思考回复…</text>
+        </view>
+      </view>
+
+      <view id="msg-bottom" style="height: 24rpx"></view>
+    </view>
+  </scroll-view>
+
+  <!-- 底部精简情景快捷切换条 -->
+  <scroll-view wx:if="{{scenarios.length}}" scroll-x enhanced show-scrollbar="{{false}}" class="quick-scroll">
+    <view class="quick-track">
+      <view
+        wx:for="{{scenarios}}"
+        wx:key="key"
+        class="quick-chip {{activeScenario === item.key ? 'is-active' : ''}}"
+        data-key="{{item.key}}"
+        data-prompt="{{item.prompt}}"
+        hover-class="btn-hover"
+        bindtap="tapScenario"
+      >{{item.label}}</view>
+    </view>
+  </scroll-view>
+
+  <!-- 底部输入栏 -->
+  <view class="composer">
+    <input
+      class="composer-input"
+      value="{{inputText}}"
+      placeholder="有哪里不舒服，或药怎么吃都可以问…"
+      confirm-type="send"
+      maxlength="500"
+      bindinput="onInput"
+      bindconfirm="send"
+    />
+    <view
+      class="send-btn {{sending || !inputText ? 'is-disabled' : ''}}"
+      hover-class="btn-hover"
+      bindtap="send"
+    >{{sending ? '回复中' : '发送'}}</view>
+  </view>
+</view>

@@ -32,6 +32,7 @@ Route::middleware(['auth:sanctum', 'workspace:clinic'])->group(function () {
         Route::post('/', [RegisterRecordController::class, 'createRegister'])->middleware('permission:REGISTER_CREATE');
         Route::get('/', [RegisterRecordController::class, 'searchRegisters'])->middleware('permission:REGISTER_LIST');
         Route::get('/slots', [RegisterRecordController::class, 'getAvailableSlots'])->middleware('permission:REGISTER_LIST');
+        Route::get('/calendar-summary', [RegisterRecordController::class, 'getCalendarSummary'])->middleware('permission:REGISTER_LIST');
         Route::get('/current-queue', [RegisterRecordController::class, 'getCurrentQueue'])->middleware('permission:REGISTER_LIST');
         Route::get('/poll', [RegisterRecordController::class, 'pollRegisters']);
         Route::get('/{id}', [RegisterRecordController::class, 'getRegisterDetail'])->middleware('permission:REGISTER_LIST');

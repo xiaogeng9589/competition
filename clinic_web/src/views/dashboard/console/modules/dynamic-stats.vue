@@ -9,13 +9,13 @@
 
     <ElScrollbar v-if="activities.length" class="activity-scroll app-scrollbar">
       <ul class="activity-list">
-        <li v-for="(item, index) in activities" :key="item.id" class="activity-item">
-          <span class="activity-dot" :class="{ 'is-latest': index === 0 }" aria-hidden="true" />
+        <li v-for="item in activities" :key="item.id" class="activity-item">
+          <span class="activity-dot" :class="`type-${item.type}`" aria-hidden="true" />
           <div class="activity-content">
             <p class="activity-text">
               <strong>{{ item.actor }}</strong>
               <span>{{ item.action }}</span>
-              <em v-if="item.target">{{ item.target }}</em>
+              <em v-if="item.target" :class="`type-${item.type}`">{{ item.target }}</em>
             </p>
             <span class="activity-time">{{ item.time }}</span>
           </div>
@@ -97,14 +97,26 @@
 
   .activity-dot {
     flex-shrink: 0;
-    width: 6px;
-    height: 6px;
+    width: 7px;
+    height: 7px;
     margin-top: 6px;
-    background: var(--el-border-color-darker);
+    background: var(--el-color-primary);
     border-radius: 50%;
 
-    &.is-latest {
-      background: var(--el-color-primary);
+    &.type-settlement {
+      background: #10b981;
+    }
+
+    &.type-pharmacy {
+      background: #f59e0b;
+    }
+
+    &.type-appointment {
+      background: #8b5cf6;
+    }
+
+    &.type-register {
+      background: #3b82f6;
     }
   }
 
@@ -132,8 +144,20 @@
     em {
       margin-left: 4px;
       font-style: normal;
-      font-weight: 500;
-      color: var(--el-text-color-primary);
+      font-weight: 600;
+      color: var(--el-color-primary);
+
+      &.type-settlement {
+        color: #059669;
+      }
+
+      &.type-pharmacy {
+        color: #d97706;
+      }
+
+      &.type-appointment {
+        color: #7c3aed;
+      }
     }
   }
 

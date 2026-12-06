@@ -72,7 +72,8 @@
 
   const changeClass = computed(() => {
     const pct = props.revenueChart.change_pct
-    if (pct > 0) return 'is-accent'
+    if (pct > 0) return 'is-up'
+    if (pct < 0) return 'is-down'
     return 'is-muted'
   })
 </script>
@@ -116,23 +117,35 @@
       color: var(--el-text-color-secondary);
 
       strong {
-        font-size: 14px;
+        font-size: 15px;
         font-weight: 700;
         font-variant-numeric: tabular-nums;
-        color: var(--el-text-color-primary);
+        color: #10b981;
       }
     }
   }
 
   .revenue-change {
-    font-weight: 500;
+    padding: 1px 7px;
+    font-size: 11px;
+    font-weight: 600;
+    border-radius: 999px;
 
-    &.is-accent {
-      color: var(--el-color-primary);
+    &.is-up {
+      color: #059669;
+      background: rgb(16 185 129 / 12%);
+    }
+
+    &.is-down {
+      color: #dc2626;
+      background: rgb(239 68 68 / 10%);
     }
 
     &.is-muted {
+      padding: 0;
+      font-weight: 500;
       color: var(--el-text-color-regular);
+      background: transparent;
     }
   }
 
@@ -158,9 +171,10 @@
       color 0.18s ease;
 
     &.is-active {
-      color: var(--el-text-color-primary);
-      background: var(--el-bg-color);
-      box-shadow: 0 1px 3px rgb(15 23 42 / 8%);
+      font-weight: 600;
+      color: var(--el-color-primary);
+      background: color-mix(in srgb, var(--el-color-primary) 12%, var(--el-bg-color));
+      box-shadow: 0 1px 3px color-mix(in srgb, var(--el-color-primary) 16%, transparent);
     }
   }
 

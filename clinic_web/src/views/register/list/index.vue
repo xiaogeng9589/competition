@@ -12,7 +12,13 @@
             type="button"
             @click="changeServiceType(tab.value)"
           >
-            {{ tab.label }}
+            <span>{{ tab.label }}</span>
+            <span
+              v-if="tab.value === 'appointment' && upcomingAppointmentTotal > 0"
+              class="sidebar-tab-badge"
+            >
+              {{ upcomingAppointmentTotal > 99 ? '99+' : upcomingAppointmentTotal }}
+            </span>
           </button>
         </div>
 
@@ -38,13 +44,37 @@
               :class="{
                 'is-muted': !day.currentMonth,
                 'is-today': day.isToday,
-                'is-selected': day.date === selectedDate
+                'is-selected': day.date === selectedDate,
+                'has-appointment': day.appointmentCount > 0
               }"
+              :title="day.tooltip"
               @click="selectDate(day.date)"
             >
-              {{ day.day }}
-              <i v-if="day.hasRecords" />
+              <span>{{ day.day }}</span>
+              <span v-if="day.appointmentCount > 0" class="appointment-dot" />
+              <i v-else-if="day.hasRecords" />
             </button>
+          </div>
+
+          <div v-if="upcomingAppointments.length" class="appointment-notice">
+            <div class="appointment-notice-head">
+              <span class="notice-dot" />
+              <strong>近期预约</strong>
+              <small>点击日期查看</small>
+            </div>
+            <div class="appointment-date-chips">
+              <button
+                v-for="item in upcomingAppointments"
+                :key="item.date"
+                type="button"
+                class="appointment-date-chip"
+                :class="{ 'is-active': item.date === selectedDate }"
+                @click="jumpToAppointmentDate(item.date)"
+              >
+                <span>{{ formatShortDate(item.date) }}</span>
+                <em>{{ item.count }}人</em>
+              </button>
+            </div>
           </div>
         </section>
 
@@ -57,7 +87,7 @@
             <ElButton
               v-auth="'REGISTER_CREATE'"
               type="primary"
-              size="small"
+              class="quick-register-btn"
               @click="showDialog('add')"
             >
               <ArtSvgIcon icon="ri:add-line" />
@@ -401,7 +431,15 @@
   import { ElMessage, ElMessageBox } from 'element-plus'
   import { useTable } from '@/hooks/core/useTable'
   import { useAuth } from '@/hooks/core/useAuth'
-  import { fetchCancelRegister, fetchCallRegister, fetchSearchRegisters } from '@/api/register'
+  import {
+    fetchCancelRegister,
+    fetchCallRegister,
+    fetchRegisterCalendarSummary,
+    fetchSearchRegisters,
+    type RegisterCalendarDaySummary,
+    type RegisterUpcomingAppointment
+  } from '@/api/register'
+  import { useSidebarBadgeStore } from '@/store/modules/sidebarBadge'
   import { fetchGetDepartmentDoctors, fetchGetDepartmentList } from '@/api/clinic'
   import RegisterDialog from './modules/register-dialog.vue'
 
@@ -419,10 +457,16 @@
     currentMonth: boolean
     isToday: boolean
     hasRecords: boolean
+    appointmentCount: number
+    tooltip: string
   }
 
   const { t, locale } = useI18n()
   const { hasAuth } = useAuth()
+  const sidebarBadgeStore = useSidebarBadgeStore()
+  const calendarSummaryDays = ref<Record<string, RegisterCalendarDaySummary>>({})
+  const upcomingAppointments = ref<RegisterUpcomingAppointment[]>([])
+  const upcomingAppointmentTotal = ref(0)
   const today = formatDate(new Date())
   const selectedDate = ref(today)
   const calendarCursor = ref(new Date(`${today}T00:00:00`))
@@ -519,15 +563,54 @@
       const date = new Date(cursor)
       date.setDate(cursor.getDate() + index)
       const dateString = formatDate(date)
+      const summary = calendarSummaryDays.value[dateString]
+      const appointmentCount = summary?.appointment_count || 0
+      const totalCount = summary?.total || 0
+      const hasRecords = totalCount > 0 || recordDates.has(dateString)
+      const tooltip =
+        appointmentCount > 0
+          ? `${dateString}：有 ${appointmentCount} 人预约${totalCount > appointmentCount ? `（共 ${totalCount} 条挂号）` : ''}`
+          : totalCount > 0
+            ? `${dateString}：共 ${totalCount} 条挂号`
+            : dateString
       return {
         date: dateString,
         day: date.getDate(),
         currentMonth: date.getMonth() === month,
         isToday: dateString === today,
-        hasRecords: recordDates.has(dateString)
+        hasRecords,
+        appointmentCount,
+        tooltip
       }
     })
   })
+
+  const formatShortDate = (dateString: string) => {
+    if (dateString === today) return '今天'
+    return dateString.slice(5).replace('-', '/')
+  }
+
+  async function loadCalendarSummary() {
+    const days = calendarDays.value
+    if (!days.length) return
+    try {
+      const res = await fetchRegisterCalendarSummary({
+        start_date: days[0].date,
+        end_date: days[days.length - 1].date,
+        doctor_id: selectedDoctorId.value
+      })
+      calendarSummaryDays.value = res?.days || {}
+      upcomingAppointments.value = res?.upcoming_appointments || []
+      upcomingAppointmentTotal.value = Number(res?.upcoming_appointment_total || 0)
+    } catch {
+      // 月历摘要失败不影响主表格加载
+    }
+  }
+
+  const jumpToAppointmentDate = (date: string) => {
+    serviceType.value = 'appointment'
+    selectDate(date)
+  }
 
   const statusConfig = (status: number) => {
     const map: Record<number, { text: string; type: 'warning' | 'primary' | 'success' | 'info' }> =
@@ -698,6 +781,8 @@
       await fetchCancelRegister(row.id, { cancel_reason: value?.trim() || '' })
       ElMessage.success(t('registerWorkbench.cancelSuccess'))
       refreshData()
+      void loadCalendarSummary()
+      void sidebarBadgeStore.refresh(true)
     })
   }
   const handleDialogSubmit = (record: { register_type: ServiceType; visit_date: string }) => {
@@ -707,6 +792,8 @@
     selectedDate.value = record.visit_date
     calendarCursor.value = new Date(`${record.visit_date}T00:00:00`)
     applyFilters()
+    void loadCalendarSummary()
+    void sidebarBadgeStore.refresh(true)
   }
   const exportCurrentPage = () => {
     if (!data.value.length) {
@@ -760,7 +847,16 @@
     },
     { immediate: true }
   )
-  onMounted(loadDoctors)
+  watch(
+    () => [calendarCursor.value.getFullYear(), calendarCursor.value.getMonth(), selectedDoctorId.value],
+    () => {
+      void loadCalendarSummary()
+    }
+  )
+  onMounted(() => {
+    void loadDoctors()
+    void loadCalendarSummary()
+  })
 </script>
 
 <style scoped lang="scss">
@@ -882,6 +978,30 @@
       box-shadow: 0 4px 10px color-mix(in srgb, var(--el-color-primary) 28%, transparent);
     }
 
+    &.has-appointment:not(.is-selected) {
+      font-weight: 600;
+      color: var(--el-color-danger);
+      background: color-mix(in srgb, var(--el-color-danger) 10%, transparent);
+    }
+
+    .appointment-dot {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 6px;
+      height: 6px;
+      background: linear-gradient(135deg, #ff6370 0%, #ef4444 100%);
+      border: 1px solid rgb(255 255 255 / 92%);
+      border-radius: 50%;
+      box-shadow: 0 1px 4px rgb(239 68 68 / 42%);
+    }
+
+    &.is-selected .appointment-dot {
+      background: #fff;
+      border-color: transparent;
+      box-shadow: none;
+    }
+
     i {
       position: absolute;
       bottom: 2px;
@@ -895,6 +1015,99 @@
 
     &.is-selected i {
       background: var(--el-color-white);
+    }
+  }
+
+  .sidebar-tab-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    margin-left: 5px;
+    font-size: 10px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    color: #fff;
+    background: linear-gradient(135deg, #ff6370 0%, #ef4444 100%);
+    border-radius: 999px;
+  }
+
+  .appointment-notice {
+    padding: 8px 10px;
+    margin-top: 10px;
+    background: color-mix(in srgb, var(--el-color-danger) 7%, transparent);
+    border: 1px solid color-mix(in srgb, var(--el-color-danger) 18%, transparent);
+    border-radius: 10px;
+  }
+
+  .appointment-notice-head {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 6px;
+    font-size: 11px;
+
+    strong {
+      font-weight: 600;
+      color: var(--el-color-danger);
+    }
+
+    small {
+      margin-left: auto;
+      font-size: 10px;
+      color: var(--el-text-color-secondary);
+    }
+  }
+
+  .notice-dot {
+    width: 6px;
+    height: 6px;
+    background: #ef4444;
+    border-radius: 50%;
+    box-shadow: 0 0 0 2px rgb(239 68 68 / 22%);
+  }
+
+  .appointment-date-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .appointment-date-chip {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    padding: 3px 7px;
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+    color: var(--el-text-color-primary);
+    cursor: pointer;
+    background: color-mix(in srgb, var(--el-bg-color) 86%, transparent);
+    border: 1px solid color-mix(in srgb, var(--el-color-danger) 24%, transparent);
+    border-radius: 7px;
+    transition: all 0.16s ease;
+
+    em {
+      font-style: normal;
+      font-weight: 600;
+      color: var(--el-color-danger);
+    }
+
+    &:hover {
+      border-color: var(--el-color-danger);
+    }
+
+    &.is-active {
+      color: #fff;
+      background: var(--el-color-danger);
+      border-color: var(--el-color-danger);
+
+      em {
+        color: #fff;
+      }
     }
   }
 
@@ -925,6 +1138,35 @@
     span {
       font-size: 11px;
       color: var(--el-text-color-secondary);
+    }
+
+    :deep(.quick-register-btn) {
+      height: 36px;
+      padding: 0 18px;
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      background: linear-gradient(
+        135deg,
+        var(--el-color-primary) 0%,
+        color-mix(in srgb, var(--el-color-primary) 78%, #60a5fa) 100%
+      );
+      border: 0;
+      border-radius: 10px;
+      box-shadow: 0 4px 12px color-mix(in srgb, var(--el-color-primary) 30%, transparent);
+      transition:
+        transform 0.16s ease,
+        box-shadow 0.16s ease;
+
+      &:hover {
+        box-shadow: 0 6px 16px color-mix(in srgb, var(--el-color-primary) 38%, transparent);
+        transform: translateY(-1px);
+      }
+
+      .art-svg-icon {
+        margin-right: 4px;
+        font-size: 15px;
+      }
     }
   }
 
@@ -1167,9 +1409,11 @@
 
     button.is-active {
       font-weight: 600;
-      color: var(--el-text-color-primary);
-      background: var(--el-bg-color);
-      box-shadow: 0 1px 4px rgb(15 23 42 / 10%);
+      color: var(--el-color-primary);
+      background: color-mix(in srgb, var(--el-color-primary) 12%, var(--el-bg-color));
+      box-shadow:
+        inset 0 0 0 1px color-mix(in srgb, var(--el-color-primary) 26%, transparent),
+        0 1px 4px color-mix(in srgb, var(--el-color-primary) 16%, transparent);
     }
   }
 

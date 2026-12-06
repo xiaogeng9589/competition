@@ -248,24 +248,43 @@ class PatientPortalService
             ? DoctorConsultationFee::where('clinic_id', $clinicId)->pluck('price', 'doctor_id')->all()
             : [];
 
-        $rows = DB::table('dept_doctor_relations as r')
+        $hasAvatar = Schema::hasColumn('users', 'avatar');
+        $hasGender = Schema::hasColumn('users', 'gender');
+        $hasRoleTitle = Schema::hasTable('roles') && Schema::hasColumn('users', 'role_id');
+
+        $query = DB::table('dept_doctor_relations as r')
             ->join('clinic_departments as d', 'd.id', '=', 'r.dept_id')
             ->join('users as u', 'u.id', '=', 'r.doctor_id')
             ->where('d.clinic_id', $clinicId)
             ->whereNull('r.deleted_at')
             ->whereNull('d.deleted_at')
             ->whereNull('u.deleted_at')
-            ->where('u.status', 1)
+            ->where('u.status', 1);
+
+        $select = [
+            'r.doctor_id',
+            'r.dept_id',
+            'r.is_primary',
+            'd.name as dept_name',
+            'u.real_name',
+        ];
+        if ($hasAvatar) {
+            $select[] = 'u.avatar';
+        }
+        if ($hasGender) {
+            $select[] = 'u.gender';
+        }
+        if ($hasRoleTitle) {
+            $query->leftJoin('roles as role', 'role.id', '=', 'u.role_id');
+            $select[] = 'role.name as role_name';
+        }
+
+        $rows = $query
             ->orderByDesc('r.is_primary')
             ->orderBy('r.doctor_id')
-            ->get([
-                'r.doctor_id',
-                'r.dept_id',
-                'r.is_primary',
-                'd.name as dept_name',
-                'u.real_name',
-            ]);
+            ->get($select);
 
+        $today = today()->toDateString();
         $doctors = [];
         $seen = [];
         foreach ($rows as $row) {
@@ -276,14 +295,27 @@ class PatientPortalService
             $fee = isset($customFees[$row->doctor_id])
                 ? (float) $customFees[$row->doctor_id]
                 : $baseFee;
+            $todaySchedule = $this->resolveScheduleForDate($clinicId, (int) $row->doctor_id, $today, $settings);
+            $roleName = trim((string) ($row->role_name ?? ''));
             $doctors[] = [
                 'doctor_id' => (int) $row->doctor_id,
                 'name' => (string) $row->real_name,
+                'avatar' => $hasAvatar ? trim((string) ($row->avatar ?? '')) : '',
+                'gender' => $hasGender ? (int) ($row->gender ?? 0) : 0,
+                'title' => $roleName !== '' ? $roleName : '执业医师',
                 'dept_id' => (int) $row->dept_id,
                 'dept_name' => (string) $row->dept_name,
                 'fee' => number_format($fee, 2, '.', ''),
+                'on_duty_today' => (bool) ($todaySchedule['scheduled'] ?? false),
             ];
         }
+
+        usort($doctors, function (array $a, array $b) {
+            if ($a['on_duty_today'] !== $b['on_duty_today']) {
+                return $a['on_duty_today'] ? -1 : 1;
+            }
+            return $a['doctor_id'] <=> $b['doctor_id'];
+        });
 
         return [
             'booking_enabled' => (bool) $settings['booking_enabled'],
@@ -594,7 +626,9 @@ class PatientPortalService
 
     public function create(object $account, array $input): int
     {
-        return DB::transaction(function () use ($account, $input) {
+        $title = ['appointment' => '预约申请', 'precheck' => '就诊前补充', 'question' => '诊后问题反馈'][$input['kind']];
+
+        $id = DB::transaction(function () use ($account, $input, $title) {
             // Serialize submissions for this account; retries cannot reserve the same request twice.
             DB::table('patient_portal_accounts')->where('id', $account->id)->lockForUpdate()->first();
             if ($input['kind'] === 'appointment') {
@@ -605,17 +639,27 @@ class PatientPortalService
             }
             return DB::table('patient_portal_items')->insertGetId([
                 'clinic_id' => $account->clinic_id, 'patient_id' => $account->patient_id,
-                'kind' => $input['kind'], 'title' => ['appointment' => '预约申请', 'precheck' => '就诊前补充', 'question' => '诊后问题反馈'][$input['kind']],
+                'kind' => $input['kind'], 'title' => $title,
                 'content' => $input['content'], 'visit_date' => $input['visit_date'] ?? null,
                 'period' => $input['period'] ?? null, 'status' => 'pending',
                 'published_at' => now(), 'created_at' => now(), 'updated_at' => now(),
             ]);
         });
+
+        app(PatientAiDoctorService::class)->ingestPortalMessage(
+            (int) $account->clinic_id,
+            (int) $account->patient_id,
+            $title,
+            (string) $input['content']
+        );
+
+        return $id;
     }
 
     public function action(object $account, int $id, string $action): void
     {
-        DB::transaction(function () use ($account, $id, $action) {
+        $needsHelpItem = null;
+        DB::transaction(function () use ($account, $id, $action, &$needsHelpItem) {
             $item = $this->items($account)->where('id', $id)->whereNotNull('published_at')->lockForUpdate()->first();
             abort_unless($item, 404);
             $changes = ['updated_at' => now()];
@@ -627,9 +671,21 @@ class PatientPortalService
             } else {
                 abort_unless($item->kind === 'care', 409);
                 $changes['status'] = $action === 'understood' ? 'understood' : 'needs_help';
+                if ($action === 'needs_help') {
+                    $needsHelpItem = $item;
+                }
             }
             $this->items($account)->where('id', $id)->update($changes);
         });
+
+        if ($needsHelpItem !== null) {
+            app(PatientAiDoctorService::class)->ingestPortalMessage(
+                (int) $account->clinic_id,
+                (int) $account->patient_id,
+                '诊后事项需要解释',
+                "我对「{$needsHelpItem->title}」还有疑问，想请医生再解释一下。"
+            );
+        }
     }
 
     public function staffItems(int $clinicId, int $patientId)

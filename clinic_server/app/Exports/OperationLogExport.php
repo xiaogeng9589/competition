@@ -3,6 +3,7 @@
 namespace App\Exports;
 
 use App\Models\System\OperationLog;
+use Illuminate\Support\Enumerable;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
@@ -26,7 +27,7 @@ class OperationLogExport implements FromCollection, WithHeadings, WithMapping
      * 获取要导出的数据集合
      * @return \Illuminate\Support\Collection
      */
-    public function collection()
+    public function collection(): Enumerable
     {
         $query = OperationLog::query()
             ->whereBetween('operation_time', [$this->startTime, $this->endTime]);
@@ -65,7 +66,7 @@ class OperationLogExport implements FromCollection, WithHeadings, WithMapping
      * @param mixed $row
      * @return array
      */
-    public function map($row): array
+    public function map(mixed $row): array
     {
         return [
             $row->id,

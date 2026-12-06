@@ -1,25 +1,349 @@
-.clinic-name {
-  font-size: 36rpx;
-  font-weight: 600;
-  color: #1f2d27;
-  line-height: 1.35;
+/* 诊所门面 Hero 卡片（与 PC 端小程序门店预览一致） */
+.hero-card {
+  background: #ffffff;
+  border-radius: 28rpx;
+  overflow: hidden;
+  margin-bottom: 24rpx;
+  box-shadow: 0 4rpx 16rpx rgba(31, 45, 39, 0.04);
 }
+
+.hero-media {
+  position: relative;
+  width: 100%;
+  height: 360rpx;
+  background: #e8f1ed;
+  overflow: hidden;
+}
+
+.hero-swiper {
+  width: 100%;
+  height: 100%;
+}
+
+.hero-photo {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hero-photo-badge {
+  position: absolute;
+  top: 20rpx;
+  left: 20rpx;
+  padding: 6rpx 18rpx;
+  border-radius: 999rpx;
+  background: rgba(20, 32, 28, 0.62);
+  color: #ffffff;
+  font-size: 22rpx;
+  font-weight: 500;
+}
+
+.hero-photo-counter {
+  position: absolute;
+  right: 20rpx;
+  bottom: 20rpx;
+  padding: 4rpx 16rpx;
+  border-radius: 999rpx;
+  background: rgba(20, 32, 28, 0.58);
+  color: #ffffff;
+  font-size: 22rpx;
+}
+
+.hero-dots {
+  position: absolute;
+  bottom: 24rpx;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.hero-dot {
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 999rpx;
+  background: rgba(255, 255, 255, 0.55);
+  transition: width 0.18s ease, background-color 0.18s ease;
+}
+
+.hero-dot.is-active {
+  width: 28rpx;
+  background: #ffffff;
+}
+
+.hero-empty {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16rpx;
+  background: #e8f1ed;
+}
+
+.hero-empty-badge {
+  width: 96rpx;
+  height: 96rpx;
+  border-radius: 24rpx;
+  background: #1f6b55;
+  color: #ffffff;
+  font-size: 40rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hero-empty-text {
+  font-size: 24rpx;
+  color: #5b7267;
+}
+
+.hero-body {
+  padding: 28rpx 30rpx 30rpx;
+}
+
+.clinic-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16rpx;
+}
+
+.clinic-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 36rpx;
+  font-weight: 700;
+  color: #1f2d27;
+  line-height: 1.3;
+}
+
+.verified-tag {
+  flex-shrink: 0;
+  padding: 6rpx 14rpx;
+  border-radius: 12rpx;
+  background: #e8f1ed;
+  color: #1f6b55;
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
+.clinic-addr {
+  margin-top: 12rpx;
+  font-size: 25rpx;
+  color: #7a867f;
+}
+
 .scope-row {
   display: flex;
   flex-wrap: wrap;
   gap: 12rpx;
   margin-top: 18rpx;
 }
+
+.scope-tag {
+  padding: 6rpx 16rpx;
+  border-radius: 10rpx;
+  background: #eff1ef;
+  color: #5d6a63;
+  font-size: 22rpx;
+  font-weight: 500;
+}
+
 .clinic-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 16rpx;
-  margin-top: 22rpx;
+  margin-top: 20rpx;
 }
+
+.clinic-btn-light {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 60rpx;
+  padding: 0 24rpx;
+  border-radius: 14rpx;
+  background: #e8f1ed;
+  color: #1f6b55;
+  font-size: 24rpx;
+  font-weight: 600;
+}
+
+.hero-book-btn {
+  margin-top: 22rpx;
+  height: 84rpx;
+  line-height: 84rpx;
+  border-radius: 18rpx;
+  background: #1f6b55;
+}
+
+/* 在店医生横向展区 */
+.section-title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 12rpx;
+}
+
+.section-sub {
+  font-size: 22rpx;
+  color: #7a867f;
+}
+
+.doctor-scroll {
+  width: 100%;
+  margin-bottom: 24rpx;
+}
+
+.doctor-track {
+  display: flex;
+  gap: 18rpx;
+  padding: 4rpx 2rpx 8rpx;
+}
+
+.doctor-card {
+  width: 248rpx;
+  flex-shrink: 0;
+  background: #ffffff;
+  border-radius: 24rpx;
+  overflow: hidden;
+  box-shadow: 0 4rpx 16rpx rgba(31, 45, 39, 0.04);
+}
+
+.doctor-photo-wrap {
+  position: relative;
+  width: 248rpx;
+  height: 248rpx;
+  background: #e8f1ed;
+  overflow: hidden;
+}
+
+.doctor-photo {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.doctor-photo-fallback {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #e8f1ed;
+}
+
+.doctor-initial-badge {
+  width: 100rpx;
+  height: 100rpx;
+  border-radius: 50%;
+  background: #1f6b55;
+  color: #ffffff;
+  font-size: 42rpx;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.duty-badge {
+  position: absolute;
+  left: 14rpx;
+  top: 14rpx;
+  display: flex;
+  align-items: center;
+  gap: 6rpx;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  font-size: 20rpx;
+  font-weight: 600;
+}
+
+.duty-badge.is-on {
+  background: rgba(20, 32, 28, 0.64);
+  color: #ffffff;
+}
+
+.duty-badge.is-off {
+  background: rgba(20, 32, 28, 0.45);
+  color: #ffffff;
+}
+
+.duty-dot {
+  width: 10rpx;
+  height: 10rpx;
+  border-radius: 50%;
+  background: #4ade80;
+}
+
+.doctor-card-body {
+  padding: 18rpx 18rpx 20rpx;
+}
+
+.doctor-name-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8rpx;
+}
+
+.doctor-name {
+  font-size: 28rpx;
+  font-weight: 700;
+  color: #1f2d27;
+  flex: 1;
+  min-width: 0;
+}
+
+.doctor-fee {
+  font-size: 24rpx;
+  font-weight: 700;
+  color: #1f6b55;
+  flex-shrink: 0;
+}
+
+.doctor-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 8rpx;
+  margin-top: 10rpx;
+}
+
+.doctor-dept-tag {
+  padding: 4rpx 12rpx;
+  font-size: 20rpx;
+  flex-shrink: 0;
+}
+
+.doctor-title {
+  font-size: 21rpx;
+  color: #7a867f;
+  flex: 1;
+  min-width: 0;
+}
+
+.doctor-book-btn {
+  margin-top: 16rpx;
+  height: 54rpx;
+  line-height: 54rpx;
+  text-align: center;
+  border-radius: 14rpx;
+  background: #e8f1ed;
+  color: #1f6b55;
+  font-size: 23rpx;
+  font-weight: 600;
+}
+
+/* 我的就诊卡片 */
 .queue-main {
   display: flex;
   align-items: center;
   gap: 28rpx;
 }
+
 .queue-box {
   display: flex;
   flex-direction: column;
@@ -29,6 +353,7 @@
   padding-right: 24rpx;
   border-right: 1rpx solid #eef0ed;
 }
+
 .queue-no {
   font-size: 64rpx;
   font-weight: 700;
@@ -36,10 +361,12 @@
   color: #1f6b55;
   margin-top: 6rpx;
 }
+
 .queue-info {
   flex: 1;
   min-width: 0;
 }
+
 .queue-tip {
   margin-top: 24rpx;
   background: #e8f1ed;

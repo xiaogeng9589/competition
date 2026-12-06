@@ -32,6 +32,18 @@ class DashboardController extends Controller
         return $this->success('工作台数据获取成功', $data);
     }
 
+    public function sidebarBadges(Request $request): JsonResponse
+    {
+        $context = app(WorkspaceContext::class);
+        $clinicId = $this->resolveClinicId($context);
+        $data = $this->dashboardService->sidebarBadges(
+            $request->user('sanctum'),
+            $clinicId
+        );
+
+        return $this->success('侧边栏角标数据获取成功', $data);
+    }
+
     private function resolveClinicId(WorkspaceContext $context): int
     {
         if ($context->isClinic() && $context->clinicId) {

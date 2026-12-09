@@ -1,7 +1,7 @@
 .state {
   text-align: center;
   padding: 80rpx 32rpx;
-  color: #7a867f;
+  color: #7987a1;
   font-size: 26rpx;
   display: flex;
   flex-direction: column;

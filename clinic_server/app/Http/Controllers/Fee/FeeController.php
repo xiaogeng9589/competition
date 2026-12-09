@@ -51,21 +51,41 @@ class FeeController extends Controller
         $user = $request->user('sanctum');
         $validated = $request->validated();
 
-        if (empty($validated['visit_id'])) {
-            return $this->error('无法找到有效的就诊记录，请先创建就诊记录或手动指定就诊记录ID', [], 400);
-        }
-
         $patient = PatientInfo::find($validated['patient_id']);
         if (!$user->isSuperAdmin() && $patient->clinic_id !== $user->clinic_id) {
             return $this->error('无法操作其他诊所的患者费用', [], 403);
         }
 
-        $visit = PatientVisitRecord::find($validated['visit_id']);
-        if ($visit->patient_id !== $patient->id) {
-            return $this->error('就诊记录与患者不匹配', [], 422, 422);
-        }
-        if (!$user->isSuperAdmin() && $visit->clinic_id !== $user->clinic_id) {
-            return $this->error('无法操作其他诊所的就诊记录费用', [], 403);
+        $visitId = $validated['visit_id'] ?? $request->input('visit_id');
+        if (empty($visitId)) {
+            $latestVisit = PatientVisitRecord::where('clinic_id', $patient->clinic_id)
+                ->where('patient_id', $patient->id)
+                ->whereDate('visit_time', today())
+                ->latest('visit_time')
+                ->first();
+            if ($latestVisit) {
+                $visit = $latestVisit;
+            } else {
+                $defaultDeptId = \App\Models\Clinic\ClinicDepartment::where('clinic_id', $patient->clinic_id)->value('id');
+                $visit = PatientVisitRecord::create([
+                    'clinic_id' => $patient->clinic_id,
+                    'patient_id' => $patient->id,
+                    'dept_id' => $defaultDeptId,
+                    'doctor_id' => $user->id,
+                    'visit_time' => now(),
+                    'complaint' => '前台快捷收费',
+                    'status' => 1,
+                ]);
+            }
+            $visitId = $visit->id;
+        } else {
+            $visit = PatientVisitRecord::find($visitId);
+            if (!$visit || $visit->patient_id !== $patient->id) {
+                return $this->error('就诊记录与患者不匹配', [], 422, 422);
+            }
+            if (!$user->isSuperAdmin() && $visit->clinic_id !== $user->clinic_id) {
+                return $this->error('无法操作其他诊所的就诊记录费用', [], 403);
+            }
         }
 
         if (! empty($validated['service_item_id'])) {
@@ -79,7 +99,7 @@ class FeeController extends Controller
         $feeItem = FeeItem::create([
             'clinic_id' => $patient->clinic_id,
             'patient_id' => $validated['patient_id'],
-            'visit_id' => $validated['visit_id'],
+            'visit_id' => $visitId,
             'type' => $validated['type'],
             'relate_id' => $validated['relate_id'] ?? null,
             'service_item_id' => $validated['service_item_id'] ?? null,
@@ -232,16 +252,29 @@ class FeeController extends Controller
             $feeQuery->whereHas('patient', fn($q) => $q->where('name', 'like', "%{$patientName}%"));
         }
 
-        // 费用汇总
+        // 费用汇总（同时汇总待收金额与已收金额，保证「已收/历史」卡片不显示 ¥0.00）
         $feeList = (clone $feeQuery)
             ->select('patient_id')
             ->selectRaw(
                 'SUM(CASE WHEN status IN (?, ?) THEN actual_amount ELSE 0 END) as total_amount',
                 [FeeItem::STATUS_UNPAID, FeeItem::STATUS_ARREARS]
             )
+            ->selectRaw(
+                'SUM(CASE WHEN status = ? THEN COALESCE(settled_amount, actual_amount) ELSE 0 END) as paid_amount',
+                [FeeItem::STATUS_PAID]
+            )
+            ->selectRaw(
+                'SUM(CASE WHEN status IN (?, ?) THEN 1 ELSE 0 END) as unpaid_count',
+                [FeeItem::STATUS_UNPAID, FeeItem::STATUS_ARREARS]
+            )
+            ->selectRaw(
+                'SUM(CASE WHEN status IN (?, ?) THEN 1 ELSE 0 END) as paid_count',
+                [FeeItem::STATUS_PAID, FeeItem::STATUS_REFUNDED]
+            )
             ->selectRaw('MAX(created_at) as latest_time')
             ->selectRaw('MIN(status) as min_status')
             ->selectRaw('MAX(CASE WHEN status IN (1, 3) AND is_held = 1 THEN 1 ELSE 0 END) as has_held')
+            ->selectRaw('MAX(CASE WHEN status IN (2, 4) THEN 1 ELSE 0 END) as has_history')
             ->groupBy('patient_id')
             ->get()
             ->keyBy('patient_id');
@@ -320,27 +353,66 @@ class FeeController extends Controller
             ];
         }
 
+        // 批量补充患者费用类别摘要、接诊医生与最近结算方式，避免 N+1 查询
+        $patientMeta = [];
+        if ($allPatientIds->isNotEmpty()) {
+            $recentFees = (clone $feeQuery)
+                ->whereIn('patient_id', $allPatientIds)
+                ->with(['visit.doctor'])
+                ->orderByDesc('created_at')
+                ->get(['id', 'patient_id', 'visit_id', 'type', 'status', 'settlement_id', 'created_at']);
+
+            $settlementIds = $recentFees->pluck('settlement_id')->filter()->unique()->values();
+            $settlementMap = $settlementIds->isNotEmpty()
+                ? SettlementRecord::whereIn('id', $settlementIds)->pluck('pay_type', 'id')
+                : collect();
+
+            foreach ($recentFees->groupBy('patient_id') as $pid => $rows) {
+                $activeRows = $tab === 'history'
+                    ? $rows->whereIn('status', [FeeItem::STATUS_PAID, FeeItem::STATUS_REFUNDED])
+                    : $rows->whereIn('status', [FeeItem::STATUS_UNPAID, FeeItem::STATUS_ARREARS]);
+                $sampleRows = $activeRows->isNotEmpty() ? $activeRows : $rows;
+                $firstDoctor = $sampleRows->first(fn ($r) => $r->visit?->doctor)?->visit?->doctor;
+                $latestSettlementId = $rows->first(fn ($r) => !empty($r->settlement_id))?->settlement_id;
+
+                $patientMeta[$pid] = [
+                    'fee_types' => $sampleRows->pluck('type')->filter()->unique()->values()->take(3)->all(),
+                    'doctor_name' => $firstDoctor ? ($firstDoctor->real_name ?? $firstDoctor->username) : null,
+                    'latest_pay_type' => $latestSettlementId ? ($settlementMap->get($latestSettlementId) ?: null) : null,
+                ];
+            }
+        }
+
         $result = [];
         foreach ($allPatientIds as $patientId) {
             $patient = $patients->get($patientId);
             $feeData = $feeList->get($patientId);
             $registerData = $completedPatients->get($patientId);
+            $meta = $patientMeta[$patientId] ?? [];
 
-            $totalAmount = $feeData->total_amount ?? 0;
+            $unpaidAmount = (float) ($feeData->total_amount ?? 0);
+            $paidAmount = (float) ($feeData->paid_amount ?? 0);
             $latestTime = $feeData->latest_time ?? $registerData->latest_time ?? null;
 
             $hasUnpaid = $patientFeeStatus[$patientId]['has_unpaid'] ?? false;
             $hasArrears = $patientFeeStatus[$patientId]['has_arrears'] ?? false;
+            $hasHistory = (bool) ($feeData->has_history ?? false);
 
             $result[] = [
                 'patient_id' => $patientId,
                 'patient_name' => $patient->name ?? '未知',
                 'gender' => $patient->gender ?? 0,
-                'total_amount' => $totalAmount,
+                'total_amount' => $tab === 'history' ? $paidAmount : $unpaidAmount,
+                'paid_amount' => $paidAmount,
+                'item_count' => (int) ($tab === 'history' ? ($feeData->paid_count ?? 0) : ($feeData->unpaid_count ?? 0)),
+                'fee_types' => $meta['fee_types'] ?? [],
+                'doctor_name' => $meta['doctor_name'] ?? null,
+                'latest_pay_type' => $meta['latest_pay_type'] ?? null,
                 'latest_time' => $latestTime,
                 'has_unpaid' => $hasUnpaid,
                 'has_arrears' => $hasArrears,
                 'has_held' => (bool) ($feeData->has_held ?? false),
+                'has_history' => $hasHistory,
                 'has_fee' => $feeData !== null,
             ];
         }
@@ -352,6 +424,7 @@ class FeeController extends Controller
         $allCount = count($result);
         $repayCount = (clone $feeQuery)->where('status', 3)->distinct('patient_id')->count('patient_id');
         $refundCount = (clone $feeQuery)->where('status', 4)->distinct('patient_id')->count('patient_id');
+        $historyCount = count(array_filter($result, fn ($item) => $item['has_history']));
 
         $tabsData = [
             'retail' => 0,
@@ -360,11 +433,12 @@ class FeeController extends Controller
             'repay' => $repayCount,
             'pending' => count(array_filter($result, fn ($item) => ($item['has_unpaid'] || !$item['has_fee']) && !$item['has_held'] && !$item['has_arrears'])),
             'held' => count(array_filter($result, fn ($item) => $item['has_held'] && !$item['has_arrears'])),
+            'history' => $historyCount,
         ];
 
         // ========== 5. 根据 tab 过滤结果 ==========
         if ($tab === 'history') {
-            $result = array_filter($result, fn ($item) => $item['has_fee']);
+            $result = array_filter($result, fn ($item) => $item['has_history']);
         } elseif ($tab === 'pending') {
             $result = array_filter($result, fn ($item) => ($item['has_unpaid'] || !$item['has_fee']) && !$item['has_held'] && !$item['has_arrears']);
         } elseif ($tab === 'held') {
@@ -481,6 +555,16 @@ class FeeController extends Controller
         $visit = $feeItems->first()?->visit ?? PatientVisitRecord::where('patient_id', $patientId)->latest('visit_time')->first();
         $visit?->load(['doctor', 'department']);
 
+        $categorySummary = $feeItems
+            ->groupBy('type')
+            ->map(fn ($rows, $type) => [
+                'type' => $type,
+                'count' => $rows->count(),
+                'amount' => round((float) $rows->sum(fn ($f) => (float) ($f->settled_amount ?? $f->actual_amount)), 2),
+            ])
+            ->values()
+            ->all();
+
         return $this->success('获取患者费用明细成功', [
             'patient' => [
                 'id' => $patient->id,
@@ -494,12 +578,14 @@ class FeeController extends Controller
                 'id' => $visit->id,
                 'doctor_name' => $visit->doctor?->real_name ?? $visit->doctor?->username,
                 'department_name' => $visit->department?->name,
+                'diagnosis' => $visit->diagnosis ?: $visit->complaint,
                 'visit_time' => $visit->visit_time,
             ] : null,
             'fee_groups' => $groups,
+            'category_summary' => $categorySummary,
             'fee_policy' => app(\App\Services\FeePolicyService::class)->settings((int) $patient->clinic_id),
             'total_amount' => $feeItems->sum('actual_amount'),
-            'unpaid_amount' => $feeItems->where('status', FeeItem::STATUS_UNPAID)->sum('actual_amount'),
+            'unpaid_amount' => $feeItems->whereIn('status', [FeeItem::STATUS_UNPAID, FeeItem::STATUS_ARREARS])->sum('actual_amount'),
             'settlements' => $settlements,
         ]);
     }
@@ -618,8 +704,10 @@ class FeeController extends Controller
             if ($service) {
                 return [[
                     'line_id' => $feeItem->id, 'kind' => 'fee',
+                    'category' => $service->type ?: $feeItem->type,
                     'name' => $service->name,
-                    'detail' => $service->type,
+                    'detail' => $service->category ?: '',
+                    'remark' => $feeItem->discount_reason ?: ($service->type ?: '诊疗服务'),
                     'quantity' => 1,
                     'unit' => '次',
                     'unit_price' => $feeItem->amount,
@@ -637,13 +725,17 @@ class FeeController extends Controller
                     return [];
                 }
                 $register->load(['department', 'doctor']);
+                $doctorName = $register->doctor?->real_name ?? $register->doctor?->username ?? '全科医生';
+                $deptName = $register->department?->name ?? '门诊';
                 return [[
-                    'name' => $register->type . '挂号',
-                    'detail' => ($register->department->name ?? '-') . ' / ' . ($register->doctor->name ?? '-'),
+                    'category' => '挂号费',
+                    'name' => ($register->type ?: '普通') . '挂号',
+                    'detail' => $deptName . ' · ' . $doctorName,
+                    'remark' => $deptName . ' · ' . $doctorName,
                     'quantity' => 1,
                     'unit' => '次',
-                    'unit_price' => $register->fee,
-                    'amount' => $register->fee,
+                    'unit_price' => $register->fee ?: $feeItem->amount,
+                    'amount' => $feeItem->actual_amount,
                 ]];
 
             case '药品费':
@@ -653,10 +745,21 @@ class FeeController extends Controller
                 $items = [];
                 foreach ($prescriptions as $prescription) {
                     foreach ($prescription->drugItems as $drugItem) {
+                        $cleanDosage = $drugItem->dosage !== null
+                            ? rtrim(rtrim((string) $drugItem->dosage, '0'), '.')
+                            : '';
+                        $regimenParts = array_filter([
+                            $drugItem->usage,
+                            $cleanDosage !== '' ? ($cleanDosage . ($drugItem->dosage_unit ?: '')) : null,
+                            $drugItem->frequency,
+                            $drugItem->course ? ($drugItem->course . '天') : null,
+                        ]);
                         $items[] = [
                             'line_id' => $drugItem->id, 'kind' => 'drug_item',
+                            'category' => '药品费',
                             'name' => $drugItem->drug->name ?? '未知药品',
                             'detail' => $drugItem->spec,
+                            'remark' => implode(' · ', $regimenParts) ?: ($drugItem->remark ?: '处方药品'),
                             'quantity' => $drugItem->quantity,
                             'unit' => $drugItem->unit,
                             'unit_price' => $drugItem->unit_price,
@@ -672,8 +775,10 @@ class FeeController extends Controller
                 foreach ($examinations as $exam) {
                     $items[] = [
                         'line_id' => $exam->id, 'kind' => 'examination',
+                        'category' => '检查费',
                         'name' => $this->formatExaminationDisplayName($exam),
-                        'detail' => $exam->requirement ?: '-',
+                        'detail' => $exam->part ?: '',
+                        'remark' => $exam->requirement ?: '门诊检验检查',
                         'quantity' => 1,
                         'unit' => '项',
                         'unit_price' => $exam->fee,
@@ -683,7 +788,16 @@ class FeeController extends Controller
                 return $items;
 
             default:
-                return [];
+                return [[
+                    'category' => $type,
+                    'name' => $type,
+                    'detail' => '',
+                    'remark' => $feeItem->discount_reason ?: '门诊费用',
+                    'quantity' => 1,
+                    'unit' => '项',
+                    'unit_price' => $feeItem->amount,
+                    'amount' => $feeItem->actual_amount,
+                ]];
         }
     }
 

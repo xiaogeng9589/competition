@@ -42,8 +42,10 @@ export interface ClinicApplication {
   clinic_address: string
   status: 0 | 1 | 2
   review_remark?: string | null
+  reviewed_at?: string | null
   created_at: string
   user: { id: number; username: string; real_name: string; phone: string; status: number }
+  reviewer?: { id: number; real_name: string } | null
 }
 
 export function fetchPlatformOrganizations(params: {
@@ -80,7 +82,12 @@ export function fetchUpdatePlatformSubscription(
   })
 }
 
-export function fetchClinicApplications(params: { page?: number; size?: number; status?: number }) {
+export function fetchClinicApplications(params: {
+  page?: number
+  size?: number
+  status?: number
+  keyword?: string
+}) {
   return request.get<Api.Common.PaginatedResponse<ClinicApplication>>({
     url: '/api/platform/clinic-applications',
     params

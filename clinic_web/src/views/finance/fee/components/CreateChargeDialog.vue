@@ -24,10 +24,11 @@
             :value="patient.id"
             :label="`${patient.name} ${patient.phone || ''}`" /></ElSelect
       ></ElFormItem>
-      <ElFormItem label="就诊记录" required
+      <ElFormItem label="就诊记录"
         ><ElSelect
           v-model="visitId"
-          placeholder="选择就诊记录"
+          clearable
+          placeholder="默认关联最新就诊，留空自动创建快捷收费"
           style="width: 100%"
           :loading="loadingVisits"
           :disabled="!patientId || loadingVisits"
@@ -37,7 +38,7 @@
             :value="visit.id"
             :label="`${visit.visit_time?.replace('T', ' ').slice(0, 16) || ''} · ${visit.complaint || '就诊记录'}`" /></ElSelect
         ><small v-if="patientId && !loadingVisits && !visits.length" class="visit-hint"
-          >该患者暂无就诊记录，请先接诊。</small
+          >该患者暂无历史就诊记录，提交后将自动创建快捷收费记录。</small
         ></ElFormItem
       >
       <ElFormItem label="收费项目" required
@@ -59,7 +60,7 @@
       ><ElButton
         type="primary"
         :loading="saving"
-        :disabled="!patientId || !visitId || !serviceId || loadingVisits"
+        :disabled="!patientId || !serviceId || loadingVisits"
         @click="submit"
         >加入收费单</ElButton
       ></template
@@ -146,12 +147,12 @@
   const submit = async () => {
     const service = services.value.find((item) => item.id === serviceId.value)
     const selectedPatient = patientId.value
-    if (!service || !selectedPatient || !visitId.value || saving.value) return
+    if (!service || !selectedPatient || saving.value) return
     saving.value = true
     try {
       await fetchAddFee({
         patient_id: selectedPatient,
-        visit_id: visitId.value,
+        visit_id: visitId.value || undefined,
         service_item_id: service.id,
         type: service.type,
         amount: Number(service.price)

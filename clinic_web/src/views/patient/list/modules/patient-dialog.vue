@@ -4,6 +4,7 @@
     class="patient-dialog"
     :title="dialogType === 'add' ? '新增患者' : dialogType === 'edit' ? '编辑患者' : '患者详情'"
     width="min(600px, calc(100% - 16px))"
+    append-to-body
     align-center
     :close-on-click-modal="false"
   >

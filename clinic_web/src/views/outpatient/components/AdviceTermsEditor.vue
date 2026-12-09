@@ -11,7 +11,7 @@
       @mousedown.prevent
       @click.stop
     >
-      <ElScrollbar :max-height="Math.max(72, position.maxHeight - 40) + 'px'">
+      <ElScrollbar :max-height="Math.max(72, position.maxHeight - 32) + 'px'">
         <button
           v-for="(term, index) in terms"
           :key="index"
@@ -23,7 +23,21 @@
         >
         <div v-if="!terms.length" class="advice-terms-empty">暂无医嘱词条</div>
       </ElScrollbar>
-      <button type="button" class="advice-terms-modify" @click="openEditor">修改</button>
+      <div class="advice-terms-footer">
+        <span class="advice-terms-hint">点击医嘱快速填入</span>
+        <button type="button" class="advice-terms-modify" @click="openEditor">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M16.862 4.487a2.1 2.1 0 1 1 2.97 2.97L8.5 18.79 4 20l1.21-4.5L16.862 4.487Z"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+          修改
+        </button>
+      </div>
     </div>
   </Teleport>
   <ElDialog
@@ -174,7 +188,7 @@
   .advice-term {
     display: block;
     width: 100%;
-    padding: 10px 18px;
+    padding: 7px 14px;
     overflow: hidden;
     text-align: left;
     text-overflow: ellipsis;
@@ -186,26 +200,46 @@
     cursor: pointer;
     &:hover,
     &:focus-visible {
-      background: var(--el-fill-color-light);
+      background: var(--el-color-primary-light-9);
       color: var(--el-color-primary);
     }
   }
-  .advice-terms-modify {
-    width: 100%;
-    height: 40px;
-    border: 0;
+  .advice-terms-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 30px;
+    padding: 3px 12px;
+    background: var(--el-fill-color-lighter);
     border-top: 1px solid var(--el-border-color-lighter);
+  }
+  .advice-terms-hint {
+    font-size: 11px;
+    color: var(--el-text-color-placeholder);
+  }
+  .advice-terms-modify {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 22px;
+    padding: 0 8px;
+    font-size: 12px;
+    line-height: 1;
+    border: 0;
+    border-radius: 5px;
     color: var(--el-color-primary);
-    background: var(--el-fill-color-light);
+    background: transparent;
     cursor: pointer;
     &:hover,
     &:focus-visible {
-      background: color-mix(in srgb, var(--el-color-primary) 10%, var(--el-bg-color));
+      background: var(--el-color-primary-light-9);
     }
   }
   .advice-terms-empty {
-    padding: 20px;
+    padding: 12px 14px;
     text-align: center;
+    font-size: 12px;
     color: var(--el-text-color-secondary);
   }
 </style>

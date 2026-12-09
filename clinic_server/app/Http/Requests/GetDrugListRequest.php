@@ -28,6 +28,7 @@ class GetDrugListRequest extends FormRequest
             'catalog_group' => 'nullable|string|in:western,proprietary,herbal,infusion,external',
             'sort_by' => 'nullable|string|in:created_at,stock,sell_price,purchase_price,name',
             'sort_order' => 'nullable|string|in:asc,desc',
+            'deprioritize_ids' => 'nullable|string|max:1000',
             'page' => 'nullable|integer|min:1',
             'size' => 'nullable|integer|min:1|max:500',
         ];

@@ -21,7 +21,7 @@ class WechatPayService
         $payload = [
             'appid' => config('services.wechat_pay.app_id'),
             'mchid' => config('services.wechat_pay.mch_id'),
-            'description' => mb_substr((string) ($order->price_snapshot['plan_name'] ?? '桂诊云年付套餐'), 0, 127),
+            'description' => mb_substr((string) ($order->price_snapshot['plan_name'] ?? '桂诊云诊所管家年付套餐'), 0, 127),
             'out_trade_no' => $order->order_no,
             'time_expire' => $order->payment_expires_at->toIso8601String(),
             'notify_url' => config('services.wechat_pay.notify_url'),

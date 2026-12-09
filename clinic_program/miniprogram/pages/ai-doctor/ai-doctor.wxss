@@ -2,7 +2,7 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: #f5f6f4;
+  background: #f2f5fb;
 }
 
 .doctor-header {
@@ -11,7 +11,7 @@
   gap: 18rpx;
   padding: 20rpx 24rpx;
   background: #ffffff;
-  border-bottom: 1rpx solid #eef0ed;
+  border-bottom: 1rpx solid #e8edf5;
   flex-shrink: 0;
 }
 
@@ -25,11 +25,11 @@
 
 .doctor-avatar-img {
   display: block;
-  background: #e8f1ed;
+  background: #eef3ff;
 }
 
 .doctor-avatar-fallback {
-  background: #1f6b55;
+  background: linear-gradient(135deg, #5d87ff 0%, #4b74f5 100%);
   color: #ffffff;
   font-size: 32rpx;
   font-weight: 700;
@@ -52,37 +52,39 @@
 .doctor-name {
   font-size: 30rpx;
   font-weight: 700;
-  color: #1f2d27;
+  color: #1f2937;
 }
 
 .doctor-role {
   font-size: 21rpx;
   padding: 2rpx 12rpx;
   border-radius: 8rpx;
-  background: #e8f1ed;
-  color: #1f6b55;
+  background: #eef3ff;
+  color: #5d87ff;
 }
 
 .doctor-sub {
   display: block;
   margin-top: 6rpx;
   font-size: 22rpx;
-  color: #5b7267;
+  color: #7987a1;
 }
 
 .handoff-pill {
   flex-shrink: 0;
   padding: 10rpx 22rpx;
   border-radius: 999rpx;
-  background: #1f6b55;
+  background: linear-gradient(135deg, #5d87ff 0%, #4b74f5 100%);
   color: #ffffff;
   font-size: 23rpx;
   font-weight: 600;
+  box-shadow: 0 4rpx 12rpx rgba(93, 135, 255, 0.24);
 }
 
 .handoff-pill.is-back {
-  background: #e8f1ed;
-  color: #1f6b55;
+  background: #eef3ff;
+  color: #5d87ff;
+  box-shadow: none;
 }
 
 .chat-scroll {
@@ -100,7 +102,8 @@
   padding: 22rpx;
   border-radius: 22rpx;
   background: #ffffff;
-  box-shadow: 0 4rpx 14rpx rgba(31, 45, 39, 0.04);
+  border: 1rpx solid rgba(93, 135, 255, 0.09);
+  box-shadow: 0 6rpx 18rpx rgba(30, 64, 175, 0.05);
 }
 
 .scenario-head {
@@ -114,12 +117,12 @@
 .scenario-title {
   font-size: 26rpx;
   font-weight: 700;
-  color: #1f2d27;
+  color: #1f2937;
 }
 
 .scenario-flow {
   font-size: 21rpx;
-  color: #5b7267;
+  color: #7987a1;
 }
 
 .scenario-grid {
@@ -134,24 +137,24 @@
   gap: 6rpx;
   padding: 18rpx 20rpx;
   border-radius: 16rpx;
-  background: #f4f8f6;
+  background: #f4f7fc;
   border: 2rpx solid transparent;
 }
 
 .scenario-card.is-active {
-  background: #e8f3ee;
-  border-color: #1f6b55;
+  background: #eef3ff;
+  border-color: #5d87ff;
 }
 
 .scenario-card-title {
   font-size: 26rpx;
   font-weight: 600;
-  color: #1f6b55;
+  color: #5d87ff;
 }
 
 .scenario-card-desc {
   font-size: 21rpx;
-  color: #5b7267;
+  color: #7987a1;
   line-height: 1.4;
 }
 
@@ -164,8 +167,8 @@
 .system-pill {
   padding: 6rpx 22rpx;
   border-radius: 999rpx;
-  background: #e9ecea;
-  color: #6b7670;
+  background: #e8edf5;
+  color: #64748b;
   font-size: 21rpx;
 }
 
@@ -193,7 +196,7 @@
   align-items: center;
   gap: 12rpx;
   font-size: 21rpx;
-  color: #7a867f;
+  color: #7987a1;
   margin-bottom: 8rpx;
 }
 
@@ -204,36 +207,39 @@
   font-size: 26rpx;
   line-height: 1.65;
   background: #ffffff;
-  color: #1f2d27;
-  box-shadow: 0 4rpx 12rpx rgba(31, 45, 39, 0.04);
+  color: #1f2937;
+  border: 1rpx solid rgba(93, 135, 255, 0.08);
+  box-shadow: 0 4rpx 14rpx rgba(30, 64, 175, 0.05);
 }
 
 .from-patient .msg-bubble {
-  background: #1f6b55;
+  background: linear-gradient(135deg, #5d87ff 0%, #4b74f5 100%);
+  border-color: transparent;
   color: #ffffff;
   border-bottom-right-radius: 6rpx;
 }
 
 .from-staff .msg-bubble {
-  background: #eaf6ef;
-  border: 1rpx solid #b7e2c8;
-  color: #17492d;
+  background: #eef3ff;
+  border: 1rpx solid #c7d7ff;
+  color: #1e3a8a;
   border-bottom-left-radius: 6rpx;
 }
 
 .from-system .msg-bubble {
   max-width: 92%;
   padding: 14rpx 22rpx;
-  background: #eef1ef;
-  color: #5d6a63;
+  background: #e8edf5;
+  border-color: transparent;
+  color: #4d5875;
   font-size: 23rpx;
   box-shadow: none;
 }
 
 .msg-bubble.is-red-card {
-  background: #fff5f3;
-  border: 2rpx solid #e78a74;
-  color: #a93b24;
+  background: #fef2f2;
+  border: 2rpx solid #fca5a5;
+  color: #b91c1c;
 }
 
 .msg-content {
@@ -259,7 +265,7 @@
   width: 10rpx;
   height: 10rpx;
   border-radius: 50%;
-  background: #1f6b55;
+  background: #5d87ff;
   opacity: 0.35;
   animation: aiDotPulse 1.2s infinite ease-in-out;
 }
@@ -274,7 +280,7 @@
 
 .thinking-text {
   font-size: 24rpx;
-  color: #5b7267;
+  color: #7987a1;
 }
 
 @keyframes aiDotPulse {
@@ -292,7 +298,7 @@
   margin-top: 14rpx;
   padding: 12rpx 18rpx;
   border-radius: 12rpx;
-  background: #c0573f;
+  background: #ef4444;
   color: #ffffff;
   font-size: 23rpx;
   font-weight: 600;
@@ -302,7 +308,7 @@
 .quick-scroll {
   flex-shrink: 0;
   background: #ffffff;
-  border-top: 1rpx solid #eef0ed;
+  border-top: 1rpx solid #e8edf5;
   padding: 14rpx 0 8rpx;
 }
 
@@ -316,14 +322,14 @@
   flex-shrink: 0;
   padding: 10rpx 24rpx;
   border-radius: 999rpx;
-  background: #eef5f1;
-  color: #1f6b55;
+  background: #eef3ff;
+  color: #5d87ff;
   font-size: 23rpx;
   font-weight: 500;
 }
 
 .quick-chip.is-active {
-  background: #1f6b55;
+  background: #5d87ff;
   color: #ffffff;
 }
 
@@ -339,11 +345,12 @@
 .composer-input {
   flex: 1;
   height: 76rpx;
-  background: #f5f6f4;
+  background: #f4f7fc;
+  border: 1rpx solid #e6ebf5;
   border-radius: 38rpx;
   padding: 0 28rpx;
   font-size: 27rpx;
-  color: #1f2d27;
+  color: #1f2937;
 }
 
 .send-btn {
@@ -352,7 +359,7 @@
   line-height: 76rpx;
   padding: 0 32rpx;
   border-radius: 38rpx;
-  background: #1f6b55;
+  background: linear-gradient(135deg, #5d87ff 0%, #4b74f5 100%);
   color: #ffffff;
   font-size: 26rpx;
   font-weight: 600;

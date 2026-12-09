@@ -3,28 +3,35 @@
     <ElScrollbar class="infusion-scroll">
       <div class="infusion-table" aria-label="输注处方分组">
         <section
-          v-for="group in groups"
+          v-for="(group, index) in groups"
           :key="group.number"
           class="infusion-group"
-          :class="{ 'has-search': !readonly }"
+          :class="{ 'is-dragging': dragged === group.number }"
+          @dragover.prevent
+          @drop.prevent="moveGroup(group.number)"
         >
-          <div
-            class="group-number"
-            :draggable="!readonly"
-            @dragstart="startGroupDrag(group.number, $event)"
-            @dragend="dragged = undefined"
-            @dragover.prevent
-            @drop.prevent="moveGroup(group.number)"
-            :title="readonly ? '输注组' : '拖动调整组顺序'"
-          >
-            <span class="grip">⠿</span>{{ group.number }}
-          </div>
-          <div class="group-body">
-            <div class="group-regimen">
+          <div class="group-regimen">
+            <div
+              class="infusion-group-head"
+              :class="{
+                'is-group-last': !group.lines.length,
+                'is-group-continued': group.lines.length > 0,
+                'is-draggable': !readonly
+              }"
+              :draggable="!readonly"
+              :title="readonly ? `第${index + 1}组` : `第${index + 1}组（拖动调整组顺序）`"
+              @dragstart="startGroupDrag(group.number, $event)"
+              @dragend="dragged = undefined"
+            >
+              <span v-if="!group.lines.length" class="group-head-badge">{{ index + 1 }}</span>
+              <ArtSvgIcon v-else-if="!readonly" icon="ri:draggable" class="group-drag-icon" />
+              <span v-else class="group-head-dot" aria-hidden="true" />
+            </div>
+            <div class="group-regimen-fields">
               <ElSelect
                 :model-value="group.first.usage || ''"
                 :disabled="readonly"
-                :aria-label="`第${group.number}组用法`"
+                :aria-label="`第${index + 1}组用法`"
                 filterable
                 allow-create
                 @update:model-value="setGroup(group.number, 'usage', $event)"
@@ -41,7 +48,7 @@
                 placeholder="滴速待核实"
                 :model-value="group.first.dropRate || ''"
                 :disabled="readonly"
-                :aria-label="`第${group.number}组滴速`"
+                :aria-label="`第${index + 1}组滴速`"
                 filterable
                 allow-create
                 @update:model-value="setGroup(group.number, 'dropRate', $event)"
@@ -56,7 +63,7 @@
               <ElSelect
                 :model-value="group.first.frequency || ''"
                 :disabled="readonly"
-                :aria-label="`第${group.number}组频次`"
+                :aria-label="`第${index + 1}组频次`"
                 filterable
                 allow-create
                 @update:model-value="setGroup(group.number, 'frequency', $event)"
@@ -76,97 +83,139 @@
                   :precision="0"
                   :controls="false"
                   :disabled="readonly"
-                  :aria-label="`第${group.number}组天数`"
+                  :aria-label="`第${index + 1}组天数`"
                   @update:model-value="setGroup(group.number, 'days', $event || 1)"
                 />天</label
               >
             </div>
-            <div v-for="item in group.lines" :key="items.indexOf(item)" class="infusion-row">
-              <div class="drug-name" :title="`${item.name} ${item.spec}`"
-                ><span>{{ item.name }}</span
-                ><small>{{ item.spec }}</small
-                ><ElTag v-if="item.stockIssue" size="small" type="danger">{{
-                  item.stockIssue
-                }}</ElTag>
-                <ElTag v-else-if="!item.drugId || item.stock === 0" size="small" type="warning">{{
-                  item.drugId ? '无库存' : '未录入药品库'
-                }}</ElTag></div
+          </div>
+          <div
+            v-for="(item, lineIndex) in group.lines"
+            :key="items.indexOf(item)"
+            class="infusion-row"
+            :class="{ readonly }"
+          >
+            <div
+              class="infusion-group-cell"
+              :class="{ 'is-group-continued': lineIndex < group.lines.length - 1 }"
+            >
+              <PrescriptionGroupControl
+                :item-name="item.name"
+                :current-group="group.number"
+                :current-label="index + 1"
+                :group-numbers="groupNumbers"
+                :next-group="nextGroup"
+                :can-create-new-group="group.lines.length > 1 || groups.length > 1"
+                :is-group-last="lineIndex === group.lines.length - 1"
+                :is-group-continued="lineIndex < group.lines.length - 1"
+                :readonly="readonly"
+                @select="moveLine(item, $event)"
+              />
+            </div>
+            <div class="drug-name" :title="`${item.name} ${item.spec}`"
+              ><span>{{ item.name }}</span
+              ><small>{{ item.spec }}</small
+              ><ElTag v-if="item.stockIssue" size="small" type="danger">{{
+                item.stockIssue
+              }}</ElTag>
+              <ElTag v-else-if="!item.drugId || item.stock === 0" size="small" type="warning">{{
+                item.drugId ? '无库存' : '未录入药品库'
+              }}</ElTag></div
+            >
+            <ElSelect
+              v-model="item.skinTest"
+              :disabled="readonly"
+              :aria-label="`${item.name}皮试`"
+              placeholder="皮试"
+              clearable
+              ><ElOption
+                v-for="option in skinTests"
+                :key="option.value"
+                :label="option.label"
+                :value="option.value"
+            /></ElSelect>
+            <ElInputNumber
+              :model-value="doseValue(item)"
+              :controls="false"
+              :min="0"
+              :max="99999"
+              :disabled="readonly"
+              :aria-label="`${item.name}单次剂量`"
+              placeholder="剂量"
+              @update:model-value="item.dosage = $event == null ? '' : String($event)"
+            />
+            <ElSelect
+              v-model="item.dosageUnit"
+              :disabled="readonly"
+              :aria-label="`${item.name}剂量单位`"
+              filterable
+              allow-create
+              placeholder="单位"
+              ><ElOption
+                v-for="value in withCurrent(units, item.dosageUnit)"
+                :key="value"
+                :label="value"
+                :value="value"
+            /></ElSelect>
+            <ElInputNumber
+              v-model="item.quantity"
+              :controls="false"
+              :min="0.1"
+              :max="9999"
+              :disabled="readonly"
+              :aria-label="`${item.name}数量`"
+            />
+            <div class="quantity-unit">
+              <ElDropdown
+                v-if="canSwitchUnit(item) && !readonly"
+                trigger="click"
+                placement="bottom-end"
+                popper-class="rx-unit-dropdown"
+                @command="setSplitMode(item, $event === 'split')"
               >
-              <ElSelect
-                v-model="item.skinTest"
-                :disabled="readonly"
-                :aria-label="`${item.name}皮试`"
-                placeholder="皮试"
-                clearable
-                ><ElOption
-                  v-for="option in skinTests"
-                  :key="option.value"
-                  :label="option.label"
-                  :value="option.value"
-              /></ElSelect>
-              <ElInputNumber
-                :model-value="doseValue(item)"
-                :controls="false"
-                :min="0"
-                :max="99999"
-                :disabled="readonly"
-                :aria-label="`${item.name}单次剂量`"
-                placeholder="剂量"
-                @update:model-value="item.dosage = $event == null ? '' : String($event)"
-              />
-              <ElSelect
-                v-model="item.dosageUnit"
-                :disabled="readonly"
-                :aria-label="`${item.name}剂量单位`"
-                filterable
-                allow-create
-                placeholder="单位"
-                ><ElOption
-                  v-for="value in withCurrent(units, item.dosageUnit)"
-                  :key="value"
-                  :label="value"
-                  :value="value"
-              /></ElSelect>
-              <ElInputNumber
-                v-model="item.quantity"
-                :controls="false"
-                :min="0.1"
-                :max="9999"
-                :disabled="readonly"
-                :aria-label="`${item.name}数量`"
-              />
-              <div class="quantity-unit"
-                ><span>{{ item.isSplitSale ? item.minPackUnit : item.unit }}</span
-                ><ElTooltip v-if="item.allowSplitSale" content="拆零销售"
-                  ><ElSwitch
-                    v-model="item.isSplitSale"
-                    size="small"
-                    :disabled="readonly"
-                    :aria-label="`${item.name}拆零销售`"
-                    @change="
-                      item.unit = item.isSplitSale ? item.minPackUnit : item.originalUnit
-                    " /></ElTooltip
-              ></div>
-              <div class="row-actions">
-                <ElSelect
-                  v-if="!readonly"
-                  :model-value="group.number"
-                  :aria-label="`${item.name}分组`"
-                  @update:model-value="moveLine(item, Number($event))"
-                  ><ElOption
-                    v-for="number in groupOptions"
-                    :key="number"
-                    :label="`第${number}组`"
-                    :value="number"
-                /></ElSelect>
-                <ElButton
-                  v-if="!readonly"
-                  text
-                  :aria-label="`移除${item.name}`"
-                  @click="items = items.filter((line) => line !== item)"
-                  ><ArtSvgIcon icon="ri:close-line"
-                /></ElButton>
-              </div>
+                <button
+                  type="button"
+                  class="unit-switch-btn"
+                  :class="{ 'is-split': item.isSplitSale }"
+                  :aria-label="`${item.name}单位，当前${item.isSplitSale ? item.minPackUnit : item.unit}`"
+                  title="点击切换整装 / 拆零单位"
+                >
+                  <span>{{ item.isSplitSale ? item.minPackUnit : item.unit }}</span>
+                  <ArtSvgIcon icon="ri:arrow-down-s-line" class="unit-switch-arrow" />
+                </button>
+                <template #dropdown>
+                  <ElDropdownMenu>
+                    <ElDropdownItem command="whole" :disabled="!item.isSplitSale">
+                      <span class="rx-unit-option">
+                        <span class="rx-unit-label">{{ item.originalUnit || item.unit }}</span>
+                        <span class="rx-unit-badge">整装</span>
+                        <span class="rx-unit-price">¥{{ Number(item.price || 0).toFixed(2) }}</span>
+                      </span>
+                    </ElDropdownItem>
+                    <ElDropdownItem command="split" :disabled="Boolean(item.isSplitSale)">
+                      <span class="rx-unit-option">
+                        <span class="rx-unit-label">{{ item.minPackUnit }}</span>
+                        <span class="rx-unit-badge is-split">拆零</span>
+                        <span class="rx-unit-price"
+                          >¥{{ Number(item.splitPrice || 0).toFixed(2) }}</span
+                        >
+                      </span>
+                    </ElDropdownItem>
+                  </ElDropdownMenu>
+                </template>
+              </ElDropdown>
+              <span v-else>{{ item.isSplitSale ? item.minPackUnit : item.unit }}</span>
+            </div>
+            <div v-if="!readonly" class="row-actions">
+              <ElButton
+                text
+                size="small"
+                class="row-remove-btn"
+                :title="`移除${item.name}`"
+                :aria-label="`移除${item.name}`"
+                @click="items = items.filter((line) => line !== item)"
+                ><ArtSvgIcon icon="ri:delete-bin-line"
+              /></ElButton>
             </div>
           </div>
           <div v-if="!readonly" class="group-search">
@@ -200,7 +249,8 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, ref } from 'vue'
+  import { computed, ref, watch } from 'vue'
+  import PrescriptionGroupControl from './PrescriptionGroupControl.vue'
   import {
     prescriptionKind,
     type PrescriptionLine,
@@ -237,21 +287,28 @@
         first: lines[0] || draftRegimens.value[number] || defaultRegimen()
       }))
   })
-  const nextGroup = computed(() =>
-    Array.from({ length: 99 }, (_, index) => index + 1).find(
-      (number) => !groups.value.some((group) => group.number === number)
-    )
+  // A draft reserves a place only until its first drug is added.
+  watch(
+    () => lines.value.map((line) => line.groupNo || 1),
+    (occupied) => {
+      emptyGroups.value = emptyGroups.value.filter((number) => !occupied.includes(number))
+      for (const key of Object.keys(draftRegimens.value)) {
+        if (!emptyGroups.value.includes(Number(key))) delete draftRegimens.value[Number(key)]
+      }
+    }
   )
-  const groupOptions = computed(() => [
-    ...new Set([
-      ...groups.value.map((g) => g.number),
-      ...(nextGroup.value ? [nextGroup.value] : [])
-    ])
-  ])
+  const groupNumbers = computed(() => groups.value.map((group) => group.number))
+  const nextGroup = computed(() => {
+    const last = groupNumbers.value.at(-1) || 0
+    if (last < 99) return last + 1
+    const used = new Set(groupNumbers.value)
+    return Array.from({ length: 99 }, (_, index) => index + 1).find((number) => !used.has(number))
+  })
   function addGroup() {
     if (props.readonly || !nextGroup.value) return
     emptyGroups.value = [
-      ...new Set([...groups.value.map((group) => group.number), nextGroup.value])
+      ...groups.value.filter((group) => !group.lines.length).map((group) => group.number),
+      nextGroup.value
     ]
   }
   const skinTests = [
@@ -269,6 +326,16 @@
     value && !options.includes(value) ? [value, ...options] : options
   const doseValue = (item: PrescriptionLine) =>
     item.dosage && Number.isFinite(Number(item.dosage)) ? Number(item.dosage) : undefined
+  const canSwitchUnit = (item: PrescriptionLine) =>
+    Boolean(
+      item.allowSplitSale &&
+        item.minPackUnit &&
+        item.minPackUnit !== (item.originalUnit || item.unit)
+    )
+  function setSplitMode(item: PrescriptionLine, isSplit: boolean) {
+    item.isSplitSale = isSplit
+    item.unit = isSplit ? item.minPackUnit : item.originalUnit || item.unit
+  }
   type GroupField = 'usage' | 'dropRate' | 'frequency' | 'days'
   function setGroup(number: number, field: GroupField, value: string | number) {
     draftRegimens.value[number] = {
@@ -316,8 +383,11 @@
     order.forEach((number, index) => {
       drafts[index + 1] = { ...groups.value.find((group) => group.number === number)!.first }
     })
+    const empty = new Set(
+      groups.value.filter((group) => !group.lines.length).map((group) => group.number)
+    )
     draftRegimens.value = drafts
-    emptyGroups.value = order.map((_, index) => index + 1)
+    emptyGroups.value = order.flatMap((number, index) => (empty.has(number) ? [index + 1] : []))
     const first = items.value.findIndex((item) => prescriptionKind(item) === 'infusion')
     const rest = items.value.filter((item) => prescriptionKind(item) !== 'infusion')
     rest.splice(Math.max(0, first), 0, ...reordered)
@@ -331,44 +401,107 @@
     min-width: 0;
   }
   .infusion-table {
-    min-width: 640px;
+    min-width: 600px;
     font-size: 13px;
     color: var(--el-text-color-primary);
   }
   .infusion-group {
+    display: flex;
+    flex-direction: column;
+    transition: opacity 0.15s ease;
+
+    &.is-dragging {
+      opacity: 0.55;
+    }
+  }
+  .group-regimen {
     display: grid;
     grid-template-columns: 40px minmax(0, 1fr);
-    border-bottom: 1px solid var(--el-border-color-lighter);
+    height: 40px;
   }
-  .group-number {
+  .infusion-group-head {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 4px;
-    color: var(--el-color-primary);
-    border-right: 1px solid var(--el-border-color-lighter);
-    cursor: grab;
-  }
-  .infusion-group.has-search .group-number {
-    border-bottom: 1px solid var(--el-border-color-lighter);
-  }
-  .grip {
     color: var(--el-text-color-placeholder);
+    background: color-mix(in srgb, var(--el-color-primary) 4%, transparent);
+    border-right: 1px solid var(--el-border-color-lighter);
+    border-bottom: 1px solid var(--el-border-color-lighter);
+    transition:
+      color 0.15s ease,
+      background-color 0.15s ease;
+
+    &::before {
+      position: absolute;
+      top: 4px;
+      bottom: 0;
+      left: 0;
+      width: 3px;
+      pointer-events: none;
+      content: '';
+      background: var(--el-color-primary);
+      border-top-right-radius: 2px;
+    }
+
+    &.is-group-last::before {
+      bottom: 4px;
+      border-bottom-right-radius: 2px;
+    }
+
+    &.is-group-continued {
+      border-bottom-color: transparent;
+
+      &::before {
+        bottom: -1px;
+      }
+    }
+
+    &.is-draggable {
+      cursor: grab;
+
+      &:hover {
+        color: var(--el-color-primary);
+        background: var(--el-color-primary-light-9);
+      }
+    }
   }
-  .group-body {
-    min-width: 0;
+  .group-head-badge {
+    display: inline-grid;
+    place-items: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 4px;
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    color: var(--el-color-primary);
+    background: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+    border: 1px solid color-mix(in srgb, var(--el-color-primary) 24%, transparent);
+    border-radius: 6px;
   }
-  .group-regimen {
+  .group-drag-icon {
+    font-size: 14px;
+  }
+  .group-head-dot {
+    width: 6px;
+    height: 6px;
+    background: color-mix(in srgb, var(--el-color-primary) 45%, transparent);
+    border-radius: 50%;
+  }
+  .group-regimen-fields {
     display: flex;
-    height: 40px;
+    min-width: 0;
+    height: 100%;
     border-bottom: 1px solid var(--el-border-color-lighter);
   }
-  .group-regimen > .el-select {
+  .group-regimen-fields > .el-select {
     width: 100px;
     height: 100%;
     border-right: 1px solid var(--el-border-color-lighter);
   }
-  .group-regimen > .drop-rate {
+  .group-regimen-fields > .drop-rate {
     width: 120px;
   }
   .course {
@@ -386,18 +519,33 @@
   }
   .infusion-row {
     display: grid;
-    grid-template-columns: minmax(240px, 1fr) 76px 36px 36px 36px 54px 90px;
+    grid-template-columns: 40px minmax(220px, 1fr) 76px 48px 46px 48px 56px 36px;
     min-height: 40px;
-    border-bottom: 1px solid var(--el-border-color-lighter);
+
+    &.readonly {
+      grid-template-columns: 40px minmax(220px, 1fr) 76px 48px 46px 48px 56px;
+    }
   }
   .infusion-row > * {
     min-width: 0;
     width: 100%;
     border-right: 1px solid var(--el-border-color-lighter);
+    border-bottom: 1px solid var(--el-border-color-lighter);
+  }
+  .infusion-row > *:last-child {
+    border-right: 0;
+  }
+  .infusion-group-cell {
+    display: flex;
+    align-items: stretch;
+    justify-content: stretch;
+
+    &.is-group-continued {
+      border-bottom-color: transparent;
+    }
   }
   .infusion-row > .el-input-number,
-  .infusion-row > .el-select,
-  .row-actions > .el-select {
+  .infusion-row > .el-select {
     height: 100%;
     align-self: stretch;
   }
@@ -405,8 +553,8 @@
     width: 100%;
     height: 100%;
   }
-  .group-regimen :deep(.el-input__wrapper),
-  .group-regimen :deep(.el-select__wrapper),
+  .group-regimen-fields :deep(.el-input__wrapper),
+  .group-regimen-fields :deep(.el-select__wrapper),
   .infusion-row :deep(.el-input__wrapper),
   .infusion-row :deep(.el-select__wrapper) {
     height: 100%;
@@ -448,24 +596,49 @@
   .quantity-unit {
     gap: 2px;
   }
-  .quantity-unit .el-switch {
-    transform: scale(0.7);
-    width: 25px;
+  .unit-switch-btn {
+    display: inline-flex;
+    flex-shrink: 0;
+    gap: 1px;
+    align-items: center;
+    height: 24px;
+    padding: 0 4px;
+    font-size: 13px;
+    color: var(--el-text-color-regular);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 4px;
+    outline: none;
+    transition:
+      color 0.15s ease,
+      background-color 0.15s ease;
+
+    &:hover,
+    &:focus-visible,
+    &.is-split {
+      color: var(--el-color-primary);
+      background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+    }
+
+    &.is-split {
+      font-weight: 600;
+    }
   }
-  .row-actions {
-    border-right: 0;
-    opacity: 0;
+  .unit-switch-arrow {
+    font-size: 13px;
+    opacity: 0.72;
   }
-  .infusion-row:hover .row-actions,
-  .infusion-row:focus-within .row-actions {
-    opacity: 1;
-  }
-  .row-actions .el-select {
-    width: 62px;
-  }
-  .row-actions .el-button {
-    padding: 2px;
+  .row-actions .row-remove-btn {
+    width: 26px;
+    height: 28px;
+    padding: 0;
     color: var(--el-text-color-secondary);
+  }
+  .row-actions .row-remove-btn:hover,
+  .row-actions .row-remove-btn:focus-visible {
+    color: var(--el-color-danger);
+    background: var(--el-color-danger-light-9);
   }
   :deep(.el-select__wrapper),
   :deep(.el-input__wrapper) {
@@ -489,9 +662,9 @@
   }
   .group-search {
     display: grid;
-    grid-column: 1 / -1;
     grid-template-columns: 40px minmax(0, 1fr);
     min-height: 39px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
   }
   .search-marker {
     box-sizing: border-box;

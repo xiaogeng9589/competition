@@ -38,6 +38,62 @@
           </ElFormItem>
         </div>
 
+        <div v-if="operation === 'purchase'" class="market-matcher-bar">
+          <div class="market-matcher-head">
+            <span class="market-matcher-title">
+              <ArtSvgIcon icon="ri:sparkling-2-line" />
+              市场药品自动匹配入库
+            </span>
+            <span class="market-matcher-tip">
+              输入通用名、商品名（如 999、芬必得、拜新同）、国药准字或 69 条码，自动带出厂家/规格/进价与说明书用法
+            </span>
+          </div>
+          <ElSelect
+            v-model="selectedMarketKey"
+            filterable
+            remote
+            reserve-keyword
+            clearable
+            :remote-method="handleMarketSearch"
+            :loading="marketLoading || marketEnsuring"
+            placeholder="搜索市场常见药品，一键自动建档并填入入库明细…"
+            popper-class="market-drug-popper"
+            class="market-matcher-select"
+            @focus="() => { if (!marketOptions.length) handleMarketSearch('') }"
+            @change="handleMarketSelect"
+          >
+            <ElOption
+              v-for="drug in marketOptions"
+              :key="drug.catalog_key"
+              :label="`${drug.display_name} ${drug.spec}`"
+              :value="drug.catalog_key"
+            >
+              <div class="market-option-row">
+                <div class="market-option-main">
+                  <span class="market-option-name">{{ drug.display_name }}</span>
+                  <span class="market-option-spec">{{ drug.spec }}</span>
+                  <ElTag
+                    size="small"
+                    effect="light"
+                    :type="drug.source === 'clinic' ? 'success' : 'primary'"
+                  >
+                    {{ drug.source === 'clinic' ? '本院已有' : '市场库·自动建档' }}
+                  </ElTag>
+                </div>
+                <div class="market-option-sub">
+                  <span>{{ drug.manufacturer }}</span>
+                  <span>·</span>
+                  <span>{{ drug.approval_number }}</span>
+                  <span v-if="drug.default_usage">
+                    · 说明书：{{ drug.default_usage }} {{ drug.default_dosage }}{{ drug.default_dosage_unit }} {{ drug.default_frequency }}
+                  </span>
+                  <span>· 参考进价 ¥{{ Number(drug.reference_purchase_price || 0).toFixed(2) }}</span>
+                </div>
+              </div>
+            </ElOption>
+          </ElSelect>
+        </div>
+
         <div class="line-header">
           <div>
             <h3>单据明细</h3>
@@ -71,7 +127,7 @@
                 @change="applyItem(row)"
               >
                 <ElOption
-                  v-for="item in items"
+                  v-for="item in mergedItems"
                   :key="item.id"
                   :label="`${item.name} ${item.specification || ''}（${item.minimum_unit}）`"
                   :value="item.id"
@@ -96,6 +152,7 @@
                 :precision="4"
                 :step="1"
                 controls-position="right"
+                @change="syncQualified(row)"
               />
               <ElInputNumber
                 v-else
@@ -179,13 +236,15 @@
   import { computed, reactive, ref, watch } from 'vue'
   import { ElMessage } from 'element-plus'
   import type { FormInstance, FormRules } from 'element-plus'
+  import { ensureMarketDrug, searchMarketDrugs } from '@/api/inventory'
   import type {
     InventoryBatchStock,
     InventoryItem,
     InventoryOperation,
     InventoryOperationLine,
     InventoryOperationPayload,
-    InventorySupplier
+    InventorySupplier,
+    MarketDrugMatch
   } from '../types'
 
   const props = defineProps<{
@@ -200,7 +259,90 @@
   const emit = defineEmits<{
     'update:visible': [value: boolean]
     submit: [payload: InventoryOperationPayload]
+    'item-created': [item: InventoryItem]
   }>()
+
+  const extraItems = ref<InventoryItem[]>([])
+  const mergedItems = computed(() => {
+    const map = new Map<number, InventoryItem>()
+    for (const item of props.items) map.set(item.id, item)
+    for (const item of extraItems.value) map.set(item.id, item)
+    return [...map.values()]
+  })
+
+  const selectedMarketKey = ref<string>()
+  const marketOptions = ref<MarketDrugMatch[]>([])
+  const marketLoading = ref(false)
+  const marketEnsuring = ref(false)
+  let marketSearchSeq = 0
+
+  const handleMarketSearch = async (query: string) => {
+    const seq = ++marketSearchSeq
+    marketLoading.value = true
+    try {
+      const list = await searchMarketDrugs({ keyword: query.trim(), limit: 25 })
+      if (seq === marketSearchSeq) marketOptions.value = list || []
+    } catch {
+      if (seq === marketSearchSeq) marketOptions.value = []
+    } finally {
+      if (seq === marketSearchSeq) marketLoading.value = false
+    }
+  }
+
+  const defaultExpiryDate = () => {
+    const d = new Date()
+    d.setFullYear(d.getFullYear() + 2)
+    return d.toISOString().slice(0, 10)
+  }
+
+  const defaultBatchNo = (itemId: number) => {
+    const d = new Date()
+    const ym = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}`
+    return `${ym}${String(itemId % 100).padStart(2, '0')}`
+  }
+
+  const handleMarketSelect = async (catalogKey: string) => {
+    if (!catalogKey) return
+    const match = marketOptions.value.find((item) => item.catalog_key === catalogKey)
+    if (!match) return
+    marketEnsuring.value = true
+    try {
+      const ensured = await ensureMarketDrug({
+        catalog_key: match.catalog_key,
+        medicine_id: match.medicine_id,
+        approval_number: match.approval_number,
+        generic_name: match.generic_name
+      })
+      const invItem = ensured.inventory_item
+      if (!mergedItems.value.some((i) => i.id === invItem.id)) {
+        extraItems.value = [...extraItems.value, invItem]
+        emit('item-created', invItem)
+      }
+      // 优先填充首个空行，否则追加新行
+      const emptyLine = form.lines.find((line) => !line.inventoryItemId)
+      const target = emptyLine || createLine()
+      if (!emptyLine) form.lines.push(target)
+      target.inventoryItemId = invItem.id
+      target.unitCost = Number(ensured.suggested_unit_cost ?? invItem.reference_cost ?? 0)
+      target.batchNo = ensured.suggested_batch_no || defaultBatchNo(invItem.id)
+      target.expiryDate = ensured.suggested_expiry_date || defaultExpiryDate()
+      target.quantity = 10
+      target.qualifiedQuantity = 10
+      target.pendingQuantity = 0
+      target.unqualifiedQuantity = 0
+      const regimenSummary = match.default_usage
+        ? `（已同步说明书用法：${match.default_usage} ${match.default_dosage}${match.default_dosage_unit} ${match.default_frequency}）`
+        : ''
+      ElMessage.success(
+        `${ensured.created ? '已自动建档并填入' : '已匹配填入'}「${invItem.name}」${regimenSummary}`
+      )
+    } catch (error: any) {
+      ElMessage.error(error?.message || '自动匹配建档失败，请重试')
+    } finally {
+      selectedMarketKey.value = undefined
+      marketEnsuring.value = false
+    }
+  }
 
   const formRef = ref<FormInstance>()
   const dialogVisible = computed({
@@ -275,15 +417,32 @@
       form.departmentName = ''
       form.remark = ''
       form.lines = [createLine()]
+      extraItems.value = []
+      selectedMarketKey.value = undefined
+      marketOptions.value = []
       requestAnimationFrame(() => formRef.value?.clearValidate())
     }
   )
 
   const addLine = () => form.lines.push(createLine())
   const removeLine = (index: number) => form.lines.splice(index, 1)
+  const syncQualified = (line: InventoryOperationLine) => {
+    if (
+      props.operation === 'purchase' &&
+      Number(line.pendingQuantity || 0) === 0 &&
+      Number(line.unqualifiedQuantity || 0) === 0
+    ) {
+      line.qualifiedQuantity = Number(line.quantity || 0)
+    }
+  }
   const applyItem = (line: InventoryOperationLine) => {
-    const item = props.items.find((entry) => entry.id === line.inventoryItemId)
-    if (item) line.unitCost = Number(item.reference_cost)
+    const item = mergedItems.value.find((entry) => entry.id === line.inventoryItemId)
+    if (!item) return
+    line.unitCost = Number(item.reference_cost)
+    if (props.operation === 'purchase') {
+      if (!line.batchNo) line.batchNo = defaultBatchNo(item.id)
+      if (!line.expiryDate) line.expiryDate = defaultExpiryDate()
+    }
   }
   const applyBatch = (line: InventoryOperationLine) => {
     const batch = props.batchStocks.find((entry) => entry.batch_id === line.batchId)
@@ -368,6 +527,66 @@
   }
   .remark-item {
     margin-top: 16px;
+  }
+  .market-matcher-bar {
+    margin: 6px 0 14px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--el-color-primary-light-7);
+    background: var(--el-color-primary-light-9);
+  }
+  .market-matcher-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .market-matcher-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--el-color-primary);
+  }
+  .market-matcher-tip {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+  .market-matcher-select {
+    width: 100%;
+  }
+  :global(.market-drug-popper .el-select-dropdown__item) {
+    height: auto;
+    line-height: 1.45;
+    padding: 8px 12px;
+  }
+  .market-option-row {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+  }
+  .market-option-main {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .market-option-name {
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+  }
+  .market-option-spec {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+  .market-option-sub {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
   }
   @media (max-width: 720px) {
     .form-grid {

@@ -211,7 +211,8 @@ class InventoryQueryService
             SUM(CASE WHEN enabled = 0 THEN 1 ELSE 0 END) as disabled_count,
             COALESCE(SUM(stock_value), 0) as stock_value,
             COALESCE(SUM(total_qty * COALESCE(unit_retail_price, 0)), 0) as retail_value')->first();
-        $result = $this->paginate($query->orderByDesc('i.id'), $filters);
+        $this->applyStockPriorityOrder($query, $policy, $threshold);
+        $result = $this->paginate($query, $filters);
         $result['summary'] = [
             'item_count' => (int) $summary->item_count,
             'disabled_count' => (int) ($summary->disabled_count ?? 0),
@@ -306,6 +307,50 @@ class InventoryQueryService
             ->select(['m.*', 'i.name as item_name', 'i.minimum_unit', 'batch.batch_no', 'd.document_no']);
 
         return $this->paginate($query, $filters);
+    }
+
+    private function applyStockPriorityOrder($query, array $policy, string $threshold): void
+    {
+        $today = now()->toDateString();
+        $expiryCutoff = $policy['expiry_warning_enabled']
+            ? now()->addDays((int) $policy['expiry_warning_days'])->toDateString()
+            : $today;
+
+        $measure = $policy['stock_warning_mode'] === 'turnover'
+            ? 'COALESCE(stock.saleable_qty, 0) / NULLIF(usage.daily_consumption, 0)'
+            : 'COALESCE(stock.saleable_qty, 0)';
+        $lowStockCondition = $policy['stock_warning_enabled']
+            ? "($measure <= $threshold)"
+            : '0 = 1';
+        $nearExpiryCondition = $policy['expiry_warning_enabled']
+            ? '(stock.nearest_expiry_date IS NOT NULL AND stock.nearest_expiry_date >= ? AND stock.nearest_expiry_date <= ?)'
+            : '0 = 1';
+
+        $priorityBindings = [$today];
+        if ($policy['expiry_warning_enabled']) {
+            $priorityBindings[] = $today;
+            $priorityBindings[] = $expiryCutoff;
+        }
+
+        $query
+            ->orderByRaw('CASE WHEN i.enabled = 1 THEN 0 ELSE 1 END ASC')
+            ->orderByRaw(
+                "CASE
+                    WHEN stock.nearest_expiry_date IS NOT NULL AND stock.nearest_expiry_date < ? THEN 1
+                    WHEN $lowStockCondition AND COALESCE(stock.saleable_qty, 0) <= 0 THEN 2
+                    WHEN $lowStockCondition THEN 3
+                    WHEN $nearExpiryCondition THEN 4
+                    WHEN COALESCE(stock.frozen_qty, 0) > 0 THEN 5
+                    ELSE 6
+                END ASC",
+                $priorityBindings
+            )
+            ->orderByRaw(
+                "CASE WHEN stock.nearest_expiry_date IS NOT NULL AND stock.nearest_expiry_date <= ? THEN stock.nearest_expiry_date ELSE '9999-12-31' END ASC",
+                [$expiryCutoff]
+            )
+            ->orderByRaw("CASE WHEN $lowStockCondition THEN COALESCE(stock.saleable_qty, 0) ELSE 999999999 END ASC")
+            ->orderByDesc('i.id');
     }
 
     private function paginate($query, array $filters): array

@@ -9,7 +9,7 @@
   justify-content: space-between;
   align-items: center;
   gap: 16rpx;
-  border-top: 1rpx solid #eef0ed;
+  border-top: 1rpx solid #e8edf5;
   margin-top: 22rpx;
   padding-top: 22rpx;
 }

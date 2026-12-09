@@ -7,8 +7,8 @@
   width: 96rpx;
   height: 96rpx;
   border-radius: 50%;
-  background: #e8f1ed;
-  color: #1f6b55;
+  background: #eef3ff;
+  color: #5d87ff;
   font-size: 38rpx;
   font-weight: 600;
   display: flex;

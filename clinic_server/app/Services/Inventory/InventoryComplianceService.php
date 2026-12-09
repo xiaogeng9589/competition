@@ -97,12 +97,61 @@ class InventoryComplianceService
             $item->fill(collect($data)->only(['name', 'generic_name', 'specification', 'manufacturer', 'enabled', 'warning_quantity'])->all())->save();
             if ($item->drug_id) {
                 $drug = \App\Models\Drug\DrugInfo::where('clinic_id', $clinicId)->lockForUpdate()->findOrFail($item->drug_id);
-                $values = collect($data)->only(['name', 'generic_name', 'manufacturer', 'type', 'sell_price', 'allow_split_sale', 'split_price', 'medicare_code', 'storage_condition'])->all();
+                $values = collect($data)->only([
+                    'name', 'generic_name', 'manufacturer', 'type', 'unit', 'min_pack_qty', 'min_pack_unit',
+                    'sell_price', 'allow_split_sale', 'split_price', 'medicare_code', 'storage_condition',
+                    'usage', 'dosage', 'dosage_unit', 'frequency', 'default_days', 'remark',
+                ])->all();
                 if (array_key_exists('specification', $data)) $values['spec'] = $data['specification'] ?? '';
                 if (array_key_exists('enabled', $data)) $values['status'] = $data['enabled'] ? 1 : 0;
                 if (array_key_exists('warning_quantity', $data)) $values['warning_stock'] = $data['warning_quantity'];
-                if (isset($data['allow_split_sale']) && ! $data['allow_split_sale']) $values['split_price'] = null;
+                if (array_key_exists('unit', $values)) $values['unit'] = trim((string) $values['unit']);
+                if (array_key_exists('min_pack_unit', $values)) {
+                    $trimmedMinUnit = trim((string) ($values['min_pack_unit'] ?? ''));
+                    $values['min_pack_unit'] = $trimmedMinUnit !== '' ? $trimmedMinUnit : null;
+                }
+                $effectiveSplit = array_key_exists('allow_split_sale', $data) ? (bool) $data['allow_split_sale'] : (bool) $drug->allow_split_sale;
+                $effectiveUnit = $values['unit'] ?? $drug->unit;
+                $effectiveMinUnit = array_key_exists('min_pack_unit', $values) ? $values['min_pack_unit'] : $drug->min_pack_unit;
+                $effectiveMinQty = max(1, (int) ($values['min_pack_qty'] ?? $drug->min_pack_qty ?? 1));
+                if ($effectiveSplit && (array_key_exists('unit', $data) || array_key_exists('min_pack_unit', $data))) {
+                    if (! $effectiveMinUnit || $effectiveMinUnit === $effectiveUnit) {
+                        throw new InventoryException('开启拆零销售时，拆零单位不能为空且需与包装单位不同', 422, 42261);
+                    }
+                }
+                if (isset($data['allow_split_sale']) && ! $data['allow_split_sale']) {
+                    $values['split_price'] = null;
+                }
                 $drug->fill($values)->save();
+
+                if (array_key_exists('unit', $data) || array_key_exists('min_pack_unit', $data) || array_key_exists('min_pack_qty', $data)) {
+                    if ($effectiveUnit && $effectiveUnit !== $item->minimum_unit) {
+                        $item->minimum_unit = $effectiveUnit;
+                        $item->save();
+                    }
+                    $baseUnit = $item->minimum_unit ?: ($effectiveUnit ?: '盒');
+                    $unitRows = collect([
+                        ['unit_name' => $baseUnit, 'conversion_to_minimum' => 1, 'is_base' => true],
+                    ]);
+                    if ($effectiveMinUnit && $effectiveMinUnit !== $baseUnit) {
+                        $unitRows->push([
+                            'unit_name' => $effectiveMinUnit,
+                            'conversion_to_minimum' => max(0.0001, round(1 / $effectiveMinQty, 4)),
+                            'is_base' => false,
+                        ]);
+                    }
+                    DB::table('inventory_item_units')->where('inventory_item_id', $item->id)->delete();
+                    foreach ($unitRows->unique('unit_name') as $unitRow) {
+                        DB::table('inventory_item_units')->insert([
+                            'inventory_item_id' => $item->id,
+                            'unit_name' => $unitRow['unit_name'],
+                            'conversion_to_minimum' => $unitRow['conversion_to_minimum'],
+                            'is_base' => $unitRow['is_base'],
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]);
+                    }
+                }
             }
         });
     }

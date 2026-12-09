@@ -9,12 +9,12 @@
   gap: 20rpx;
   padding: 22rpx 24rpx;
   border-radius: 16rpx;
-  border: 2rpx solid #eef0ed;
-  background: #f5f6f4;
+  border: 2rpx solid #e8edf5;
+  background: #f4f7fc;
 }
 .doc-row.active {
-  border-color: #1f6b55;
-  background: #e8f1ed;
+  border-color: #5d87ff;
+  background: #eef3ff;
 }
 .doc-avatar,
 .doc-avatar-img {
@@ -25,16 +25,17 @@
 }
 .doc-avatar {
   background: #ffffff;
-  color: #1f6b55;
+  color: #5d87ff;
   font-size: 30rpx;
   font-weight: 600;
   display: flex;
   align-items: center;
   justify-content: center;
+  box-shadow: 0 2rpx 8rpx rgba(30, 64, 175, 0.06);
 }
 .doc-avatar-img {
   display: block;
-  background: #e8f1ed;
+  background: #eef3ff;
 }
 .doc-mid {
   flex: 1;
@@ -47,7 +48,7 @@
 .doc-fee {
   font-size: 30rpx;
   font-weight: 600;
-  color: #1f6b55;
+  color: #5d87ff;
   flex-shrink: 0;
 }
 .date-scroll {
@@ -63,12 +64,14 @@
   flex-shrink: 0;
   padding: 18rpx 12rpx;
   border-radius: 16rpx;
-  background: #f5f6f4;
+  background: #f4f7fc;
+  color: #4d5875;
   text-align: center;
 }
 .date-pill.active {
-  background: #1f6b55;
+  background: linear-gradient(135deg, #5d87ff 0%, #4b74f5 100%);
   color: #ffffff;
+  box-shadow: 0 6rpx 16rpx rgba(93, 135, 255, 0.24);
 }
 .date-pill-top {
   font-size: 26rpx;
@@ -77,7 +80,7 @@
 .date-pill-sub {
   font-size: 22rpx;
   margin-top: 6rpx;
-  opacity: 0.8;
+  opacity: 0.85;
 }
 .slot-grid {
   display: flex;
@@ -88,13 +91,13 @@
   width: calc((100% - 32rpx) / 3);
   padding: 20rpx 12rpx;
   border-radius: 16rpx;
-  background: #f5f6f4;
+  background: #f4f7fc;
   border: 2rpx solid transparent;
   text-align: center;
 }
 .slot-card.active {
-  border-color: #1f6b55;
-  background: #e8f1ed;
+  border-color: #5d87ff;
+  background: #eef3ff;
 }
 .slot-card.disabled {
   opacity: 0.45;
@@ -102,20 +105,21 @@
 .slot-title {
   font-size: 28rpx;
   font-weight: 600;
+  color: #1f2937;
 }
 .slot-time {
   font-size: 22rpx;
-  color: #7a867f;
+  color: #7987a1;
   margin-top: 6rpx;
 }
 .slot-rem {
   font-size: 23rpx;
   font-weight: 600;
-  color: #1f6b55;
+  color: #5d87ff;
   margin-top: 8rpx;
 }
 .slot-card.disabled .slot-rem {
-  color: #7a867f;
+  color: #949eb7;
 }
 .footer-left {
   flex: 1;
@@ -124,7 +128,7 @@
 .footer-price {
   font-size: 34rpx;
   font-weight: 700;
-  color: #1f6b55;
+  color: #1f2937;
   line-height: 1.2;
 }
 .footer-btn {

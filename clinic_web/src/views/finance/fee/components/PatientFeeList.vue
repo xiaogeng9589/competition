@@ -22,23 +22,27 @@
         @click="switchTab(tab.key)"
         >{{ tab.label }}<sup>{{ counts[tab.key] || 0 }}</sup></button
       >
-      <ElPopover trigger="click" width="230" placement="bottom-end">
+      <ElPopover trigger="click" width="240" placement="bottom-end">
         <template #reference
           ><ElButton link class="filter-button"
             >{{ filterDate === today() ? '今天' : filterDate || '全部' }} ▾</ElButton
           ></template
         >
         <div class="filter-form"
-          ><span>收费日期</span
+          ><span>按日期筛选</span
           ><ElDatePicker
             v-model="filterDate"
             type="date"
             value-format="YYYY-MM-DD"
-            placeholder="全部日期"
+            placeholder="选择日期"
             clearable
             @change="refresh"
-          /><ElButton link type="primary" @click="filterToday">今天</ElButton></div
-        >
+          />
+          <div class="filter-quick-actions">
+            <ElButton link type="primary" @click="filterAll">全部</ElButton>
+            <ElButton link type="primary" @click="filterToday">今天</ElButton>
+          </div>
+        </div>
       </ElPopover>
     </div>
     <ElScrollbar class="patient-items" v-loading="loading">
@@ -46,7 +50,7 @@
         ><span>收费单加载失败</span
         ><ElButton link type="primary" @click="refresh">重新加载</ElButton></div
       >
-      <ElEmpty v-else-if="!loading && !list.length" description="暂无收费单" :image-size="52" />
+      <ElEmpty v-else-if="!loading && !list.length" :description="emptyText" :image-size="52" />
       <div v-else class="patient-card-list">
         <button
           v-for="item in list"
@@ -65,33 +69,26 @@
               {{ statusLabel(item) }}
             </ElTag>
           </span>
+          <span v-if="cardMeta(item)" class="patient-card-meta">{{ cardMeta(item) }}</span>
           <span class="patient-card-foot">
-            <span class="patient-amount">¥{{ money(item.total_amount) }}</span>
-            <time class="patient-time">{{ time(item.latest_time) }}</time>
+            <span class="patient-amount" :class="{ 'is-paid': activeTab === 'history' }"
+              >¥{{ money(item.total_amount) }}</span
+            >
+            <time class="patient-time">{{ formatCardTime(item.latest_time) }}</time>
           </span>
         </button>
       </div>
     </ElScrollbar>
-    <div class="queue-tools">
-      <button
-        :class="{ active: activeTab === 'history' }"
-        @click="switchTab(activeTab === 'history' ? 'pending' : 'history')"
-      >
-        <ElIcon><Clock /></ElIcon>{{ activeTab === 'history' ? '返回待收' : '收费历史'
-        }}<ElIcon><ArrowRight /></ElIcon>
-      </button>
-      <button
-        v-if="workspaceStore.permissions.includes('REPORT_REVENUE')"
-        class="charge-dashboard"
-        @click="emit('dashboard')"
-        ><ElIcon><Tickets /></ElIcon>收费看板<ElIcon><ArrowRight /></ElIcon
+    <div v-if="workspaceStore.permissions.includes('REPORT_REVENUE')" class="queue-tools">
+      <button class="charge-dashboard" @click="emit('dashboard')"
+        ><ElIcon><Tickets /></ElIcon>营收与收费看板<ElIcon><ArrowRight /></ElIcon
       ></button>
     </div>
   </div>
 </template>
 <script setup lang="ts">
-  import { ref, onMounted, onUnmounted, onActivated, onDeactivated } from 'vue'
-  import { Search, Plus, Clock, Tickets, ArrowRight } from '@element-plus/icons-vue'
+  import { computed, ref, onMounted, onUnmounted, onActivated, onDeactivated } from 'vue'
+  import { Search, Plus, Tickets, ArrowRight } from '@element-plus/icons-vue'
   import { fetchGetPatientFeeList, type PatientFeeSummary } from '@/api/finance'
   import { useWorkspaceStore } from '@/store/modules/workspace'
   import echo from '@/utils/echo'
@@ -112,26 +109,51 @@
   const tabs = [
     { key: 'pending', label: '待收' },
     { key: 'held', label: '挂单' },
-    { key: 'repay', label: '欠费' }
+    { key: 'repay', label: '欠费' },
+    { key: 'history', label: '已收' }
   ]
   const today = () => {
     const now = new Date()
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
   }
-  const filterDate = ref<string | null>(today())
-  const time = (value: string) => value?.replace('T', ' ').slice(11, 16) || '--:--'
+  const filterDate = ref<string | null>(null)
+  const emptyText = computed(
+    () =>
+      ({
+        pending: '当前没有待收费患者',
+        held: '暂无挂单记录',
+        repay: '暂无欠费患者',
+        history: '暂无已收费记录'
+      })[activeTab.value] || '暂无收费单'
+  )
+  const formatCardTime = (value: string) => {
+    if (!value) return '--:--'
+    const normalized = value.replace('T', ' ')
+    return normalized.startsWith(today()) ? normalized.slice(11, 16) : normalized.slice(5, 16)
+  }
+  const cardMeta = (item: PatientFeeSummary) => {
+    const parts: string[] = []
+    if (item.doctor_name) parts.push(item.doctor_name)
+    if (activeTab.value === 'history' && item.latest_pay_type) {
+      parts.push(item.latest_pay_type)
+    } else if (item.fee_types?.length) {
+      parts.push(item.fee_types.join('/'))
+    }
+    if (item.item_count && item.item_count > 0) parts.push(`${item.item_count}项`)
+    return parts.join(' · ')
+  }
   const money = (value: number | string) => Number(value || 0).toFixed(2)
   const statusLabel = (item: PatientFeeSummary) =>
     activeTab.value === 'history'
-      ? '历史'
+      ? '已结'
       : item.has_arrears
         ? '欠费'
         : item.has_held
           ? '挂单'
           : '待收'
-  const statusType = (item: PatientFeeSummary): 'info' | 'danger' | 'warning' | 'primary' =>
+  const statusType = (item: PatientFeeSummary): 'success' | 'danger' | 'warning' | 'primary' =>
     activeTab.value === 'history'
-      ? 'info'
+      ? 'success'
       : item.has_arrears
         ? 'danger'
         : item.has_held
@@ -181,9 +203,13 @@
     filterDate.value = today()
     refresh()
   }
+  const filterAll = () => {
+    filterDate.value = null
+    refresh()
+  }
   const focusPatient = (id: number, history = false) => {
     activeTab.value = history ? 'history' : 'pending'
-    filterDate.value = history ? null : today()
+    filterDate.value = null
     searchName.value = ''
     selectedId.value = id
     return refresh()
@@ -251,7 +277,7 @@
 
   .queue-tabs {
     display: flex;
-    gap: 12px;
+    gap: 8px;
     align-items: center;
     padding: 0 12px 6px;
     border-bottom: 1px solid var(--el-border-color-lighter);
@@ -291,6 +317,12 @@
     flex-direction: column;
     gap: 10px;
     align-items: flex-start;
+  }
+
+  .filter-quick-actions {
+    display: flex;
+    gap: 12px;
+    align-items: center;
   }
 
   .filter-form :deep(.el-date-editor) {
@@ -478,11 +510,23 @@
     color: var(--el-text-color-secondary);
   }
 
+  .patient-card-meta {
+    overflow: hidden;
+    font-size: 11px;
+    color: var(--el-text-color-secondary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .patient-amount {
     font-size: 13px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--el-color-warning);
+  }
+
+  .patient-amount.is-paid {
+    color: var(--el-color-success);
   }
 
   .patient-time {

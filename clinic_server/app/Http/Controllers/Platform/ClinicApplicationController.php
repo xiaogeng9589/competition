@@ -15,11 +15,22 @@ class ClinicApplicationController extends Controller
 
     public function index(Request $request): JsonResponse
     {
-        $request->validate(['status' => ['nullable', 'integer', 'in:0,1,2'], 'size' => ['sometimes', 'integer', 'min:1', 'max:100']]);
+        $request->validate([
+            'status' => ['nullable', 'integer', 'in:0,1,2'],
+            'keyword' => ['nullable', 'string', 'max:100'],
+            'size' => ['sometimes', 'integer', 'min:1', 'max:100'],
+        ]);
         $applications = ClinicRegistrationApplication::query()
-            ->select(['id', 'user_id', 'clinic_name', 'clinic_phone', 'clinic_address', 'status', 'review_remark', 'created_at'])
+            ->select(['id', 'user_id', 'clinic_name', 'clinic_phone', 'clinic_address', 'status', 'reviewed_by', 'reviewed_at', 'review_remark', 'created_at'])
             ->with(['user:id,username,real_name,phone,status', 'reviewer:id,real_name'])
             ->when($request->filled('status'), fn ($query) => $query->where('status', (int) $request->input('status')))
+            ->when($request->filled('keyword'), function ($query) use ($request) {
+                $kw = '%'.$request->string('keyword')->trim().'%';
+
+                return $query->where(fn ($q) => $q->where('clinic_name', 'like', $kw)
+                    ->orWhere('clinic_address', 'like', $kw)
+                    ->orWhereHas('user', fn ($u) => $u->where('real_name', 'like', $kw)));
+            })
             ->orderByDesc('id')
             ->paginate((int) $request->input('size', 20));
         $applications->getCollection()->each(fn ($application) => $this->maskContact($application));

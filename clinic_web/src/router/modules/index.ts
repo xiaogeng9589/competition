@@ -13,7 +13,6 @@ import { pharmacyRoutes } from './pharmacy'
 import { executionRoutes } from './execution'
 import { financeRoutes } from './finance'
 import { reportRoutes } from './report'
-import { notificationRoutes } from './notification'
 import { platformRoutes } from './platform'
 
 /**
@@ -32,7 +31,6 @@ export const routeModules: AppRouteRecord[] = [
   executionRoutes,
   financeRoutes,
   reportRoutes,
-  notificationRoutes,
   systemRoutes,
   resultRoutes,
   exceptionRoutes

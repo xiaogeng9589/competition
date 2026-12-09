@@ -13,6 +13,7 @@
       <ElButton
         size="small"
         class="medical-format-trigger"
+        :class="{ 'is-open': visible }"
         :disabled="disabled"
         aria-label="选择问诊格式"
       >
@@ -82,18 +83,33 @@
 
 <style scoped lang="scss">
   .medical-format-trigger {
+    --el-button-text-color: var(--el-text-color-regular);
+    --el-button-border-color: transparent;
+    --el-button-bg-color: transparent;
+    --el-button-hover-text-color: var(--el-color-primary);
+    --el-button-hover-border-color: color-mix(in srgb, var(--el-color-primary) 42%, transparent);
+    --el-button-hover-bg-color: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+    --el-button-active-text-color: var(--el-color-primary);
+    --el-button-active-border-color: var(--el-color-primary);
+    --el-button-active-bg-color: color-mix(in srgb, var(--el-color-primary) 16%, transparent);
     --el-button-disabled-border-color: transparent;
+    --el-button-disabled-bg-color: transparent;
     padding: 0 8px;
     font-weight: 400;
-    color: var(--el-text-color-regular);
-    background: var(--el-bg-color);
-    border-color: transparent;
+    color: var(--el-button-text-color);
+    background-color: var(--el-button-bg-color);
+    border-color: var(--el-button-border-color);
 
-    &:hover:not(:disabled) {
-      border-color: var(--el-border-color);
+    &:hover:not(:disabled),
+    &:focus-visible:not(:disabled),
+    &.is-open:not(:disabled) {
+      color: var(--el-color-primary);
+      background-color: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+      border-color: color-mix(in srgb, var(--el-color-primary) 42%, transparent);
     }
 
-    &:focus:not(:hover) {
+    &:focus:not(:hover, :focus-visible, .is-open) {
+      background-color: transparent;
       border-color: transparent;
     }
     .art-svg-icon {

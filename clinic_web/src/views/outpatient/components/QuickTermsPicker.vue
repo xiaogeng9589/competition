@@ -12,7 +12,10 @@
       @mousedown="keepFieldFocus"
       @click.stop
     >
-      <ElScrollbar :max-height="Math.max(64, position.maxHeight - 42) + 'px'">
+      <ElScrollbar
+        v-if="groups.length || editing"
+        :max-height="Math.max(64, position.maxHeight - 32) + 'px'"
+      >
         <div class="quick-terms-content">
           <div v-for="(group, groupIndex) in groups" :key="group.label" class="term-group">
             <div class="group-label">{{ group.label }}</div>
@@ -25,7 +28,7 @@
                 :force-fallback="true"
                 :fallback-on-body="true"
                 :fallback-tolerance="4"
-                filter=".term-delete"
+                filter=".term-delete,.term-inline-add,.term-add"
                 :prevent-on-filter="false"
                 class="term-items"
               >
@@ -55,8 +58,63 @@
                       /></svg
                   ></button>
                 </div>
+                <div v-if="editing && addingGroup === groupIndex" class="term-inline-add">
+                  <div class="term-inline-field">
+                    <span class="term-inline-sizer" aria-hidden="true">{{
+                      newTerm || '输入词条'
+                    }}</span>
+                    <input
+                      ref="newTermInput"
+                      v-model="newTerm"
+                      type="text"
+                      class="term-inline-input"
+                      maxlength="100"
+                      placeholder="输入词条"
+                      aria-label="新词条"
+                      @keydown.enter.prevent="commitInlineTerm(true)"
+                      @keydown.esc.stop.prevent="cancelAdding"
+                      @blur="handleInlineBlur"
+                    />
+                  </div>
+                  <button
+                    v-if="newTerm.trim()"
+                    type="button"
+                    class="term-inline-btn is-confirm"
+                    aria-label="确认添加"
+                    title="回车添加"
+                    @mousedown.prevent
+                    @click="commitInlineTerm(true)"
+                  >
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path
+                        d="m5 12 5 5L20 7"
+                        stroke="currentColor"
+                        stroke-width="2.2"
+                        stroke-linecap="round"
+                        stroke-linejoin="round"
+                      />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    class="term-inline-btn is-cancel"
+                    aria-label="取消添加"
+                    title="取消 (Esc)"
+                    @mousedown.prevent
+                    @click="cancelAdding"
+                  >
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <path
+                        d="m6 6 12 12M6 18 18 6"
+                        stroke="currentColor"
+                        stroke-width="2"
+                        stroke-linecap="round"
+                      />
+                    </svg>
+                  </button>
+                </div>
                 <button
-                  v-if="editing && addingGroup !== groupIndex"
+                  v-else-if="editing"
                   type="button"
                   class="term-add"
                   :aria-label="`为${group.label}添加词条`"
@@ -71,35 +129,47 @@
                     /></svg
                 ></button>
               </VueDraggable>
-              <form
-                v-if="editing && addingGroup === groupIndex"
-                class="term-add-form"
-                @submit.prevent="addTerm"
-              >
-                <ElInput
-                  ref="newTermInput"
-                  v-model="newTerm"
-                  size="small"
-                  maxlength="100"
-                  placeholder="输入词条，回车添加"
-                  aria-label="新词条"
-                  @keydown.esc.stop="cancelAdding"
-                />
-                <ElButton size="small" type="primary" native-type="submit">添加</ElButton>
-                <ElButton size="small" @click="cancelAdding">取消</ElButton>
-              </form>
             </div>
           </div>
-          <div v-if="!groups.length" class="quick-terms-empty">暂无快捷词条</div>
         </div>
       </ElScrollbar>
-      <div class="terms-footer">
+      <div v-if="!groups.length && !editing" class="quick-terms-empty-bar">
+        <span class="quick-terms-empty-text">暂无快捷词条</span>
+        <button type="button" class="terms-modify" @click="startEditing">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M12 5v14M5 12h14"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            />
+          </svg>
+          添加词条
+        </button>
+      </div>
+      <div v-else class="terms-footer">
         <template v-if="editing">
-          <span class="edit-hint">拖动词条调整顺序</span>
-          <ElButton text size="small" @click="cancelEditing">取消</ElButton>
-          <ElButton type="primary" text size="small" @click="save">完成</ElButton>
+          <span class="edit-hint">拖动词条可调整顺序</span>
+          <div class="footer-actions">
+            <ElButton text size="small" @click="cancelEditing">取消</ElButton>
+            <ElButton type="primary" text size="small" @click="save">完成</ElButton>
+          </div>
         </template>
-        <button v-else type="button" class="terms-modify" @click="editing = true">修改</button>
+        <template v-else>
+          <span class="edit-hint">点击词条快速填入</span>
+          <button type="button" class="terms-modify" @click="startEditing">
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <path
+                d="M16.862 4.487a2.1 2.1 0 1 1 2.97 2.97L8.5 18.79 4 20l1.21-4.5L16.862 4.487Z"
+                stroke="currentColor"
+                stroke-width="1.8"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+            </svg>
+            修改
+          </button>
+        </template>
       </div>
     </div>
   </Teleport>
@@ -107,7 +177,7 @@
 
 <script setup lang="ts">
   import { nextTick, ref, watch } from 'vue'
-  import { ElMessage, type InputInstance } from 'element-plus'
+  import { ElMessage } from 'element-plus'
   import { VueDraggable } from 'vue-draggable-plus'
   import type { QuickTermGroup } from '../config/medicalQuickTerms'
 
@@ -122,7 +192,7 @@
   const editing = ref(false)
   const addingGroup = ref<number | null>(null)
   const newTerm = ref('')
-  const newTermInput = ref<InputInstance[]>()
+  const newTermInput = ref<HTMLInputElement[] | HTMLInputElement | null>(null)
   const cloneGroups = (source: QuickTermGroup[]) =>
     source.map((group) => ({ label: group.label, terms: [...group.terms] }))
 
@@ -133,11 +203,12 @@
       const saved: unknown = raw === null ? null : JSON.parse(raw)
       if (
         Array.isArray(saved) &&
-        saved.length === defaults.length &&
+        ((defaults.length === 0 && saved.length > 0) || saved.length === defaults.length) &&
         saved.every(
           (group, index) =>
             group &&
-            group.label === defaults[index].label &&
+            typeof group.label === 'string' &&
+            (defaults.length === 0 || group.label === defaults[index].label) &&
             Array.isArray(group.terms) &&
             group.terms.length <= 200 &&
             group.terms.every(
@@ -166,13 +237,24 @@
   }
   watch([() => props.storageKey, () => props.open], cancelEditing, { immediate: true })
 
+  async function startEditing() {
+    editing.value = true
+    if (!groups.value.length) {
+      groups.value = [{ label: '常用词条', terms: [] }]
+      await startAdding(0)
+    }
+  }
+  function focusInlineInput() {
+    const target = Array.isArray(newTermInput.value) ? newTermInput.value[0] : newTermInput.value
+    target?.focus()
+  }
   async function startAdding(index: number) {
     addingGroup.value = index
     newTerm.value = ''
     await nextTick()
-    newTermInput.value?.[0]?.focus()
+    focusInlineInput()
   }
-  function addTerm() {
+  function addTerm(keepOpen = false) {
     if (addingGroup.value === null) return false
     const term = newTerm.value.trim()
     if (!term) {
@@ -189,8 +271,28 @@
       return false
     }
     group.terms.push(term)
-    cancelAdding()
+    if (keepOpen) {
+      newTerm.value = ''
+      nextTick(focusInlineInput)
+    } else {
+      cancelAdding()
+    }
     return true
+  }
+  function commitInlineTerm(keepOpen = false) {
+    if (!newTerm.value.trim()) {
+      cancelAdding()
+      return
+    }
+    addTerm(keepOpen)
+  }
+  function handleInlineBlur() {
+    if (addingGroup.value === null) return
+    if (newTerm.value.trim()) {
+      addTerm(false)
+    } else {
+      cancelAdding()
+    }
   }
   function moveTerm(groupIndex: number, index: number, direction: number) {
     const terms = groups.value[groupIndex].terms
@@ -220,32 +322,33 @@
     position: fixed;
     z-index: 9999;
     overflow: hidden;
-    background: var(--el-fill-color-light);
+    background: var(--el-bg-color-overlay);
     border: 1px solid var(--el-border-color);
-    border-radius: 12px;
+    border-radius: 10px;
     box-shadow: var(--el-box-shadow-light);
   }
   .quick-terms-content {
-    padding: 10px 14px;
+    padding: 8px 12px;
   }
   .term-group {
     display: grid;
     grid-template-columns: 64px minmax(0, 1fr);
     align-items: start;
-    gap: 10px;
-    margin-bottom: 6px;
-    padding-bottom: 6px;
+    gap: 8px;
+    margin-bottom: 5px;
+    padding-bottom: 5px;
     border-bottom: 1px dashed var(--el-border-color-lighter);
     &:last-child {
       margin-bottom: 0;
+      padding-bottom: 0;
       border-bottom: none;
     }
   }
   .group-label {
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
-    line-height: 22px;
-    color: var(--el-text-color-primary);
+    line-height: 24px;
+    color: var(--el-text-color-secondary);
   }
   .group-content {
     min-width: 0;
@@ -253,8 +356,8 @@
   .term-items {
     display: flex;
     flex-wrap: wrap;
-    gap: 3px 14px;
-    min-height: 22px;
+    gap: 2px 6px;
+    min-height: 24px;
   }
   .term-item {
     position: relative;
@@ -263,7 +366,7 @@
   .term-text {
     display: block;
     max-width: 100%;
-    padding: 0;
+    padding: 1px 6px;
     text-align: left;
     overflow-wrap: anywhere;
     font-size: 13px;
@@ -271,10 +374,15 @@
     color: var(--el-text-color-regular);
     background: transparent;
     border: 0;
+    border-radius: 5px;
     cursor: pointer;
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
     &:hover,
     &:focus-visible {
       color: var(--el-color-primary);
+      background: var(--el-color-primary-light-9);
     }
   }
   .is-editing {
@@ -329,43 +437,123 @@
     border-radius: 4px;
     cursor: pointer;
   }
-  .term-add-form {
+  .term-inline-add {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 28px;
+    padding: 0 5px 0 8px;
+    background: var(--el-bg-color);
+    border: 1px solid var(--el-color-primary);
+    border-radius: 4px;
+    box-shadow: 0 0 0 2px var(--el-color-primary-light-9);
+    max-width: 240px;
+  }
+  .term-inline-field {
+    position: relative;
+    display: inline-grid;
+    align-items: center;
+    min-width: 64px;
+    max-width: 184px;
+  }
+  .term-inline-sizer,
+  .term-inline-input {
+    grid-area: 1 / 1;
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 22px;
+    padding: 0;
+  }
+  .term-inline-sizer {
+    visibility: hidden;
+    white-space: pre;
+    overflow: hidden;
+  }
+  .term-inline-input {
+    width: 100%;
+    min-width: 0;
+    color: var(--el-text-color-primary);
+    background: transparent;
+    border: 0;
+    outline: none;
+    &::placeholder {
+      color: var(--el-text-color-placeholder);
+      font-size: 12px;
+    }
+  }
+  .term-inline-btn {
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: transparent;
+    cursor: pointer;
+    &.is-confirm {
+      color: var(--el-color-primary);
+      &:hover {
+        background: var(--el-color-primary-light-9);
+      }
+    }
+    &.is-cancel {
+      color: var(--el-text-color-placeholder);
+      &:hover {
+        color: var(--el-text-color-regular);
+        background: var(--el-fill-color-light);
+      }
+    }
+  }
+  .quick-terms-empty-bar {
     display: flex;
-    gap: 6px;
-    margin-top: 8px;
-    .el-input {
-      flex: 1;
-      min-width: 0;
-    }
-    .el-button + .el-button {
-      margin-left: 0;
-    }
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 36px;
+    padding: 4px 12px;
+  }
+  .quick-terms-empty-text {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
   }
   .terms-footer {
     display: flex;
     align-items: center;
-    justify-content: flex-end;
-    min-height: 40px;
-    padding: 0 14px;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 30px;
+    padding: 3px 12px;
+    background: var(--el-fill-color-lighter);
     border-top: 1px solid var(--el-border-color-lighter);
   }
+  .footer-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+  }
   .edit-hint {
-    flex: 1;
-    font-size: 12px;
-    color: var(--el-text-color-secondary);
+    font-size: 11px;
+    color: var(--el-text-color-placeholder);
   }
   .terms-modify {
-    width: 100%;
-    height: 40px;
-    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 22px;
+    padding: 0 8px;
+    font-size: 12px;
+    line-height: 1;
     color: var(--el-color-primary);
     background: transparent;
     border: 0;
+    border-radius: 5px;
     cursor: pointer;
-  }
-  .quick-terms-empty {
-    text-align: center;
-    color: var(--el-text-color-secondary);
-    font-size: 13px;
+    transition: background-color 0.15s ease;
+    &:hover,
+    &:focus-visible {
+      background: var(--el-color-primary-light-9);
+    }
   }
 </style>

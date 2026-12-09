@@ -41,7 +41,7 @@ class InventoryDemoSeeder extends Seeder
                 $supplierId = DB::table('suppliers')->insertGetId([
                     'clinic_id' => $clinic->id,
                     'supplier_code' => 'SUP-'.str_pad((string) $clinic->id, 3, '0', STR_PAD_LEFT),
-                    'supplier_name' => '桂诊云演示医药供应商',
+                    'supplier_name' => '桂诊云诊所管家演示医药供应商',
                     'uscc' => 'DEMO'.str_pad((string) $clinic->id, 14, '0', STR_PAD_LEFT),
                     'license_no' => 'DEMO-LICENSE-'.$clinic->id,
                     'license_valid_from' => now()->subYear()->toDateString(),
@@ -98,7 +98,7 @@ class InventoryDemoSeeder extends Seeder
                     'name' => '一次性使用无菌注射器',
                     'generic_name' => null,
                     'specification' => '5ml',
-                    'manufacturer' => '桂诊云演示器械厂',
+                    'manufacturer' => '桂诊云诊所管家演示器械厂',
                     'minimum_unit' => '支',
                     'warning_quantity' => 50,
                     'reference_cost' => 0.65,

@@ -16,6 +16,7 @@ use App\Http\Requests\Inventory\StoreInventoryDocumentRequest;
 use App\Http\Requests\Inventory\SubmitTraceRequest;
 use App\Http\Requests\Inventory\UpdateInventoryDetailRequest;
 use App\Models\Patient\PrescriptionOrder;
+use App\Services\Drug\MarketDrugCatalogService;
 use App\Services\Inventory\InventoryComplianceService;
 use App\Services\Inventory\InventoryQueryService;
 use App\Services\Inventory\InventoryWorkflowService;
@@ -30,8 +31,29 @@ class InventoryController extends Controller
         private readonly InventoryQueryService $queries,
         private readonly InventoryWorkflowService $workflow,
         private readonly InventoryComplianceService $compliance,
-        private readonly PrescriptionInventoryService $prescriptions
+        private readonly PrescriptionInventoryService $prescriptions,
+        private readonly MarketDrugCatalogService $marketCatalog
     ) {}
+
+    public function searchMarketDrugs(Request $request): JsonResponse
+    {
+        $keyword = (string) $request->input('keyword', '');
+        $limit = (int) $request->input('limit', 20);
+
+        return $this->success('市场药品匹配成功', $this->marketCatalog->search($request->user(), $keyword, $limit));
+    }
+
+    public function ensureMarketDrug(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'catalog_key' => 'nullable|string|max:80',
+            'medicine_id' => 'nullable|integer|min:1',
+            'approval_number' => 'nullable|string|max:50',
+            'generic_name' => 'nullable|string|max:120',
+        ]);
+
+        return $this->success('药品档案匹配建档成功', $this->marketCatalog->ensureForClinic($request->user(), $validated));
+    }
 
     public function dashboard(Request $request): JsonResponse
     {

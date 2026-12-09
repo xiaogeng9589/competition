@@ -7,21 +7,17 @@ export const medicalModes: { value: MedicalTemplate; label: string }[] = [
 
 export const medicalFormatOptions = [
   { key: 'chiefComplaint', label: '主诉', required: true },
-  { key: 'onsetDate', label: '发病日期' },
   { key: 'presentIllness', label: '现病史' },
   { key: 'pastHistory', label: '既往史' },
-  { key: 'personalHistory', label: '个人史' },
   { key: 'allergyHistory', label: '过敏史' },
-  { key: 'menstrualHistory', label: '月经婚育史' },
-  { key: 'epidemiologicalHistory', label: '流行病史' },
   { key: 'physicalExamination', label: '体格检查' },
-  { key: 'tcmInspection', label: '望闻问切' },
   { key: 'auxiliaryExamination', label: '辅助检查' },
   { key: 'diagnosis', label: '诊断', required: true },
-  { key: 'syndrome', label: '辨证' },
   { key: 'disposition', label: '处置' },
+  { key: 'tcmInspection', label: '望闻问切' },
+  { key: 'syndrome', label: '辨证' },
   { key: 'treatment', label: '治法' },
-  { key: 'formula', label: '方药' }
+  { key: 'onsetDate', label: '发病日期' }
 ] as const
 
 export const extraMedicalFieldKeys = [
@@ -44,27 +40,27 @@ export const tcmInspectionKeys = [
 export const getDefaultMedicalFields = (mode: MedicalTemplate): Record<string, boolean> => {
   const selected = [
     'chiefComplaint',
-    'onsetDate',
     'presentIllness',
     'pastHistory',
-    'personalHistory',
     'allergyHistory',
-    'epidemiologicalHistory',
     'physicalExamination',
     'diagnosis',
-    'disposition',
-    'advice',
-    'formula'
+    'advice'
   ]
-  if (mode === 'chinese') selected.push('syndrome', ...tcmInspectionKeys)
+  if (mode === 'chinese') selected.push('syndrome', 'treatment', ...tcmInspectionKeys)
   return Object.fromEntries(
     [
       ...medicalFormatOptions
         .filter((option) => option.key !== 'tcmInspection')
         .map((option) => option.key),
       ...tcmInspectionKeys,
+      'personalHistory',
+      'menstrualHistory',
+      'epidemiologicalHistory',
       'familyHistory',
-      'differentialDiagnosis'
+      'differentialDiagnosis',
+      'formula',
+      'advice'
     ].map((key) => [key, selected.includes(key)])
   )
 }

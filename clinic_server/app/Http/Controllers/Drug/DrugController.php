@@ -73,6 +73,12 @@ class DrugController extends Controller
             'split_price' => $validated['split_price'] ?? $medicine->split_price,
             'min_pack_qty' => $validated['min_pack_qty'] ?? $medicine->min_pack_qty,
             'min_pack_unit' => $validated['min_pack_unit'] ?? $medicine->min_pack_unit,
+            'usage' => $validated['usage'] ?? $medicine->default_usage,
+            'dosage' => $validated['dosage'] ?? $medicine->default_dosage,
+            'dosage_unit' => $validated['dosage_unit'] ?? $medicine->default_dosage_unit,
+            'frequency' => $validated['frequency'] ?? $medicine->default_frequency,
+            'default_days' => $validated['default_days'] ?? $medicine->default_days,
+            'remark' => $validated['remark'] ?? $medicine->default_remark,
             'stock' => 0,
             'type' => $validated['type'] ?? null,
             'warning_stock' => $validated['warning_stock'] ?? 0,
@@ -218,6 +224,17 @@ class DrugController extends Controller
             $query->withMin(['batches as nearest_expiry_date' => function ($batch) {
                 $batch->whereNull('drug_batches.deleted_at')->where('status', 1)->where('quantity', '>', 0)->whereDate('expiry_date', '>=', today());
             }], 'expiry_date');
+        }
+        $deprioritizeIds = collect(explode(',', (string) $request->input('deprioritize_ids', '')))
+            ->map(fn ($id) => (int) trim($id))
+            ->filter(fn (int $id) => $id > 0)
+            ->unique()
+            ->take(200)
+            ->values()
+            ->all();
+        if ($deprioritizeIds !== []) {
+            $placeholders = implode(',', array_fill(0, count($deprioritizeIds), '?'));
+            $query->orderByRaw("CASE WHEN drug_infos.id IN ({$placeholders}) THEN 1 ELSE 0 END ASC", $deprioritizeIds);
         }
         $drugs = $query->with(['category', 'medicine'])->orderBy($sortBy, $sortOrder)
             ->paginate($request->input('size', 20));

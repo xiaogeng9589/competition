@@ -138,10 +138,58 @@
               </header>
               <div class="field-grid">
                 <ElFormItem label="规格">
-                  <ElInput v-model="form.specification" maxlength="50" placeholder="如 0.25g*24粒" />
+                  <ElInput
+                    v-model="form.specification"
+                    maxlength="50"
+                    placeholder="如 0.25g*24粒"
+                  />
                 </ElFormItem>
-                <ElFormItem label="最小包装数量 / 单位">
-                  <div class="paired-fields">
+                <ElFormItem label="包装单位">
+                  <ElSelect
+                    v-if="isDrug"
+                    v-model="form.unit"
+                    filterable
+                    allow-create
+                    default-first-option
+                    placeholder="如 盒/瓶/袋/g"
+                  >
+                    <ElOption v-for="u in packUnitPresetOptions" :key="u" :label="u" :value="u" />
+                  </ElSelect>
+                  <ElInput
+                    v-else
+                    :model-value="detail?.item.minimum_unit || '—'"
+                    readonly
+                    class="is-readonly-field"
+                  />
+                </ElFormItem>
+                <ElFormItem label="拆零换算数量 / 拆零单位">
+                  <div v-if="isDrug" class="paired-fields">
+                    <ElInputNumber
+                      v-model="form.min_pack_qty"
+                      :min="1"
+                      :max="100000"
+                      :precision="0"
+                      :controls="false"
+                      placeholder="数量"
+                    />
+                    <span class="pair-sep">/</span>
+                    <ElSelect
+                      v-model="form.min_pack_unit"
+                      filterable
+                      allow-create
+                      default-first-option
+                      clearable
+                      placeholder="如 片/g/袋"
+                    >
+                      <ElOption
+                        v-for="u in splitUnitPresetOptions"
+                        :key="u"
+                        :label="u"
+                        :value="u"
+                      />
+                    </ElSelect>
+                  </div>
+                  <div v-else class="paired-fields">
                     <ElInput
                       :model-value="drugText('min_pack_qty') || '1'"
                       readonly
@@ -155,14 +203,11 @@
                     />
                   </div>
                 </ElFormItem>
-                <ElFormItem label="包装单位">
-                  <ElInput
-                    :model-value="drugText('unit') || detail?.item.minimum_unit || '—'"
-                    readonly
-                    class="is-readonly-field"
-                  />
-                </ElFormItem>
               </div>
+              <p v-if="isDrug && splitConversionHint" class="pack-conversion-hint">
+                <ArtSvgIcon icon="ri:exchange-line" />
+                <span>{{ splitConversionHint }}</span>
+              </p>
             </section>
 
             <section v-if="isDrug" class="detail-card">
@@ -251,12 +296,25 @@
                       <ArtSvgIcon icon="ri:add-line" />
                     </button>
                     <span class="stepper-unit">
-                      / {{ drugText('unit') || detail?.item.minimum_unit || '单位' }}
+                      / {{ form.unit || drugText('unit') || detail?.item.minimum_unit || '单位' }}
                     </span>
                   </div>
                 </ElFormItem>
 
-                <ElFormItem v-if="form.allow_split_sale" label="拆零售价" required>
+                <ElFormItem v-if="form.allow_split_sale" required class="split-price-form-item">
+                  <template #label>
+                    <div class="split-price-label-row">
+                      <span>拆零售价</span>
+                      <button
+                        v-if="canEdit && form.sell_price > 0 && form.min_pack_qty > 1"
+                        type="button"
+                        class="calc-split-btn"
+                        @click="calcSuggestedSplitPrice"
+                      >
+                        按换算自动算价
+                      </button>
+                    </div>
+                  </template>
                   <div class="circle-stepper" :class="{ 'is-disabled': !canEdit }">
                     <button
                       type="button"
@@ -284,9 +342,18 @@
                       <ArtSvgIcon icon="ri:add-line" />
                     </button>
                     <span class="stepper-unit">
-                      / {{ drugText('min_pack_unit') || detail?.item.minimum_unit || '单位' }}
+                      /
+                      {{
+                        form.min_pack_unit ||
+                        drugText('min_pack_unit') ||
+                        detail?.item.minimum_unit ||
+                        '单位'
+                      }}
                     </span>
                   </div>
+                  <p v-if="splitUnitInvalid" class="split-unit-warning">
+                    拆零单位需填写且与包装单位不同，处方才可切换拆零单位
+                  </p>
                 </ElFormItem>
               </div>
             </section>
@@ -352,29 +419,123 @@
 
         <!-- Tab 2: 用药信息 -->
         <section v-else-if="activeTab === 'medication'" class="tab-section">
-          <div v-if="isDrug" class="detail-card">
-            <header class="card-heading">
-              <ArtSvgIcon icon="ri:medicine-bottle-line" class="card-heading-icon" />
-              <h3>用药参考信息</h3>
-            </header>
-            <ElDescriptions :column="descriptionColumns" border class="medication-descriptions">
-              <ElDescriptionsItem label="通用名">
-                {{ form.generic_name || form.name || '--' }}
-              </ElDescriptionsItem>
-              <ElDescriptionsItem label="剂型">
-                {{ medicineText('dosage_form') || '--' }}
-              </ElDescriptionsItem>
-              <ElDescriptionsItem label="处方药 / OTC">
-                {{ medicineText('prescription_type') || '--' }}
-              </ElDescriptionsItem>
-              <ElDescriptionsItem label="储存条件">
-                {{ form.storage_condition || '--' }}
-              </ElDescriptionsItem>
-              <ElDescriptionsItem label="说明" :span="descriptionColumns">
-                {{ medicineText('remarks') || '--' }}
-              </ElDescriptionsItem>
-            </ElDescriptions>
-          </div>
+          <template v-if="isDrug">
+            <div class="detail-card">
+              <header class="card-heading">
+                <ArtSvgIcon icon="ri:capsule-line" class="card-heading-icon" />
+                <h3>说明书默认用法（门诊开方自动带出）</h3>
+                <ElButton
+                  v-if="canEdit"
+                  size="small"
+                  type="primary"
+                  plain
+                  :loading="matchingRegimen"
+                  style="margin-left: auto"
+                  @click="autoMatchRegimen"
+                >
+                  <ArtSvgIcon icon="ri:sparkling-2-line" />
+                  自动匹配市场说明书
+                </ElButton>
+              </header>
+              <ElForm label-position="top" :disabled="!canEdit" class="detail-form">
+                <div class="field-grid">
+                  <ElFormItem label="默认用法">
+                    <ElSelect
+                      v-model="form.usage"
+                      filterable
+                      allow-create
+                      clearable
+                      placeholder="如 口服 / 冲服 / 外用 / 静脉滴注"
+                    >
+                      <ElOption
+                        v-for="opt in usagePresetOptions"
+                        :key="opt"
+                        :label="opt"
+                        :value="opt"
+                      />
+                    </ElSelect>
+                  </ElFormItem>
+                  <ElFormItem label="默认单次剂量 / 单位">
+                    <div class="paired-fields">
+                      <ElInput v-model="form.dosage" maxlength="30" placeholder="如 1 / 10" />
+                      <span class="pair-sep">/</span>
+                      <ElSelect
+                        v-model="form.dosage_unit"
+                        filterable
+                        allow-create
+                        clearable
+                        placeholder="单位"
+                      >
+                        <ElOption
+                          v-for="u in dosageUnitPresetOptions"
+                          :key="u"
+                          :label="u"
+                          :value="u"
+                        />
+                      </ElSelect>
+                    </div>
+                  </ElFormItem>
+                  <ElFormItem label="默认频次">
+                    <ElSelect
+                      v-model="form.frequency"
+                      filterable
+                      allow-create
+                      clearable
+                      placeholder="如 每日三次 / 每日一次"
+                    >
+                      <ElOption
+                        v-for="freq in frequencyPresetOptions"
+                        :key="freq"
+                        :label="freq"
+                        :value="freq"
+                      />
+                    </ElSelect>
+                  </ElFormItem>
+                  <ElFormItem label="默认疗程（天）">
+                    <ElInputNumber
+                      v-model="form.default_days"
+                      :min="1"
+                      :max="365"
+                      :precision="0"
+                      style="width: 100%"
+                      placeholder="默认天数"
+                    />
+                  </ElFormItem>
+                </div>
+                <ElFormItem label="默认用药提示 / 特殊煎法（备注）" class="mb-0">
+                  <ElInput
+                    v-model="form.remark"
+                    maxlength="200"
+                    placeholder="如 随餐服用 / 温开水冲服 / 后下"
+                  />
+                </ElFormItem>
+              </ElForm>
+            </div>
+
+            <div class="detail-card" style="margin-top: 14px">
+              <header class="card-heading">
+                <ArtSvgIcon icon="ri:medicine-bottle-line" class="card-heading-icon" />
+                <h3>档案参考信息</h3>
+              </header>
+              <ElDescriptions :column="descriptionColumns" border class="medication-descriptions">
+                <ElDescriptionsItem label="通用名">
+                  {{ form.generic_name || form.name || '--' }}
+                </ElDescriptionsItem>
+                <ElDescriptionsItem label="剂型">
+                  {{ medicineText('dosage_form') || '--' }}
+                </ElDescriptionsItem>
+                <ElDescriptionsItem label="处方药 / OTC">
+                  {{ medicineText('prescription_type') || '--' }}
+                </ElDescriptionsItem>
+                <ElDescriptionsItem label="储存条件">
+                  {{ form.storage_condition || '--' }}
+                </ElDescriptionsItem>
+                <ElDescriptionsItem label="档案说明" :span="descriptionColumns">
+                  {{ medicineText('remarks') || '--' }}
+                </ElDescriptionsItem>
+              </ElDescriptions>
+            </div>
+          </template>
           <ElEmpty v-else description="耗材无用药信息" />
         </section>
 
@@ -542,7 +703,8 @@
     fetchInventoryItemDetail,
     updateInventoryItemDetail,
     fetchInventoryBatchStocks,
-    fetchInventoryMovements
+    fetchInventoryMovements,
+    searchMarketDrugs
   } from '@/api/inventory'
   import type {
     InventoryItemDetail,
@@ -569,13 +731,125 @@
     specification: '',
     manufacturer: '',
     type: '西药',
+    unit: '',
+    min_pack_qty: 1,
+    min_pack_unit: '',
     sell_price: 0,
     allow_split_sale: false,
     split_price: 0,
     medicare_code: '',
     storage_condition: '',
-    warning_quantity: 0
+    warning_quantity: 0,
+    usage: '',
+    dosage: '',
+    dosage_unit: '',
+    frequency: '',
+    default_days: 3 as number | undefined,
+    remark: ''
   })
+  const packUnitPresetOptions = ['盒', '瓶', '袋', '支', '板', '包', '筒', '罐', 'g', 'ml']
+  const splitUnitPresetOptions = ['片', '粒', '袋', '支', '丸', '贴', 'g', 'ml', '包', '瓶', '枚']
+  const splitUnitInvalid = computed(() => {
+    if (!form.allow_split_sale) return false
+    const unit = form.unit.trim()
+    const minUnit = form.min_pack_unit.trim()
+    return !minUnit || minUnit === unit
+  })
+  const splitConversionHint = computed(() => {
+    const unit = form.unit.trim()
+    const minUnit = form.min_pack_unit.trim()
+    if (!unit || !minUnit || unit === minUnit) {
+      return form.allow_split_sale
+        ? '请设置不同的包装单位与拆零单位（如 1 袋 = 10 g 或 1 盒 = 24 片）'
+        : ''
+    }
+    const qty = Math.max(1, Number(form.min_pack_qty || 1))
+    return form.allow_split_sale
+      ? `换算：1 ${unit} = ${qty} ${minUnit}（处方可直接切换「${unit} / ${minUnit}」）`
+      : `换算：1 ${unit} = ${qty} ${minUnit}（勾选右侧「允许拆零」后处方才开放单位切换）`
+  })
+  const calcSuggestedSplitPrice = () => {
+    const qty = Math.max(1, Number(form.min_pack_qty || 1))
+    if (form.sell_price > 0 && qty > 1) {
+      form.split_price = Number((form.sell_price / qty).toFixed(4))
+    }
+  }
+  watch(
+    () => form.allow_split_sale,
+    (enabled) => {
+      if (enabled && (!form.split_price || form.split_price <= 0)) {
+        calcSuggestedSplitPrice()
+      }
+    }
+  )
+  const matchingRegimen = ref(false)
+  const usagePresetOptions = [
+    '口服',
+    '冲服',
+    '含服',
+    '舌下含服',
+    '嚼服',
+    '外用',
+    '贴敷',
+    '滴眼',
+    '滴鼻',
+    '雾化吸入',
+    '静脉滴注',
+    '静脉注射',
+    '肌内注射',
+    '皮下注射',
+    '煎服'
+  ]
+  const frequencyPresetOptions = [
+    '每日一次',
+    '每日两次',
+    '每日三次',
+    '每日四次',
+    '隔日一次',
+    '每周一次',
+    '睡前',
+    '必要时',
+    '每天1次',
+    '1日2次'
+  ]
+  const dosageUnitPresetOptions = [
+    '片',
+    '粒',
+    '袋',
+    '支',
+    '丸',
+    '贴',
+    'ml',
+    'g',
+    'mg',
+    '滴',
+    '喷',
+    '瓶'
+  ]
+  const autoMatchRegimen = async () => {
+    const keyword = (form.generic_name || form.name || '').trim()
+    if (!keyword) return ElMessage.warning('请先填写通用名或商品名')
+    matchingRegimen.value = true
+    try {
+      const list = await searchMarketDrugs({ keyword, limit: 5 })
+      const hit = list?.find((item) => item.default_usage || item.default_dosage)
+      if (!hit) {
+        ElMessage.info('市场标准库暂无完全匹配项，您可手动填写并保存')
+        return
+      }
+      form.usage = hit.default_usage || form.usage
+      form.dosage = hit.default_dosage || form.dosage
+      form.dosage_unit = hit.default_dosage_unit || form.dosage_unit
+      form.frequency = hit.default_frequency || form.frequency
+      form.default_days = hit.default_days || form.default_days || 3
+      form.remark = hit.default_remark || form.remark
+      ElMessage.success(`已匹配「${hit.generic_name}」说明书默认用法，点击底部保存生效`)
+    } catch {
+      ElMessage.error('匹配市场说明书失败')
+    } finally {
+      matchingRegimen.value = false
+    }
+  }
   const initialFormSnapshot = ref('')
   const snapshotForm = () =>
     JSON.stringify({
@@ -584,12 +858,21 @@
       specification: form.specification,
       manufacturer: form.manufacturer,
       type: form.type,
+      unit: form.unit,
+      min_pack_qty: Number(form.min_pack_qty || 1),
+      min_pack_unit: form.min_pack_unit,
       sell_price: Number(form.sell_price || 0),
       allow_split_sale: Boolean(form.allow_split_sale),
       split_price: Number(form.split_price || 0),
       medicare_code: form.medicare_code,
       storage_condition: form.storage_condition,
-      warning_quantity: Number(form.warning_quantity || 0)
+      warning_quantity: Number(form.warning_quantity || 0),
+      usage: form.usage,
+      dosage: form.dosage,
+      dosage_unit: form.dosage_unit,
+      frequency: form.frequency,
+      default_days: Number(form.default_days || 0),
+      remark: form.remark
     })
   const isDirty = computed(
     () =>
@@ -639,11 +922,14 @@
     errorMessage.value = error instanceof Error ? error.message : '库存详情加载失败，请重试'
   }
 
-  const stepNumber = (field: 'sell_price' | 'split_price', direction: 1 | -1, precision: number) => {
+  const stepNumber = (
+    field: 'sell_price' | 'split_price',
+    direction: 1 | -1,
+    precision: number
+  ) => {
     if (!props.canEdit) return
     const current = Number(form[field] || 0)
-    const step =
-      direction > 0 ? (current < 1 ? 0.05 : 1) : current <= 1 ? 0.05 : 1
+    const step = direction > 0 ? (current < 1 ? 0.05 : 1) : current <= 1 ? 0.05 : 1
     const next = Math.max(0, Number((current + direction * step).toFixed(precision)))
     form[field] = next
   }
@@ -683,12 +969,21 @@
           specification: data.item.specification || '',
           manufacturer: data.item.manufacturer || '',
           type: String(data.drug?.type || '西药'),
+          unit: String(data.drug?.unit || data.item.minimum_unit || ''),
+          min_pack_qty: Math.max(1, Number(data.drug?.min_pack_qty || 1)),
+          min_pack_unit: String(data.drug?.min_pack_unit || ''),
           sell_price: Number(data.drug?.sell_price || 0),
           allow_split_sale: Boolean(Number(data.drug?.allow_split_sale || 0)),
           split_price: Number(data.drug?.split_price || 0),
           medicare_code: String(data.drug?.medicare_code || ''),
           storage_condition: String(data.drug?.storage_condition || ''),
-          warning_quantity: Number(data.item.warning_quantity)
+          warning_quantity: Number(data.item.warning_quantity),
+          usage: String(data.drug?.usage || data.medicine?.default_usage || ''),
+          dosage: String(data.drug?.dosage || data.medicine?.default_dosage || ''),
+          dosage_unit: String(data.drug?.dosage_unit || data.medicine?.default_dosage_unit || ''),
+          frequency: String(data.drug?.frequency || data.medicine?.default_frequency || ''),
+          default_days: Number(data.drug?.default_days || data.medicine?.default_days || 3),
+          remark: String(data.drug?.remark || data.medicine?.default_remark || '')
         })
         initialFormSnapshot.value = snapshotForm()
       } catch (error) {
@@ -726,6 +1021,12 @@
   const save = async () => {
     if (!props.itemId || !detail.value) return
     if (!form.name.trim()) return ElMessage.warning('请填写商品名')
+    if (isDrug.value) {
+      if (!form.unit.trim()) return ElMessage.warning('请填写包装单位')
+      if (splitUnitInvalid.value) {
+        return ElMessage.warning('开启拆零销售时，请设置与包装单位不同的拆零单位')
+      }
+    }
     saving.value = true
     errorMessage.value = ''
     try {
@@ -739,11 +1040,20 @@
       if (isDrug.value)
         Object.assign(data, {
           type: form.type,
+          unit: form.unit.trim(),
+          min_pack_qty: Math.max(1, Number(form.min_pack_qty || 1)),
+          min_pack_unit: form.min_pack_unit.trim() || null,
           sell_price: form.sell_price,
           allow_split_sale: form.allow_split_sale,
           split_price: form.allow_split_sale ? form.split_price : null,
           medicare_code: form.medicare_code || null,
-          storage_condition: form.storage_condition || null
+          storage_condition: form.storage_condition || null,
+          usage: form.usage || null,
+          dosage: form.dosage || null,
+          dosage_unit: form.dosage_unit || null,
+          frequency: form.frequency || null,
+          default_days: form.default_days || null,
+          remark: form.remark || null
         })
       await updateInventoryItemDetail(props.itemId, data)
       initialFormSnapshot.value = snapshotForm()
@@ -1027,7 +1337,9 @@
     width: 100%;
   }
 
-  .paired-fields > .el-input {
+  .paired-fields > .el-input,
+  .paired-fields > .el-input-number,
+  .paired-fields > .el-select {
     flex: 1;
     width: 0;
     min-width: 0;
@@ -1037,6 +1349,57 @@
     flex-shrink: 0;
     font-size: 12px;
     color: var(--el-text-color-placeholder);
+  }
+
+  .pack-conversion-hint {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    padding: 6px 10px;
+    margin: 10px 0 0;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    background: var(--el-fill-color-lighter);
+    border-radius: 6px;
+  }
+
+  .split-price-form-item :deep(.el-form-item__label) {
+    display: flex !important;
+    align-items: center;
+    width: 100%;
+    padding-right: 0;
+  }
+
+  .split-price-label-row {
+    display: flex;
+    flex: 1;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+    min-width: 0;
+  }
+
+  .calc-split-btn {
+    flex-shrink: 0;
+    padding: 0;
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: var(--el-color-primary);
+    white-space: nowrap;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  .split-unit-warning {
+    margin: 6px 0 0;
+    font-size: 11.5px;
+    line-height: 1.4;
+    color: var(--el-color-warning);
   }
 
   /* 圆形加减号步进器 */

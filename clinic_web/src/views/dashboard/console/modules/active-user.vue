@@ -22,18 +22,6 @@
         :xAxisData="visitChart.labels"
       />
     </div>
-
-    <div class="summary-grid">
-      <div
-        v-for="item in summaryList"
-        :key="item.label"
-        class="summary-item"
-        :class="`tone-${item.tone}`"
-      >
-        <strong class="summary-value">{{ item.value }}</strong>
-        <span class="summary-label">{{ item.label }}</span>
-      </div>
-    </div>
   </div>
 </template>
 
@@ -60,29 +48,6 @@
     if (pct < 0) return 'is-down'
     return 'is-muted'
   })
-
-  const summaryList = computed(() => [
-    {
-      label: '累计建档患者',
-      value: String(props.visitChart.summary.total_patients),
-      tone: 'blue'
-    },
-    {
-      label: '本月新增患者',
-      value: String(props.visitChart.summary.monthly_new_patients),
-      tone: 'emerald'
-    },
-    {
-      label: '近90天复诊率',
-      value: `${props.visitChart.summary.return_rate}%`,
-      tone: 'violet'
-    },
-    {
-      label: '小程序预约占比',
-      value: `${props.visitChart.summary.online_booking_rate}%`,
-      tone: 'teal'
-    }
-  ])
 </script>
 
 <style scoped lang="scss">
@@ -145,57 +110,6 @@
     padding: 2px 0;
   }
 
-  .summary-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
-    padding-top: 14px;
-    margin-top: 10px;
-    border-top: 1px solid var(--el-border-color-lighter);
-  }
-
-  .summary-item {
-    --item-color: var(--el-color-primary);
-
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    min-width: 0;
-    padding: 8px 10px;
-    background: color-mix(in srgb, var(--item-color) 7%, transparent);
-    border-radius: 10px;
-
-    &.tone-blue {
-      --item-color: #3b82f6;
-    }
-
-    &.tone-emerald {
-      --item-color: #10b981;
-    }
-
-    &.tone-violet {
-      --item-color: #8b5cf6;
-    }
-
-    &.tone-teal {
-      --item-color: #14b8a6;
-    }
-  }
-
-  .summary-value {
-    font-size: 18px;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.2;
-    color: var(--item-color);
-  }
-
-  .summary-label {
-    font-size: 12px;
-    color: var(--el-text-color-secondary);
-    white-space: nowrap;
-  }
-
   @media (width <= 540px) {
     .visit-card {
       height: auto;
@@ -203,10 +117,6 @@
 
     .visit-chart-wrap {
       height: 210px;
-    }
-
-    .summary-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 </style>

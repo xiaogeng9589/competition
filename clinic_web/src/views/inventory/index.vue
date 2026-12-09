@@ -195,17 +195,25 @@
             </div>
             <ElTable v-loading="loading" :data="documents[tab.type].list" border height="100%" class="stock-table"
               :row-class-name="documentRowClassName" @row-click="showDocument" empty-text="暂无业务单据">
-              <ElTableColumn label="单据信息" min-width="260">
+              <ElTableColumn label="药品 / 耗材明细" min-width="280">
                 <template #default="{ row }">
                   <div class="item-primary-cell">
                     <div class="item-name-line">
-                      <ElButton link type="primary" class="item-name-btn" @click.stop="showDocument(row)">{{
-                        row.document_no
-                      }}</ElButton>
+                      <ElButton
+                        link
+                        type="primary"
+                        class="item-name-btn"
+                        :title="documentFullSummary(row)"
+                        @click.stop="showDocument(row)"
+                      >{{ documentSummary(row) }}</ElButton>
                       <span v-if="row.items?.length" class="item-type-pill">共 {{ row.items.length }} 项</span>
                     </div>
                     <div class="item-sub-line">
-                      <span class="item-manufacturer">{{ documentSummary(row) }}</span>
+                      <span>单号：{{ row.document_no }}</span>
+                      <template v-if="row.remark">
+                        <span class="item-sub-sep">·</span>
+                        <span class="item-manufacturer">{{ row.remark }}</span>
+                      </template>
                     </div>
                   </div>
                 </template>
@@ -338,7 +346,8 @@
         <ElButton link type="primary" @click="refreshCurrent">重新加载</ElButton>
       </template></ElAlert>
     <InventoryOperationDialog v-model:visible="operationVisible" :operation="operationType" :items="items.list"
-      :suppliers="suppliers.list" :batch-stocks="batchStocks.list" :submitting="submitting" @submit="submitOperation" />
+      :suppliers="suppliers.list" :batch-stocks="batchStocks.list" :submitting="submitting" @submit="submitOperation"
+      @item-created="(item) => { if (!items.list.some((i) => i.id === item.id)) items.list = [item, ...items.list] }" />
 
     <ElDrawer v-model="detailVisible" title="库存单据详情" size="min(620px, 92vw)">
       <ElScrollbar height="100%" view-style="height: 100%"><template v-if="selectedDocument">
@@ -355,7 +364,7 @@
             }}</ElDescriptionsItem>
           </ElDescriptions>
           <ElTable :data="selectedDocument.items" border class="detail-table">
-            <ElTableColumn label="档案" min-width="160"><template #default="{ row }">{{ row.snapshot?.name }}</template>
+            <ElTableColumn label="药品 / 耗材" min-width="160"><template #default="{ row }">{{ row.snapshot?.name || '--' }}</template>
             </ElTableColumn>
             <ElTableColumn prop="batch_no" label="批号" width="130" />
             <ElTableColumn prop="requested_qty" label="数量" width="90" />
@@ -1048,14 +1057,21 @@ const documentStatusTag = (status: InventoryDocumentStatus) =>
       : status === 'rejected' || status === 'cancelled'
         ? 'danger'
         : 'info'
-const documentSummary = (document: InventoryDocument) =>
-  document.items
-    ?.slice(0, 2)
-    .map(
-      (item) =>
-        `${item.snapshot?.name || item.inventory_item_id} × ${quantity(item.requested_qty)}`
-    )
-    .join('；') || '无明细'
+const formatDocumentItemText = (item: InventoryDocument['items'][number]) =>
+  `${item.snapshot?.name || `物品#${item.inventory_item_id}`} × ${quantity(item.requested_qty)}`
+
+const documentSummary = (document: InventoryDocument) => {
+  const list = document.items || []
+  if (!list.length) return document.document_no || '无明细'
+  const head = list.slice(0, 2).map(formatDocumentItemText).join('；')
+  return list.length > 2 ? `${head} 等` : head
+}
+
+const documentFullSummary = (document: InventoryDocument) => {
+  const list = document.items || []
+  if (!list.length) return document.document_no || '无明细'
+  return list.map(formatDocumentItemText).join('；')
+}
 onMounted(loadStocks)
 onBeforeUnmount(() => {
   clearStockSearchTimer()
@@ -1224,7 +1240,16 @@ onBeforeUnmount(() => {
 .item-name-btn {
   padding: 0;
   height: auto;
+  min-width: 0;
+  max-width: 100%;
+  justify-content: flex-start;
   font-weight: 500;
+
+  :deep(> span) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
 }
 
 .item-type-pill {

@@ -250,10 +250,23 @@
       element-loading-text="加载就诊记录中..."
       view-style="display: flex"
     >
+      <!-- 小程序诊前补充与待回复提醒 -->
+      <OutpatientPortalPrecheckBar
+        v-if="activePortalPatientId && canViewPatientPortal"
+        :items="portalItems"
+        :readonly="isReadOnly"
+        @apply-chief="applyPortalPrecheck('chiefComplaint', $event)"
+        @apply-present="applyPortalPrecheck('presentIllness', $event)"
+        @open-portal="openOutpatientPortal('history')"
+      />
+
       <!-- 写病历卡片 -->
       <div class="medical-record-card art-card-xs">
         <div class="card-header">
-          <span class="card-title">{{ $t('menus.outpatient.medicalRecord.title') }}</span>
+          <span class="card-title">
+            <ArtSvgIcon icon="ri:stethoscope-line" class="card-title-icon" />
+            <span>{{ $t('menus.outpatient.medicalRecord.title') }}</span>
+          </span>
           <div class="header-actions">
             <MedicalFormatPicker
               :model-value="currentTemplate"
@@ -553,6 +566,17 @@
             </ElDropdownMenu></template
           >
         </ElDropdown>
+        <ElButton
+          v-if="activePortalPatientId && canEditPatientPortal"
+          link
+          type="primary"
+          class="footer-portal-btn"
+          @click="openOutpatientPortal('publish')"
+        >
+          推送患者端<span v-if="portalPendingCount > 0" class="footer-portal-badge">{{
+            portalPendingCount
+          }}</span>
+        </ElButton>
         <ElButton link type="primary" @click="feePreviewVisible = true">费用预览</ElButton>
         <ElButton link type="primary" @click="handlePrint">打印</ElButton>
         <ElButton
@@ -567,40 +591,37 @@
         >
       </div>
     </div>
-    <MedicalPrintPreview v-model="printPreviewVisible" :document="medicalPrintDocument" />
-    <ElDialog v-model="feePreviewVisible" title="费用预览" width="min(420px, 94vw)" append-to-body>
-      <div class="fee-preview-content">
-        <div class="total-amount">
-          <div class="amount-detail">
-            <span class="label">{{ $t('menus.outpatient.fees.registerFee') }}:</span>
-            <span class="value">¥{{ registerFee.toFixed(2) }}</span>
-          </div>
-          <div class="amount-detail">
-            <span class="label">{{ $t('menus.outpatient.fees.prescriptionFee') }}:</span>
-            <ElInputNumber
-              v-if="doctorPriceEdit && !isReadOnly && prescriptionList.length"
-              v-model="prescriptionAmountOverride"
-              :min="0"
-              :max="99999999"
-              :precision="2"
-              :controls="false"
-              :placeholder="prescriptionFee.toFixed(2)"
-              aria-label="处方金额"
-              style="width: 110px"
-            />
-            <span v-else class="value">¥{{ prescriptionFee.toFixed(2) }}</span>
-          </div>
-          <div v-if="prescriptionServices.length" class="amount-detail">
-            <span class="label">诊疗项目:</span>
-            <span class="value">¥{{ serviceFee.toFixed(2) }}</span>
-          </div>
-          <div class="amount-total">
-            <span class="label">{{ $t('menus.outpatient.fees.totalAmount') }}:</span>
-            <span class="value">¥{{ totalAmount.toFixed(2) }}</span>
-          </div>
-        </div>
-      </div>
-    </ElDialog>
+    <MedicalPrintPreview
+      v-model="printPreviewVisible"
+      :document="medicalPrintDocument"
+      :draft="isQuickMode || !currentVisitId"
+    />
+    <OutpatientPortalPublishDialog
+      v-if="activePortalPatientId"
+      v-model:visible="portalPublishVisible"
+      :patient-id="activePortalPatientId"
+      :patient-name="activePortalPatientName"
+      :can-edit="canEditPatientPortal"
+      :readonly="isReadOnly"
+      :items="portalItems"
+      :loading="portalItemsLoading"
+      :initial-tab="portalDialogTab"
+      :draft-input="outpatientPortalDraftInput"
+      @refresh="loadOutpatientPortalItems"
+      @apply-chief="applyPortalPrecheck('chiefComplaint', $event)"
+      @apply-present="applyPortalPrecheck('presentIllness', $event)"
+    />
+    <FeePreviewDialog
+      v-model="feePreviewVisible"
+      v-model:amount-override="prescriptionAmountOverride"
+      :register-fee="registerFee"
+      :register-fee-note="isQuickMode ? quickForm.visitType : props.patient?.rawData?.visit_type"
+      :prescriptions="prescriptionList"
+      :services="prescriptionServices"
+      :herbal-regimen="herbalRegimen"
+      :can-edit-price="doctorPriceEdit"
+      :readonly="isReadOnly"
+    />
 
     <AdviceTermsEditor
       :open="activeQuickTermField === 'advice' && !isReadOnly"
@@ -660,7 +681,6 @@
         </ElScrollbar>
         <div class="pe-term-footer">
           <span class="pe-smart-tip">智能体征提示</span>
-          <ElButton size="small" text @click="closePhysicalExamPanel">关闭</ElButton>
         </div>
       </div>
     </Teleport>
@@ -700,6 +720,7 @@
   import { estimatePatientBirthDate, getPatientAgeParts } from '../utils/patientAge'
   import MedicalFormatPicker from './MedicalFormatPicker.vue'
   import MedicalPrintPreview from './MedicalPrintPreview.vue'
+  import FeePreviewDialog from './FeePreviewDialog.vue'
   import { buildMedicalPrintDocument } from '../utils/medicalPrint'
   import {
     medicalFormatOptions,
@@ -713,8 +734,15 @@
   import { resolveAiPrescriptionFields } from '@/api/ai'
   import type { AiPrescriptionDraft } from '../utils/aiPrescriptionFields'
   import { herbalStockIssue, type AiHerbalPrescription } from '../utils/aiHerbalPrescription'
-  import { prescriptionKind } from './prescriptionTypes'
+  import { numberInfusionGroups, prescriptionKind } from './prescriptionTypes'
   import { fetchAddFee } from '@/api/finance'
+  import { fetchPortalItems, type PortalItem } from '@/api/patient-portal'
+  import OutpatientPortalPrecheckBar from './OutpatientPortalPrecheckBar.vue'
+  import OutpatientPortalPublishDialog from './OutpatientPortalPublishDialog.vue'
+  import {
+    summarizePortalItems,
+    type OutpatientPortalDraftInput
+  } from '../utils/patientPortalSummary'
 
   const { t, te } = useI18n()
 
@@ -1641,7 +1669,7 @@
   const fieldEnabledState = ref<Record<string, boolean>>(getDefaultMedicalFields('western'))
   const templateFieldSettings: Partial<Record<MedicalTemplate, Record<string, boolean>>> = {}
   const formatSettingsKey = computed(
-    () => `medical_record_settings_${workspaceStore.type}_${workspaceStore.id}_${userStore.info.id}`
+    () => `medical_record_settings_v2_${workspaceStore.type}_${workspaceStore.id}_${userStore.info.id}`
   )
   const availableFields = computed(() => {
     const definitions = [
@@ -2523,9 +2551,7 @@
   }
   const loadSettingsFromLocal = () => {
     try {
-      const raw =
-        localStorage.getItem(formatSettingsKey.value) ||
-        localStorage.getItem('medical_record_settings')
+      const raw = localStorage.getItem(formatSettingsKey.value)
       if (!raw) return
       const saved = JSON.parse(raw)
       const mode: MedicalTemplate = isMedicalTemplate(saved.currentTemplate)
@@ -2594,18 +2620,16 @@
     dailyDoses: 1,
     form: '饮片',
     processing: false,
+    processingMethod: '自煎',
     usage: '煎服',
-    frequency: '1日3次',
+    frequency: '1日2次',
     volume: 150
   })
   const herbalRegimen = ref<HerbalRegimen>(defaultHerbalRegimen())
-  const serviceFee = computed(() =>
-    prescriptionServices.value.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0)
-  )
 
   // 编辑器快照用于恢复布局与草稿；正式处方和收费仍通过各自接口提交。
   const getPrescriptionEditorState = () => ({
-    items: prescriptionList.value,
+    items: numberInfusionGroups(prescriptionList.value),
     services: prescriptionServices.value,
     regimen: herbalRegimen.value
   })
@@ -2650,6 +2674,101 @@
     }
   }
 
+  // ========== 门诊接诊 ↔ 患者端小程序双向闭环 ==========
+  const portalPublishVisible = ref(false)
+  const portalDialogTab = ref<'publish' | 'history'>('publish')
+  const portalItems = ref<PortalItem[]>([])
+  const portalItemsLoading = ref(false)
+  let portalLoadGeneration = 0
+  const canViewPatientPortal = computed(() =>
+    [...workspaceStore.permissions, ...workspaceStore.buttons].includes('PATIENT_VIEW')
+  )
+  const canEditPatientPortal = computed(() =>
+    [...workspaceStore.permissions, ...workspaceStore.buttons].includes('PATIENT_EDIT')
+  )
+  const activePortalPatientId = computed(() => Number(getPatientId(patientProfile.value)) || 0)
+  const activePortalPatientName = computed(() =>
+    String(patientProfile.value?.name || quickForm.value.name || '').trim()
+  )
+  const portalPendingCount = computed(
+    () => summarizePortalItems(portalItems.value).pendingReplies.length
+  )
+  const outpatientPortalDraftInput = computed<OutpatientPortalDraftInput>(() => {
+    const doctor = quickDoctorOptions.value.find(
+      (item: any) => item.id === quickForm.value.doctorId
+    )
+    const department = departmentList.value.find((item: any) => item.id === quickForm.value.deptId)
+    return {
+      diagnosis: medicalRecord.value.diagnosis,
+      syndrome: medicalRecord.value.syndrome,
+      advice: getAdviceText(),
+      doctorName:
+        (isQuickMode.value ? doctor?.real_name || doctor?.name : props.patient?.doctor) || '',
+      departmentName: (isQuickMode.value ? department?.name : props.patient?.department) || '',
+      prescriptions: prescriptionList.value,
+      services: prescriptionServices.value,
+      herbalRegimen: herbalRegimen.value
+    }
+  })
+
+  const loadOutpatientPortalItems = async () => {
+    const pid = activePortalPatientId.value
+    const current = ++portalLoadGeneration
+    if (!pid || !canViewPatientPortal.value) {
+      portalItems.value = []
+      portalItemsLoading.value = false
+      return
+    }
+    portalItemsLoading.value = true
+    try {
+      const res = await fetchPortalItems(pid, 1)
+      if (current === portalLoadGeneration) {
+        portalItems.value = Array.isArray(res?.list) ? res.list : []
+      }
+    } catch {
+      if (current === portalLoadGeneration) {
+        portalItems.value = []
+      }
+    } finally {
+      if (current === portalLoadGeneration) {
+        portalItemsLoading.value = false
+      }
+    }
+  }
+
+  const openOutpatientPortal = (tab: 'publish' | 'history' = 'publish') => {
+    if (!activePortalPatientId.value) {
+      ElMessage.warning('请先选定患者后再操作患者端服务')
+      return
+    }
+    portalDialogTab.value = tab
+    portalPublishVisible.value = true
+  }
+
+  const applyPortalPrecheck = (field: 'chiefComplaint' | 'presentIllness', text: string) => {
+    if (isReadOnly.value) return
+    const clean = text.trim()
+    if (!clean) return
+    if (field === 'presentIllness') {
+      fieldEnabledState.value.presentIllness = true
+    }
+    const existing = (medicalRecord.value[field] || '').trim()
+    if (existing.includes(clean)) {
+      ElMessage.info(`该诊前补充已包含在${field === 'chiefComplaint' ? '主诉' : '现病史'}中`)
+      return
+    }
+    medicalRecord.value[field] = existing ? `${existing}；${clean}` : clean
+    ElMessage.success(`已带入${field === 'chiefComplaint' ? '主诉' : '现病史'}`)
+  }
+
+  watch(
+    () => [activePortalPatientId.value, canViewPatientPortal.value] as const,
+    () => {
+      void loadOutpatientPortalItems()
+    },
+    { immediate: true }
+  )
+
   const doctorPriceEdit = ref(false)
   const prescriptionAmountOverride = ref<number>()
   onMounted(async () => {
@@ -2675,24 +2794,6 @@
       Number(
         props.patient?.fee ?? props.patient?.registerFee ?? props.patient?.register_fee ?? 0
       ) || 0
-    )
-  })
-
-  // 药品费
-  const prescriptionFee = computed(() => {
-    return prescriptionList.value.reduce((sum, item) => {
-      const price = item.isSplitSale ? item.splitPrice || 0 : item.price || 0
-      const quantity = item.quantity || 0
-      return sum + price * quantity
-    }, 0)
-  })
-
-  // 总金额
-  const totalAmount = computed(() => {
-    return (
-      registerFee.value +
-      (prescriptionAmountOverride.value ?? prescriptionFee.value) +
-      serviceFee.value
     )
   })
 
@@ -2828,15 +2929,15 @@
           unit: item.unit || '',
           price: parseFloat(item.unit_price) || 0,
           quantity: item.quantity || 1,
-          usage: item.usage || '',
-          dosage: String(item.dosage || ''),
-          dosageUnit: item.dosage_unit || item.unit || '',
+          usage: item.usage || item.drug?.usage || '',
+          dosage: String(item.dosage || item.drug?.dosage || ''),
+          dosageUnit: item.dosage_unit || item.drug?.dosage_unit || item.unit || '',
           groupNo: item.group_no || 0,
           dropRate: item.drop_rate || '',
           skinTest: item.skin_test || '',
-          remark: item.remark || '',
-          frequency: item.frequency || '',
-          days: item.course || 3
+          remark: item.remark || item.drug?.remark || '',
+          frequency: item.frequency || item.drug?.frequency || '',
+          days: item.course || item.drug?.default_days || 3
         }))
       }
 
@@ -2949,15 +3050,15 @@
                 quantity: item.quantity || 1,
                 unit: item.unit || '盒',
                 originalUnit: isSplit ? drug.unit || '盒' : item.unit || '盒',
-                usage: item.usage || '',
-                dosage: item.dosage || '',
-                dosageUnit: item.dosage_unit || item.unit || '',
+                usage: item.usage || drug.usage || '',
+                dosage: item.dosage || drug.dosage || '',
+                dosageUnit: item.dosage_unit || drug.dosage_unit || item.unit || '',
                 groupNo: item.group_no || 0,
                 dropRate: item.drop_rate || '',
                 skinTest: item.skin_test || '',
-                remark: item.remark || '',
-                frequency: item.frequency || '',
-                days: item.course || item.days || 3,
+                remark: item.remark || drug.remark || '',
+                frequency: item.frequency || drug.frequency || '',
+                days: item.course || item.days || drug.default_days || 3,
                 price: isSplit
                   ? parseFloat(drug.sell_price) || 0
                   : parseFloat(item.unit_price) || 0,
@@ -3080,10 +3181,7 @@
       ['闻诊', medicalRecord.value.listenDiagnosis],
       ['问诊', medicalRecord.value.askDiagnosis],
       ['切诊', medicalRecord.value.pulseDiagnosis],
-      [
-        '体格检查',
-        [medicalRecord.value.physicalExamination, vitalSigns.join('；')].filter(Boolean).join('；')
-      ],
+      ['体格检查', medicalRecord.value.physicalExamination],
       ['辅助检查', medicalRecord.value.auxiliaryExamination],
       ['诊断', medicalRecord.value.diagnosis],
       ['鉴别诊断', medicalRecord.value.differentialDiagnosis],
@@ -3093,34 +3191,113 @@
       ['处置', medicalRecord.value.disposition],
       ['医嘱', getAdviceText()]
     ]
-    const medications = prescriptionList.value.map((item) => ({
-      name: [item.name, item.spec].filter(Boolean).join(' '),
-      quantity:
-        `${item.quantity ?? ''} ${item.isSplitSale ? item.minPackUnit || '' : item.unit || ''}`.trim(),
-      usage: [
-        item.usage,
-        item.dosage ? `每次 ${item.dosage}${item.dosageUnit || ''}` : '',
-        item.frequency,
-        item.days ? `${item.days}天` : '',
-        item.remark
+    const buildGroupedDrugRows = (kind: 'western' | 'external') => {
+      const kindLines = prescriptionList.value.filter((item) => prescriptionKind(item) === kind)
+      const groupNos = [
+        ...new Set(kindLines.map((item) => item.groupNo || 0).filter((num) => num > 0))
+      ].sort((a, b) => a - b)
+      const groupOrdinals = new Map(groupNos.map((num, index) => [num, String(index + 1)]))
+      const ordered = [
+        ...groupNos.flatMap((num) => kindLines.filter((item) => (item.groupNo || 0) === num)),
+        ...kindLines.filter((item) => !item.groupNo)
       ]
-        .filter(Boolean)
-        .join('，')
-    }))
-    const herbs = tcmPrescriptionData.value?.herbs || []
-    if (herbs.length && !prescriptionList.value.some((item) => prescriptionKind(item) === 'herbal'))
-      medications.push(
-        ...herbs.map((herb: any) => ({
-          name: herb.name,
-          quantity: String(herb.dosage ?? ''),
-          usage: [
-            tcmPrescriptionData.value?.decoction,
-            tcmPrescriptionData.value?.course ? `共 ${tcmPrescriptionData.value.course} 剂` : ''
+      return ordered.map((item) => ({
+        groupLabel: item.groupNo ? groupOrdinals.get(item.groupNo) || String(item.groupNo) : '—',
+        name: item.name,
+        spec: item.spec || '',
+        dosage: item.dosage ? `${item.dosage}${item.dosageUnit || ''}` : '',
+        usage: item.usage || '',
+        frequency: item.frequency || '',
+        course: item.days ? `${item.days}天` : '',
+        quantity:
+          `${item.quantity ?? ''}${item.isSplitSale ? item.minPackUnit || '' : item.unit || ''}`.trim(),
+        remark: item.remark || ''
+      }))
+    }
+    const westernDrugs = buildGroupedDrugRows('western')
+    const externalDrugs = buildGroupedDrugRows('external')
+    const infusionLines = prescriptionList.value.filter(
+      (item) => prescriptionKind(item) === 'infusion'
+    )
+    const infusionGroupMap = new Map<number, PrescriptionLine[]>()
+    for (const item of infusionLines) {
+      const num = item.groupNo || 1
+      if (!infusionGroupMap.has(num)) infusionGroupMap.set(num, [])
+      infusionGroupMap.get(num)!.push(item)
+    }
+    const infusionGroups = [...infusionGroupMap.entries()]
+      .sort(([a], [b]) => a - b)
+      .map(([, groupItems], index) => {
+        const first = groupItems[0]
+        return {
+          groupLabel: String(index + 1),
+          regimen: [
+            first?.usage || '静脉滴注',
+            first?.dropRate || '',
+            first?.frequency || '',
+            first?.days ? `共 ${first.days} 天` : ''
           ]
             .filter(Boolean)
-            .join('，')
+            .join(' · '),
+          items: groupItems.map((item) => ({
+            name: item.name,
+            spec: item.spec || '',
+            skinTest: item.skinTest || '',
+            dosage: item.dosage ? `${item.dosage}${item.dosageUnit || ''}` : '',
+            quantity:
+              `${item.quantity ?? ''}${item.isSplitSale ? item.minPackUnit || '' : item.unit || ''}`.trim(),
+            remark: item.remark || ''
+          }))
+        }
+      })
+    const herbalLines = prescriptionList.value.filter((item) => prescriptionKind(item) === 'herbal')
+    const aiFallbackHerbs = tcmPrescriptionData.value?.herbs || []
+    let herbalPrescription = null
+    if (herbalLines.length) {
+      const weight = herbalLines.reduce((sum, item) => sum + Number(item.quantity || 0), 0)
+      const form = herbalRegimen.value.form || '饮片'
+      const processing =
+        form === '饮片'
+          ? herbalRegimen.value.processingMethod ||
+            (herbalRegimen.value.processing ? '代煎' : '自煎')
+          : ''
+      herbalPrescription = {
+        form,
+        processing,
+        doses: Math.max(1, Number(herbalRegimen.value.doses || 1)),
+        usage: herbalRegimen.value.usage || '煎服',
+        dailyDoses: herbalRegimen.value.dailyDoses ? `1日${herbalRegimen.value.dailyDoses}剂` : '',
+        frequency: herbalRegimen.value.frequency || '',
+        volume:
+          herbalRegimen.value.usage !== '外用' && herbalRegimen.value.volume
+            ? `每次${herbalRegimen.value.volume}ml`
+            : '',
+        totalWeight: weight > 0 ? `${Number(weight.toFixed(1))}g` : '',
+        herbs: herbalLines.map((item) => ({
+          name: item.name,
+          spec: item.spec || '',
+          quantity: `${item.quantity ?? ''}${item.isSplitSale ? item.minPackUnit || '' : item.unit || 'g'}`,
+          remark: item.remark || ''
         }))
-      )
+      }
+    } else if (aiFallbackHerbs.length) {
+      herbalPrescription = {
+        form: '饮片',
+        processing: '',
+        doses: Number(tcmPrescriptionData.value?.course || 1),
+        usage: tcmPrescriptionData.value?.decoction || '煎服',
+        dailyDoses: '',
+        frequency: '',
+        volume: '',
+        totalWeight: '',
+        herbs: aiFallbackHerbs.map((herb: any) => ({
+          name: herb.name,
+          spec: '',
+          quantity: String(herb.dosage ?? ''),
+          remark: ''
+        }))
+      }
+    }
     return buildMedicalPrintDocument({
       clinicName: printClinicProfile.value?.name || workspaceStore.current?.name || '门诊',
       clinicContact: [printClinicProfile.value?.address, printClinicProfile.value?.phone]
@@ -3142,15 +3319,29 @@
       visitNo: String(getRegisterId(props.patient) || ''),
       archiveNo: profile.archive_no || profile.archiveNo || '',
       draft: isQuickMode.value || !currentVisitId.value,
+      vitalSigns,
       sections: fields
         .filter(
           ([label, value]) =>
             value ||
             ['主诉', '现病史', '既往史', '过敏史', '体格检查', '诊断', '医嘱'].includes(label)
         )
-        .map(([label, value]) => ({ label, value: value || '' })),
-      medications,
-      services: prescriptionServices.value.map((item) => `${item.name} × ${item.quantity}`)
+        .map(([label, value]) => ({
+          label,
+          value: value || '',
+          highlight: label === '诊断'
+        })),
+      westernDrugs,
+      externalDrugs,
+      infusionGroups,
+      herbalPrescription,
+      services: prescriptionServices.value.map((item) => ({
+        name: item.name,
+        frequency: item.frequency || '',
+        course: item.days ? `${item.days}天` : '',
+        quantity: `${item.quantity}次`,
+        remark: item.remark || ''
+      }))
     })
   })
 
@@ -3559,8 +3750,14 @@
       }
       if (prescriptionList.value.some((item) => prescriptionKind(item) === 'herbal')) {
         const regimen = herbalRegimen.value
+        const processMethod =
+          regimen.form === '饮片'
+            ? `${regimen.processingMethod || (regimen.processing ? '代煎' : '自煎')}，`
+            : ''
+        const volumeText =
+          regimen.usage === '外用' || !regimen.volume ? '' : `，每次${regimen.volume}ml`
         planParts.push(
-          `中药用法：${regimen.form}，${regimen.processing ? '加工，' : ''}共${regimen.doses}剂，${regimen.usage}，1日${regimen.dailyDoses || 1}剂，${regimen.frequency}，每次${regimen.volume}ml`
+          `中药用法：${regimen.form}，${processMethod}共${regimen.doses}剂，${regimen.usage}，1日${regimen.dailyDoses || 1}剂，${regimen.frequency}${volumeText}`
         )
       }
 
@@ -3637,28 +3834,27 @@
 
       // 提交处方到后端
       if (prescriptionList.value.length > 0) {
-        const drugItems = prescriptionList.value
-          .filter((item) => item.drugId)
-          .map((item) => ({
-            drug_id: item.drugId,
-            spec: item.spec || '',
-            dosage: parseFloat(item.dosage || '0') || 0,
-            dosage_unit: item.dosageUnit || undefined,
-            usage: item.usage || undefined,
-            group_no: item.groupNo || 0,
-            drop_rate: item.dropRate || undefined,
-            skin_test: item.skinTest || undefined,
-            remark: item.remark || undefined,
-            unit: item.isSplitSale ? item.minPackUnit : item.unit || '盒',
-            frequency:
-              prescriptionKind(item) === 'herbal'
-                ? herbalRegimen.value.frequency
-                : item.frequency || '每日一次',
-            course:
-              prescriptionKind(item) === 'herbal' ? herbalRegimen.value.doses : item.days || 3,
-            quantity: item.quantity || 1,
-            is_split_sale: item.isSplitSale || false
-          }))
+        const drugItems = numberInfusionGroups(
+          prescriptionList.value.filter((item) => item.drugId)
+        ).map((item) => ({
+          drug_id: item.drugId,
+          spec: item.spec || '',
+          dosage: parseFloat(item.dosage || '0') || 0,
+          dosage_unit: item.dosageUnit || undefined,
+          usage: item.usage || undefined,
+          group_no: item.groupNo || 0,
+          drop_rate: item.dropRate || undefined,
+          skin_test: item.skinTest || undefined,
+          remark: item.remark || undefined,
+          unit: item.isSplitSale ? item.minPackUnit : item.unit || '盒',
+          frequency:
+            prescriptionKind(item) === 'herbal'
+              ? herbalRegimen.value.frequency
+              : item.frequency || '每日一次',
+          course: prescriptionKind(item) === 'herbal' ? herbalRegimen.value.doses : item.days || 3,
+          quantity: item.quantity || 1,
+          is_split_sale: item.isSplitSale || false
+        }))
 
         if (drugItems.length > 0) {
           try {
@@ -4375,6 +4571,25 @@
     .el-button + .el-button {
       margin-left: 0;
     }
+    .footer-portal-btn :deep(> span) {
+      display: inline-flex;
+      gap: 4px;
+      align-items: center;
+    }
+    .footer-portal-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 16px;
+      height: 16px;
+      padding: 0 4px;
+      font-size: 10px;
+      font-weight: 600;
+      line-height: 1;
+      color: #fff;
+      background: var(--el-color-danger);
+      border-radius: 999px;
+    }
     .footer-more {
       flex-shrink: 0;
       padding: 8px;
@@ -4387,33 +4602,6 @@
       min-height: 40px;
       align-self: center;
       border-radius: var(--el-border-radius-base);
-      font-weight: 600;
-    }
-  }
-  .fee-preview-content .total-amount {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-    .amount-detail,
-    .amount-total {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-    }
-    .label {
-      color: var(--el-text-color-secondary);
-    }
-    .value {
-      color: var(--el-text-color-regular);
-    }
-    .amount-total {
-      padding-top: 16px;
-      border-top: 1px solid var(--el-border-color-lighter);
-    }
-    .amount-total .value {
-      color: var(--el-color-primary);
-      font-size: 18px;
       font-weight: 600;
     }
   }
@@ -4469,21 +4657,32 @@
       .prescription-card,
       .advice-card {
         flex-shrink: 0;
+        overflow: hidden;
 
         .card-header {
           box-sizing: border-box;
-          min-height: 50px;
+          min-height: 44px;
           padding: 6px 12px;
+          background: color-mix(in srgb, var(--el-color-primary) 6%, transparent);
           border-top-left-radius: inherit;
           border-top-right-radius: inherit;
-          border-bottom: 1px solid var(--el-border-color);
+          border-bottom: 1px solid var(--el-border-color-lighter);
           display: flex;
           justify-content: space-between;
           align-items: center;
 
           .card-title {
+            display: inline-flex;
+            gap: 6px;
+            align-items: center;
             font-size: 14px;
             font-weight: 600;
+            color: var(--el-text-color-primary);
+
+            .card-title-icon {
+              font-size: 15px;
+              color: var(--el-color-primary);
+            }
           }
 
           .header-actions {
@@ -4501,7 +4700,7 @@
         .editable-table {
           .table-row {
             display: flex;
-            border-bottom: 1px solid var(--el-border-color);
+            border-bottom: 1px solid var(--el-border-color-lighter);
             min-height: 48px;
 
             &:last-child {
@@ -4526,8 +4725,8 @@
             .row-label {
               width: 120px;
               padding: 12px 20px;
-              background-color: var(--el-fill-color-light);
-              border-right: 1px solid var(--el-border-color);
+              background-color: transparent;
+              border-right: 1px solid var(--el-border-color-lighter);
               display: flex;
               align-items: center;
               font-size: 14px;
@@ -5023,7 +5222,7 @@
         .editable-table {
           .table-row {
             display: flex;
-            border-bottom: 1px solid var(--el-border-color);
+            border-bottom: 1px solid var(--el-border-color-lighter);
             min-height: 48px;
 
             &:last-child {
@@ -5033,8 +5232,8 @@
             .row-label {
               width: 120px;
               padding: 12px 20px;
-              background-color: var(--el-fill-color-light);
-              border-right: 1px solid var(--el-border-color);
+              background-color: transparent;
+              border-right: 1px solid var(--el-border-color-lighter);
               display: flex;
               align-items: center;
               font-size: 14px;
@@ -5391,14 +5590,14 @@
       border: none;
       border-bottom: 2px solid transparent;
       background: transparent;
-      color: var(--el-text-color-regular);
+      color: var(--el-text-color-primary);
       font-size: 13px;
+      font-weight: 600;
       cursor: pointer;
 
       &.active {
         border-bottom-color: var(--el-color-primary);
         color: var(--el-color-primary);
-        font-weight: 600;
       }
     }
 
@@ -5437,16 +5636,14 @@
     .pe-term-footer {
       display: flex;
       align-items: center;
-      justify-content: center;
-      position: relative;
+      justify-content: flex-start;
       height: 32px;
+      padding: 0 14px;
       border-top: 1px solid var(--el-border-color-lighter);
       background: var(--el-fill-color);
     }
 
     .pe-smart-tip {
-      position: absolute;
-      left: 14px;
       color: var(--el-text-color-placeholder);
       font-size: 12px;
     }

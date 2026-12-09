@@ -33,7 +33,7 @@ class CreateFeeItemRequest extends FormRequest
         return [
             'patient_id' => 'required|integer|exists:patient_infos,id,deleted_at,NULL',
             'visit_id' => 'nullable|integer|exists:patient_visit_records,id,deleted_at,NULL',
-            'type' => 'required|string|in:挂号费,诊疗费,检查费,药品费,护理费,其他',
+            'type' => 'required|string|in:挂号费,诊疗费,检查费,药品费,护理费,治疗费,其他',
             'relate_id' => 'nullable|integer',
             'service_item_id' => 'nullable|integer|exists:clinic_service_items,id,deleted_at,NULL',
             'amount' => 'required|numeric|min:0',

@@ -13,6 +13,8 @@ import type {
   InventorySettlement,
   InventoryStockPage,
   InventorySupplier,
+  MarketDrugEnsureResult,
+  MarketDrugMatch,
   PageResult,
   TraceJob
 } from '@/views/inventory/types'
@@ -28,6 +30,16 @@ const documentResource: Record<InventoryDocumentType, string> = {
 
 export const fetchInventoryDashboard = () =>
   request.get<InventoryDashboard>({ url: '/api/inventory/dashboard' })
+
+export const searchMarketDrugs = (params?: { keyword?: string; limit?: number }) =>
+  request.get<MarketDrugMatch[]>({ url: '/api/inventory/market-drugs/search', params })
+
+export const ensureMarketDrug = (data: {
+  catalog_key?: string
+  medicine_id?: number | null
+  approval_number?: string
+  generic_name?: string
+}) => request.post<MarketDrugEnsureResult>({ url: '/api/inventory/market-drugs/ensure', data })
 
 export const fetchInventoryItems = (params?: PageQuery & { item_type?: string }) =>
   request.get<PageResult<InventoryItem>>({ url: '/api/inventory/items', params })

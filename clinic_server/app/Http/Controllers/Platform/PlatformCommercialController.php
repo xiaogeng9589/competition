@@ -196,8 +196,13 @@ class PlatformCommercialController extends Controller
     public function customerNotes(Request $request, int $organizationId): JsonResponse
     {
         return $this->success('获取客户跟进记录成功', [
-            'list' => DB::table('platform_customer_notes')->where('organization_id', $organizationId)
-                ->whereNull('deleted_at')->orderByDesc('id')->get(),
+            'list' => DB::table('platform_customer_notes as notes')
+                ->leftJoin('users', 'users.id', '=', 'notes.created_by')
+                ->where('notes.organization_id', $organizationId)
+                ->whereNull('notes.deleted_at')
+                ->select(['notes.*', 'users.real_name as creator_name'])
+                ->orderByDesc('notes.id')
+                ->get(),
         ]);
     }
 
@@ -285,8 +290,13 @@ class PlatformCommercialController extends Controller
 
     public function audit(Request $request): JsonResponse
     {
-        $items = DB::table('operation_logs')->where('workspace_type', 'platform')->whereNull('deleted_at')
-            ->orderByDesc('id')->paginate((int) $request->input('size', 20));
+        $items = DB::table('operation_logs as logs')
+            ->leftJoin('users', 'users.id', '=', 'logs.user_id')
+            ->where('logs.workspace_type', 'platform')
+            ->whereNull('logs.deleted_at')
+            ->select(['logs.*', 'users.username', 'users.real_name'])
+            ->orderByDesc('logs.id')
+            ->paginate((int) $request->input('size', 20));
 
         return $this->paginateData($items, '获取平台审计日志成功');
     }

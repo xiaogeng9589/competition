@@ -1,6 +1,6 @@
 <template>
   <section ref="editorElement" class="rx-editor" aria-label="开处方">
-    <header v-if="!primarySectionKind" :ref="setToolbarElement" class="rx-toolbar art-card-xs">
+    <header v-if="!primarySectionKind" class="rx-toolbar art-card-xs">
       <strong>开处方</strong>
       <ElButton size="small" :disabled="readonly" @click="showTemplates = true">处方模板</ElButton>
       <ElButton
@@ -14,7 +14,7 @@
       /></ElButton>
       <div class="rx-types">
         <ElButton
-          v-for="kind in compactToolbar ? [] : kinds"
+          v-for="kind in kinds"
           :key="kind.key"
           size="small"
           :class="{ 'is-open': isKindOpen(kind.key) }"
@@ -23,18 +23,6 @@
         >
           <ArtSvgIcon :icon="kind.icon" :class="['kind-icon', kind.key]" />{{ kind.label }}
         </ElButton>
-        <ElDropdown v-if="!readonly && compactToolbar" trigger="click" @command="handleMenu">
-          <ElButton text size="small" class="icon-button" aria-label="更多处方操作">
-            <ArtSvgIcon icon="ri:more-2-fill" />
-          </ElButton>
-          <template #dropdown>
-            <ElDropdownMenu>
-              <ElDropdownItem v-for="kind in kinds" :key="kind.key" :command="kind.key">
-                <ArtSvgIcon :icon="kind.icon" :class="['kind-icon', kind.key]" />{{ kind.label }}
-              </ElDropdownItem>
-            </ElDropdownMenu>
-          </template>
-        </ElDropdown>
       </div>
     </header>
 
@@ -55,20 +43,45 @@
           'is-primary-section': primarySectionKind?.key === kind.key
         }"
       >
-        <header
-          v-if="primarySectionKind?.key === kind.key"
-          :ref="setToolbarElement"
-          class="rx-toolbar rx-toolbar--unified"
-        >
+        <header v-if="primarySectionKind?.key === kind.key" class="rx-toolbar rx-toolbar--unified">
           <div class="rx-section-title">
             <ArtSvgIcon :icon="kind.icon" :class="['kind-icon', kind.key]" />
             <strong>{{ kind.title }}</strong>
           </div>
           <template v-if="kind.key === 'herbal'">
-            <ElSelect v-model="regimen.form" size="small" class="herb-form" :disabled="readonly"
-              ><ElOption label="饮片" value="饮片" /><ElOption label="颗粒" value="颗粒"
-            /></ElSelect>
-            <ElCheckbox v-model="regimen.processing" :disabled="readonly">加工</ElCheckbox>
+            <ElTooltip
+              :disabled="readonly"
+              content="点击切换饮片 / 颗粒"
+              placement="top"
+              :show-after="200"
+            >
+              <ElSelect
+                v-model="regimen.form"
+                size="small"
+                class="herb-form"
+                :disabled="readonly"
+                @change="handleHerbalFormChange"
+                ><ElOption label="饮片" value="饮片" /><ElOption label="颗粒" value="颗粒"
+              /></ElSelect>
+            </ElTooltip>
+            <div
+              v-if="regimen.form === '饮片'"
+              class="herb-process-group"
+              role="group"
+              aria-label="煎制方式"
+            >
+              <button
+                v-for="mode in HERBAL_PROCESSING_OPTIONS"
+                :key="mode"
+                type="button"
+                class="herb-process-pill"
+                :class="{ 'is-active': activeProcessingMethod === mode }"
+                :disabled="readonly"
+                @click="setProcessingMethod(mode)"
+              >
+                {{ mode }}
+              </button>
+            </div>
           </template>
           <span class="toolbar-divider" aria-hidden="true" />
           <ElButton size="small" :disabled="readonly" @click="showTemplates = true"
@@ -94,7 +107,7 @@
           /></ElButton>
           <div class="rx-types">
             <ElButton
-              v-for="itemKind in compactToolbar ? [] : kinds"
+              v-for="itemKind in kinds"
               :key="itemKind.key"
               size="small"
               :class="{ 'is-open': isKindOpen(itemKind.key) }"
@@ -105,24 +118,6 @@
                 itemKind.label
               }}
             </ElButton>
-            <ElDropdown v-if="!readonly && compactToolbar" trigger="click" @command="handleMenu">
-              <ElButton text size="small" class="icon-button" aria-label="更多处方操作">
-                <ArtSvgIcon icon="ri:more-2-fill" />
-              </ElButton>
-              <template #dropdown>
-                <ElDropdownMenu>
-                  <ElDropdownItem
-                    v-for="itemKind in kinds"
-                    :key="itemKind.key"
-                    :command="itemKind.key"
-                  >
-                    <ArtSvgIcon :icon="itemKind.icon" :class="['kind-icon', itemKind.key]" />{{
-                      itemKind.label
-                    }}
-                  </ElDropdownItem>
-                </ElDropdownMenu>
-              </template>
-            </ElDropdown>
           </div>
         </header>
 
@@ -132,10 +127,39 @@
             <strong>{{ kind.title }}</strong>
           </div>
           <template v-if="kind.key === 'herbal'">
-            <ElSelect v-model="regimen.form" size="small" class="herb-form" :disabled="readonly"
-              ><ElOption label="饮片" value="饮片" /><ElOption label="颗粒" value="颗粒"
-            /></ElSelect>
-            <ElCheckbox v-model="regimen.processing" :disabled="readonly">加工</ElCheckbox>
+            <ElTooltip
+              :disabled="readonly"
+              content="点击切换饮片 / 颗粒"
+              placement="top"
+              :show-after="200"
+            >
+              <ElSelect
+                v-model="regimen.form"
+                size="small"
+                class="herb-form"
+                :disabled="readonly"
+                @change="handleHerbalFormChange"
+                ><ElOption label="饮片" value="饮片" /><ElOption label="颗粒" value="颗粒"
+              /></ElSelect>
+            </ElTooltip>
+            <div
+              v-if="regimen.form === '饮片'"
+              class="herb-process-group"
+              role="group"
+              aria-label="煎制方式"
+            >
+              <button
+                v-for="mode in HERBAL_PROCESSING_OPTIONS"
+                :key="mode"
+                type="button"
+                class="herb-process-pill"
+                :class="{ 'is-active': activeProcessingMethod === mode }"
+                :disabled="readonly"
+                @click="setProcessingMethod(mode)"
+              >
+                {{ mode }}
+              </button>
+            </div>
           </template>
           <div class="section-actions" v-if="!readonly">
             <ElButton
@@ -207,86 +231,302 @@
             v-for="item in sectionLines(kind.key)"
             :key="items.indexOf(item)"
             class="rx-line herb-cell"
-            :class="{ 'herb-no-stock': herbalStockIssue(item) }"
+            :class="{
+              'herb-no-stock': herbalStockIssue(item),
+              'herb-has-conflict': herbalConflictNames.has(item.name)
+            }"
           >
-            <div class="herb-cell-head">
-              <strong class="herb-name" :title="item.name">{{ item.name }}</strong>
-              <button
-                v-if="!readonly"
-                type="button"
-                class="herb-remove-btn"
-                :aria-label="`移除${item.name}`"
-                :title="`移除${item.name}`"
-                @click="removeLine(item)"
+            <div class="herb-main-col">
+              <div class="herb-title-line">
+                <strong class="herb-name" :title="item.name">{{ item.name }}</strong>
+                <small v-if="item.spec" class="herb-spec">{{ item.spec }}</small>
+              </div>
+              <div
+                v-if="
+                  herbalStockIssue(item) || item.remark || (!readonly && regimen.form === '饮片')
+                "
+                class="herb-sub-line"
               >
-                <ArtSvgIcon icon="ri:close-line" />
-              </button>
-            </div>
-            <div class="herb-cell-foot">
-              <div class="herb-meta">
                 <span v-if="herbalStockIssue(item)" class="herb-stock-error" role="status">{{
                   herbalStockIssue(item)
                 }}</span>
-                <small v-if="item.spec">{{ item.spec }}</small>
-                <small v-if="item.remark">{{ item.remark }}</small>
+                <ElPopover
+                  v-if="!readonly && regimen.form === '饮片'"
+                  trigger="click"
+                  placement="bottom-start"
+                  :width="236"
+                  :show-arrow="false"
+                  popper-class="herb-footnote-popper"
+                >
+                  <template #reference>
+                    <button
+                      type="button"
+                      class="herb-footnote-trigger"
+                      :class="{ 'has-value': !!item.remark }"
+                      :title="item.remark ? `煎法：${item.remark}（点击修改）` : '设置特殊煎法'"
+                    >
+                      {{ item.remark || '+ 煎法' }}
+                    </button>
+                  </template>
+                  <div class="herb-footnote-panel">
+                    <div class="herb-footnote-header">
+                      <span>{{ item.name }} · 特殊煎法</span>
+                      <button
+                        v-if="item.remark"
+                        type="button"
+                        class="herb-footnote-clear"
+                        @click="item.remark = ''"
+                      >
+                        清除
+                      </button>
+                    </div>
+                    <div class="herb-footnote-grid">
+                      <button
+                        v-for="note in HERBAL_DECOCTION_FOOTNOTES"
+                        :key="note"
+                        type="button"
+                        class="herb-footnote-option"
+                        :class="{ 'is-active': item.remark === note }"
+                        @click="item.remark = item.remark === note ? '' : note"
+                      >
+                        {{ note }}
+                      </button>
+                    </div>
+                  </div>
+                </ElPopover>
+                <span v-else-if="item.remark" class="herb-footnote-pill">{{ item.remark }}</span>
               </div>
-              <div class="herb-qty">
+            </div>
+            <ElTooltip
+              :disabled="readonly"
+              content="点击输入单剂用量"
+              placement="top"
+              :show-after="250"
+            >
+              <div
+                class="herb-qty"
+                :class="{ 'is-editable': !readonly }"
+                @click="focusChildInput($event)"
+              >
                 <ElInputNumber
                   v-model="item.quantity"
-                  :min="0.001"
-                  :precision="3"
+                  :min="0.1"
                   :max="9999"
+                  :step="1"
                   size="small"
                   controls-position="right"
                   :controls="false"
                   placeholder="用量"
                   :disabled="readonly"
                   :aria-label="`${item.name}数量`"
+                  @focus="selectInputValue"
+                  @keydown.enter.prevent="focusHerbalSearch"
                 />
-                <span class="herb-unit">{{ item.isSplitSale ? item.minPackUnit : item.unit }}</span>
               </div>
+            </ElTooltip>
+            <div
+              class="herb-unit-cell"
+              :class="{
+                'is-switchable': canSwitchHerbUnit(item) && !readonly,
+                'is-split': item.isSplitSale
+              }"
+            >
+              <ElDropdown
+                v-if="canSwitchHerbUnit(item) && !readonly"
+                trigger="click"
+                placement="bottom-end"
+                popper-class="rx-unit-dropdown"
+                @command="selectHerbUnit(item, $event === 'split')"
+              >
+                <button
+                  type="button"
+                  class="herb-unit-trigger"
+                  :aria-label="`${item.name}单位，当前${displayHerbUnit(item)}`"
+                  title="点击切换整装 / 拆零单位"
+                >
+                  <span class="herb-unit">{{ displayHerbUnit(item) }}</span>
+                </button>
+                <template #dropdown>
+                  <ElDropdownMenu>
+                    <ElDropdownItem command="whole" :disabled="!item.isSplitSale">
+                      <span class="rx-unit-option">
+                        <span class="rx-unit-label">{{
+                          item.originalUnit || item.unit || 'g'
+                        }}</span>
+                        <span class="rx-unit-badge">整装</span>
+                        <span class="rx-unit-price">¥{{ Number(item.price || 0).toFixed(2) }}</span>
+                      </span>
+                    </ElDropdownItem>
+                    <ElDropdownItem command="split" :disabled="Boolean(item.isSplitSale)">
+                      <span class="rx-unit-option">
+                        <span class="rx-unit-label">{{ item.minPackUnit }}</span>
+                        <span class="rx-unit-badge is-split">拆零</span>
+                        <span class="rx-unit-price"
+                          >¥{{ Number(item.splitPrice || 0).toFixed(2) }}</span
+                        >
+                      </span>
+                    </ElDropdownItem>
+                  </ElDropdownMenu>
+                </template>
+              </ElDropdown>
+              <span v-else class="herb-unit">{{ displayHerbUnit(item) }}</span>
+              <button
+                v-if="!readonly"
+                type="button"
+                class="herb-remove-btn"
+                :aria-label="`移除${item.name}`"
+                :title="`移除${item.name}`"
+                @click.stop="removeLine(item)"
+              >
+                <ArtSvgIcon icon="ri:delete-bin-line" />
+              </button>
             </div>
           </div>
         </div>
-        <div v-if="kind.key === 'herbal'" class="herbal-regimen">
-          <label
-            >共
-            <ElInputNumber
-              v-model="regimen.doses"
-              :min="1"
-              :max="99"
-              :controls="false"
-              :disabled="readonly"
-              aria-label="中药剂数"
-            />
-            剂</label
+
+        <!-- 中药用法与剂数汇总栏（紧贴药格下方，搜索栏置于最底） -->
+        <div
+          v-if="kind.key === 'herbal'"
+          class="herbal-regimen"
+          :class="{ 'has-search': !readonly }"
+        >
+          <ElTooltip
+            :disabled="readonly"
+            content="点击输入中药剂数"
+            placement="top"
+            :show-after="250"
           >
-          <ElSelect v-model="regimen.usage" :disabled="readonly" aria-label="中药用法"
-            ><ElOption v-for="v in ['煎服', '冲服', '外用']" :key="v" :label="v" :value="v"
-          /></ElSelect>
-          <ElSelect
-            v-model="regimen.dailyDoses"
+            <label
+              class="herbal-doses-label"
+              :class="{ 'is-editable': !readonly }"
+              @click="focusChildInput($event)"
+            >
+              <span>共</span>
+              <span class="herbal-doses-box">
+                <ElInputNumber
+                  v-model="regimen.doses"
+                  :min="1"
+                  :max="99"
+                  :controls="false"
+                  :disabled="readonly"
+                  aria-label="中药剂数"
+                  @focus="selectInputValue"
+                />
+              </span>
+              <span>剂</span>
+            </label>
+          </ElTooltip>
+          <ElTooltip
             :disabled="readonly"
-            aria-label="每日中药剂数"
-            placeholder="每日剂数待核实"
-            ><ElOption v-for="v in [1, 2]" :key="v" :label="`1日${v}剂`" :value="v"
-          /></ElSelect>
-          <ElSelect v-model="regimen.frequency" :disabled="readonly" aria-label="中药频次"
-            ><ElOption v-for="v in ['1日1次', '1日2次', '1日3次']" :key="v" :label="v" :value="v"
-          /></ElSelect>
-          <ElSelect
-            v-model="regimen.volume"
+            content="点击选择服药方式"
+            placement="top"
+            :show-after="250"
+          >
+            <ElSelect v-model="regimen.usage" :disabled="readonly" aria-label="中药用法"
+              ><ElOption v-for="v in ['煎服', '冲服', '外用']" :key="v" :label="v" :value="v"
+            /></ElSelect>
+          </ElTooltip>
+          <ElTooltip
             :disabled="readonly"
-            aria-label="每次毫升数"
-            placeholder="每次服量待核实"
-            class="herbal-volume"
-            ><ElOption v-for="v in volumeOptions" :key="v" :label="`每次${v}ml`" :value="v"
-          /></ElSelect>
-          <span class="herbal-total">总克数 {{ herbWeight }} g</span>
+            content="点击选择每日剂数"
+            placement="top"
+            :show-after="250"
+          >
+            <ElSelect
+              v-model="regimen.dailyDoses"
+              :disabled="readonly"
+              aria-label="每日中药剂数"
+              placeholder="每日剂数待核实"
+              ><ElOption v-for="v in [1, 2]" :key="v" :label="`1日${v}剂`" :value="v"
+            /></ElSelect>
+          </ElTooltip>
+          <ElTooltip
+            :disabled="readonly"
+            content="点击选择服用频次"
+            placement="top"
+            :show-after="250"
+          >
+            <ElSelect v-model="regimen.frequency" :disabled="readonly" aria-label="中药频次"
+              ><ElOption v-for="v in ['1日1次', '1日2次', '1日3次']" :key="v" :label="v" :value="v"
+            /></ElSelect>
+          </ElTooltip>
+          <ElTooltip
+            v-if="regimen.usage !== '外用'"
+            :disabled="readonly"
+            content="点击选择每次服量"
+            placement="top"
+            :show-after="250"
+          >
+            <ElSelect
+              v-model="regimen.volume"
+              :disabled="readonly"
+              aria-label="每次毫升数"
+              placeholder="每次服量待核实"
+              class="herbal-volume"
+              ><ElOption v-for="v in volumeOptions" :key="v" :label="`每次${v}ml`" :value="v"
+            /></ElSelect>
+          </ElTooltip>
+          <div class="herbal-summary">
+            <span class="herbal-count">共 {{ herbalCount }} 味</span>
+            <span class="herbal-sep">·</span>
+            <span class="herbal-weight">单剂 {{ formatHerbWeight(herbWeight) }}g</span>
+            <span v-if="herbalDoses > 1" class="herbal-unit-price">
+              单剂 ¥{{ herbalAmount.toFixed(2) }}
+            </span>
+            <strong class="herbal-price">¥{{ herbalTotalAmount.toFixed(2) }}</strong>
+          </div>
+        </div>
+
+        <!-- 中药加药搜索栏置于最底部，与其余处方板块统一 -->
+        <div
+          v-if="!readonly && kind.key === 'herbal'"
+          class="rx-search herbal-search"
+          :class="{ active: activeSearch === 'herbal' }"
+        >
+          <button
+            type="button"
+            class="search-leading"
+            title="药品目录"
+            aria-label="药品目录"
+            @click.stop="openDrugCatalog('herbal')"
+            ><ArtSvgIcon icon="ri:file-list-2-line"
+          /></button>
+          <ElInput
+            ref="herbalSearchInputRef"
+            :model-value="activeSearch === 'herbal' ? keyword : ''"
+            placeholder="输入中药名称 / 编码 / 医保码搜索，回车添加后直接输入克数"
+            @focus="openSearch('herbal', $event)"
+            @click="openSearch('herbal', $event)"
+            @update:model-value="searchChanged"
+            @keydown.down.prevent="moveHighlight(1)"
+            @keydown.up.prevent="moveHighlight(-1)"
+            @keydown.enter.prevent="selectHighlighted"
+            @keydown.esc="closeSearch()"
+          >
+            <template #prefix><ArtSvgIcon icon="ri:search-line" /></template>
+          </ElInput>
+        </div>
+
+        <!-- 十八反 / 十九畏配伍禁忌实时提醒 -->
+        <div
+          v-if="kind.key === 'herbal' && herbalAlerts.length"
+          class="herbal-safety-bar"
+          role="alert"
+        >
+          <div
+            v-for="alert in herbalAlerts"
+            :key="`${alert.type}-${alert.herbs.join('-')}`"
+            class="herbal-safety-item"
+            :class="`is-${alert.level}`"
+          >
+            <ArtSvgIcon icon="ri:alarm-warning-fill" class="safety-icon" />
+            <span class="safety-tag">{{ alert.type }}</span>
+            <span>{{ alert.message }}</span>
+          </div>
         </div>
 
         <div
-          v-if="!readonly && kind.key !== 'infusion'"
+          v-if="!readonly && kind.key !== 'infusion' && kind.key !== 'herbal'"
           class="rx-search"
           :class="{ active: activeSearch === kind.key }"
         >
@@ -300,9 +540,7 @@
           /></button>
           <ElInput
             :model-value="activeSearch === kind.key ? keyword : ''"
-            :placeholder="
-              kind.key === 'herbal' ? '药品名称 | 药品编码 | 医保码' : '请输入药品名称、编码搜索'
-            "
+            placeholder="请输入药品名称、编码搜索"
             @focus="openSearch(kind.key, $event)"
             @click="openSearch(kind.key, $event)"
             @update:model-value="searchChanged"
@@ -315,15 +553,11 @@
           </ElInput>
           <span class="section-amount">
             ¥{{
-              (kind.key === 'herbal'
-                ? herbalAmount
-                : sectionLines(kind.key).reduce((sum, item) => sum + linePrice(item), 0)
-              ).toFixed(2)
+              sectionLines(kind.key)
+                .reduce((sum, item) => sum + linePrice(item), 0)
+                .toFixed(2)
             }}
           </span>
-        </div>
-        <div v-if="readonly && kind.key === 'herbal'" class="herbal-readonly-total">
-          ¥{{ herbalAmount.toFixed(2) }}
         </div>
       </article>
     </template>
@@ -366,7 +600,15 @@
                 ><span>{{ row.name }}</span
                 ><small class="result-spec">{{
                   row.spec || row.category?.name || row.service?.category
-                }}</small></template
+                }}</small
+                ><ElTag
+                  v-if="isDrugAlreadyAdded(row, activeSearch)"
+                  size="small"
+                  type="info"
+                  effect="plain"
+                  class="result-added-tag"
+                  >已添加</ElTag
+                ></template
               ></ElTableColumn
             >
             <ElTableColumn
@@ -465,7 +707,7 @@
   import { herbalStockIssue } from '../utils/aiHerbalPrescription'
   import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
   import { ElMessage, ElMessageBox, useZIndex } from 'element-plus'
-  import { useElementSize, useEventListener, useResizeObserver } from '@vueuse/core'
+  import { useEventListener, useResizeObserver } from '@vueuse/core'
   import { fetchGetDrugList, fetchGetDrugDetail } from '@/api/drug'
   import { fetchClinicServiceItems } from '@/api/clinic-service-items'
   import DrugCatalogDialog from './DrugCatalogDialog.vue'
@@ -473,6 +715,13 @@
   import PrescriptionDrugRows from './PrescriptionDrugRows.vue'
   import InfusionPrescriptionRows from './InfusionPrescriptionRows.vue'
   import { useWorkspaceStore } from '@/store/modules/workspace'
+  import {
+    HERBAL_DECOCTION_FOOTNOTES,
+    HERBAL_PROCESSING_OPTIONS,
+    detectHerbalConflicts,
+    formatHerbWeight,
+    type HerbalProcessingMethod
+  } from '../utils/herbalSafety'
   import {
     prescriptionKind,
     type PrescriptionKind,
@@ -486,12 +735,6 @@
 
   const props = defineProps<{ readonly: boolean }>()
   const editorElement = ref<HTMLElement>()
-  const toolbarElement = ref<HTMLElement>()
-  const setToolbarElement = (el: unknown) => {
-    if (el instanceof HTMLElement) toolbarElement.value = el
-  }
-  const { width: toolbarWidth } = useElementSize(toolbarElement)
-  const compactToolbar = computed(() => toolbarWidth.value > 0 && toolbarWidth.value <= 680)
   const emit = defineEmits<{ save: []; 'clear-herbal': [] }>()
   const items = defineModel<PrescriptionLine[]>({ required: true })
   const services = defineModel<PrescriptionService[]>('services', { required: true })
@@ -531,10 +774,10 @@
         )
         const groupRegimen = first || infusionRegimen.value
         Object.assign(line, {
-          usage: groupRegimen.usage || '静脉滴注',
-          frequency: groupRegimen.frequency || '每天1次',
-          days: groupRegimen.days || 1,
-          dropRate: groupRegimen.dropRate || '60 滴/分钟'
+          usage: first?.usage || line.usage || groupRegimen.usage || '静脉滴注',
+          frequency: first?.frequency || line.frequency || groupRegimen.frequency || '每天1次',
+          days: first?.days || line.days || groupRegimen.days || 1,
+          dropRate: first?.dropRate || groupRegimen.dropRate || '60 滴/分钟'
         })
       }
       return line
@@ -542,7 +785,13 @@
     items.value = [...items.value, ...newLines]
     services.value = [
       ...services.value,
-      ...projectRows.map((row) => ({ ...row.service!, quantity: 1 }))
+      ...projectRows.map((row) => ({
+        ...row.service!,
+        quantity: 1,
+        frequency: '1日1次',
+        days: 1,
+        remark: ''
+      }))
     ]
     showDrugCatalog.value = false
     if (drugs.length || projectRows.length)
@@ -580,14 +829,89 @@
       )
     ].sort((a, b) => a - b)
   )
+  const herbalLines = computed(() => sectionLines('herbal'))
+  const herbalCount = computed(() => herbalLines.value.length)
+  const herbalDoses = computed(() => Math.max(1, Number(regimen.value.doses || 1)))
   const herbWeight = computed(() =>
-    sectionLines('herbal').reduce((sum, item) => sum + (item.quantity || 0), 0)
+    herbalLines.value.reduce((sum, item) => sum + (item.quantity || 0), 0)
   )
   const linePrice = (item: PrescriptionLine) =>
     (item.isSplitSale ? item.splitPrice || 0 : item.price || 0) * (item.quantity || 0)
   const herbalAmount = computed(() =>
-    sectionLines('herbal').reduce((sum, item) => sum + linePrice(item), 0)
+    herbalLines.value.reduce((sum, item) => sum + linePrice(item), 0)
   )
+  const herbalTotalAmount = computed(() => herbalAmount.value * herbalDoses.value)
+  const herbalAlerts = computed(() => detectHerbalConflicts(herbalLines.value))
+  const herbalConflictNames = computed(() => {
+    const names = new Set<string>()
+    herbalAlerts.value.forEach((alert) => {
+      names.add(alert.herbs[0])
+      names.add(alert.herbs[1])
+    })
+    return names
+  })
+  const activeProcessingMethod = computed<HerbalProcessingMethod>(() => {
+    if (regimen.value.processingMethod) return regimen.value.processingMethod
+    return regimen.value.processing ? '代煎' : '自煎'
+  })
+  function setProcessingMethod(mode: HerbalProcessingMethod) {
+    if (props.readonly) return
+    regimen.value.processingMethod = mode
+    regimen.value.processing = mode !== '自煎'
+  }
+  function handleHerbalFormChange(form: string) {
+    if (form === '颗粒') {
+      regimen.value.usage = '冲服'
+      regimen.value.processingMethod = '自煎'
+      regimen.value.processing = false
+    } else if (form === '饮片' && regimen.value.usage === '冲服') {
+      regimen.value.usage = '煎服'
+    }
+  }
+  const herbalSearchInputRef = ref<any>()
+  function focusHerbalSearch() {
+    const target = Array.isArray(herbalSearchInputRef.value)
+      ? herbalSearchInputRef.value[0]
+      : herbalSearchInputRef.value
+    target?.focus?.()
+  }
+  function focusLastHerbQty() {
+    nextTick(() => {
+      const inputs = editorElement.value?.querySelectorAll<HTMLInputElement>(
+        '.herb-lines .herb-qty input'
+      )
+      const last = inputs?.[inputs.length - 1]
+      if (last) {
+        last.focus()
+        last.select()
+      }
+    })
+  }
+  function focusChildInput(event: MouseEvent) {
+    if (props.readonly) return
+    const container = event.currentTarget as HTMLElement | null
+    const input = container?.querySelector<HTMLInputElement>('input')
+    if (input && document.activeElement !== input) {
+      input.focus()
+      input.select()
+    }
+  }
+  function selectInputValue(event: FocusEvent) {
+    const target = event.target as HTMLInputElement | null
+    target?.select?.()
+  }
+  function displayHerbUnit(item: PrescriptionLine): string {
+    return (item.isSplitSale ? item.minPackUnit : item.unit) || item.originalUnit || 'g'
+  }
+  function canSwitchHerbUnit(item: PrescriptionLine): boolean {
+    const baseUnit = item.originalUnit || item.unit || 'g'
+    return Boolean(item.allowSplitSale && item.minPackUnit && item.minPackUnit !== baseUnit)
+  }
+  function selectHerbUnit(item: PrescriptionLine, isSplit: boolean) {
+    if (props.readonly || !canSwitchHerbUnit(item)) return
+    item.isSplitSale = isSplit
+    item.unit = isSplit ? item.minPackUnit : item.originalUnit || item.unit || 'g'
+  }
   const addSection = (kind: PrescriptionKind) => {
     if (!shown.value.includes(kind)) shown.value.push(kind)
   }
@@ -612,12 +936,6 @@
     shown.value = shown.value.filter((key) => key !== kind)
     closeSearch()
   }
-  function handleMenu(command: string) {
-    if (props.readonly) return
-    const kind = kinds.find((item) => item.key === command)
-    if (kind) addSection(kind.key)
-  }
-
   const infusionGroup = ref(1)
   const infusionRegimen = ref<InfusionRegimen>({})
   function searchInfusionGroup(group: number, regimen: InfusionRegimen, event: Event) {
@@ -758,6 +1076,29 @@
     clearTimeout(searchTimer)
     searchTimer = setTimeout(loadResults, 300)
   }
+  function isDrugAlreadyAdded(row: DrugResult, kind: PrescriptionKind | null): boolean {
+    if (!kind) return false
+    if (row.service) return services.value.some((s) => s.id === row.id)
+    if (kind === 'infusion') {
+      return items.value.some(
+        (item) =>
+          item.drugId === row.id &&
+          prescriptionKind(item) === 'infusion' &&
+          (item.groupNo || 1) === infusionGroup.value
+      )
+    }
+    return items.value.some((item) => item.drugId === row.id)
+  }
+  function selectedDrugIdsForSearch(kind: PrescriptionKind): number[] {
+    const matched =
+      kind === 'infusion'
+        ? items.value.filter(
+            (item) =>
+              prescriptionKind(item) === 'infusion' && (item.groupNo || 1) === infusionGroup.value
+          )
+        : items.value
+    return [...new Set(matched.flatMap((item) => (item.drugId ? [item.drugId] : [])))]
+  }
   async function loadResults() {
     const kind = activeSearch.value
     if (!kind) return
@@ -774,17 +1115,22 @@
           .map((s) => ({ id: s.id, name: s.name, sell_price: s.price, service: s }))
         count = rows.length
       } else {
+        const deprioritizeIds = selectedDrugIdsForSearch(kind)
         const response = await fetchGetDrugList({
           page: page.value,
           size: pageSize,
           status: 1,
           keyword: keyword.value.trim() || undefined,
-          prescription_kind: kind
+          prescription_kind: kind,
+          deprioritize_ids: deprioritizeIds.length ? deprioritizeIds.join(',') : undefined
         })
         rows = response.list as DrugResult[]
         count = response.total || 0
       }
       if (id !== requestId) return
+      rows = [...rows].sort(
+        (a, b) => Number(isDrugAlreadyAdded(a, kind)) - Number(isDrugAlreadyAdded(b, kind))
+      )
       results.value = rows
       total.value = count
       highlighted.value = 0
@@ -806,29 +1152,106 @@
     if (row) selectResult(row)
   }
   const resultRowClass = ({ row, rowIndex }: { row: DrugResult; rowIndex: number }) =>
-    `${rowIndex === highlighted.value ? 'rx-highlight' : ''} ${!row.service && Number(row.stock || 0) <= 0 ? 'rx-unavailable' : ''}`
+    `${rowIndex === highlighted.value ? 'rx-highlight' : ''} ${!row.service && Number(row.stock || 0) <= 0 ? 'rx-unavailable' : ''} ${isDrugAlreadyAdded(row, activeSearch.value) ? 'rx-added' : ''}`
+  const DAILY_FREQUENCY_MAP: Record<string, number> = {
+    每日一次: 1,
+    每天1次: 1,
+    '1日1次': 1,
+    睡前: 1,
+    每日两次: 2,
+    每天2次: 2,
+    '1日2次': 2,
+    每日三次: 3,
+    每天3次: 3,
+    '1日3次': 3,
+    每日四次: 4,
+    每天4次: 4
+  }
+  function estimateDefaultQuantity(
+    drug: DrugResult,
+    kind: PrescriptionKind,
+    dosage: string,
+    dosageUnit: string,
+    frequency: string,
+    days: number
+  ): number {
+    if (kind === 'herbal') {
+      const herbGrams = Number(dosage)
+      return Number.isFinite(herbGrams) && herbGrams > 0 ? herbGrams : 10
+    }
+    if (kind === 'infusion') return 1
+    const doseNum = Number(dosage)
+    const dailyTimes = DAILY_FREQUENCY_MAP[frequency]
+    const minPackQty = Number(drug.min_pack_qty || 0)
+    const minPackUnit = drug.min_pack_unit || ''
+    if (
+      Number.isFinite(doseNum) &&
+      doseNum > 0 &&
+      dailyTimes &&
+      days > 0 &&
+      minPackQty > 1 &&
+      minPackUnit &&
+      dosageUnit === minPackUnit
+    ) {
+      const needed = Math.max(1, Math.ceil((doseNum * dailyTimes * days) / minPackQty))
+      const stockCap = Math.floor(Number(drug.stock || 0))
+      return stockCap > 0 ? Math.min(needed, stockCap) : needed
+    }
+    return 1
+  }
   function toLine(drug: DrugResult, kind: PrescriptionKind): PrescriptionLine {
     const herbal = kind === 'herbal'
+    const resolvedUsage =
+      kind === 'infusion'
+        ? drug.usage || drug.medicine?.default_usage || '静脉滴注'
+        : herbal
+          ? drug.usage || drug.medicine?.default_usage || '煎服'
+          : drug.usage || drug.medicine?.default_usage || (kind === 'external' ? '外用' : '')
+    const resolvedDosage = String(drug.dosage || drug.medicine?.default_dosage || '')
+    const resolvedDosageUnit =
+      drug.dosage_unit ||
+      drug.medicine?.default_dosage_unit ||
+      (herbal ? 'g' : '') ||
+      (drug.min_pack_unit && drug.min_pack_unit !== '盒' ? drug.min_pack_unit : '') ||
+      drug.min_pack_unit ||
+      drug.unit ||
+      ''
+    const resolvedFrequency =
+      kind === 'infusion'
+        ? drug.frequency || drug.medicine?.default_frequency || '每天1次'
+        : herbal
+          ? drug.frequency || drug.medicine?.default_frequency || '1日2次'
+          : drug.frequency || drug.medicine?.default_frequency || ''
+    const resolvedDays =
+      Number(drug.default_days || drug.medicine?.default_days) || (kind === 'infusion' ? 1 : 3)
+    const resolvedRemark = drug.remark || drug.medicine?.default_remark || ''
     return {
       drugId: drug.id,
       name: drug.name,
       spec: drug.spec || '',
-      quantity: herbal ? 10 : 1,
-      unit: herbal ? 'g' : drug.unit || '盒',
-      originalUnit: drug.unit || '盒',
+      quantity: estimateDefaultQuantity(
+        drug,
+        kind,
+        resolvedDosage,
+        resolvedDosageUnit,
+        resolvedFrequency,
+        resolvedDays
+      ),
+      unit: drug.unit || (herbal ? 'g' : '盒'),
+      originalUnit: drug.unit || (herbal ? 'g' : '盒'),
       price: Number(drug.sell_price || 0),
       stock: Number(drug.stock || 0),
       categoryName: herbal ? '中草药' : drug.category?.name,
       prescriptionKind: kind,
-      usage: kind === 'infusion' ? '静脉滴注' : drug.usage || '',
-      dosage: drug.dosage || '',
-      dosageUnit: drug.min_pack_unit || drug.unit || '',
+      usage: resolvedUsage,
+      dosage: resolvedDosage,
+      dosageUnit: resolvedDosageUnit,
       groupNo: kind === 'infusion' ? infusionGroup.value : 0,
       dropRate: kind === 'infusion' ? '60 滴/分钟' : undefined,
       skinTest: '',
-      remark: '',
-      frequency: kind === 'infusion' ? '每天1次' : drug.frequency || '',
-      days: kind === 'infusion' ? 1 : 3,
+      remark: resolvedRemark,
+      frequency: resolvedFrequency,
+      days: resolvedDays,
       medicare_type: drug.medicare_type,
       allowSplitSale: drug.allow_split_sale === 1,
       splitPrice: Number(drug.split_price || 0),
@@ -842,7 +1265,10 @@
     if (drug.service) {
       if (services.value.some((s) => s.id === drug.id))
         return ElMessage.info('已添加该项目，请调整次数')
-      services.value = [...services.value, { ...drug.service, quantity: 1 }]
+      services.value = [
+        ...services.value,
+        { ...drug.service, quantity: 1, frequency: '1日1次', days: 1, remark: '' }
+      ]
     } else {
       if (Number(drug.stock || 0) <= 0) return ElMessage.warning('该药品暂无库存')
       if (
@@ -862,13 +1288,17 @@
         )
         const groupRegimen = first || infusionRegimen.value
         Object.assign(line, {
-          usage: groupRegimen.usage || '静脉滴注',
-          frequency: groupRegimen.frequency || '每天1次',
-          days: groupRegimen.days || 1,
-          dropRate: groupRegimen.dropRate || '60 滴/分钟'
+          usage: first?.usage || line.usage || groupRegimen.usage || '静脉滴注',
+          frequency: first?.frequency || line.frequency || groupRegimen.frequency || '每天1次',
+          days: first?.days || line.days || groupRegimen.days || 1,
+          dropRate: first?.dropRate || groupRegimen.dropRate || '60 滴/分钟'
         })
       }
+      const addedKind = activeSearch.value
       items.value = [...items.value, line]
+      closeSearch()
+      if (addedKind === 'herbal') focusLastHerbQty()
+      return
     }
     closeSearch()
   }
@@ -948,18 +1378,19 @@
           const drug = (await fetchGetDrugDetail(line.drugId!)) as DrugResult & { status: number }
           if (!drug.status || Number(drug.stock || 0) <= 0)
             throw new Error(`${line.name}已下架或无库存`)
+          const base = toLine(drug, prescriptionKind(line))
           return {
-            ...toLine(drug, prescriptionKind(line)),
-            quantity: line.quantity,
-            usage: line.usage,
-            dosage: line.dosage,
-            dosageUnit: line.dosageUnit,
-            groupNo: line.groupNo,
-            dropRate: line.dropRate,
-            skinTest: line.skinTest,
-            remark: line.remark,
-            frequency: line.frequency,
-            days: line.days
+            ...base,
+            quantity: line.quantity || base.quantity,
+            usage: line.usage || base.usage,
+            dosage: line.dosage || base.dosage,
+            dosageUnit: line.dosageUnit || base.dosageUnit,
+            groupNo: line.groupNo ?? base.groupNo,
+            dropRate: line.dropRate || base.dropRate,
+            skinTest: line.skinTest || base.skinTest,
+            remark: line.remark || base.remark,
+            frequency: line.frequency || base.frequency,
+            days: line.days || base.days
           }
         })
       )
@@ -1011,6 +1442,7 @@
   .rx-toolbar {
     box-sizing: border-box;
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
     min-height: 44px;
@@ -1070,8 +1502,8 @@
     background-color: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
     border-color: color-mix(in srgb, var(--el-color-primary) 26%, transparent);
   }
-  .rx-toolbar :deep(.el-button:not(.is-disabled):hover),
-  .rx-toolbar :deep(.el-button:not(.is-disabled):focus-visible) {
+  .rx-toolbar :deep(.el-button:not(.is-disabled):not(.icon-button):hover),
+  .rx-toolbar :deep(.el-button:not(.is-disabled):not(.icon-button):focus-visible) {
     border-color: color-mix(in srgb, var(--el-color-primary) 42%, transparent);
   }
   .rx-toolbar strong {
@@ -1081,8 +1513,8 @@
   .rx-types {
     display: flex;
     align-items: center;
-    flex-wrap: nowrap;
-    flex-shrink: 0;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 6px;
     margin-left: auto;
   }
@@ -1150,35 +1582,182 @@
     gap: 4px;
     margin-left: auto;
   }
-  .icon-button {
-    min-width: 26px;
-    padding: 4px;
+  .rx-editor :deep(.el-button.icon-button) {
+    --el-button-hover-text-color: var(--el-color-primary);
+    --el-button-hover-border-color: transparent;
+    --el-button-hover-bg-color: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+    --el-button-active-text-color: var(--el-color-primary);
+    --el-button-active-border-color: transparent;
+    --el-button-active-bg-color: color-mix(in srgb, var(--el-color-primary) 18%, transparent);
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    padding: 0;
     color: var(--el-text-color-secondary);
+    border-color: transparent;
+    border-radius: 50%;
+    transition:
+      color 0.18s ease,
+      background-color 0.18s ease;
+  }
+  .rx-editor :deep(.el-button.icon-button:not(.is-disabled):hover),
+  .rx-editor :deep(.el-button.icon-button:not(.is-disabled):focus-visible) {
+    color: var(--el-color-primary);
+    background-color: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+    border-color: transparent;
   }
   .herb-form {
-    width: 64px;
-    margin: 0 6px;
+    width: 66px;
+    height: 26px;
+    margin: 0 2px;
+    overflow: hidden;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    transition:
+      background-color 0.15s ease,
+      border-color 0.15s ease;
+
+    &:hover:not(.is-disabled),
+    &:focus-within:not(.is-disabled) {
+      background: var(--el-color-primary-light-9);
+      border-color: color-mix(in srgb, var(--el-color-primary) 36%, transparent);
+
+      :deep(.el-select__selected-item),
+      :deep(.el-select__caret) {
+        color: var(--el-color-primary);
+      }
+    }
+
+    :deep(.el-select__wrapper) {
+      padding: 0 6px 0 8px;
+      background: transparent !important;
+    }
+  }
+  .herb-process-group {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    background: var(--el-fill-color-light);
+    border-radius: 7px;
+  }
+  .herb-process-pill {
+    padding: 2px 8px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--el-text-color-secondary);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 5px;
+    transition: all 0.15s ease;
+
+    &:hover:not(:disabled) {
+      color: var(--el-text-color-primary);
+    }
+
+    &.is-active {
+      font-weight: 600;
+      color: var(--el-color-primary);
+      background: var(--el-bg-color);
+      box-shadow: 0 1px 2px rgb(15 23 42 / 8%);
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.6;
+    }
+  }
+  .herbal-search {
+    transition: background-color 0.15s ease;
+
+    &:hover,
+    &.active {
+      background: var(--el-color-primary-light-9);
+
+      :deep(.el-input__prefix) {
+        color: var(--el-color-primary);
+      }
+
+      .herbal-search-tip {
+        color: var(--el-color-primary);
+      }
+    }
+  }
+  .herbal-search-tip {
+    align-self: center;
+    flex-shrink: 0;
+    padding: 0 12px;
+    font-size: 11px;
+    color: var(--el-text-color-placeholder);
+    white-space: nowrap;
+    transition: color 0.15s ease;
   }
   .herbal-regimen {
     display: flex;
     align-items: stretch;
     flex-wrap: wrap;
     min-height: 40px;
-    border-bottom: 1px solid var(--el-border-color-lighter);
+    font-size: 13px;
     // 与上一排药品格底线重合，补齐末排空白区，保持单像素分隔。
     box-shadow: 0 -1px 0 var(--el-border-color-lighter);
-    font-size: 13px;
+
+    &.has-search {
+      border-bottom: 1px solid var(--el-border-color-lighter);
+    }
   }
-  .herbal-regimen > label {
+  .herbal-regimen > .herbal-doses-label {
+    position: relative;
     display: flex;
     align-items: center;
-    padding: 0 12px;
+    padding: 0 10px;
     border-right: 1px solid var(--el-border-color-lighter);
+    transition: background-color 0.15s ease;
+
+    &.is-editable {
+      cursor: text;
+
+      &::after {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        content: '';
+        border: 1px solid transparent;
+        transition: border-color 0.15s ease;
+      }
+
+      &:hover,
+      &:focus-within {
+        background: var(--el-color-primary-light-9);
+
+        &::after {
+          border-color: var(--el-color-primary);
+        }
+      }
+
+      &:focus-within :deep(.el-input__inner) {
+        font-weight: 600;
+        color: var(--el-color-primary);
+      }
+    }
+  }
+  .herbal-doses-box {
+    display: inline-flex;
+    align-items: center;
+    height: 26px;
+    margin: 0 3px;
   }
   .herbal-regimen > .el-select {
     width: 92px;
     height: 40px;
     border-right: 1px solid var(--el-border-color-lighter);
+
+    &:hover:not(.is-disabled) {
+      :deep(.el-select__selected-item),
+      :deep(.el-select__caret) {
+        color: var(--el-color-primary);
+      }
+    }
   }
   .herbal-regimen :deep(.el-select__wrapper) {
     min-height: 39px;
@@ -1189,21 +1768,96 @@
     background: transparent;
   }
   .herbal-regimen .el-input-number {
-    width: 42px;
-    height: auto;
-    align-self: stretch;
+    width: 34px;
+    height: 24px;
   }
   .herbal-regimen :deep(.el-input-number.is-without-controls .el-input__wrapper) {
     padding: 0 2px;
     box-shadow: none;
-    background: transparent;
+    background: transparent !important;
   }
-  .herbal-total {
-    align-self: center;
+  .herbal-regimen :deep(.el-input-number .el-input__inner) {
+    font-size: 13px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+  }
+  .herbal-summary {
+    display: inline-flex;
+    flex-shrink: 0;
+    gap: 6px;
+    align-items: center;
+    padding: 6px 12px;
     margin-left: auto;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--el-text-color-secondary);
+    white-space: nowrap;
+  }
+  .herbal-count,
+  .herbal-weight {
+    font-weight: 500;
+    color: var(--el-text-color-regular);
+  }
+  .herbal-sep {
+    opacity: 0.45;
+  }
+  .herbal-unit-price {
+    padding-left: 4px;
+    font-size: 11px;
+    color: var(--el-text-color-secondary);
+  }
+  .herbal-price {
+    padding-left: 4px;
+    font-size: 14px;
+    font-weight: 700;
+    color: color-mix(in srgb, var(--el-color-danger) 82%, var(--el-text-color-primary));
+  }
+  .herbal-safety-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
     padding: 8px 12px;
-    font-weight: 600;
-    color: color-mix(in srgb, var(--el-color-primary) 75%, var(--el-text-color-primary));
+    border-top: 1px solid var(--el-border-color-lighter);
+    background: color-mix(in srgb, var(--el-color-danger) 5%, transparent);
+  }
+  .herbal-safety-item {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    font-size: 12px;
+    line-height: 1.5;
+
+    &.is-danger {
+      color: var(--el-color-danger);
+
+      .safety-tag {
+        color: #fff;
+        background: var(--el-color-danger);
+      }
+    }
+
+    &.is-warning {
+      color: var(--el-color-warning);
+
+      .safety-tag {
+        color: #fff;
+        background: var(--el-color-warning);
+      }
+    }
+
+    .safety-icon {
+      flex-shrink: 0;
+      font-size: 14px;
+    }
+
+    .safety-tag {
+      flex-shrink: 0;
+      padding: 0 5px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 4px;
+    }
   }
   .rx-search {
     display: flex;
@@ -1274,13 +1928,13 @@
   .herb-lines .herb-cell {
     position: relative;
     display: flex;
-    flex-direction: column;
+    flex-direction: row;
     align-items: stretch;
     justify-content: space-between;
-    gap: 6px;
+    gap: 0;
     min-width: 0;
-    min-height: 64px;
-    padding: 8px 10px 8px 12px;
+    min-height: 58px;
+    padding: 0;
     border-right: 1px solid var(--el-border-color-lighter);
     transition: background 0.16s ease;
 
@@ -1288,21 +1942,29 @@
       border-right: 0;
     }
 
-    &:hover {
-      background: color-mix(in srgb, var(--el-color-primary) 3%, transparent);
+    &:hover,
+    &:focus-within {
+      background: var(--el-color-primary-light-9);
     }
 
-    .herb-cell-head {
+    .herb-main-col {
       display: flex;
-      gap: 6px;
-      align-items: center;
-      justify-content: space-between;
+      flex: 1;
+      flex-direction: column;
+      gap: 2px;
+      justify-content: center;
+      min-width: 0;
+      padding: 8px 6px 8px 12px;
+    }
+
+    .herb-title-line {
+      display: flex;
+      gap: 5px;
+      align-items: baseline;
       min-width: 0;
     }
 
     .herb-name {
-      flex: 1;
-      min-width: 0;
       overflow: hidden;
       font-size: 13px;
       font-weight: 500;
@@ -1312,22 +1974,156 @@
       white-space: nowrap;
     }
 
+    .herb-spec {
+      flex-shrink: 0;
+      font-size: 11px;
+      line-height: 1.3;
+      color: var(--el-text-color-secondary);
+    }
+
+    .herb-sub-line {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 2px 6px;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .herb-qty {
+      box-sizing: border-box;
+      display: flex;
+      flex-shrink: 0;
+      align-items: stretch;
+      align-self: stretch;
+      width: 50px;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 0;
+      transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease;
+
+      &.is-editable {
+        cursor: text;
+      }
+    }
+
+    &:hover:not(:has(.herb-unit-cell.is-switchable:hover)):not(
+        :has(.herb-unit-cell.is-switchable:focus-within)
+      )
+      .herb-qty.is-editable,
+    .herb-qty.is-editable:hover,
+    .herb-qty.is-editable:focus-within {
+      background: var(--el-bg-color);
+      border-color: var(--el-color-primary);
+    }
+
+    .herb-qty.is-editable:focus-within :deep(.el-input__inner) {
+      font-weight: 600;
+      color: var(--el-color-primary);
+    }
+
+    .el-input-number {
+      width: 100%;
+      height: auto;
+      align-self: stretch;
+    }
+
+    :deep(.el-input),
+    :deep(.el-input__wrapper) {
+      height: 100%;
+      padding: 0 2px;
+      background: transparent !important;
+      border-radius: 0 !important;
+      box-shadow: none;
+    }
+
+    :deep(.el-input__inner) {
+      font-size: 13px;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+    }
+
+    .herb-unit-cell {
+      box-sizing: border-box;
+      position: relative;
+      display: flex;
+      flex-shrink: 0;
+      align-items: center;
+      justify-content: center;
+      align-self: stretch;
+      width: 34px;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 0;
+      transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease;
+
+      &.is-switchable:hover,
+      &.is-switchable:focus-within {
+        background: var(--el-bg-color);
+        border-color: var(--el-color-primary);
+
+        .herb-unit {
+          color: var(--el-color-primary);
+        }
+      }
+
+      &.is-split .herb-unit {
+        font-weight: 600;
+        color: var(--el-color-primary);
+      }
+
+      :deep(.el-dropdown) {
+        display: flex;
+        align-items: stretch;
+        justify-content: stretch;
+        width: 100%;
+        height: 100%;
+      }
+    }
+
+    .herb-unit-trigger {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      padding: 0;
+      cursor: pointer;
+      background: transparent;
+      border: 0;
+      outline: none;
+    }
+
+    .herb-unit {
+      flex-shrink: 0;
+      font-size: 13px;
+      color: var(--el-text-color-regular);
+      transition: color 0.15s ease;
+    }
+
     .herb-remove-btn {
+      position: absolute;
+      top: 2px;
+      right: 2px;
       display: inline-flex;
       flex-shrink: 0;
       align-items: center;
       justify-content: center;
-      width: 20px;
-      height: 20px;
+      width: 18px;
+      height: 18px;
       padding: 0;
-      font-size: 13px;
-      color: var(--el-text-color-placeholder);
+      font-size: 12px;
+      color: var(--el-text-color-secondary);
       cursor: pointer;
-      background: transparent;
+      background: var(--el-bg-color);
       border: 0;
-      border-radius: 50%;
+      border-radius: 3px;
       outline: none;
-      opacity: 0.48;
+      opacity: 0;
       transition:
         opacity 0.16s ease,
         color 0.16s ease,
@@ -1343,63 +2139,7 @@
 
     &:hover .herb-remove-btn,
     &:focus-within .herb-remove-btn {
-      color: var(--el-text-color-secondary);
       opacity: 1;
-    }
-
-    .herb-cell-foot {
-      display: flex;
-      gap: 6px;
-      align-items: center;
-      justify-content: space-between;
-      min-width: 0;
-    }
-
-    .herb-meta {
-      display: flex;
-      flex: 1;
-      flex-wrap: wrap;
-      gap: 2px 6px;
-      align-items: center;
-      min-width: 0;
-
-      small {
-        font-size: 11px;
-        line-height: 1.3;
-        color: var(--el-text-color-secondary);
-        overflow-wrap: anywhere;
-      }
-    }
-
-    .herb-qty {
-      display: inline-flex;
-      flex-shrink: 0;
-      gap: 3px;
-      align-items: center;
-    }
-
-    .el-input-number {
-      width: 56px;
-      height: 24px;
-    }
-
-    :deep(.el-input__wrapper) {
-      height: 24px;
-      padding: 0 4px;
-      background: transparent;
-      box-shadow: none;
-    }
-
-    :deep(.el-input__inner) {
-      font-size: 13px;
-      font-variant-numeric: tabular-nums;
-      text-align: right;
-    }
-
-    .herb-unit {
-      flex-shrink: 0;
-      font-size: 12px;
-      color: var(--el-text-color-secondary);
     }
   }
   .herb-stock-error {
@@ -1414,13 +2154,65 @@
   .herb-no-stock {
     background: var(--el-color-danger-light-9);
   }
+  .herb-has-conflict {
+    background: color-mix(in srgb, var(--el-color-warning) 8%, transparent);
+
+    .herb-name {
+      color: var(--el-color-danger);
+    }
+  }
+  .herb-footnote-trigger {
+    padding: 0 5px;
+    font-size: 11px;
+    line-height: 18px;
+    color: var(--el-text-color-placeholder);
+    cursor: pointer;
+    background: transparent;
+    border: 1px dashed transparent;
+    border-radius: 4px;
+    opacity: 0;
+    transition: all 0.15s ease;
+
+    &.has-value {
+      font-weight: 500;
+      color: var(--el-color-success);
+      background: color-mix(in srgb, var(--el-color-success) 10%, transparent);
+      border-color: color-mix(in srgb, var(--el-color-success) 28%, transparent);
+      opacity: 1;
+    }
+
+    &:hover,
+    &:focus-visible {
+      color: var(--el-color-primary);
+      background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+      border-color: color-mix(in srgb, var(--el-color-primary) 30%, transparent);
+      opacity: 1;
+    }
+  }
+  .herb-cell:hover .herb-footnote-trigger,
+  .herb-cell:focus-within .herb-footnote-trigger {
+    opacity: 1;
+  }
+  .herb-footnote-pill {
+    padding: 0 5px;
+    font-size: 11px;
+    line-height: 18px;
+    color: var(--el-color-success);
+    background: color-mix(in srgb, var(--el-color-success) 10%, transparent);
+    border-radius: 4px;
+  }
   .herb-warning {
     flex-shrink: 0;
     color: var(--el-color-warning);
   }
-  .herbal-section .rx-search > .el-input {
-    flex: 0 1 76%;
+  .herbal-section .herbal-search > .el-input {
+    flex: 1;
     min-width: 0;
+  }
+  .herbal-section .herbal-search-tip {
+    @container (max-width: 560px) {
+      display: none;
+    }
   }
   .herbal-readonly-total {
     padding: 10px 12px;
@@ -1554,11 +2346,47 @@
     color: var(--el-text-color-placeholder);
     cursor: not-allowed;
   }
+  .rx-search-popper .el-table__row.rx-added {
+    opacity: 0.62;
+  }
   .rx-search-popper .el-table__row {
     cursor: pointer;
   }
   .rx-search-popper .result-spec {
     margin-left: 6px;
+    color: var(--el-text-color-secondary);
+  }
+  .rx-search-popper .result-added-tag {
+    margin-left: 6px;
+    vertical-align: middle;
+  }
+  .rx-unit-dropdown .rx-unit-option {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    min-width: 52px;
+    font-size: 13px;
+  }
+  .rx-unit-dropdown .rx-unit-label {
+    font-weight: 500;
+  }
+  .rx-unit-dropdown .rx-unit-badge {
+    padding: 0 5px;
+    font-size: 11px;
+    line-height: 18px;
+    color: var(--el-text-color-secondary);
+    background: var(--el-fill-color-light);
+    border-radius: 4px;
+
+    &.is-split {
+      color: var(--el-color-primary);
+      background: var(--el-color-primary-light-9);
+    }
+  }
+  .rx-unit-dropdown .rx-unit-price {
+    margin-left: auto;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
     color: var(--el-text-color-secondary);
   }
   .rx-search-popper .search-message {
@@ -1570,5 +2398,62 @@
     justify-content: flex-end;
     padding: 6px 10px;
     border-top: 1px solid var(--el-border-color-lighter);
+  }
+  .el-popover.herb-footnote-popper {
+    padding: 10px 12px;
+    border-color: var(--art-card-border, var(--el-border-color-light));
+    border-radius: calc(var(--custom-radius) / 2 + 4px);
+  }
+  .herb-footnote-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .herb-footnote-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+  }
+  .herb-footnote-clear {
+    padding: 0;
+    font-size: 11px;
+    color: var(--el-text-color-secondary);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+
+    &:hover {
+      color: var(--el-color-danger);
+    }
+  }
+  .herb-footnote-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .herb-footnote-option {
+    padding: 4px 2px;
+    font-size: 12px;
+    color: var(--el-text-color-regular);
+    cursor: pointer;
+    background: var(--el-fill-color-light);
+    border: 1px solid transparent;
+    border-radius: 6px;
+    transition: all 0.14s ease;
+
+    &:hover {
+      color: var(--el-color-primary);
+      border-color: color-mix(in srgb, var(--el-color-primary) 35%, transparent);
+    }
+
+    &.is-active {
+      font-weight: 600;
+      color: var(--el-color-success);
+      background: color-mix(in srgb, var(--el-color-success) 12%, transparent);
+      border-color: color-mix(in srgb, var(--el-color-success) 38%, transparent);
+    }
   }
 </style>

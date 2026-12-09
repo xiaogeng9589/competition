@@ -79,11 +79,63 @@ export interface InventoryDetailInput {
   enabled?: boolean
   warning_quantity?: number
   type?: string
+  unit?: string
+  min_pack_qty?: number
+  min_pack_unit?: string | null
   sell_price?: number
   allow_split_sale?: boolean
   split_price?: number | null
   medicare_code?: string | null
   storage_condition?: string | null
+  usage?: string | null
+  dosage?: string | null
+  dosage_unit?: string | null
+  frequency?: string | null
+  default_days?: number | null
+  remark?: string | null
+}
+
+export interface MarketDrugMatch {
+  catalog_key: string
+  medicine_id: number | null
+  generic_name: string
+  trade_name: string
+  display_name: string
+  approval_number: string
+  barcode: string
+  type: string
+  category_name: string
+  dosage_form: string
+  spec: string
+  manufacturer: string
+  pack_unit: string
+  min_pack_qty: number
+  min_pack_unit: string
+  prescription_type: string
+  medicare_type: string | null
+  storage_condition: string
+  reference_purchase_price: number
+  reference_sell_price: number
+  default_usage: string
+  default_dosage: string
+  default_dosage_unit: string
+  default_frequency: string
+  default_days: number
+  default_remark: string
+  existing_drug_id: number | null
+  existing_inventory_item_id: number | null
+  current_stock: number | null
+  source: 'clinic' | 'archive' | 'market'
+}
+
+export interface MarketDrugEnsureResult {
+  created: boolean
+  inventory_item: InventoryItem
+  drug: Record<string, any>
+  medicine: Record<string, any>
+  suggested_unit_cost: number
+  suggested_batch_no: string
+  suggested_expiry_date: string
 }
 
 export interface InventoryStock {

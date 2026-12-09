@@ -113,8 +113,8 @@
   const emit = defineEmits<{ select: [id: number]; unpaid: []; retry: [] }>()
   const activeTab = defineModel<string>('activeTab', { default: 'detail' })
   const tabs = [
-    { key: 'detail', label: '收费详情' },
-    { key: 'history', label: '收费历史' }
+    { key: 'detail', label: '账单汇总' },
+    { key: 'history', label: '历次收费' }
   ]
   const sum = (key: 'amount' | 'discount' | 'actual_amount', statuses?: number[]) =>
     props.groups.reduce(

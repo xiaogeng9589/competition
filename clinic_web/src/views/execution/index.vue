@@ -399,15 +399,8 @@
             <ArtSvgIcon icon="ri:arrow-down-s-fill" />
           </button>
         </div>
-        <ElButton
-          v-if="canCreate"
-          class="create-order-button"
-          type="primary"
-          size="small"
-          @click="dialogVisible = true"
-        >
-          <ArtSvgIcon icon="ri:add-line" class="create-btn-icon" />
-          <span>开立执行单</span>
+        <ElButton v-if="canCreate" type="primary" v-ripple @click="dialogVisible = true">
+          <ArtSvgIcon icon="ri:add-line" class="mr-1" /> 开立执行单
         </ElButton>
       </div>
 
@@ -838,42 +831,6 @@
       cursor: not-allowed;
       opacity: 0.6;
     }
-  }
-
-  .create-order-button {
-    flex-shrink: 0;
-    height: 30px;
-    padding: 0 11px;
-    margin-left: auto;
-    font-size: 12px;
-    font-weight: 500;
-    background: linear-gradient(
-      135deg,
-      var(--el-color-primary) 0%,
-      color-mix(in srgb, var(--el-color-primary) 76%, #38bdf8) 100%
-    );
-    border: 0;
-    border-radius: 7px;
-    box-shadow: 0 4px 12px -2px color-mix(in srgb, var(--el-color-primary) 42%, transparent);
-    transition:
-      transform 0.18s ease,
-      box-shadow 0.18s ease,
-      filter 0.18s ease;
-
-    &:hover {
-      filter: brightness(1.06);
-      box-shadow: 0 6px 16px -2px color-mix(in srgb, var(--el-color-primary) 52%, transparent);
-      transform: translateY(-1px);
-    }
-
-    &:active {
-      transform: translateY(0);
-    }
-  }
-
-  .create-btn-icon {
-    margin-right: 3px;
-    font-size: 14px;
   }
 
   .queue-scroll,

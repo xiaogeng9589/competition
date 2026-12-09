@@ -9,6 +9,28 @@
   >
     <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
       ><ElForm v-if="isAddMode" class="mb-4">
+        <ElFormItem label="匹配市场药品">
+          <ElSelect
+            v-model="selectedMarketKey"
+            filterable
+            remote
+            reserve-keyword
+            clearable
+            placeholder="输入通用名 / 商品名 / 国药准字 / 69条码，自动填入规格、参考价与说明书用法"
+            :remote-method="handleMarketSearch"
+            :loading="marketLoading"
+            style="width: 100%"
+            @focus="() => { if (!marketOptions.length) handleMarketSearch('') }"
+            @change="handleMarketSelect"
+          >
+            <ElOption
+              v-for="item in marketOptions"
+              :key="item.catalog_key"
+              :label="`${item.display_name}（${item.spec} · ${item.manufacturer}）`"
+              :value="item.catalog_key"
+            />
+          </ElSelect>
+        </ElFormItem>
         <ElFormItem label="药品档案">
           <ElSelect
             v-model="selectedMedicineId"
@@ -321,6 +343,84 @@
           <ElInput v-else v-model="formData.supplier_name" placeholder="供应商名称" size="small" />
         </ElDescriptionsItem>
       </ElDescriptions>
+      <ElDivider content-position="left">说明书默认用法（门诊开方自动带出）</ElDivider>
+      <ElDescriptions :column="2" border>
+        <ElDescriptionsItem label="默认用法">
+          <span v-if="isViewMode">{{ d.usage || '-' }}</span>
+          <ElSelect
+            v-else
+            v-model="formData.usage"
+            filterable
+            allow-create
+            clearable
+            placeholder="口服/冲服/外用等"
+            size="small"
+            style="width: 100%"
+          >
+            <ElOption
+              v-for="u in ['口服', '冲服', '含服', '舌下含服', '嚼服', '外用', '贴敷', '滴眼', '滴鼻', '静脉滴注', '煎服']"
+              :key="u"
+              :label="u"
+              :value="u"
+            />
+          </ElSelect>
+        </ElDescriptionsItem>
+        <ElDescriptionsItem label="默认单次剂量">
+          <span v-if="isViewMode">{{
+            d.dosage ? `${d.dosage} ${d.dosage_unit || ''}` : '-'
+          }}</span>
+          <div v-else class="flex items-center gap-1">
+            <ElInput v-model="formData.dosage" placeholder="如 1" size="small" style="width: 90px" />
+            <ElInput
+              v-model="formData.dosage_unit"
+              placeholder="片/粒/ml"
+              size="small"
+              style="width: 90px"
+            />
+          </div>
+        </ElDescriptionsItem>
+        <ElDescriptionsItem label="默认频次">
+          <span v-if="isViewMode">{{ d.frequency || '-' }}</span>
+          <ElSelect
+            v-else
+            v-model="formData.frequency"
+            filterable
+            allow-create
+            clearable
+            placeholder="每日两次/每日三次等"
+            size="small"
+            style="width: 100%"
+          >
+            <ElOption
+              v-for="f in ['每日一次', '每日两次', '每日三次', '每日四次', '睡前', '必要时', '每天1次', '1日2次']"
+              :key="f"
+              :label="f"
+              :value="f"
+            />
+          </ElSelect>
+        </ElDescriptionsItem>
+        <ElDescriptionsItem label="默认疗程（天）">
+          <span v-if="isViewMode">{{ d.default_days ? `${d.default_days} 天` : '-' }}</span>
+          <ElInputNumber
+            v-else
+            v-model="formData.default_days"
+            :min="1"
+            :max="365"
+            size="small"
+            style="width: 100%"
+          />
+        </ElDescriptionsItem>
+        <ElDescriptionsItem label="默认用药提示" :span="2">
+          <span v-if="isViewMode">{{ d.remark || '-' }}</span>
+          <ElInput
+            v-else
+            v-model="formData.remark"
+            maxlength="200"
+            placeholder="如 随餐服用 / 温开水冲服 / 后下"
+            size="small"
+          />
+        </ElDescriptionsItem>
+      </ElDescriptions>
       <template v-if="isViewMode">
         <ElDivider content-position="left">档案信息</ElDivider>
         <ElDescriptions :column="2" border>
@@ -345,6 +445,8 @@
   import { ElMessage } from 'element-plus'
   import { fetchAddDrug, fetchUpdateDrug, fetchGetDrugCategories } from '@/api/drug'
   import { fetchSearchMedicine } from '@/api/medicine'
+  import { ensureMarketDrug, searchMarketDrugs } from '@/api/inventory'
+  import type { MarketDrugMatch } from '@/views/inventory/types'
   import type { DialogType } from '@/types'
 
   defineOptions({ name: 'DrugViewDialog' })
@@ -406,6 +508,54 @@
   const selectedMedicine = ref<any>(null)
   const medicineOptions = ref<any[]>([])
   const medicineLoading = ref(false)
+  const selectedMarketKey = ref<string>()
+  const selectedMarketItem = ref<MarketDrugMatch | null>(null)
+  const marketOptions = ref<MarketDrugMatch[]>([])
+  const marketLoading = ref(false)
+
+  const handleMarketSearch = async (query: string) => {
+    marketLoading.value = true
+    try {
+      marketOptions.value = (await searchMarketDrugs({ keyword: query.trim(), limit: 20 })) || []
+    } finally {
+      marketLoading.value = false
+    }
+  }
+
+  const handleMarketSelect = async (catalogKey: string) => {
+    const item = marketOptions.value.find((m) => m.catalog_key === catalogKey)
+    if (!item) return
+    const matchedCategory = categories.value.find(
+      (c) => c.name === item.category_name || c.name === item.type
+    )
+    Object.assign(formData.value, {
+      medicine_id: item.medicine_id || formData.value.medicine_id,
+      name: item.generic_name,
+      generic_name: item.generic_name,
+      category_id: matchedCategory?.id ?? formData.value.category_id,
+      spec: item.spec,
+      unit: item.pack_unit,
+      type: item.type,
+      manufacturer: item.manufacturer,
+      purchase_price: item.reference_purchase_price,
+      sell_price: item.reference_sell_price,
+      min_pack_qty: item.min_pack_qty,
+      min_pack_unit: item.min_pack_unit,
+      medicare_type: item.medicare_type || '',
+      storage_condition: item.storage_condition || '阴凉',
+      usage: item.default_usage || '',
+      dosage: item.default_dosage || '',
+      dosage_unit: item.default_dosage_unit || '',
+      frequency: item.default_frequency || '',
+      default_days: item.default_days || 3,
+      remark: item.default_remark || ''
+    })
+    selectedMarketItem.value = item
+    if (item.medicine_id) {
+      selectedMedicineId.value = item.medicine_id
+    }
+    ElMessage.success(`已自动匹配并填入「${item.generic_name}」的市场信息与说明书用法`)
+  }
 
   const handleMedicineSearch = async (query: string) => {
     if (!query || query.length < 1) return
@@ -434,6 +584,12 @@
       split_price: med.split_price != null ? parseFloat(med.split_price) : null,
       min_pack_qty: med.min_pack_qty || null,
       min_pack_unit: med.min_pack_unit || '',
+      usage: med.default_usage || '',
+      dosage: med.default_dosage || '',
+      dosage_unit: med.default_dosage_unit || '',
+      frequency: med.default_frequency || '',
+      default_days: med.default_days || 3,
+      remark: med.default_remark || '',
       medicare_code: med.medical_insurance_code || '',
       medicare_type:
         med.insurance_category === '甲类'
@@ -462,6 +618,12 @@
       split_price: data.split_price != null ? parseFloat(data.split_price) : null,
       min_pack_qty: data.min_pack_qty != null ? parseInt(data.min_pack_qty) : null,
       min_pack_unit: data.min_pack_unit || '',
+      usage: data.usage || data.medicine?.default_usage || '',
+      dosage: data.dosage || data.medicine?.default_dosage || '',
+      dosage_unit: data.dosage_unit || data.medicine?.default_dosage_unit || '',
+      frequency: data.frequency || data.medicine?.default_frequency || '',
+      default_days: data.default_days || data.medicine?.default_days || 3,
+      remark: data.remark || data.medicine?.default_remark || '',
       medicare_code: data.medicare_code || '',
       medicare_type: data.medicare_type || '',
       warning_stock: data.warning_stock != null ? parseFloat(data.warning_stock) : 0,
@@ -489,6 +651,9 @@
           selectedMedicineId.value = undefined
           selectedMedicine.value = null
           medicineOptions.value = []
+          selectedMarketKey.value = undefined
+          selectedMarketItem.value = null
+          marketOptions.value = []
         } else {
           initFormData(props.drugData || {})
         }
@@ -520,7 +685,18 @@
     submitLoading.value = true
     try {
       if (isAddMode.value) {
-        await fetchAddDrug(formData.value)
+        if (selectedMarketItem.value && !formData.value.medicine_id) {
+          const ensured = await ensureMarketDrug({
+            catalog_key: selectedMarketItem.value.catalog_key,
+            approval_number: selectedMarketItem.value.approval_number,
+            generic_name: selectedMarketItem.value.generic_name
+          })
+          if (ensured?.drug?.id) {
+            await fetchUpdateDrug(ensured.drug.id, formData.value)
+          }
+        } else {
+          await fetchAddDrug(formData.value)
+        }
         ElMessage.success('新增成功')
       } else {
         await fetchUpdateDrug(props.drugData?.id, formData.value)

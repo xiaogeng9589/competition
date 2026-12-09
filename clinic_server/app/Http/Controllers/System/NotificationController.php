@@ -26,8 +26,27 @@ class NotificationController extends Controller
     public function history(Request $request): JsonResponse
     {
         abort_unless($request->user('sanctum')->isSuperAdmin(), 403, '仅超级管理员可管理通知');
-        $request->validate(['page' => 'nullable|integer|min:1', 'size' => 'nullable|integer|min:1|max:100']);
-        $query = Notification::with('sender:id,real_name')->withCount('userNotifications')->orderByDesc('id');
+        $request->validate([
+            'page' => 'nullable|integer|min:1',
+            'size' => 'nullable|integer|min:1|max:100',
+            'level' => 'nullable|in:info,success,warning,error',
+            'keyword' => 'nullable|string|max:100',
+        ]);
+        $query = Notification::with('sender:id,real_name')
+            ->withCount([
+                'userNotifications',
+                'userNotifications as read_count' => fn ($q) => $q->where('is_read', true),
+            ])
+            ->when($request->filled('level'), fn ($q) => $q->where('level', $request->string('level')))
+            ->when($request->filled('keyword'), function ($q) use ($request) {
+                $kw = '%'.$request->string('keyword')->trim().'%';
+
+                return $q->where(fn ($sub) => $sub->where('title', 'like', $kw)
+                    ->orWhere('content', 'like', $kw)
+                    ->orWhere('target_label', 'like', $kw));
+            })
+            ->orderByDesc('id');
+
         return $this->paginateData($query->paginate($request->input('size', 10)), '获取发送记录成功');
     }
 

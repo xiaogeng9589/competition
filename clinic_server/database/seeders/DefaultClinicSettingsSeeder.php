@@ -21,7 +21,7 @@ class DefaultClinicSettingsSeeder extends Seeder
         }
 
         foreach ([
-            ['system_name', '桂医云诊所管理系统', '系统名称'],
+            ['system_name', '桂诊云诊所管家', '系统名称'],
             ['system_version', '1.0.0', '系统版本'],
         ] as [$key, $value, $description]) {
             Config::query()->firstOrCreate(

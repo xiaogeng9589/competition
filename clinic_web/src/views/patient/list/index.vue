@@ -801,7 +801,7 @@
             </template>
           </ElInput>
           <ElButton v-if="canCreatePatient" type="primary" class="quick-btn" @click="addPatient"
-            >添加患者</ElButton
+            >新增患者</ElButton
           >
         </div>
       </div>
@@ -932,7 +932,9 @@
       <ElDialog
         v-model="familyDialogVisible"
         title="添加家庭成员"
-        width="460px"
+        width="min(460px, 92vw)"
+        append-to-body
+        align-center
         :close-on-click-modal="!familySaving"
         :close-on-press-escape="!familySaving"
         :show-close="!familySaving"

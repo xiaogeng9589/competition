@@ -1,7 +1,7 @@
 .summary {
   font-size: 25rpx;
   line-height: 1.6;
-  color: #55625b;
+  color: #4d5875;
   margin-top: 14rpx;
   display: -webkit-box;
   -webkit-line-clamp: 2;

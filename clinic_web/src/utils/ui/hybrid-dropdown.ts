@@ -81,6 +81,13 @@ export function setupHybridDropdowns(): void {
     return document.getElementById(controlsId)?.closest<HTMLElement>('.el-popper') ?? null
   }
 
+  const isPointerInSelect = (wrapper: HTMLElement, target: Element | null): boolean => {
+    if (!target) return false
+    if (wrapper.contains(target)) return true
+    const popper = getSelectPopper(wrapper)
+    return popper ? popper.contains(target) : false
+  }
+
   const isEligibleSelect = (wrapper: HTMLElement): boolean => {
     if (!wrapper.isConnected) return false
     if (wrapper.classList.contains('is-disabled')) return false
@@ -95,7 +102,25 @@ export function setupHybridDropdowns(): void {
     if (active instanceof HTMLTextAreaElement || active.isContentEditable) return true
     if (active instanceof HTMLInputElement) {
       if (active.readOnly || active.disabled) return false
-      const nonTextTypes = new Set(['button', 'submit', 'reset', 'checkbox', 'radio', 'range', 'file'])
+      if (active.classList.contains('el-select__input')) {
+        const ownerWrapper = active.closest<HTMLElement>('.el-select__wrapper')
+        // 已收起的下拉框输入节点（选完选项或表单内收起保留焦点）不应阻塞其他下拉框
+        if (!ownerWrapper || !isSelectExpanded(ownerWrapper)) return false
+        // 用户已输入过滤关键字时视为正在输入
+        if (active.value.trim().length > 0) return true
+        // 仅通过 hover 展开且未固定、未输入内容的可筛选下拉框，允许切换到其他下拉框
+        if (activeSelect?.wrapper === ownerWrapper && !activeSelect.pinned) return false
+        return true
+      }
+      const nonTextTypes = new Set([
+        'button',
+        'submit',
+        'reset',
+        'checkbox',
+        'radio',
+        'range',
+        'file'
+      ])
       return !nonTextTypes.has(active.type)
     }
     return false
@@ -145,7 +170,13 @@ export function setupHybridDropdowns(): void {
         return
       }
     }
-    if (activeDropdown?.pinned) return
+    if (activeDropdown) {
+      if (!activeDropdown.pinned) {
+        unpinAndCloseDropdown(activeDropdown)
+      } else {
+        return
+      }
+    }
     if (isSelectExpanded(wrapper)) {
       if (!activeSelect || activeSelect.wrapper !== wrapper) {
         activeSelect = { wrapper, pinned: false }
@@ -157,11 +188,17 @@ export function setupHybridDropdowns(): void {
     })
     activeSelect = { wrapper, pinned: false }
     setSelectPinnedAttr(wrapper, false)
-    // Vue 异步更新 aria-expanded，下一帧核对是否实际展开
+    // Vue 异步更新 aria-expanded，下一帧核对是否实际展开以及鼠标是否仍在触发区/面板内
     window.requestAnimationFrame(() => {
-      if (activeSelect?.wrapper === wrapper && !activeSelect.pinned && !isSelectExpanded(wrapper)) {
+      if (activeSelect?.wrapper !== wrapper || activeSelect.pinned) return
+      if (!isSelectExpanded(wrapper)) {
         setSelectPinnedAttr(wrapper, false)
         activeSelect = null
+        return
+      }
+      const popper = getSelectPopper(wrapper)
+      if (!wrapper.matches(':hover') && !popper?.matches(':hover') && selectCloseTimer === null) {
+        scheduleSelectClose(wrapper)
       }
     })
   }
@@ -189,6 +226,13 @@ export function setupHybridDropdowns(): void {
     const controlsId = trigger.getAttribute('aria-controls')
     if (!controlsId) return null
     return document.getElementById(controlsId)?.closest<HTMLElement>('.el-popper') ?? null
+  }
+
+  const isPointerInDropdown = (state: ActiveDropdownState, target: Element | null): boolean => {
+    if (!target) return false
+    if (state.root.contains(target)) return true
+    const popper = getDropdownPopper(state.trigger)
+    return popper ? popper.contains(target) : false
   }
 
   const isEligibleDropdown = (root: HTMLElement): boolean => {
@@ -227,6 +271,8 @@ export function setupHybridDropdowns(): void {
       if (state.root.matches(':hover') || popper?.matches(':hover')) return
       if (state.openedByHoverClick && isDropdownExpanded(state.trigger)) {
         unpinAndCloseDropdown(state)
+      } else if (!isDropdownExpanded(state.trigger)) {
+        activeDropdown = null
       }
     }, HOVER_CLOSE_DELAY)
   }
@@ -268,6 +314,25 @@ export function setupHybridDropdowns(): void {
     'pointermove',
     (event) => {
       lastPointerType = event.pointerType || 'mouse'
+      if (lastPointerType === 'touch') return
+      const target = event.target instanceof Element ? event.target : null
+      if (!target) return
+
+      if (activeSelect && !activeSelect.pinned) {
+        if (isPointerInSelect(activeSelect.wrapper, target)) {
+          clearSelectCloseTimer()
+        } else if (selectCloseTimer === null) {
+          scheduleSelectClose(activeSelect.wrapper)
+        }
+      }
+
+      if (activeDropdown && !activeDropdown.pinned) {
+        if (isPointerInDropdown(activeDropdown, target)) {
+          clearDropdownCloseTimer()
+        } else if (dropdownCloseTimer === null) {
+          scheduleDropdownClose(activeDropdown)
+        }
+      }
     },
     { passive: true }
   )
@@ -278,10 +343,26 @@ export function setupHybridDropdowns(): void {
     const target = event.target instanceof Element ? event.target : null
     if (!target) return
 
+    // 先根据当前指针落点维护已展开未固定菜单的收起定时器（绝不因进入其他下拉框而误清当前菜单的收起定时器）
+    if (activeSelect && !activeSelect.pinned) {
+      if (isPointerInSelect(activeSelect.wrapper, target)) {
+        clearSelectCloseTimer()
+      } else if (selectCloseTimer === null) {
+        scheduleSelectClose(activeSelect.wrapper)
+      }
+    }
+
+    if (activeDropdown && !activeDropdown.pinned) {
+      if (isPointerInDropdown(activeDropdown, target)) {
+        clearDropdownCloseTimer()
+      } else if (dropdownCloseTimer === null) {
+        scheduleDropdownClose(activeDropdown)
+      }
+    }
+
     // 1. 检查是否进入 ElSelect 触发区或其弹出面板
     const wrapper = target.closest<HTMLElement>('.el-select__wrapper')
     if (wrapper && isEligibleSelect(wrapper)) {
-      clearSelectCloseTimer()
       if (hoveredSelectWrapper !== wrapper) {
         hoveredSelectWrapper = wrapper
         clearSelectOpenTimer()
@@ -295,26 +376,31 @@ export function setupHybridDropdowns(): void {
       return
     }
 
-    if (activeSelect) {
-      const popper = getSelectPopper(activeSelect.wrapper)
-      if (popper && popper.contains(target)) {
-        clearSelectCloseTimer()
-        return
-      }
+    if (activeSelect && isPointerInSelect(activeSelect.wrapper, target)) {
+      clearSelectCloseTimer()
+      return
     }
 
     // 2. 检查是否进入 ElDropdown 触发区或其弹出面板
     const dropdownRoot = target.closest<HTMLElement>('.el-dropdown')
     if (dropdownRoot && isEligibleDropdown(dropdownRoot)) {
-      clearDropdownCloseTimer()
       if (hoveredDropdownRoot !== dropdownRoot) {
         hoveredDropdownRoot = dropdownRoot
         clearDropdownOpenTimer()
         dropdownOpenTimer = window.setTimeout(() => {
           dropdownOpenTimer = null
           if (hoveredDropdownRoot !== dropdownRoot || !dropdownRoot.matches(':hover')) return
-          if (activeSelect?.pinned || (activeDropdown?.pinned && activeDropdown.root !== dropdownRoot))
+          if (
+            activeSelect?.pinned ||
+            (activeDropdown?.pinned && activeDropdown.root !== dropdownRoot)
+          )
             return
+          if (activeSelect && !activeSelect.pinned) {
+            closeSelect(activeSelect.wrapper)
+          }
+          if (activeDropdown && activeDropdown.root !== dropdownRoot && !activeDropdown.pinned) {
+            unpinAndCloseDropdown(activeDropdown)
+          }
           const trigger = getDropdownTrigger(dropdownRoot)
           if (!trigger) return
           if (!isDropdownExpanded(trigger)) {
@@ -329,12 +415,18 @@ export function setupHybridDropdowns(): void {
               openedByHoverClick: true
             }
             window.requestAnimationFrame(() => {
-              if (
-                activeDropdown?.root === dropdownRoot &&
-                !activeDropdown.pinned &&
-                !isDropdownExpanded(trigger)
-              ) {
+              if (activeDropdown?.root !== dropdownRoot || activeDropdown.pinned) return
+              if (!isDropdownExpanded(trigger)) {
                 activeDropdown = null
+                return
+              }
+              const popper = getDropdownPopper(trigger)
+              if (
+                !dropdownRoot.matches(':hover') &&
+                !popper?.matches(':hover') &&
+                dropdownCloseTimer === null
+              ) {
+                scheduleDropdownClose(activeDropdown)
               }
             })
           } else if (!activeDropdown || activeDropdown.root !== dropdownRoot) {
@@ -351,11 +443,8 @@ export function setupHybridDropdowns(): void {
       return
     }
 
-    if (activeDropdown) {
-      const popper = getDropdownPopper(activeDropdown.trigger)
-      if (popper && popper.contains(target)) {
-        clearDropdownCloseTimer()
-      }
+    if (activeDropdown && isPointerInDropdown(activeDropdown, target)) {
+      clearDropdownCloseTimer()
     }
   })
 
@@ -469,7 +558,11 @@ export function setupHybridDropdowns(): void {
         clearSelectOpenTimer()
         clearSelectCloseTimer()
 
-        if (activeSelect?.wrapper === wrapper && !activeSelect.pinned && isSelectExpanded(wrapper)) {
+        if (
+          activeSelect?.wrapper === wrapper &&
+          !activeSelect.pinned &&
+          isSelectExpanded(wrapper)
+        ) {
           // 鼠标经过已展开 -> 点击后固定悬停，不关闭菜单
           event.stopPropagation()
           if (!wrapper.classList.contains('is-filterable')) {
@@ -493,6 +586,9 @@ export function setupHybridDropdowns(): void {
         if (!isSelectExpanded(wrapper)) {
           if (activeSelect && activeSelect.wrapper !== wrapper && !activeSelect.pinned) {
             closeSelect(activeSelect.wrapper)
+          }
+          if (activeDropdown && !activeDropdown.pinned) {
+            unpinAndCloseDropdown(activeDropdown)
           }
           activeSelect = { wrapper, pinned: true }
           setSelectPinnedAttr(wrapper, true)
@@ -534,13 +630,17 @@ export function setupHybridDropdowns(): void {
               root: dropdownRoot,
               trigger,
               pinned: true,
-              openedByHoverClick: activeDropdown?.root === dropdownRoot ? activeDropdown.openedByHoverClick : false
+              openedByHoverClick:
+                activeDropdown?.root === dropdownRoot ? activeDropdown.openedByHoverClick : false
             }
           }
           return
         }
 
         // 尚未展开时点击 -> 放行展开并标记固定
+        if (activeSelect && !activeSelect.pinned) {
+          closeSelect(activeSelect.wrapper)
+        }
         activeDropdown = {
           root: dropdownRoot,
           trigger,
@@ -557,6 +657,53 @@ export function setupHybridDropdowns(): void {
     },
     true
   )
+
+  // 可筛选下拉框若通过 hover 展开且用户开始输入搜索词，自动升级为固定态，避免鼠标移偏导致输入中断
+  document.addEventListener(
+    'input',
+    (event) => {
+      if (!activeSelect || activeSelect.pinned) return
+      const target = event.target
+      if (
+        target instanceof HTMLInputElement &&
+        target.classList.contains('el-select__input') &&
+        activeSelect.wrapper.contains(target) &&
+        target.value.length > 0
+      ) {
+        activeSelect.pinned = true
+        setSelectPinnedAttr(activeSelect.wrapper, true)
+        clearSelectCloseTimer()
+      }
+    },
+    true
+  )
+
+  // 鼠标离开浏览器视口或窗口失焦时，收起未固定的 hover 菜单
+  document.documentElement.addEventListener('mouseleave', () => {
+    hoveredSelectWrapper = null
+    hoveredDropdownRoot = null
+    clearSelectOpenTimer()
+    clearDropdownOpenTimer()
+    if (activeSelect && !activeSelect.pinned && selectCloseTimer === null) {
+      scheduleSelectClose(activeSelect.wrapper)
+    }
+    if (activeDropdown && !activeDropdown.pinned && dropdownCloseTimer === null) {
+      scheduleDropdownClose(activeDropdown)
+    }
+  })
+
+  window.addEventListener('blur', () => {
+    hoveredSelectWrapper = null
+    hoveredDropdownRoot = null
+    clearSelectOpenTimer()
+    clearDropdownOpenTimer()
+    if (activeSelect && !activeSelect.pinned) {
+      closeSelect(activeSelect.wrapper)
+    }
+    if (activeDropdown && !activeDropdown.pinned) {
+      unpinAndCloseDropdown(activeDropdown)
+    }
+  })
 
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape') return

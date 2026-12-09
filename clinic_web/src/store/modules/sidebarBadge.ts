@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { fetchSidebarBadges, type SidebarBadgeCounts } from '@/api/dashboard'
+import { getSubscriptionSummary } from '@/api/platform-subscriptions'
 import { useUserStore } from './user'
 import { useWorkspaceStore } from './workspace'
 
@@ -10,6 +11,17 @@ export interface SidebarBadgeDisplay {
   text: string
   tone: 'danger' | 'warning'
   tipText: string
+}
+
+export interface PlatformBadgeCounts {
+  applications: number
+  expiring7: number
+  expired: number
+  tickets: number
+  upgrades: number
+  invoices: number
+  orders: number
+  readOnly: number
 }
 
 const emptyCounts = (): SidebarBadgeCounts => ({
@@ -22,6 +34,17 @@ const emptyCounts = (): SidebarBadgeCounts => ({
   finance: 0
 })
 
+const emptyPlatformCounts = (): PlatformBadgeCounts => ({
+  applications: 0,
+  expiring7: 0,
+  expired: 0,
+  tickets: 0,
+  upgrades: 0,
+  invoices: 0,
+  orders: 0,
+  readOnly: 0
+})
+
 const NONE_BADGE: SidebarBadgeDisplay = {
   mode: 'none',
   count: 0,
@@ -32,6 +55,7 @@ const NONE_BADGE: SidebarBadgeDisplay = {
 
 export const useSidebarBadgeStore = defineStore('sidebarBadgeStore', () => {
   const counts = ref<SidebarBadgeCounts>(emptyCounts())
+  const platformCounts = ref<PlatformBadgeCounts>(emptyPlatformCounts())
   const total = ref(0)
   const updatedAt = ref('')
 
@@ -40,22 +64,26 @@ export const useSidebarBadgeStore = defineStore('sidebarBadgeStore', () => {
   let pollTimer: number | null = null
   let visibilityBound = false
 
-  function canFetch(): boolean {
+  function getWorkspaceMode(): 'clinic' | 'platform' | 'none' {
     const userStore = useUserStore()
     const workspaceStore = useWorkspaceStore()
-    if (!userStore.isLogin) return false
-    return workspaceStore.type === 'clinic' || workspaceStore.type === 'organization'
+    if (!userStore.isLogin) return 'none'
+    if (workspaceStore.type === 'platform') return 'platform'
+    if (workspaceStore.type === 'clinic' || workspaceStore.type === 'organization') return 'clinic'
+    return 'none'
   }
 
   function reset() {
     counts.value = emptyCounts()
+    platformCounts.value = emptyPlatformCounts()
     total.value = 0
     updatedAt.value = ''
     lastFetchedAt = 0
   }
 
   async function refresh(force = false) {
-    if (!canFetch()) {
+    const mode = getWorkspaceMode()
+    if (mode === 'none') {
       reset()
       return
     }
@@ -65,14 +93,34 @@ export const useSidebarBadgeStore = defineStore('sidebarBadgeStore', () => {
 
     inflight = true
     try {
-      const res = await fetchSidebarBadges()
-      counts.value = {
-        ...emptyCounts(),
-        ...(res?.counts || {})
+      if (mode === 'platform') {
+        const res = await getSubscriptionSummary()
+        const p: PlatformBadgeCounts = {
+          applications: Number(res.pending?.applications ?? res.pending_applications ?? 0),
+          expiring7: Number(res.expiring_7 ?? 0),
+          expired: Number(res.expired ?? 0),
+          tickets: Number(res.pending?.tickets ?? 0),
+          upgrades: Number(res.pending?.upgrades ?? 0),
+          invoices: Number(res.pending?.invoices ?? 0),
+          orders: Number(res.pending?.orders ?? 0),
+          readOnly: Number(res.read_only ?? 0)
+        }
+        platformCounts.value = p
+        counts.value = emptyCounts()
+        total.value = p.applications + p.tickets + p.upgrades + p.invoices + p.expiring7
+        updatedAt.value = new Date().toISOString()
+        lastFetchedAt = Date.now()
+      } else {
+        const res = await fetchSidebarBadges()
+        counts.value = {
+          ...emptyCounts(),
+          ...(res?.counts || {})
+        }
+        platformCounts.value = emptyPlatformCounts()
+        total.value = Number(res?.total || 0)
+        updatedAt.value = res?.updated_at || ''
+        lastFetchedAt = Date.now()
       }
-      total.value = Number(res?.total || 0)
-      updatedAt.value = res?.updated_at || ''
-      lastFetchedAt = Date.now()
     } catch {
       // 后台角标轮询静默失败，不干扰主流程
     } finally {
@@ -118,8 +166,62 @@ export const useSidebarBadgeStore = defineStore('sidebarBadgeStore', () => {
   function getBadgeForPath(path: string): SidebarBadgeDisplay {
     const key = path.split('/').filter(Boolean)[0] || ''
     const c = counts.value
+    const p = platformCounts.value
 
     switch (key) {
+      case 'platform':
+        if (total.value > 0) {
+          return {
+            mode: 'dot',
+            count: total.value,
+            text: '',
+            tone: 'danger',
+            tipText: `${total.value} 项平台待办`
+          }
+        }
+        return NONE_BADGE
+      case 'platform-clinics': {
+        const clinicPending = p.applications + p.expiring7
+        if (clinicPending > 0) {
+          const parts: string[] = []
+          if (p.applications > 0) parts.push(`${p.applications} 份待审入驻`)
+          if (p.expiring7 > 0) parts.push(`${p.expiring7} 家7天内到期`)
+          return {
+            mode: 'count',
+            count: clinicPending,
+            text: formatCount(clinicPending),
+            tone: p.applications > 0 ? 'danger' : 'warning',
+            tipText: parts.join(' · ')
+          }
+        }
+        return NONE_BADGE
+      }
+      case 'platform-commercial': {
+        const commercialPending = p.upgrades + p.invoices
+        if (commercialPending > 0) {
+          const parts: string[] = []
+          if (p.upgrades > 0) parts.push(`${p.upgrades} 份升级待审`)
+          if (p.invoices > 0) parts.push(`${p.invoices} 张待开票`)
+          return {
+            mode: 'count',
+            count: commercialPending,
+            text: formatCount(commercialPending),
+            tone: 'warning',
+            tipText: parts.join(' · ')
+          }
+        }
+        return NONE_BADGE
+      }
+      case 'platform-service':
+        return p.tickets > 0
+          ? {
+              mode: 'count',
+              count: p.tickets,
+              text: formatCount(p.tickets),
+              tone: 'danger',
+              tipText: `${p.tickets} 条工单待响应`
+            }
+          : NONE_BADGE
       case 'dashboard':
         if (total.value > 0) {
           return {
@@ -132,7 +234,6 @@ export const useSidebarBadgeStore = defineStore('sidebarBadgeStore', () => {
         }
         return NONE_BADGE
       case 'patient':
-        // 患者留言与咨询已统一收口至右上角消息盒，左侧患者栏不再单独展示待回复红点
         return NONE_BADGE
       case 'register':
         return c.register > 0
@@ -201,6 +302,7 @@ export const useSidebarBadgeStore = defineStore('sidebarBadgeStore', () => {
 
   return {
     counts,
+    platformCounts,
     total,
     updatedAt,
     refresh,

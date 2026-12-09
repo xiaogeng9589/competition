@@ -170,6 +170,8 @@
     fetchUpdatePlatformPlan,
     type CommercialOrder,
     type CommercialPlan,
+    type PlatformAnnouncement,
+    type PlatformCoupon,
     type PlatformHealth,
     type PlatformInvoice,
     type PlatformRefund,
@@ -185,9 +187,9 @@
   const orders = ref<CommercialOrder[]>([])
   const refunds = ref<PlatformRefund[]>([])
   const invoices = ref<PlatformInvoice[]>([])
-  const coupons = ref<Array<Record<string, unknown>>>([])
+  const coupons = ref<PlatformCoupon[]>([])
   const tickets = ref<SupportTicket[]>([])
-  const announcements = ref<Array<Record<string, unknown>>>([])
+  const announcements = ref<PlatformAnnouncement[]>([])
   const health = ref<PlatformHealth>()
   const healthItems = computed(() =>
     health.value
@@ -245,7 +247,8 @@
     await fetchUpdatePlatformPlan(plan.id, {
       name: plan.name,
       annual_price_cents: Math.round(Number(value) * 100),
-      status: 1
+      status: 1,
+      reason: '平台商业配置调价'
     })
     ElMessage.success('套餐已更新')
     await loadTab()

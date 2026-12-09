@@ -52,9 +52,7 @@
             v-model="keyword"
             class="catalog-search-input"
             :placeholder="
-              catalogGroup === 'service'
-                ? '输入诊疗项目名称搜索'
-                : '输入药品名称、编码或医保码搜索'
+              catalogGroup === 'service' ? '输入诊疗项目名称搜索' : '输入药品名称、编码或医保码搜索'
             "
             aria-label="药品目录搜索"
             clearable
@@ -121,10 +119,7 @@
             </ElTableColumn>
             <ElTableColumn v-if="catalogGroup !== 'service'" label="库存" width="96" align="right">
               <template #default="{ row }">
-                <span
-                  class="catalog-num"
-                  :class="{ 'no-stock': Number(row.stock || 0) <= 0 }"
-                >
+                <span class="catalog-num" :class="{ 'no-stock': Number(row.stock || 0) <= 0 }">
                   {{ Number(row.stock || 0) }}{{ row.unit }}
                 </span>
               </template>
@@ -183,7 +178,13 @@
               +{{ selectedList.length - 3 }}
             </span>
           </div>
-          <ElButton v-if="selected.size" link type="primary" :disabled="adding" @click="clearSelection">
+          <ElButton
+            v-if="selected.size"
+            link
+            type="primary"
+            :disabled="adding"
+            @click="clearSelection"
+          >
             清空
           </ElButton>
         </div>
@@ -339,9 +340,12 @@
       let entries: CatalogEntry[], count: number
       if (group === 'service') {
         const response = await fetchClinicServiceItems(true)
-        const filtered = response.list.filter(
-          (item) => item.enabled && item.name.includes(keyword.value.trim())
-        )
+        const existingServiceSet = new Set(props.existingServiceIds)
+        const filtered = response.list
+          .filter((item) => item.enabled && item.name.includes(keyword.value.trim()))
+          .sort(
+            (a, b) => Number(existingServiceSet.has(a.id)) - Number(existingServiceSet.has(b.id))
+          )
         count = filtered.length
         entries = filtered
           .slice((page.value - 1) * pageSize, page.value * pageSize)
@@ -355,6 +359,7 @@
             catalogKind: 'service'
           }))
       } else {
+        const deprioritizeIds = [...existingIds.value]
         const response = await fetchGetDrugList({
           page: page.value,
           size: pageSize,
@@ -362,14 +367,17 @@
           keyword: keyword.value.trim() || undefined,
           catalog_group: group,
           sort_by: 'stock',
-          sort_order: 'desc'
+          sort_order: 'desc',
+          deprioritize_ids: deprioritizeIds.length ? deprioritizeIds.join(',') : undefined
         })
         count = response.total || 0
-        entries = (response.list as DrugResult[]).map((row) => ({
-          ...row,
-          catalogKey: `drug:${row.id}`,
-          catalogKind: (group === 'proprietary' ? 'western' : group) as PrescriptionKind
-        }))
+        entries = (response.list as DrugResult[])
+          .map((row) => ({
+            ...row,
+            catalogKey: `drug:${row.id}`,
+            catalogKind: (group === 'proprietary' ? 'western' : group) as PrescriptionKind
+          }))
+          .sort((a, b) => Number(alreadyAdded(a)) - Number(alreadyAdded(b)))
       }
       if (id !== requestId || !visible.value) return
       rows.value = entries

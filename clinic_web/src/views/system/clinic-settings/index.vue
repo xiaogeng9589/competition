@@ -382,7 +382,7 @@
   ])
 
   const receiptPreviewTitle = computed(
-    () => printing.receipt_title?.trim() || clinic.name?.trim() || '桂诊云演示诊所'
+    () => printing.receipt_title?.trim() || clinic.name?.trim() || '桂诊云诊所管家演示诊所'
   )
 
   const receiptPaperOptions = [

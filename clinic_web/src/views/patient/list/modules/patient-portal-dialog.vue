@@ -92,7 +92,9 @@
   <ElDialog
     v-model="visible"
     :title="`${patientName} · 患者端服务`"
-    width="680px"
+    width="min(680px, 92vw)"
+    append-to-body
+    align-center
     :close-on-click-modal="false"
   >
     <ElAlert

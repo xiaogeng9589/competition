@@ -46,7 +46,7 @@
               <ArtSvgIcon v-if="activeView === 'detail'" icon="ri:arrow-left-s-line" />
             </span>
             <span class="wx-nav-title">{{
-              activeView === 'home' ? clinic.name || '桂诊云诊所' : '诊所信息'
+              activeView === 'home' ? clinic.name || '桂诊云诊所管家' : '诊所信息'
             }}</span>
             <div class="wx-capsule" aria-hidden="true">
               <span class="wx-capsule-dots">•••</span>
@@ -466,15 +466,15 @@
     flex-direction: column;
     height: 586px;
     overflow: hidden;
-    color: #1f2d27;
-    background: #f5f6f4;
+    color: #1f2937;
+    background: linear-gradient(180deg, #edf2fc 0%, #f4f7fc 120px, #f2f5fb 100%);
     border-radius: 28px;
   }
 
   .wx-top-chrome {
     flex-shrink: 0;
     background: #fff;
-    border-bottom: 1px solid #eef0ed;
+    border-bottom: 1px solid #e8edf5;
   }
 
   .wx-status-bar {
@@ -485,7 +485,7 @@
     padding: 0 16px;
     font-size: 11px;
     font-weight: 600;
-    color: #1f2d27;
+    color: #1f2937;
   }
 
   .wx-notch {
@@ -514,14 +514,14 @@
     display: flex;
     align-items: center;
     font-size: 18px;
-    color: #1f2d27;
+    color: #1f2937;
   }
 
   .wx-nav-title {
     overflow: hidden;
     font-size: 13px;
     font-weight: 600;
-    color: #1f2d27;
+    color: #1f2937;
     text-align: center;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -536,35 +536,35 @@
     height: 22px;
     padding: 0 7px;
     background: rgb(255 255 255 / 85%);
-    border: 1px solid #e4e7e4;
+    border: 1px solid #e2e8f0;
     border-radius: 999px;
   }
 
   .wx-capsule-dots {
     font-size: 10px;
     line-height: 1;
-    color: #1f2d27;
+    color: #1f2937;
     letter-spacing: -1px;
   }
 
   .wx-capsule-split {
     width: 1px;
     height: 10px;
-    background: #dce0dd;
+    background: #d7dbe5;
   }
 
   .wx-capsule-circle {
     position: relative;
     width: 10px;
     height: 10px;
-    border: 1.5px solid #1f2d27;
+    border: 1.5px solid #1f2937;
     border-radius: 50%;
 
     &::after {
       position: absolute;
       inset: 2px;
       content: '';
-      background: #1f2d27;
+      background: #1f2937;
       border-radius: 50%;
     }
   }
@@ -583,8 +583,9 @@
     margin-bottom: 10px;
     overflow: hidden;
     background: #fff;
+    border: 1px solid rgb(93 135 255 / 9%);
     border-radius: 14px;
-    box-shadow: 0 2px 8px rgb(31 45 39 / 4%);
+    box-shadow: 0 3px 11px rgb(30 64 175 / 5%);
   }
 
   .wx-hero-media {
@@ -592,7 +593,7 @@
     width: 100%;
     height: 146px;
     overflow: hidden;
-    background: #e8f1ed;
+    background: #eef3ff;
   }
 
   .wx-hero-img {
@@ -610,7 +611,7 @@
     font-size: 10px;
     font-weight: 500;
     color: #fff;
-    background: rgb(20 32 28 / 62%);
+    background: rgb(15 23 42 / 58%);
     backdrop-filter: blur(6px);
     border-radius: 999px;
   }
@@ -622,7 +623,7 @@
     padding: 1px 7px;
     font-size: 10px;
     color: #fff;
-    background: rgb(20 32 28 / 58%);
+    background: rgb(15 23 42 / 55%);
     border-radius: 999px;
   }
 
@@ -662,12 +663,13 @@
     width: 100%;
     height: 100%;
     font-size: 11px;
-    color: #5b7267;
+    color: #64748b;
+    background: linear-gradient(145deg, #eef3ff 0%, #e4ecff 100%);
   }
 
   .wx-hero-empty-icon {
     font-size: 24px;
-    color: #1f6b55;
+    color: #5d87ff;
   }
 
   .wx-clinic-body {
@@ -686,7 +688,7 @@
     font-size: 15px;
     font-weight: 700;
     line-height: 1.3;
-    color: #1f2d27;
+    color: #1f2937;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -700,8 +702,8 @@
     padding: 2px 6px;
     font-size: 10px;
     font-weight: 600;
-    color: #1f6b55;
-    background: #e8f1ed;
+    color: #5d87ff;
+    background: #eef3ff;
     border-radius: 6px;
   }
 
@@ -711,7 +713,7 @@
     align-items: center;
     margin: 5px 0 0;
     font-size: 11px;
-    color: #7a867f;
+    color: #7987a1;
 
     span {
       overflow: hidden;
@@ -731,8 +733,8 @@
     padding: 2px 7px;
     font-size: 10px;
     font-weight: 500;
-    color: #5d6a63;
-    background: #eff1ef;
+    color: #4d5875;
+    background: #f0f2f5;
     border-radius: 5px;
   }
 
@@ -749,8 +751,8 @@
     padding: 5px 10px;
     font-size: 11px;
     font-weight: 600;
-    color: #1f6b55;
-    background: #e8f1ed;
+    color: #5d87ff;
+    background: #eef3ff;
     border-radius: 7px;
   }
 
@@ -762,8 +764,9 @@
     line-height: 36px;
     color: #fff;
     text-align: center;
-    background: #1f6b55;
+    background: linear-gradient(135deg, #5d87ff 0%, #4b74f5 100%);
     border-radius: 9px;
+    box-shadow: 0 4px 10px rgb(93 135 255 / 24%);
   }
 
   /* 区块标题与卡片 */
@@ -776,12 +779,12 @@
     strong {
       font-size: 13px;
       font-weight: 600;
-      color: #1f2d27;
+      color: #1f2937;
     }
 
     span {
       font-size: 11px;
-      color: #1f6b55;
+      color: #5d87ff;
     }
   }
 
@@ -789,7 +792,9 @@
     padding: 11px;
     margin-bottom: 10px;
     background: #fff;
+    border: 1px solid rgb(93 135 255 / 9%);
     border-radius: 12px;
+    box-shadow: 0 3px 11px rgb(30 64 175 / 5%);
   }
 
   .wx-queue-card {
@@ -805,18 +810,18 @@
     align-items: center;
     min-width: 58px;
     padding-right: 10px;
-    border-right: 1px solid #eef0ed;
+    border-right: 1px solid #e8edf5;
 
     small {
       font-size: 10px;
-      color: #7a867f;
+      color: #7987a1;
     }
 
     strong {
       font-size: 20px;
       font-weight: 700;
       line-height: 1.15;
-      color: #1f6b55;
+      color: #5d87ff;
     }
   }
 
@@ -827,7 +832,7 @@
     p {
       margin: 4px 0 0;
       font-size: 11px;
-      color: #7a867f;
+      color: #7987a1;
     }
   }
 
@@ -840,7 +845,7 @@
     strong {
       overflow: hidden;
       font-size: 12px;
-      color: #1f2d27;
+      color: #1f2937;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
@@ -850,8 +855,8 @@
     flex-shrink: 0;
     padding: 1px 6px;
     font-size: 10px;
-    color: #1f6b55;
-    background: #e8f1ed;
+    color: #5d87ff;
+    background: #eef3ff;
     border-radius: 4px;
   }
 
@@ -882,39 +887,39 @@
     border-radius: 10px;
 
     &.tone-green {
-      color: #1f6b55;
-      background: #e8f1ed;
+      color: #059669;
+      background: #ecfdf5;
     }
 
     &.tone-blue {
-      color: #2b6cb0;
-      background: #e8f1fb;
+      color: #5d87ff;
+      background: #eef3ff;
     }
 
     &.tone-orange {
-      color: #c26a1b;
-      background: #fef2e4;
+      color: #ea580c;
+      background: #fff7ed;
     }
 
     &.tone-purple {
-      color: #6b46a8;
-      background: #f2ecfa;
+      color: #7c3aed;
+      background: #f5f3ff;
     }
 
     &.tone-teal {
-      color: #187a70;
-      background: #e6f5f3;
+      color: #0891b2;
+      background: #ecfeff;
     }
 
     &.tone-gray {
-      color: #7a867f;
-      background: #eff1ef;
+      color: #7987a1;
+      background: #f0f2f5;
     }
   }
 
   .wx-service-name {
     font-size: 10px;
-    color: #1f2d27;
+    color: #1f2937;
     white-space: nowrap;
   }
 
@@ -932,7 +937,7 @@
     justify-content: space-between;
     padding: 8px 0;
     font-size: 11px;
-    border-bottom: 1px solid #eef0ed;
+    border-bottom: 1px solid #e8edf5;
 
     &:last-child {
       padding-bottom: 0;
@@ -942,11 +947,11 @@
 
   .wx-detail-label {
     flex-shrink: 0;
-    color: #7a867f;
+    color: #7987a1;
   }
 
   .wx-detail-value {
-    color: #1f2d27;
+    color: #1f2937;
     text-align: right;
     overflow-wrap: anywhere;
 
@@ -965,7 +970,7 @@
     position: relative;
     height: 82px;
     overflow: hidden;
-    background: #eef0ed;
+    background: #eef3ff;
     border-radius: 8px;
 
     img {
@@ -982,7 +987,7 @@
       padding: 1px 6px;
       font-size: 9px;
       color: #fff;
-      background: rgb(20 32 28 / 62%);
+      background: rgb(15 23 42 / 58%);
       border-radius: 4px;
     }
   }
@@ -990,7 +995,7 @@
   .wx-gallery-empty {
     margin: 0;
     font-size: 11px;
-    color: #7a867f;
+    color: #7987a1;
     text-align: center;
   }
 
@@ -1001,7 +1006,7 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     padding: 6px 4px 3px;
     background: #fff;
-    border-top: 1px solid #eef0ed;
+    border-top: 1px solid #e8edf5;
   }
 
   .wx-tab-item {
@@ -1011,7 +1016,7 @@
     align-items: center;
     padding: 0;
     font-size: 10px;
-    color: #8a958f;
+    color: #8c95a8;
     background: transparent;
     border: 0;
 
@@ -1021,7 +1026,7 @@
 
     &.is-active {
       font-weight: 600;
-      color: #1f6b55;
+      color: #5d87ff;
     }
   }
 
@@ -1039,7 +1044,7 @@
     span {
       width: 96px;
       height: 4px;
-      background: #d0d6d2;
+      background: #cbd5e1;
       border-radius: 999px;
     }
   }
@@ -1059,7 +1064,7 @@
 
     small {
       font-size: 10px;
-      color: #7a867f;
+      color: #7987a1;
     }
   }
 
@@ -1078,8 +1083,9 @@
     width: 112px;
     overflow: hidden;
     background: #fff;
+    border: 1px solid rgb(93 135 255 / 9%);
     border-radius: 11px;
-    box-shadow: 0 2px 8px rgb(31 45 39 / 4%);
+    box-shadow: 0 3px 10px rgb(30 64 175 / 5%);
   }
 
   .wx-doctor-photo-wrap {
@@ -1087,7 +1093,7 @@
     width: 100%;
     height: 106px;
     overflow: hidden;
-    background: #e8f1ed;
+    background: #eef3ff;
   }
 
   .wx-doctor-photo {
@@ -1103,7 +1109,7 @@
     justify-content: center;
     width: 100%;
     height: 100%;
-    background: #e8f1ed;
+    background: linear-gradient(145deg, #f0f5ff 0%, #e4ecff 100%);
 
     span {
       display: flex;
@@ -1114,8 +1120,9 @@
       font-size: 18px;
       font-weight: 700;
       color: #fff;
-      background: #1f6b55;
+      background: linear-gradient(135deg, #5d87ff 0%, #4b74f5 100%);
       border-radius: 50%;
+      box-shadow: 0 4px 10px rgb(93 135 255 / 26%);
     }
   }
 
@@ -1133,18 +1140,18 @@
     border-radius: 999px;
 
     &.is-on {
-      background: rgb(20 32 28 / 64%);
+      background: rgb(15 23 42 / 62%);
     }
 
     &.is-off {
-      background: rgb(20 32 28 / 45%);
+      background: rgb(15 23 42 / 44%);
     }
   }
 
   .wx-duty-dot {
     width: 5px;
     height: 5px;
-    background: #4ade80;
+    background: #34d399;
     border-radius: 50%;
   }
 
@@ -1162,7 +1169,7 @@
       overflow: hidden;
       font-size: 12px;
       font-weight: 700;
-      color: #1f2d27;
+      color: #1f2937;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
@@ -1171,7 +1178,7 @@
       flex-shrink: 0;
       font-size: 10px;
       font-weight: 700;
-      color: #1f6b55;
+      color: #5d87ff;
     }
   }
 
@@ -1184,7 +1191,7 @@
     small {
       overflow: hidden;
       font-size: 9px;
-      color: #7a867f;
+      color: #7987a1;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
@@ -1196,9 +1203,9 @@
     font-size: 10px;
     font-weight: 600;
     line-height: 24px;
-    color: #1f6b55;
+    color: #5d87ff;
     text-align: center;
-    background: #e8f1ed;
+    background: #eef3ff;
     border-radius: 6px;
   }
 </style>

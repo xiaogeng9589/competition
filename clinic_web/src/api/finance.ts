@@ -5,17 +5,25 @@ export interface PatientFeeSummary {
   patient_name: string
   gender: number
   total_amount: number | string
+  paid_amount?: number | string
+  item_count?: number
+  fee_types?: string[]
+  doctor_name?: string | null
+  latest_pay_type?: string | null
   latest_time: string
   has_unpaid: boolean
   has_arrears: boolean
   has_held: boolean
+  has_history?: boolean
   has_fee: boolean
 }
 export interface FeeLine {
   line_id?: number
   kind?: 'drug_item' | 'examination' | 'fee'
+  category?: string
   name: string
   detail?: string
+  remark?: string
   quantity: number | string
   unit: string
   unit_price: number | string
@@ -60,9 +68,11 @@ export interface PatientFeeDetail {
     id: number
     doctor_name?: string
     department_name?: string
+    diagnosis?: string | null
     visit_time: string
   } | null
   fee_groups: FeeGroup[]
+  category_summary?: Array<{ type: string; count: number; amount: number }>
   fee_policy: { cashier_item_price_edit: boolean; arrears_enabled: boolean }
   total_amount: number | string
   unpaid_amount: number | string

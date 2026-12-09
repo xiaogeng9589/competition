@@ -119,7 +119,7 @@ class DashboardService
         );
 
         return [
-            'clinic_name' => $clinic?->name ?? '桂诊云诊所',
+            'clinic_name' => $clinic?->name ?? '桂诊云诊所管家',
             'updated_at' => now()->format('H:i:s'),
             'kpis' => [
                 'today_registers' => $todayRegisters,

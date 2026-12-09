@@ -87,10 +87,11 @@
             <ElButton
               v-auth="'REGISTER_CREATE'"
               type="primary"
-              class="quick-register-btn"
+              size="small"
+              v-ripple
               @click="showDialog('add')"
             >
-              <ArtSvgIcon icon="ri:add-line" />
+              <ArtSvgIcon icon="ri:add-line" class="mr-1" />
               {{ t('registerWorkbench.register') }}
             </ElButton>
           </div>
@@ -739,6 +740,17 @@
     )
   }
   const selectDate = (date: string) => {
+    const summary = calendarSummaryDays.value[date]
+    const appointmentCount = summary?.appointment_count || 0
+    const totalCount = summary?.total || 0
+    const walkInCount = Math.max(0, totalCount - appointmentCount)
+
+    if (serviceType.value === 'register' && walkInCount === 0 && appointmentCount > 0) {
+      serviceType.value = 'appointment'
+    } else if (serviceType.value === 'appointment' && appointmentCount === 0 && walkInCount > 0) {
+      serviceType.value = 'register'
+    }
+
     selectedDate.value = date
     calendarCursor.value = new Date(`${date}T00:00:00`)
     applyFilters()
@@ -1131,42 +1143,13 @@
       gap: 2px;
     }
 
-    strong {
+    > div > strong {
       font-size: 14px;
     }
 
-    span {
+    > div > span {
       font-size: 11px;
       color: var(--el-text-color-secondary);
-    }
-
-    :deep(.quick-register-btn) {
-      height: 36px;
-      padding: 0 18px;
-      font-size: 13px;
-      font-weight: 600;
-      letter-spacing: 0.02em;
-      background: linear-gradient(
-        135deg,
-        var(--el-color-primary) 0%,
-        color-mix(in srgb, var(--el-color-primary) 78%, #60a5fa) 100%
-      );
-      border: 0;
-      border-radius: 10px;
-      box-shadow: 0 4px 12px color-mix(in srgb, var(--el-color-primary) 30%, transparent);
-      transition:
-        transform 0.16s ease,
-        box-shadow 0.16s ease;
-
-      &:hover {
-        box-shadow: 0 6px 16px color-mix(in srgb, var(--el-color-primary) 38%, transparent);
-        transform: translateY(-1px);
-      }
-
-      .art-svg-icon {
-        margin-right: 4px;
-        font-size: 15px;
-      }
     }
   }
 
@@ -1386,7 +1369,7 @@
   .view-switch {
     display: flex;
     padding: 3px;
-    background: var(--el-fill-color-light);
+    background: var(--el-fill-color);
     border: 1px solid var(--el-border-color-lighter);
     border-radius: 9px;
 
@@ -1405,15 +1388,17 @@
         color 0.18s ease,
         background-color 0.18s ease,
         box-shadow 0.18s ease;
+
+      &:hover:not(.is-active) {
+        color: var(--el-text-color-primary);
+      }
     }
 
     button.is-active {
       font-weight: 600;
       color: var(--el-color-primary);
-      background: color-mix(in srgb, var(--el-color-primary) 12%, var(--el-bg-color));
-      box-shadow:
-        inset 0 0 0 1px color-mix(in srgb, var(--el-color-primary) 26%, transparent),
-        0 1px 4px color-mix(in srgb, var(--el-color-primary) 16%, transparent);
+      background: var(--el-bg-color);
+      box-shadow: 0 1px 3px rgb(15 23 42 / 8%);
     }
   }
 

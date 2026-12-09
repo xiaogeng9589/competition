@@ -63,7 +63,17 @@ class SubscriptionManagementController extends Controller
         if (! empty($data['plan_id'])) {
             $query->whereHas('subscription', fn ($q) => $q->whereIn('plan_version_id', DB::table('platform_plan_versions')->where('plan_id', $data['plan_id'])->select('id')));
         }
-        $items = $query->orderByDesc('id')->paginate($data['size'] ?? 20);
+        $sort = $request->input('sort');
+        if ($sort === 'expires_asc') {
+            $query->leftJoin('organization_subscriptions as sub_sort', 'sub_sort.organization_id', '=', 'organizations.id')
+                ->select('organizations.*')
+                ->orderByRaw('CASE WHEN sub_sort.expires_at IS NULL THEN 1 ELSE 0 END ASC')
+                ->orderBy('sub_sort.expires_at', 'asc')
+                ->orderByDesc('organizations.id');
+        } else {
+            $query->orderByDesc('id');
+        }
+        $items = $query->paginate($data['size'] ?? 20);
         $items->setCollection($items->getCollection()->map(fn ($organization) => $this->service->organizationRow($organization)));
 
         return $this->paginateData($items);
@@ -71,19 +81,119 @@ class SubscriptionManagementController extends Controller
 
     public function summary(): JsonResponse
     {
+        $now = now();
         $subscriptions = OrganizationSubscription::query()->whereHas('organization');
-        $active = (clone $subscriptions)->where('status', 1)->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
-            ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()));
+        $active = (clone $subscriptions)->where('status', 1)->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now))
+            ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', $now));
+
+        $totalOrgs = Organization::count();
+        $activeCount = (clone $active)->where('source', '!=', 'trial')->count();
+        $trialCount = (clone $active)->where('source', 'trial')->count();
+        $expiredCount = (clone $subscriptions)->where('status', 1)->where('expires_at', '<=', $now)->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', $now))->count();
+        $scheduledCount = (clone $subscriptions)->where('status', 1)->where('starts_at', '>', $now)->count();
+        $pausedCount = (clone $subscriptions)->where('status', 0)->count();
+        $unopenedCount = Organization::whereDoesntHave('subscription')->count();
+        $expiring7 = (clone $active)->whereBetween('expires_at', [$now, $now->copy()->addDays(7)])->count();
+        $expiring30 = (clone $active)->whereBetween('expires_at', [$now, $now->copy()->addDays(30)])->count();
+        $expiring90 = (clone $active)->whereBetween('expires_at', [$now, $now->copy()->addDays(90)])->count();
+        $readOnlyCount = Organization::where('service_status', 'read_only')->count();
+        $pendingApplications = \App\Models\Organization\ClinicRegistrationApplication::where('status', 0)->count();
+
+        // 商业与工单汇总（用于工作台驾驶舱实时指标）
+        $pendingTickets = DB::table('platform_support_tickets')->whereNull('deleted_at')->whereIn('status', ['open', 'processing'])->count();
+        $pendingUpgrades = DB::table('platform_upgrade_requests')->whereNull('deleted_at')->where('status', 'pending')->count();
+        $pendingInvoices = DB::table('platform_invoices')->whereNull('deleted_at')->whereIn('status', ['pending', 'issuing'])->count();
+        $pendingOrders = DB::table('platform_orders')->whereNull('deleted_at')->where('status', 'pending')->count();
+        $paidOrdersCount = DB::table('platform_orders')->whereNull('deleted_at')->where('status', 'paid')->count();
+        $totalPaidCents = (int) DB::table('platform_orders')->whereNull('deleted_at')->where('status', 'paid')->sum('payable_amount_cents');
+        $monthPaidCents = (int) DB::table('platform_orders')->whereNull('deleted_at')->where('status', 'paid')
+            ->where('paid_at', '>=', $now->copy()->startOfMonth())->sum('payable_amount_cents');
+        $activePlansCount = PlatformPlan::where('status', 1)->count();
+
+        // 套餐分布统计
+        $planDistribution = DB::table('organization_subscriptions as subs')
+            ->join('organizations as orgs', 'orgs.id', '=', 'subs.organization_id')
+            ->leftJoin('platform_plan_versions as pv', 'pv.id', '=', 'subs.plan_version_id')
+            ->leftJoin('platform_plans as pp', 'pp.id', '=', 'pv.plan_id')
+            ->leftJoin('clinic_editions as ed', 'ed.id', '=', 'subs.edition_id')
+            ->whereNull('orgs.deleted_at')
+            ->whereNull('subs.deleted_at')
+            ->selectRaw("COALESCE(pp.name, ed.name, '历史授权') as plan_name, COUNT(*) as count")
+            ->groupByRaw("COALESCE(pp.name, ed.name, '历史授权')")
+            ->orderByDesc('count')
+            ->get()
+            ->map(fn ($row) => ['name' => $row->plan_name, 'value' => (int) $row->count])
+            ->values();
+
+        // 近 6 个月平台运营趋势（营收与授权活跃度）
+        $monthlyTrend = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $monthStart = $now->copy()->subMonthsNoOverflow($i)->startOfMonth();
+            $monthEnd = $monthStart->copy()->endOfMonth();
+            $revenueCents = (int) DB::table('platform_orders')
+                ->whereNull('deleted_at')
+                ->where('status', 'paid')
+                ->whereBetween('paid_at', [$monthStart, $monthEnd])
+                ->sum('payable_amount_cents');
+            $eventsCount = DB::table('platform_subscription_events')
+                ->whereBetween('created_at', [$monthStart, $monthEnd])
+                ->count();
+            $monthlyTrend[] = [
+                'label' => $monthStart->format('Y-m'),
+                'short_label' => $monthStart->format('n月'),
+                'revenue_yuan' => round($revenueCents / 100, 2),
+                'events_count' => $eventsCount,
+            ];
+        }
+
+        // 最近 8 条授权与运营事件
+        $recentEvents = DB::table('platform_subscription_events as events')
+            ->leftJoin('organizations', 'organizations.id', '=', 'events.organization_id')
+            ->leftJoin('clinic_infos as clinics', 'clinics.id', '=', 'organizations.primary_clinic_id')
+            ->leftJoin('users', 'users.id', '=', 'events.actor_id')
+            ->select([
+                'events.id',
+                'events.organization_id',
+                DB::raw("COALESCE(clinics.name, organizations.name, '套餐配置') as organization_name"),
+                'users.real_name as actor_name',
+                'events.event_type',
+                'events.reason',
+                'events.created_at',
+            ])
+            ->orderByDesc('events.id')
+            ->limit(8)
+            ->get();
 
         return $this->success('订阅概览', [
-            'total' => Organization::count(), 'active' => (clone $active)->where('source', '!=', 'trial')->count(),
-            'trial' => (clone $active)->where('source', 'trial')->count(),
-            'expired' => (clone $subscriptions)->where('status', 1)->where('expires_at', '<=', now())->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))->count(),
-            'expiring_7' => (clone $active)->whereBetween('expires_at', [now(), now()->addDays(7)])->count(),
-            'expiring_30' => (clone $active)->whereBetween('expires_at', [now(), now()->addDays(30)])->count(),
-            'paused' => (clone $subscriptions)->where('status', 0)->count(),
-            'read_only' => Organization::where('service_status', 'read_only')->count(),
-            'pending_applications' => \App\Models\Organization\ClinicRegistrationApplication::where('status', 0)->count(),
+            'total' => $totalOrgs,
+            'active' => $activeCount,
+            'trial' => $trialCount,
+            'expired' => $expiredCount,
+            'scheduled' => $scheduledCount,
+            'unopened' => $unopenedCount,
+            'expiring_7' => $expiring7,
+            'expiring_30' => $expiring30,
+            'expiring_90' => $expiring90,
+            'paused' => $pausedCount,
+            'read_only' => $readOnlyCount,
+            'pending_applications' => $pendingApplications,
+            'active_plans' => $activePlansCount,
+            'revenue' => [
+                'total_paid_cents' => $totalPaidCents,
+                'month_paid_cents' => $monthPaidCents,
+                'paid_orders_count' => $paidOrdersCount,
+                'pending_orders_count' => $pendingOrders,
+            ],
+            'pending' => [
+                'applications' => $pendingApplications,
+                'tickets' => $pendingTickets,
+                'upgrades' => $pendingUpgrades,
+                'invoices' => $pendingInvoices,
+                'orders' => $pendingOrders,
+            ],
+            'plan_distribution' => $planDistribution,
+            'monthly_trend' => $monthlyTrend,
+            'recent_events' => $recentEvents,
         ]);
     }
 
@@ -123,8 +233,26 @@ class SubscriptionManagementController extends Controller
 
     public function plans(): JsonResponse
     {
+        $countsByPlan = DB::table('organization_subscriptions as subs')
+            ->join('organizations as orgs', 'orgs.id', '=', 'subs.organization_id')
+            ->join('platform_plan_versions as pv', 'pv.id', '=', 'subs.plan_version_id')
+            ->whereNull('orgs.deleted_at')
+            ->whereNull('subs.deleted_at')
+            ->selectRaw('pv.plan_id, COUNT(*) as cnt')
+            ->groupBy('pv.plan_id')
+            ->pluck('cnt', 'plan_id');
+
+        $list = PlatformPlan::with(['versions' => fn ($q) => $q->orderByDesc('version'), 'edition:id,code,name'])
+            ->orderBy('id')
+            ->get()
+            ->map(function (PlatformPlan $plan) use ($countsByPlan) {
+                $plan->setAttribute('subscribers_count', (int) ($countsByPlan[$plan->id] ?? 0));
+
+                return $plan;
+            });
+
         return $this->success('套餐与功能', [
-            'list' => PlatformPlan::with(['versions' => fn ($q) => $q->orderByDesc('version'), 'edition:id,code,name'])->orderBy('id')->get(),
+            'list' => $list,
             'features' => ClinicFeature::where('status', 1)->where('workspace_type', '!=', 'platform')->where('code', '!=', 'MULTI_CLINIC')->get(['id', 'code', 'name']),
             'required_features' => SubscriptionManagementService::REQUIRED_FEATURES,
         ]);

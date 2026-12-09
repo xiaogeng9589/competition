@@ -17,12 +17,12 @@
     "navigationBarTitleText": "",
     "navigationBarBackgroundColor": "#ffffff",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#f5f6f4",
+    "backgroundColor": "#f2f5fb",
     "backgroundTextStyle": "dark"
   },
   "tabBar": {
-    "color": "#819087",
-    "selectedColor": "#1f6b55",
+    "color": "#8c95a8",
+    "selectedColor": "#5D87FF",
     "backgroundColor": "#ffffff",
     "borderStyle": "white",
     "list": [

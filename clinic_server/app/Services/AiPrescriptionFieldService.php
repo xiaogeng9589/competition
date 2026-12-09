@@ -39,12 +39,18 @@ final class AiPrescriptionFieldService
                 'dosage_form' => $drug->medicine?->dosage_form,
                 'archive_dosage' => $drug->medicine?->dosage,
                 'archive_dosage_unit' => $drug->medicine?->dosage_unit,
+                'default_usage' => $drug->usage ?: $drug->medicine?->default_usage,
+                'default_dosage' => $drug->dosage ?: $drug->medicine?->default_dosage,
+                'default_dosage_unit' => $drug->dosage_unit ?: $drug->medicine?->default_dosage_unit,
+                'default_frequency' => $drug->frequency ?: $drug->medicine?->default_frequency,
+                'default_days' => $drug->default_days ?: $drug->medicine?->default_days,
+                'default_remark' => $drug->remark ?: $drug->medicine?->default_remark,
                 'min_pack_unit' => $drug->min_pack_unit, 'min_pack_qty' => $drug->min_pack_qty,
                 'allowed_dosage_units' => $this->dosageUnits($drug),
                 'supports_automatic_split_conversion' => false,
             ])->all(),
             'skin_test_options_for_ai' => ['需皮试', null],
-            'usage_options' => ['口服', '含服', '外用', '贴敷', '外敷', '局部外用', '滴眼', '滴鼻', '雾化吸入', '静脉滴注', '静脉注射', '肌内注射', '皮下注射', '泵入', '煎服', '冲服'],
+            'usage_options' => ['口服', '含服', '舌下含服', '嚼服', '外用', '贴敷', '外敷', '局部外用', '滴眼', '滴鼻', '雾化吸入', '静脉滴注', '静脉注射', '肌内注射', '皮下注射', '泵入', '煎服', '冲服'],
             'field_meanings' => [
                 'dosage' => '单次剂量；中药饮片为每剂克数', 'dosage_unit' => '单次剂量单位，不能把包装单位当作剂量单位',
                 'quantity' => '按库存单位计的总数量；饮片为全部剂数的总克数',
@@ -185,7 +191,7 @@ final class AiPrescriptionFieldService
         if (preg_match('/\d+(?:\.\d+)?\s*(mg|ml|g|毫克|毫升|克)(?=\s*(?:[×xX*\/]|$))/iu', (string) $drug->spec, $match)) {
             $declared[] = $match[1];
         }
-        $units = [$drug->medicine?->dosage_unit, $drug->min_pack_unit, ...$declared, $drug->unit];
+        $units = [$drug->dosage_unit, $drug->medicine?->default_dosage_unit, $drug->medicine?->dosage_unit, $drug->min_pack_unit, ...$declared, $drug->unit];
 
         return array_values(array_unique(array_filter($units, fn ($unit) => is_string($unit) && trim($unit) !== '' && ($unit !== '盒' || $drug->min_pack_unit === '盒'))));
     }

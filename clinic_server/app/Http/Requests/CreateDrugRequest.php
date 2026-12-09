@@ -37,6 +37,12 @@ class CreateDrugRequest extends FormRequest
             'split_price' => 'nullable|numeric|min:0',
             'min_pack_qty' => 'nullable|integer|min:1',
             'min_pack_unit' => 'nullable|string|max:20',
+            'usage' => 'nullable|string|max:50',
+            'dosage' => 'nullable|string|max:30',
+            'dosage_unit' => 'nullable|string|max:20',
+            'frequency' => 'nullable|string|max:50',
+            'default_days' => 'nullable|integer|min:1|max:365',
+            'remark' => 'nullable|string|max:200',
             'medicare_code' => 'nullable|string|max:50',
             'medicare_type' => 'nullable|in:A,B,C',
         ];

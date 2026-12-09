@@ -6,8 +6,8 @@ export const platformRoutes: AppRouteRecord[] = [
     name: 'Platform',
     component: '/index/index',
     meta: {
-      title: 'menus.platform.dashboard',
-      icon: 'ri:dashboard-line',
+      title: '概览',
+      icon: 'ri:dashboard-3-line',
       workspaceTypes: ['platform']
     },
     children: [
@@ -16,8 +16,8 @@ export const platformRoutes: AppRouteRecord[] = [
         name: 'PlatformDashboard',
         component: '/platform/dashboard',
         meta: {
-          title: 'menus.platform.dashboard',
-          icon: 'ri:dashboard-line',
+          title: '平台概览',
+          icon: 'ri:dashboard-3-line',
           permission: 'PLATFORM_DASHBOARD_VIEW',
           workspaceTypes: ['platform'],
           fixedTab: true
@@ -30,7 +30,7 @@ export const platformRoutes: AppRouteRecord[] = [
     name: 'PlatformClinics',
     component: '/index/index',
     meta: {
-      title: '诊所管理',
+      title: '诊所',
       icon: 'ri:hospital-line',
       workspaceTypes: ['platform']
     },
@@ -42,6 +42,17 @@ export const platformRoutes: AppRouteRecord[] = [
         meta: {
           title: '诊所与订阅',
           icon: 'ri:hospital-line',
+          permission: 'PLATFORM_ORGANIZATIONS',
+          workspaceTypes: ['platform']
+        }
+      },
+      {
+        path: '/platform/expiry',
+        name: 'PlatformExpiry',
+        component: '/platform/expiry',
+        meta: {
+          title: '到期与续期',
+          icon: 'ri:calendar-schedule-line',
           permission: 'PLATFORM_ORGANIZATIONS',
           workspaceTypes: ['platform']
         }
@@ -76,8 +87,8 @@ export const platformRoutes: AppRouteRecord[] = [
     name: 'PlatformServices',
     component: '/index/index',
     meta: {
-      title: '套餐授权',
-      icon: 'ri:apps-2-line',
+      title: '套餐',
+      icon: 'ri:vip-crown-2-line',
       workspaceTypes: ['platform']
     },
     children: [
@@ -91,27 +102,85 @@ export const platformRoutes: AppRouteRecord[] = [
           permission: 'PLATFORM_PLAN_MANAGE',
           workspaceTypes: ['platform']
         }
+      }
+    ]
+  },
+  {
+    path: '/platform-commercial',
+    name: 'PlatformCommercialRoot',
+    component: '/index/index',
+    meta: {
+      title: '商业',
+      icon: 'ri:exchange-cny-line',
+      workspaceTypes: ['platform']
+    },
+    children: [
+      {
+        path: '/platform/commercial/orders',
+        name: 'PlatformCommercialOrders',
+        component: '/platform/commercial/orders',
+        meta: {
+          title: '订单与财务',
+          icon: 'ri:bill-line',
+          permission: 'PLATFORM_ORDER_VIEW',
+          workspaceTypes: ['platform']
+        }
       },
       {
-        path: '/platform/expiry',
-        name: 'PlatformExpiry',
-        component: '/platform/subscriptions',
+        path: '/platform/commercial/growth',
+        name: 'PlatformCommercialGrowth',
+        component: '/platform/commercial/growth',
         meta: {
-          title: '到期与续期',
-          icon: 'ri:calendar-check-line',
-          permission: 'PLATFORM_ORGANIZATIONS',
+          title: '升级与营销',
+          icon: 'ri:coupon-3-line',
+          permission: 'PLATFORM_COUPON_MANAGE',
           workspaceTypes: ['platform']
         }
       }
     ]
   },
   {
-    path: '/platform-audit',
-    name: 'PlatformAudit',
+    path: '/platform-service',
+    name: 'PlatformServiceDesk',
     component: '/index/index',
     meta: {
-      title: '授权审计',
-      icon: 'ri:history-line',
+      title: '服务',
+      icon: 'ri:customer-service-2-line',
+      workspaceTypes: ['platform']
+    },
+    children: [
+      {
+        path: '/platform/tickets',
+        name: 'PlatformTickets',
+        component: '/platform/tickets',
+        meta: {
+          title: '客户工单',
+          icon: 'ri:question-answer-line',
+          permission: 'PLATFORM_TICKET_MANAGE',
+          workspaceTypes: ['platform']
+        }
+      },
+      {
+        path: '/notification/push',
+        name: 'NotificationPush',
+        component: '/system/notification',
+        meta: {
+          title: '通知与公告',
+          icon: 'ri:megaphone-line',
+          permission: 'PLATFORM_NOTIFICATION_MANAGE',
+          workspaceTypes: ['platform'],
+          keepAlive: false
+        }
+      }
+    ]
+  },
+  {
+    path: '/platform-governance',
+    name: 'PlatformGovernance',
+    component: '/index/index',
+    meta: {
+      title: '运维',
+      icon: 'ri:shield-check-line',
       workspaceTypes: ['platform']
     },
     children: [
@@ -123,6 +192,17 @@ export const platformRoutes: AppRouteRecord[] = [
           title: '授权审计',
           icon: 'ri:history-line',
           permission: 'PLATFORM_AUDIT_VIEW',
+          workspaceTypes: ['platform']
+        }
+      },
+      {
+        path: '/platform/health',
+        name: 'PlatformHealth',
+        component: '/platform/health',
+        meta: {
+          title: '系统健康',
+          icon: 'ri:heart-pulse-line',
+          permission: 'PLATFORM_SYSTEM_HEALTH',
           workspaceTypes: ['platform']
         }
       }

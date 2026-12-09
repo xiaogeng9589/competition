@@ -1,53 +1,54 @@
 <template>
   <div class="detached-handoff-stage" :class="{ 'has-chat': isChatOpen }">
-    <!-- 左板块：无边框手机截图风格的患者列表卡片 -->
+    <!-- 左板块：无硬件边框的纯手机截图风格患者列表 -->
     <section
       v-show="!isCompact || !isChatOpen"
       class="floating-panel phone-list-card"
       aria-label="患者列表"
     >
-      <header class="phone-card-header">
-        <div class="phone-title-group">
-          <strong>患者咨询</strong>
-          <span
-            v-if="handoffStore.pendingCount > 0"
-            class="pending-pill"
-            :class="{ 'is-red-card': handoffStore.hasRedCard }"
-          >
-            {{ handoffStore.hasRedCard ? '急 · ' : '' }}{{ handoffStore.pendingCount }} 待回
-          </span>
-          <span v-else class="status-sub-text">AI 自动值守</span>
+      <!-- 手机顶部状态栏（纯手机截图样式，无硬件边框与“患者咨询”标题） -->
+      <div class="phone-status-bar" aria-hidden="true">
+        <span class="phone-status-time">{{ statusBarTime }}</span>
+        <div class="phone-status-icons">
+          <ArtSvgIcon icon="ri:signal-cellular-3-fill" />
+          <ArtSvgIcon icon="ri:wifi-fill" />
+          <ArtSvgIcon icon="ri:battery-2-charge-fill" />
         </div>
-
-        <div class="header-icon-actions">
-          <ElButton
-            :icon="Refresh"
-            circle
-            size="small"
-            text
-            title="刷新列表"
-            :loading="handoffStore.listLoading"
-            @click="handoffStore.refreshList(false)"
-          />
-          <ElButton
-            :icon="Close"
-            circle
-            size="small"
-            text
-            title="关闭消息弹窗"
-            @click="emit('close')"
-          />
-        </div>
-      </header>
+      </div>
 
       <div class="list-top">
-        <ElInput
-          v-model="keyword"
-          size="small"
-          clearable
-          placeholder="搜索患者"
-          :prefix-icon="Search"
-        />
+        <div class="phone-search-row">
+          <ElInput
+            v-model="keyword"
+            class="phone-search-input"
+            size="small"
+            clearable
+            placeholder="搜索患者"
+            :prefix-icon="Search"
+          />
+          <div class="phone-capsule-actions">
+            <button
+              type="button"
+              class="capsule-btn"
+              title="刷新列表"
+              aria-label="刷新列表"
+              :disabled="handoffStore.listLoading"
+              @click="handoffStore.refreshList(false)"
+            >
+              <ArtSvgIcon icon="ri:refresh-line" :class="{ 'is-spinning': handoffStore.listLoading }" />
+            </button>
+            <span class="capsule-divider" aria-hidden="true" />
+            <button
+              type="button"
+              class="capsule-btn"
+              title="关闭消息弹窗"
+              aria-label="关闭消息弹窗"
+              @click="emit('close')"
+            >
+              <ArtSvgIcon icon="ri:close-line" />
+            </button>
+          </div>
+        </div>
         <div class="filter-pills">
           <button
             v-for="tab in filterTabs"
@@ -103,6 +104,11 @@
           description="暂无患者咨询"
         />
       </ElScrollbar>
+
+      <!-- 手机底部 Home 指示条 -->
+      <div class="phone-home-indicator" aria-hidden="true">
+        <span />
+      </div>
     </section>
 
     <!-- 右板块：分离弹出的独立对话卡片 -->
@@ -271,7 +277,7 @@
 <script setup lang="ts">
   import { computed, nextTick, ref, watch } from 'vue'
   import { ElMessage, type ScrollbarInstance } from 'element-plus'
-  import { Close, Refresh, Search } from '@element-plus/icons-vue'
+  import { Close, Search } from '@element-plus/icons-vue'
   import { usePatientHandoffStore } from '@/store/modules/patientHandoff'
   import { useUserStore } from '@/store/modules/user'
   import baichuanLogo from '@/assets/images/baichuan-logo.png'
@@ -292,6 +298,11 @@
   const keyword = ref('')
   const statusFilter = ref<'all' | 'pending' | 'ai'>('all')
   const draftGenerating = ref(false)
+  const formatStatusBarTime = () => {
+    const now = new Date()
+    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
+  }
+  const statusBarTime = ref(formatStatusBarTime())
 
   const isChatOpen = computed(() => handoffStore.activeSessionId !== null)
 
@@ -483,72 +494,133 @@
       0 4px 16px rgb(15 23 42 / 8%);
   }
 
-  /* 左侧：无硬件边框的手机截图比例患者列表 */
+  /* 左侧：无硬件边框的纯手机截图比例患者列表 */
   .phone-list-card {
     flex-shrink: 0;
-    width: min(352px, 92vw);
+    width: min(360px, 92vw);
+    border: 0;
+    border-radius: 28px;
   }
 
-  .phone-card-header {
+  .phone-status-bar {
     display: flex;
     flex-shrink: 0;
     align-items: center;
     justify-content: space-between;
-    height: 54px;
-    padding: 0 14px 0 18px;
-    border-bottom: 1px solid var(--el-border-color-lighter);
+    height: 36px;
+    padding: 6px 22px 0;
+    color: var(--el-text-color-primary);
+    user-select: none;
   }
 
-  .phone-title-group {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    min-width: 0;
-
-    strong {
-      font-size: 16px;
-      font-weight: 700;
-      letter-spacing: -0.01em;
-    }
-  }
-
-  .status-sub-text {
-    font-size: 11px;
-    color: var(--el-text-color-secondary);
-  }
-
-  .pending-pill {
-    padding: 2px 8px;
-    font-size: 11px;
+  .phone-status-time {
+    font-size: 13px;
     font-weight: 600;
-    color: #d97706;
-    background: rgb(245 158 11 / 14%);
-    border-radius: 999px;
-
-    &.is-red-card {
-      color: #fff;
-      background: #ef4444;
-    }
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.01em;
   }
 
-  .header-icon-actions {
-    display: flex;
-    gap: 2px;
+  .phone-status-icons {
+    display: inline-flex;
+    gap: 5px;
     align-items: center;
+    font-size: 14px;
   }
 
   .list-top {
     display: flex;
     flex-direction: column;
     gap: 10px;
-    padding: 12px 14px 10px;
+    padding: 10px 16px 12px;
     border-bottom: 1px solid var(--el-border-color-extra-light);
+  }
+
+  .phone-search-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .phone-search-input {
+    flex: 1;
+    min-width: 0;
+
+    :deep(.el-input__wrapper) {
+      height: 32px;
+      padding: 0 11px;
+      background: var(--el-fill-color-light);
+      border-radius: 999px;
+      box-shadow: none;
+    }
+  }
+
+  .phone-capsule-actions {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    height: 30px;
+    padding: 0 4px;
+    background: var(--el-fill-color-light);
+    border: 1px solid var(--el-border-color-lighter);
+    border-radius: 999px;
+  }
+
+  .capsule-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 24px;
+    padding: 0;
+    font-size: 15px;
+    color: var(--el-text-color-regular);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 999px;
+    transition:
+      color 0.16s ease,
+      background-color 0.16s ease;
+
+    &:hover:not(:disabled) {
+      color: var(--el-color-primary);
+      background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+    }
+
+    &:disabled {
+      cursor: not-allowed;
+      opacity: 0.5;
+    }
+  }
+
+  .capsule-divider {
+    width: 1px;
+    height: 12px;
+    margin: 0 2px;
+    background: var(--el-border-color-lighter);
+  }
+
+  .is-spinning {
+    animation: phone-spin 0.9s linear infinite;
+  }
+
+  @keyframes phone-spin {
+    from {
+      transform: rotate(0deg);
+    }
+
+    to {
+      transform: rotate(360deg);
+    }
   }
 
   .filter-pills {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
-    gap: 6px;
+    gap: 3px;
+    padding: 3px;
+    background: var(--el-fill-color);
+    border-radius: 10px;
   }
 
   .filter-pill {
@@ -556,15 +628,30 @@
     font-size: 12px;
     color: var(--el-text-color-secondary);
     cursor: pointer;
-    background: var(--el-fill-color-light);
+    background: transparent;
     border: 0;
-    border-radius: 9px;
+    border-radius: 8px;
     transition: all 0.15s ease;
 
     &.is-active {
       font-weight: 600;
       color: var(--el-color-primary);
-      background: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+      background: var(--el-bg-color);
+      box-shadow: 0 1px 3px rgb(15 23 42 / 8%);
+    }
+  }
+
+  .phone-home-indicator {
+    display: flex;
+    flex-shrink: 0;
+    justify-content: center;
+    padding: 8px 0 10px;
+
+    span {
+      width: 112px;
+      height: 4px;
+      background: color-mix(in srgb, var(--el-text-color-primary) 20%, transparent);
+      border-radius: 999px;
     }
   }
 

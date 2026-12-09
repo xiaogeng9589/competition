@@ -40,9 +40,12 @@
         0
       ) / 100
   )
-  const results = computed(() =>
-    catalog.value.filter((item) => item.name.includes(keyword.value.trim()))
-  )
+  const results = computed(() => {
+    const addedIds = new Set(items.value.map((line) => line.id))
+    return catalog.value
+      .filter((item) => item.name.includes(keyword.value.trim()))
+      .sort((a, b) => Number(addedIds.has(a.id)) - Number(addedIds.has(b.id)))
+  })
   const frequencies = ['1日1次', '1日2次', '1日3次', '隔日1次', '每周1次', '按需']
   const locked = (item: ClinicServiceLine) => props.readonly || !!item.feeId
   async function loadCatalog() {
@@ -99,7 +102,10 @@
       return void ElMessage.warning(`最多添加 ${maxItems.value} 个项目`)
     if (items.value.some((line) => line.id === item.id))
       return void ElMessage.info('已添加该项目，请调整次数')
-    items.value = [...items.value, { ...item, quantity: 1, frequency: '1日1次', remark: '' }]
+    items.value = [
+      ...items.value,
+      { ...item, quantity: 1, frequency: '1日1次', days: 1, remark: '' }
+    ]
     keyword.value = ''
     showResults.value = false
   }
@@ -392,11 +398,25 @@
     margin-left: auto;
   }
 
-  .service-icon-button {
-    min-width: 26px;
-    padding: 4px;
+  :deep(.el-button.service-icon-button) {
+    width: 28px;
+    height: 28px;
+    min-width: 28px;
+    padding: 0;
     margin-left: 0;
     color: var(--el-text-color-secondary);
+    border-color: transparent;
+    border-radius: 50%;
+    transition:
+      color 0.18s ease,
+      background-color 0.18s ease;
+
+    &:not(.is-disabled):hover,
+    &:not(.is-disabled):focus-visible {
+      color: var(--el-color-primary);
+      background-color: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+      border-color: transparent;
+    }
   }
 
   .service-row {

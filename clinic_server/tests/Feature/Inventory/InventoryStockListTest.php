@@ -109,3 +109,66 @@ test('stock detail edits synchronize drug fields without changing balances units
     $this->withHeaders($fixture['headers'])->putJson($url, ['allow_split_sale' => true, 'split_price' => null])->assertUnprocessable();
     $this->withHeaders($fixture['headers'])->getJson('/api/inventory/items/999999999/detail')->assertNotFound();
 });
+
+test('stock list prioritizes problematic inventory before normal and disabled items', function () {
+    $user = User::whereHas('role', fn ($q) => $q->where('code', 'DOCTOR_ADMIN'))->firstOrFail();
+    Sanctum::actingAs($user);
+    $clinicId = $user->clinic_id;
+    $headers = ['X-Workspace-Type' => 'clinic', 'X-Workspace-Id' => (string) $clinicId];
+    $warehouse = DB::table('warehouses')->insertGetId([
+        'clinic_id' => $clinicId, 'code' => 'PRIO-'.uniqid(), 'name' => '优先级测试仓库',
+    ]);
+
+    $createStock = function (string $suffix, bool $enabled, float $available, float $frozen, ?string $expiry, float $warning = 10) use ($clinicId, $warehouse): int {
+        $itemId = DB::table('inventory_items')->insertGetId([
+            'clinic_id' => $clinicId, 'item_type' => 'consumable', 'item_code' => 'PRIO-'.uniqid(),
+            'name' => 'STOCK-PRIO-'.$suffix, 'minimum_unit' => '盒', 'warning_quantity' => $warning, 'enabled' => $enabled,
+        ]);
+        if ($available > 0 || $frozen > 0 || $expiry !== null) {
+            $batchId = DB::table('inventory_batches')->insertGetId([
+                'clinic_id' => $clinicId, 'inventory_item_id' => $itemId, 'warehouse_id' => $warehouse,
+                'batch_no' => 'B-'.$suffix, 'unit_cost' => 5, 'expiry_date' => $expiry,
+                'quality_status' => 'qualified', 'is_frozen' => false,
+            ]);
+            DB::table('inventory_balances')->insert([
+                'clinic_id' => $clinicId, 'inventory_item_id' => $itemId, 'warehouse_id' => $warehouse, 'batch_id' => $batchId,
+                'available_qty' => $available, 'reserved_qty' => 0, 'frozen_qty' => $frozen,
+            ]);
+        }
+
+        return $itemId;
+    };
+
+    // Insert in reverse/mixed order so higher IDs would normally appear first under id DESC.
+    $expiredEarly = $createStock('EXPIRED-EARLY', true, 50, 0, now()->subDays(10)->toDateString());
+    $expiredLate = $createStock('EXPIRED-LATE', true, 50, 0, now()->subDays(2)->toDateString());
+    $outOfStock = $createStock('OUT-OF-STOCK', true, 0, 0, null);
+    $lowStockLower = $createStock('LOW-1', true, 2, 0, now()->addYear()->toDateString());
+    $lowStockHigher = $createStock('LOW-2', true, 4, 0, now()->addYear()->toDateString());
+    $nearExpiry = $createStock('NEAR-EXPIRY', true, 50, 0, now()->addDays(15)->toDateString());
+    $frozenItem = $createStock('FROZEN', true, 50, 3, now()->addYear()->toDateString());
+    $normalOld = $createStock('NORMAL-OLD', true, 50, 0, now()->addYear()->toDateString());
+    $normalNew = $createStock('NORMAL-NEW', true, 50, 0, now()->addYear()->toDateString());
+    $disabledNormal = $createStock('DISABLED-NORMAL', false, 50, 0, now()->addYear()->toDateString());
+    $disabledExpired = $createStock('DISABLED-EXPIRED', false, 50, 0, now()->subDays(5)->toDateString());
+
+    $ids = collect(
+        $this->withHeaders($headers)->getJson('/api/inventory/stocks?keyword=STOCK-PRIO-&size=20')
+            ->assertOk()
+            ->json('data.list')
+    )->pluck('id')->all();
+
+    expect($ids)->toBe([
+        $expiredEarly,
+        $expiredLate,
+        $outOfStock,
+        $lowStockLower,
+        $lowStockHigher,
+        $nearExpiry,
+        $frozenItem,
+        $normalNew,
+        $normalOld,
+        $disabledExpired,
+        $disabledNormal,
+    ]);
+});

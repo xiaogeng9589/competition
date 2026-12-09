@@ -120,7 +120,7 @@
         font-size: 15px;
         font-weight: 700;
         font-variant-numeric: tabular-nums;
-        color: #10b981;
+        color: var(--el-text-color-primary);
       }
     }
   }

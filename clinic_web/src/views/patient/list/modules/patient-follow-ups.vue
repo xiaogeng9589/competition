@@ -179,6 +179,8 @@
       v-model="dialogVisible"
       :title="completing ? '登记随访结果' : '新增随访计划'"
       width="min(480px, 92vw)"
+      append-to-body
+      align-center
       :close-on-click-modal="!saving"
       :close-on-press-escape="!saving"
       :show-close="!saving"

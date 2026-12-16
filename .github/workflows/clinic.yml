@@ -13,10 +13,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - name: Build web
@@ -29,7 +29,8 @@ jobs:
           cp .env.example .env
           npm install -g pnpm@10
           pnpm install --frozen-lockfile
-          pnpm build
+          pnpm exec vite build
+          pnpm exec vue-tsc --noEmit
       - name: Install PHP dependencies
         run: |
           docker run --rm -v "$PWD/clinic_server:/app" -w /app composer:2.8 install --no-dev --no-interaction --no-plugins --no-scripts --prefer-dist --optimize-autoloader --ignore-platform-reqs

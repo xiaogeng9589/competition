@@ -20,7 +20,7 @@
           </view>
           <text class="doctor-sub">{{simpleStatus}}</text>
         </view>
-        <view wx:if="{{sessionStatus === 'ai' || sessionStatus === 'resolved'}}" class="handoff-pill" bindtap="handoff">找{{doctorName}}</view>
+        <view wx:if="{{sessionStatus === 'ai' || sessionStatus === 'resolved'}}" class="handoff-pill" bindtap="handoff">转医生</view>
       </view>
       <view class="doctor-disclaimer">
         温馨提示：AI 轻问诊仅作日常健康参考与分诊建议，如遇急重症请及时线下就医。
@@ -97,7 +97,7 @@
           <view class="msg-bubble {{item.is_red_card ? 'is-red-card' : ''}}">
             <text class="msg-content">{{item.content}}</text>
             <view wx:if="{{item.is_red_card && clinicPhone}}" class="red-card-call" bindtap="callClinic">
-              紧急拨打诊所电话：{{clinicPhone}}
+              紧急致电 {{clinicPhone}}
             </view>
           </view>
         </view>

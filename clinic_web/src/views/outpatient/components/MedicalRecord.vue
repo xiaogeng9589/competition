@@ -4748,6 +4748,7 @@
       .medical-record-card,
       .prescription-card,
       .advice-card {
+        --editable-table-inner-radius: max(0px, calc(var(--custom-radius) - 5px));
         flex-shrink: 0;
         overflow: hidden;
 
@@ -4797,9 +4798,15 @@
 
             &:last-child {
               border-bottom: none;
-            }
 
-            // 过敏史高亮样式（仅当有数据时）
+              .row-label {
+                border-bottom-left-radius: var(--editable-table-inner-radius);
+              }
+
+              .row-content {
+                border-bottom-right-radius: var(--editable-table-inner-radius);
+              }
+            }
             &.allergy-highlight {
               background-color: var(--el-color-warning-light-9);
 
@@ -5317,8 +5324,26 @@
             border-bottom: 1px solid var(--el-border-color-lighter);
             min-height: 48px;
 
+            &:first-child {
+              .row-label {
+                border-top-left-radius: var(--editable-table-inner-radius);
+              }
+
+              .row-content {
+                border-top-right-radius: var(--editable-table-inner-radius);
+              }
+            }
+
             &:last-child {
               border-bottom: none;
+
+              .row-label {
+                border-bottom-left-radius: var(--editable-table-inner-radius);
+              }
+
+              .row-content {
+                border-bottom-right-radius: var(--editable-table-inner-radius);
+              }
             }
 
             .row-label {

@@ -18,7 +18,7 @@
       </block>
     </view>
     <view wx:if="{{profile}}" class="profile-edit-pill" hover-class="btn-hover" bindtap="editProfile">
-      <text>编辑档案</text>
+      <text>编辑</text>
     </view>
     <view
       wx:elif="{{!loading}}"
@@ -32,7 +32,7 @@
   <view wx:if="{{profile}}" class="card">
     <view class="section-head" style="margin-top: 0">
       <text class="section-title">健康概览</text>
-      <text class="section-action" bindtap="editProfile">完善资料 ›</text>
+      <text class="section-action" bindtap="editProfile">完善 ›</text>
     </view>
     <view class="health-tiles">
       <view class="health-tile">
@@ -66,7 +66,7 @@
     <view class="menu-item" hover-class="btn-hover" bindtap="openAiDoctor">
       <view class="menu-left">
         <view class="menu-icon tone-orange">问</view>
-        <text class="menu-title">AI 轻问诊</text>
+        <text class="menu-title">AI 问诊</text>
       </view>
       <view class="menu-right">
         <text class="tag tag-warn">免费</text>
@@ -108,7 +108,7 @@
     <view class="menu-item" hover-class="btn-hover" bindtap="privacy">
       <view class="menu-left">
         <view class="menu-icon tone-gray">隐</view>
-        <text class="menu-title">隐私与说明</text>
+        <text class="menu-title">隐私说明</text>
       </view>
       <view class="menu-right">
         <text class="list-arrow">›</text>

@@ -6,6 +6,6 @@
   <view class="summary">{{item.content}}</view>
   <view class="card-foot">
     <text class="muted">{{item.dateLabel}}</text>
-    <text class="section-action">{{item.reply ? '诊所已回复 ›' : '查看详情 ›'}}</text>
+    <text class="section-action">{{item.reply ? '已回复 ›' : '详情 ›'}}</text>
   </view>
 </view>

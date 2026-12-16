@@ -37,7 +37,7 @@
       <view class="hero-scrim" bindtap="openClinicDetail"></view>
       <view class="hero-top-bar">
         <view class="hero-photo-tag">{{photos[currentPhoto].label}}</view>
-        <view class="hero-detail-pill" bindtap="openClinicDetail">诊所环境 ›</view>
+        <view class="hero-detail-pill" bindtap="openClinicDetail">环境 ›</view>
       </view>
       <view class="hero-bottom-bar" bindtap="openClinicDetail">
         <view class="hero-clinic-info">
@@ -58,7 +58,7 @@
     <view wx:else class="hero-empty" bindtap="openClinicDetail">
       <view class="hero-empty-top">
         <view class="hero-empty-badge">{{clinicInitial}}</view>
-        <view class="hero-detail-pill is-light">诊所详情 ›</view>
+        <view class="hero-detail-pill is-light">详情 ›</view>
       </view>
       <view class="hero-empty-body">
         <text class="hero-empty-name ellipsis">{{clinic ? (clinic.short_name || clinic.name) : '诊所服务'}}</text>
@@ -83,7 +83,7 @@
       <view class="queue-dot"></view>
       <text class="queue-strip-text ellipsis">登录查看我的候诊提醒、挂号与诊后医嘱</text>
     </view>
-    <view class="queue-strip-pill">去登录</view>
+    <view class="queue-strip-pill">登录</view>
   </view>
 
   <view wx:elif="{{activeQueue}}" class="queue-strip" hover-class="btn-hover" bindtap="visits">
@@ -107,7 +107,7 @@
       <view class="queue-dot"></view>
       <text class="queue-strip-text ellipsis">当前暂无待就诊挂号 · 在线选医免排队</text>
     </view>
-    <view class="queue-strip-pill">立即挂号</view>
+    <view class="queue-strip-pill">去挂号</view>
   </view>
 
   <!-- 4. Bento 核心双列入口 -->
@@ -120,7 +120,7 @@
           <text class="bento-primary-title">预约挂号</text>
           <text class="bento-primary-arrow">›</text>
         </view>
-        <text class="bento-primary-sub">极速选医 · 免排队</text>
+        <text class="bento-primary-sub">选医免排队</text>
       </view>
     </view>
 
@@ -129,12 +129,12 @@
         <view class="bento-sub-glow"></view>
         <view class="bento-sub-info">
           <view class="bento-sub-title-row">
-            <text class="bento-sub-title">AI 轻问诊</text>
+            <text class="bento-sub-title">AI 问诊</text>
             <text class="bento-free-pill">免费</text>
           </view>
           <view class="bento-sub-desc">
             <view class="bento-online-dot"></view>
-            <text>智能分诊 · 在线答疑</text>
+            <text>分诊答疑</text>
           </view>
         </view>
         <view class="bento-sub-icon tone-orange">问</view>
@@ -146,7 +146,7 @@
             <text class="bento-sub-title">健康档案</text>
             <view wx:if="{{careCount > 0}}" class="bento-alert-dot"></view>
           </view>
-          <text class="bento-sub-desc">{{careCount > 0 ? careCount + ' 项待确认医嘱' : '就诊摘要与诊后医嘱'}}</text>
+          <text class="bento-sub-desc">{{careCount > 0 ? careCount + '项待确认' : '摘要与医嘱'}}</text>
         </view>
         <view class="bento-sub-icon tone-purple">档</view>
       </view>
@@ -160,7 +160,7 @@
         <text class="section-title">今日推荐医生</text>
         <text class="section-sub">{{onDutyCount > 0 ? onDutyCount + ' 位今日在诊' : '共 ' + doctors.length + ' 位'}}</text>
       </view>
-      <text class="section-action" bindtap="book">全部排班 ›</text>
+      <text class="section-action" bindtap="book">全部 ›</text>
     </view>
 
     <scroll-view scroll-x enhanced show-scrollbar="{{false}}" class="doctor-scroll">
@@ -230,7 +230,7 @@
   <view wx:if="{{clinic && (clinic.address || clinic.phone || scopes.length)}}" class="clinic-footer-card">
     <view class="clinic-footer-head" bindtap="openClinicDetail">
       <text class="clinic-footer-name ellipsis">{{clinic.name}}</text>
-      <text class="section-action">详情与实景 ›</text>
+      <text class="section-action">详情 ›</text>
     </view>
     <view wx:if="{{clinic.address}}" class="clinic-footer-addr ellipsis">{{clinic.address}}</view>
     <view wx:if="{{scopes.length}}" class="scope-row">

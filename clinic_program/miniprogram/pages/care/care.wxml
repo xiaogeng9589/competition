@@ -9,7 +9,7 @@
       </view>
       <view class="overview-status-pill">
         <view class="overview-status-dot"></view>
-        <text>{{profile ? '档案已建' : '去登录'}}</text>
+        <text>{{profile ? '已建档' : '登录'}}</text>
       </view>
     </view>
 
@@ -59,8 +59,8 @@
     <view class="ask-entry-left">
       <view class="ask-entry-icon">问</view>
       <view>
-        <text class="ask-entry-title">向诊所提问</text>
-        <text class="ask-entry-sub">诊后用药、复诊安排随时留言咨询</text>
+        <text class="ask-entry-title">诊后提问</text>
+        <text class="ask-entry-sub">用药复诊咨询</text>
       </view>
     </view>
     <text class="list-arrow">›</text>

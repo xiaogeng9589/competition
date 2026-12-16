@@ -3,11 +3,11 @@
 </view>
 <view wx:elif="{{error}}" class="state">
   <text>{{error}}</text>
-  <view class="btn btn-light btn-sm" hover-class="btn-hover" bindtap="retry">重新加载</view>
+  <view class="btn btn-light btn-sm" hover-class="btn-hover" bindtap="retry">重试</view>
 </view>
 <view wx:elif="{{!loggedIn}}" class="state">
   <text>登录后查看本人的就诊与服务记录</text>
-  <view class="btn btn-primary btn-sm" hover-class="btn-hover" bindtap="login">去登录</view>
+  <view class="btn btn-primary btn-sm" hover-class="btn-hover" bindtap="login">登录</view>
 </view>
 <view wx:elif="{{empty}}" class="state">
   <text>{{emptyText || '暂无记录'}}</text>

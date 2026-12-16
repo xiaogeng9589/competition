@@ -152,3 +152,33 @@ test('AI and human replies share doctor identity and retain per-message source a
   assert.deepEqual(Array.from(messages, m => m.sender_type), ['ai', 'ai', 'staff'])
   assert.match(fs.readFileSync(file + '.wxml', 'utf8'), /wx:if="{{item.sender_type === 'ai'}}" class="ai-reply-tag">AI 回复/)
 })
+
+test('simulator recovers an empty home stack once and preserves launch parameters', () => {
+  const source = ts.transpileModule(fs.readFileSync(path.join(root, 'app.ts'), 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
+  }).outputText
+  function launch(platform, path, pages) {
+    let app
+    const timers = []
+    const urls = []
+    vm.runInNewContext(source, {
+      App: options => { app = options },
+      wx: { getDeviceInfo: () => ({ platform }), reLaunch: opts => urls.push(opts.url) },
+      getCurrentPages: () => pages,
+      setTimeout: callback => timers.push(callback)
+    })
+    app.onLaunch({ path, query: { clinic_id: '3', scene: 'c=3&from=入口' } })
+    assert.ok(timers.length <= 1)
+    if (timers.length) timers.shift()()
+    assert.equal(timers.length, 0)
+    return urls
+  }
+  const home = 'pages/index/index'
+  assert.deepEqual(launch('devtools', home, []), [
+    '/' + home + '?clinic_id=3&scene=' + encodeURIComponent('c=3&from=入口')
+  ])
+  assert.deepEqual(launch('devtools', home, [{ route: home }]), [])
+  assert.deepEqual(launch('devtools', home, [{ route: 'pages/visits/visits' }]), [])
+  assert.deepEqual(launch('devtools', 'pages/register/register', []), [])
+  for (const platform of ['ios', 'android']) assert.deepEqual(launch(platform, home, []), [])
+})

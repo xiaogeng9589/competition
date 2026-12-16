@@ -2,8 +2,13 @@
   <section ref="editorElement" class="rx-editor" aria-label="开处方">
     <header v-if="!primarySectionKind" class="rx-toolbar art-card-xs">
       <strong>开处方</strong>
-      <ElButton v-if="!templateMode" size="small" :disabled="readonly" @click="showTemplates = true"
-        >处方模板</ElButton
+      <ElButton
+        v-if="!templateMode"
+        size="small"
+        :disabled="readonly"
+        title="处方模板"
+        @click="showTemplates = true"
+        >模板</ElButton
       >
       <ElButton
         v-if="!templateMode"
@@ -15,18 +20,41 @@
         @click="emit('save')"
         ><ArtSvgIcon icon="ri:save-line"
       /></ElButton>
-      <div class="rx-types">
+      <ElDropdown
+        class="rx-types-dropdown"
+        trigger="click"
+        placement="bottom-end"
+        :disabled="readonly"
+        @command="(cmd: PrescriptionKind) => addSection(cmd)"
+      >
         <ElButton
-          v-for="kind in kinds"
-          :key="kind.key"
           size="small"
-          :class="{ 'is-open': isKindOpen(kind.key) }"
+          class="rx-types-trigger"
           :disabled="readonly"
-          @click="addSection(kind.key)"
+          title="添加处方或诊疗项目"
         >
-          <ArtSvgIcon :icon="kind.icon" :class="['kind-icon', kind.key]" />{{ kind.label }}
+          <ArtSvgIcon icon="ri:add-line" class="trigger-icon" />处方
+          <ArtSvgIcon icon="ri:arrow-down-s-line" class="trigger-arrow" />
         </ElButton>
-      </div>
+        <template #dropdown>
+          <ElDropdownMenu class="rx-types-menu">
+            <ElDropdownItem
+              v-for="kind in kinds"
+              :key="kind.key"
+              :command="kind.key"
+              :class="{ 'is-open': isKindOpen(kind.key) }"
+            >
+              <ArtSvgIcon :icon="kind.icon" :class="['kind-icon', kind.key]" />
+              <span class="rx-type-item-label">{{ kind.label }}</span>
+              <ArtSvgIcon
+                v-if="isKindOpen(kind.key)"
+                icon="ri:check-line"
+                class="rx-type-item-check"
+              />
+            </ElDropdownItem>
+          </ElDropdownMenu>
+        </template>
+      </ElDropdown>
     </header>
 
     <template v-for="kind in visibleKinds" :key="kind.key">
@@ -87,8 +115,8 @@
             </div>
           </template>
           <span class="toolbar-divider" aria-hidden="true" />
-          <ElButton size="small" :disabled="readonly" @click="showTemplates = true"
-            >处方模板</ElButton
+          <ElButton size="small" :disabled="readonly" title="处方模板" @click="showTemplates = true"
+            >模板</ElButton
           >
           <ElButton
             class="icon-button"
@@ -108,20 +136,41 @@
             @click="removeSection(kind.key)"
             ><ArtSvgIcon icon="ri:delete-bin-line"
           /></ElButton>
-          <div class="rx-types">
+          <ElDropdown
+            class="rx-types-dropdown"
+            trigger="click"
+            placement="bottom-end"
+            :disabled="readonly"
+            @command="(cmd: PrescriptionKind) => addSection(cmd)"
+          >
             <ElButton
-              v-for="itemKind in kinds"
-              :key="itemKind.key"
               size="small"
-              :class="{ 'is-open': isKindOpen(itemKind.key) }"
+              class="rx-types-trigger"
               :disabled="readonly"
-              @click="addSection(itemKind.key)"
+              title="添加处方或诊疗项目"
             >
-              <ArtSvgIcon :icon="itemKind.icon" :class="['kind-icon', itemKind.key]" />{{
-                itemKind.label
-              }}
+              <ArtSvgIcon icon="ri:add-line" class="trigger-icon" />处方
+              <ArtSvgIcon icon="ri:arrow-down-s-line" class="trigger-arrow" />
             </ElButton>
-          </div>
+            <template #dropdown>
+              <ElDropdownMenu class="rx-types-menu">
+                <ElDropdownItem
+                  v-for="itemKind in kinds"
+                  :key="itemKind.key"
+                  :command="itemKind.key"
+                  :class="{ 'is-open': isKindOpen(itemKind.key) }"
+                >
+                  <ArtSvgIcon :icon="itemKind.icon" :class="['kind-icon', itemKind.key]" />
+                  <span class="rx-type-item-label">{{ itemKind.label }}</span>
+                  <ArtSvgIcon
+                    v-if="isKindOpen(itemKind.key)"
+                    icon="ri:check-line"
+                    class="rx-type-item-check"
+                  />
+                </ElDropdownItem>
+              </ElDropdownMenu>
+            </template>
+          </ElDropdown>
         </header>
 
         <header v-else class="rx-section-header">
@@ -1806,13 +1855,24 @@
     font-size: 14px;
     white-space: nowrap;
   }
-  .rx-types {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 6px;
+  .rx-types-dropdown {
+    flex-shrink: 0;
     margin-left: auto;
+  }
+  .rx-types-trigger {
+    padding: 5px 8px !important;
+    border-color: color-mix(in srgb, var(--el-color-primary) 26%, transparent) !important;
+    background-color: color-mix(in srgb, var(--el-color-primary) 8%, transparent) !important;
+    color: var(--el-color-primary) !important;
+  }
+  .trigger-icon {
+    margin-right: 3px;
+    font-size: 14px;
+  }
+  .trigger-arrow {
+    margin-left: 2px;
+    font-size: 14px;
+    opacity: 0.78;
   }
   .rx-editor :deep(.el-button + .el-button) {
     margin-left: 0;
@@ -2600,9 +2660,8 @@
     .rx-toolbar {
       flex-wrap: wrap;
     }
-    .rx-types {
-      margin-left: 0;
-      width: 100%;
+    .rx-types-dropdown {
+      margin-left: auto;
     }
     .rx-line {
       flex-wrap: wrap;
@@ -2614,6 +2673,54 @@
 </style>
 
 <style lang="scss">
+  .rx-types-menu {
+    min-width: 120px;
+
+    .el-dropdown-menu__item {
+      gap: 8px;
+      font-size: 13px;
+
+      &.is-open {
+        color: var(--el-color-primary);
+        font-weight: 500;
+      }
+    }
+
+    .kind-icon {
+      font-size: 15px;
+      margin-right: 0;
+
+      &.western {
+        color: var(--el-color-primary);
+      }
+
+      &.infusion {
+        color: var(--el-color-primary-light-3);
+      }
+
+      &.herbal {
+        color: var(--el-color-success);
+      }
+
+      &.external {
+        color: var(--el-color-danger);
+      }
+
+      &.service {
+        color: var(--el-color-warning);
+      }
+    }
+
+    .rx-type-item-label {
+      flex: 1;
+    }
+
+    .rx-type-item-check {
+      margin-left: 8px;
+      font-size: 14px;
+      color: var(--el-color-primary);
+    }
+  }
   .rx-search-popper {
     position: fixed;
     box-sizing: border-box;

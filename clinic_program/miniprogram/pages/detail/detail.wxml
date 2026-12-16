@@ -7,7 +7,7 @@
 
   <view wx:elif="{{!loggedIn}}" class="card">
     <view class="body" style="margin-bottom: 24rpx">请先登录后查看服务详情。</view>
-    <view class="btn btn-primary" hover-class="btn-hover" bindtap="login">登录后查看</view>
+    <view class="btn btn-primary" hover-class="btn-hover" bindtap="login">登录</view>
   </view>
 
   <block wx:elif="{{item}}">
@@ -44,13 +44,13 @@
           data-action="understood"
           hover-class="btn-hover"
           bindtap="action"
-        >我已理解</view>
+        >已了解</view>
         <view
           class="btn btn-light {{busy ? 'btn-disabled' : ''}}"
           data-action="needs_help"
           hover-class="btn-hover"
           bindtap="action"
-        >需要解释</view>
+        >有疑问</view>
       </view>
     </view>
 
@@ -59,6 +59,6 @@
       class="btn btn-primary"
       hover-class="btn-hover"
       bindtap="ask"
-    >向诊所提问</view>
+    >诊后提问</view>
   </block>
 </view>

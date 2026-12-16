@@ -17,8 +17,8 @@
       <view class="new-entry-left">
         <view class="new-entry-icon">＋</view>
         <view>
-          <text class="new-entry-title">预约新的挂号</text>
-          <text class="new-entry-sub">在线选医选时段 · 到店免排队</text>
+          <text class="new-entry-title">预约挂号</text>
+          <text class="new-entry-sub">选医选时段</text>
         </view>
       </view>
       <text class="list-arrow">›</text>

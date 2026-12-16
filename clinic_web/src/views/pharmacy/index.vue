@@ -2,6 +2,7 @@
   import { computed, onMounted, ref, watch } from 'vue'
   import { ElMessage, ElMessageBox } from 'element-plus'
   import PharmacyActionBar from './components/PharmacyActionBar.vue'
+  import WorkbenchSkeleton from '@/components/business/WorkbenchSkeleton.vue'
   import { fetchClinicSettings } from '@/api/clinic-settings'
   import { useUserStore } from '@/store/modules/user'
   import { useWorkspaceStore } from '@/store/modules/workspace'
@@ -200,6 +201,28 @@
     return '¥' + Number(value || 0).toFixed(2)
   }
 
+  function formatNumber(value?: string | number | null) {
+    if (value === null || value === undefined || value === '') return ''
+    const num = Number(value)
+    if (Number.isNaN(num)) return String(value)
+    return Number.isInteger(num) ? String(num) : String(Number(num.toFixed(2)))
+  }
+
+  function formatUsage(item: {
+    dosage?: string | number | null
+    unit?: string | null
+    frequency?: string | null
+    course?: string | number | null
+  }) {
+    const dose = [formatNumber(item.dosage), item.unit].filter(Boolean).join('')
+    const parts = [
+      dose ? `每次 ${dose}` : '',
+      item.frequency || '',
+      item.course ? `${formatNumber(item.course)}天` : ''
+    ].filter(Boolean)
+    return parts.join(' · ') || '遵医嘱'
+  }
+
   async function approvePrescription() {
     const prescription = activePrescription.value
     if (
@@ -365,51 +388,56 @@
           </ElScrollbar>
         </div>
         <ElScrollbar
-          v-loading="loading"
           class="queue-list app-scrollbar"
           view-style="display: block"
         >
-          <button
-            v-for="prescription in filteredPrescriptions"
-            :key="prescription.id"
-            type="button"
-            class="queue-item"
-            :class="{ active: activePrescriptionId === prescription.id }"
-            @click="activePrescriptionId = prescription.id"
-          >
-            <span class="queue-item-head">
-              <strong>{{ prescription.patient?.name || '未知患者' }}</strong>
-              <small>{{ dateLabel(prescription.created_at) }}</small>
-            </span>
-            <span class="queue-item-no">{{ prescription.no }}</span>
-            <span class="queue-item-foot">
-              <span>{{
-                prescription.doctor?.real_name || prescription.doctor?.username || '未知医生'
-              }}</span>
-              <ElTag
-                class="pharmacy-status-tag"
-                :type="statusType(prescription.status)"
-                size="small"
-                effect="plain"
-              >
-                {{ statusLabel(prescription.status) }}
-              </ElTag>
-            </span>
-          </button>
-          <div v-if="!loading && loadError" class="queue-feedback">
-            <ElEmpty description="处方加载失败" :image-size="60" />
-            <ElButton link type="primary" @click="loadPrescriptions">重试</ElButton>
-          </div>
-          <ElEmpty
-            v-else-if="!loading && filteredPrescriptions.length === 0"
-            description="当前没有处方"
-            :image-size="60"
-          />
+          <WorkbenchSkeleton v-if="loading" variant="queue" :rows="6" />
+          <template v-else>
+            <button
+              v-for="prescription in filteredPrescriptions"
+              :key="prescription.id"
+              type="button"
+              class="queue-item"
+              :class="{ active: activePrescriptionId === prescription.id }"
+              @click="activePrescriptionId = prescription.id"
+            >
+              <span class="queue-item-head">
+                <strong>{{ prescription.patient?.name || '未知患者' }}</strong>
+                <small>{{ dateLabel(prescription.created_at) }}</small>
+              </span>
+              <span class="queue-item-no">{{ prescription.no }}</span>
+              <span class="queue-item-foot">
+                <span>{{
+                  prescription.doctor?.real_name || prescription.doctor?.username || '未知医生'
+                }}</span>
+                <ElTag
+                  class="pharmacy-status-tag"
+                  :type="statusType(prescription.status)"
+                  size="small"
+                  effect="light"
+                >
+                  {{ statusLabel(prescription.status) }}
+                </ElTag>
+              </span>
+            </button>
+            <div v-if="loadError" class="queue-feedback">
+              <ElEmpty description="处方加载失败" :image-size="60" />
+              <ElButton link type="primary" @click="loadPrescriptions">重试</ElButton>
+            </div>
+            <ElEmpty
+              v-else-if="filteredPrescriptions.length === 0"
+              description="当前没有处方"
+              :image-size="60"
+            />
+          </template>
         </ElScrollbar>
       </aside>
 
+      <div v-if="loading && !activePrescription" class="detail-skeleton">
+        <WorkbenchSkeleton variant="pharmacy-detail" />
+      </div>
       <ElScrollbar
-        v-if="activePrescription"
+        v-else-if="activePrescription"
         class="prescription-detail app-scrollbar"
         view-style="display: flex"
       >
@@ -475,34 +503,41 @@
         </section>
 
         <section class="medicine-card art-card-xs">
-          <div class="section-heading">
-            <div>
+          <div class="medicine-header">
+            <div class="medicine-title-group">
               <h3>处方药品</h3>
-              <p>按处方数量发药，批次由库存服务按效期分配</p>
+              <span class="medicine-count-pill">共 {{ (activePrescription.drug_items || []).length }} 种</span>
+              <span class="medicine-subtitle">按效期自动分配批次</span>
             </div>
-            <strong>{{ money(activePrescription.amount) }}</strong>
+            <div class="medicine-total">
+              <span>合计</span>
+              <strong>{{ money(activePrescription.amount) }}</strong>
+            </div>
           </div>
-          <ElTable :data="activePrescription.drug_items || []" class="medicine-table" border>
-            <ElTableColumn label="药品" min-width="170">
-              <template #default="{ row }">
-                <strong>{{ row.drug?.name || '药品 #' + row.drug_id }}</strong>
-                <small>{{ row.spec || row.drug?.spec || '-' }}</small>
-              </template>
-            </ElTableColumn>
-            <ElTableColumn label="用法" min-width="180">
-              <template #default="{ row }">
-                {{
-                  [row.dosage, row.unit, row.frequency, row.course ? row.course + '天' : '']
-                    .filter(Boolean)
-                    .join(' · ') || '-'
-                }}
-              </template>
-            </ElTableColumn>
-            <ElTableColumn prop="quantity" label="数量" width="85" align="center" />
-            <ElTableColumn label="金额" width="100" align="right">
-              <template #default="{ row }">{{ money(row.amount) }}</template>
-            </ElTableColumn>
-          </ElTable>
+
+          <div v-if="(activePrescription.drug_items || []).length" class="medicine-list">
+            <div
+              v-for="(item, idx) in activePrescription.drug_items || []"
+              :key="item.id || `${item.drug_id}-${idx}`"
+              class="medicine-row"
+            >
+              <span class="medicine-index">{{ idx + 1 }}</span>
+              <div class="medicine-main">
+                <div class="medicine-name-line">
+                  <strong class="medicine-name">{{ item.drug?.name || '药品 #' + item.drug_id }}</strong>
+                  <span v-if="item.spec || item.drug?.spec" class="medicine-spec">
+                    {{ item.spec || item.drug?.spec }}
+                  </span>
+                </div>
+                <div class="medicine-usage">{{ formatUsage(item) }}</div>
+              </div>
+              <div class="medicine-metrics">
+                <span class="medicine-qty">× {{ formatNumber(item.quantity) || '0' }}</span>
+                <strong class="medicine-amount">{{ money(item.amount) }}</strong>
+              </div>
+            </div>
+          </div>
+          <ElEmpty v-else description="暂无处方药品明细" :image-size="48" />
         </section>
 
         <section
@@ -676,9 +711,10 @@
     position: relative;
     display: block;
     width: 100%;
-    padding: 12px;
-    margin-bottom: 8px;
+    padding: 12px 12px 11px;
+    margin-bottom: 6px;
     overflow: hidden;
+    font-size: 13px;
     color: var(--el-text-color-primary);
     text-align: left;
     cursor: pointer;
@@ -730,7 +766,7 @@
         rgb(255 255 255 / 28%) 0%,
         transparent 52%
       );
-    animation: queue-water-a 8.3s ease-in-out infinite alternate;
+    animation: pharmacy-water-a 8.3s ease-in-out infinite alternate;
   }
 
   .queue-item.active::after {
@@ -746,10 +782,10 @@
         color-mix(in srgb, var(--el-color-primary-dark-2) 72%, transparent) 0%,
         transparent 56%
       );
-    animation: queue-water-b 11.7s ease-in-out infinite alternate-reverse;
+    animation: pharmacy-water-b 11.7s ease-in-out infinite alternate-reverse;
   }
 
-  @keyframes queue-water-a {
+  @keyframes pharmacy-water-a {
     0% {
       transform: translate(-12%, -8%) scale(1) rotate(0deg);
     }
@@ -767,7 +803,7 @@
     }
   }
 
-  @keyframes queue-water-b {
+  @keyframes pharmacy-water-b {
     0% {
       transform: translate(10%, 10%) scale(1.06, 0.96) rotate(0deg);
     }
@@ -800,12 +836,24 @@
     justify-content: space-between;
   }
 
+  .queue-item-head strong {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+    transition: color 0.2s ease;
+  }
+
   .queue-item-head small,
   .queue-item-no,
   .queue-item-foot > span:not(.pharmacy-status-tag) {
     font-size: 12px;
+    font-variant-numeric: tabular-nums;
     color: var(--el-text-color-secondary);
     transition: color 0.2s ease;
+  }
+
+  .queue-item.active .queue-item-head strong {
+    color: #fff;
   }
 
   .queue-item.active .queue-item-head small,
@@ -814,20 +862,14 @@
     color: rgb(255 255 255 / 86%);
   }
 
-  .queue-item.active .pharmacy-status-tag {
-    color: #fff;
-    background: rgb(255 255 255 / 18%);
-    border-color: rgb(255 255 255 / 42%);
-  }
-
   .queue-item-no {
     display: block;
-    margin: 6px 0;
-  }
-
-  .pharmacy-status-tag {
-    color: var(--el-tag-text-color);
-    border-color: currentcolor;
+    margin: 5px 0 7px;
+    overflow: hidden;
+    font-size: 11.5px;
+    letter-spacing: 0.01em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .queue-feedback {
@@ -866,18 +908,148 @@
     font-size: 13px;
   }
 
-  .medicine-card .section-heading {
-    margin-bottom: 14px;
+  .medicine-header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
   }
 
-  .medicine-card .section-heading > strong {
+  .medicine-title-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .medicine-count-pill {
+    padding: 1px 8px;
+    font-size: 11px;
+    font-weight: 500;
     color: var(--el-color-primary);
+    background: color-mix(in srgb, var(--el-color-primary) 10%, transparent);
+    border-radius: 999px;
   }
 
-  .medicine-table small {
-    display: block;
+  .medicine-subtitle {
     font-size: 12px;
     color: var(--el-text-color-secondary);
+  }
+
+  .medicine-total {
+    display: inline-flex;
+    gap: 6px;
+    align-items: baseline;
+
+    span {
+      font-size: 12px;
+      color: var(--el-text-color-secondary);
+    }
+
+    strong {
+      font-size: 17px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--el-color-primary);
+    }
+  }
+
+  .medicine-list {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .medicine-row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    padding: 12px 6px;
+    border-bottom: 1px solid var(--el-border-color-extra-light);
+    border-radius: 8px;
+    transition: background-color 0.16s ease;
+
+    &:last-child {
+      border-bottom: 0;
+    }
+
+    &:hover {
+      background: color-mix(in srgb, var(--el-color-primary) 4%, transparent);
+    }
+  }
+
+  .medicine-index {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--el-text-color-secondary);
+    background: color-mix(in srgb, var(--el-border-color) 28%, transparent);
+    border-radius: 6px;
+  }
+
+  .medicine-main {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .medicine-name-line {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: baseline;
+  }
+
+  .medicine-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+  }
+
+  .medicine-spec {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .medicine-usage {
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+
+  .medicine-metrics {
+    display: flex;
+    flex-shrink: 0;
+    gap: 16px;
+    align-items: center;
+  }
+
+  .medicine-qty {
+    padding: 2px 8px;
+    font-size: 12px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--el-text-color-regular);
+    background: color-mix(in srgb, var(--el-fill-color-dark) 45%, transparent);
+    border-radius: 6px;
+  }
+
+  .medicine-amount {
+    min-width: 68px;
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--el-text-color-primary);
+    text-align: right;
   }
 
   .advice-card p {
@@ -885,6 +1057,12 @@
     font-size: 13px;
     line-height: 1.7;
     white-space: pre-wrap;
+  }
+
+  .detail-skeleton {
+    grid-row: 1 / span 2;
+    min-width: 0;
+    min-height: 0;
   }
 
   .empty-detail {
@@ -918,6 +1096,7 @@
     }
 
     .queue-panel,
+    .detail-skeleton,
     .empty-detail {
       grid-row: auto;
     }

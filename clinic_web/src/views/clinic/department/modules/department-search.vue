@@ -9,6 +9,7 @@
 </template>
 
 <script setup lang="ts">
+  import { useWorkspaceStore } from '@/store/modules/workspace'
   import { fetchGetClinicList } from '@/api/clinic'
   import { useI18n } from 'vue-i18n'
 
@@ -24,6 +25,7 @@
   const emit = defineEmits<Emits>()
   const { t } = useI18n()
 
+  const workspace = useWorkspaceStore()
   const searchBarRef = ref()
   const clinicOptions = ref<Array<{ label: string; value: number }>>([])
 
@@ -33,6 +35,7 @@
   })
 
   onMounted(async () => {
+    if (workspace.type === 'clinic') return
     try {
       const res = await fetchGetClinicList()
       clinicOptions.value = (res.list || []).map((item: any) => ({
@@ -44,24 +47,26 @@
     }
   })
 
-  const formItems = computed(() => [
-    {
-      label: t('clinic.department.clinic'),
-      key: 'clinic_id',
-      type: 'select',
-      props: {
-        placeholder: t('clinic.department.selectClinic'),
-        options: clinicOptions.value
+  const formItems = computed(() =>
+    [
+      {
+        label: t('clinic.department.clinic'),
+        key: 'clinic_id',
+        type: 'select',
+        props: {
+          placeholder: t('clinic.department.selectClinic'),
+          options: clinicOptions.value
+        }
+      },
+      {
+        label: t('clinic.department.name'),
+        key: 'name',
+        type: 'input',
+        placeholder: t('clinic.department.enterName'),
+        clearable: true
       }
-    },
-    {
-      label: t('clinic.department.name'),
-      key: 'name',
-      type: 'input',
-      placeholder: t('clinic.department.enterName'),
-      clearable: true
-    }
-  ])
+    ].filter((item) => workspace.type !== 'clinic' || item.key !== 'clinic_id')
+  )
 
   function handleReset() {
     emit('reset')

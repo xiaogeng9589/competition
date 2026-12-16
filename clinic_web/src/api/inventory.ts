@@ -16,7 +16,9 @@ import type {
   MarketDrugEnsureResult,
   MarketDrugMatch,
   PageResult,
-  TraceJob
+  ReceiptImportResult,
+  TraceJob,
+  VisionAiStatus
 } from '@/views/inventory/types'
 
 type PageQuery = { page?: number; size?: number; keyword?: string; status?: string | number }
@@ -62,6 +64,54 @@ export const createInventoryItem = (data: {
   trace_required?: boolean
   units?: Array<{ unit_name: string; conversion_to_minimum: number }>
 }) => request.post<InventoryItem>({ url: '/api/inventory/items', data })
+
+export const createClinicDrugItem = (data: {
+  item_code?: string
+  name: string
+  generic_name?: string
+  type?: string
+  specification?: string
+  manufacturer?: string
+  minimum_unit: string
+  reference_cost?: number
+  retail_price?: number
+  warning_quantity?: number
+  storage_condition?: string
+  usage?: string
+  dosage?: string
+  dosage_unit?: string
+  frequency?: string
+  default_days?: number
+  units?: Array<{ unit_name: string; conversion_to_minimum: number }>
+}) => request.post<InventoryItem>({ url: '/api/inventory/drugs', data })
+
+export const fetchReceiptVisionStatus = () =>
+  request.get<VisionAiStatus>({ url: '/api/inventory/receipts/vision-status' })
+
+export const recognizeReceiptPhoto = (formData: FormData) =>
+  request.post<ReceiptImportResult>({
+    url: '/api/inventory/receipts/recognize-photo',
+    data: formData,
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 120000
+  })
+
+export const matchReceiptLines = (data: {
+  supplier_name?: string
+  invoice_no?: string
+  receipt_date?: string
+  items: Array<{
+    name: string
+    specification?: string
+    manufacturer?: string
+    approval_number?: string
+    batch_no?: string
+    expiry_date?: string
+    quantity?: number
+    unit?: string
+    unit_cost?: number
+  }>
+}) => request.post<ReceiptImportResult>({ url: '/api/inventory/receipts/match-lines', data })
 
 export const fetchInventoryStocks = (
   params?: PageQuery & {

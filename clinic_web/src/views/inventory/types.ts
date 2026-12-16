@@ -328,3 +328,61 @@ export interface InventoryOperationPayload {
   remark: string
   lines: InventoryOperationLine[]
 }
+
+export interface VisionAiStatus {
+  configured: boolean
+  base_url: string
+  model: string
+}
+
+export interface ReceiptImportMarketMatch {
+  catalog_key: string | null
+  medicine_id: number | null
+  display_name: string
+  generic_name: string
+  spec: string
+  manufacturer: string
+  approval_number: string
+  reference_purchase_price: number
+}
+
+export interface ReceiptImportMatchedItem {
+  row_index: number
+  name: string
+  specification: string
+  manufacturer: string
+  approval_number: string
+  batch_no: string
+  expiry_date: string
+  quantity: number
+  unit: string
+  unit_cost: number
+  match_status: 'clinic' | 'market' | 'unmatched'
+  inventory_item_id: number | null
+  matched_item_name: string | null
+  matched_item_unit: string | null
+  market_match: ReceiptImportMarketMatch | null
+}
+
+export interface ReceiptImportResult {
+  source: 'vision_ai' | 'excel' | 'demo'
+  model?: string | null
+  supplier_name: string
+  matched_supplier: { id: number; supplier_name: string } | null
+  invoice_no: string
+  receipt_date: string
+  summary: {
+    total: number
+    clinic: number
+    market: number
+    unmatched: number
+  }
+  items: ReceiptImportMatchedItem[]
+}
+
+export interface PurchasePrefillDraft {
+  supplierId?: number
+  remark?: string
+  extraItems?: InventoryItem[]
+  lines: InventoryOperationLine[]
+}

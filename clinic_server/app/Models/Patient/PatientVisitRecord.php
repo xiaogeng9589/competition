@@ -54,6 +54,7 @@ class PatientVisitRecord extends BaseModel
         'template_type',
         'prescription_editor',
         'record_format',
+        'revisit',
         'nursing_record',
         'status'
     ];
@@ -61,6 +62,7 @@ class PatientVisitRecord extends BaseModel
     protected $casts = [
         'prescription_editor' => 'array',
         'record_format' => 'array',
+        'revisit' => 'array',
         'clinic_id' => 'integer',
         'patient_id' => 'integer',
         'register_id' => 'integer',

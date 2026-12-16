@@ -37,17 +37,46 @@
       </div>
 
       <div class="date-filter-row">
+        <div
+          class="scope-switch"
+          role="tablist"
+          :aria-label="$t('menus.outpatient.dateRange.label')"
+        >
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="isTodayFilter"
+            class="scope-tab"
+            :class="{ active: isTodayFilter }"
+            @click="selectTodayFilter"
+          >
+            {{ $t('menus.outpatient.dateRange.today') }}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="dateFilterMode === 'all'"
+            class="scope-tab"
+            :class="{ active: dateFilterMode === 'all' }"
+            @click="selectAllFilter"
+          >
+            {{ $t('menus.outpatient.dateRange.all') }}
+          </button>
+        </div>
+
         <ElDatePicker
           v-model="selectedVisitDate"
           type="date"
           value-format="YYYY-MM-DD"
-          :format="datePickerDisplayFormat"
+          format="MM-DD"
+          :placeholder="$t('menus.outpatient.dateRange.pickDate')"
           :clearable="false"
           :editable="false"
           :disabled-date="disabledVisitDate"
           teleported
           popper-class="outpatient-date-picker-popper"
           class="date-filter-picker"
+          :class="{ 'is-custom-date': isCustomDateFilter }"
           @change="handleFilterDateChange"
         />
       </div>
@@ -157,9 +186,11 @@
   const selectedPatient = ref<any>(null)
   const loading = ref(false)
   const patientList = ref<any[]>([])
+  const dateFilterMode = ref<'date' | 'all'>('date')
   const selectedVisitDate = ref(formatDate(new Date()))
   const wsConnected = ref(false)
   const callBoardRef = ref<InstanceType<typeof CallBoard> | null>(null)
+  let fetchSeq = 0
 
   const anonymousDraftRegisterId = 'anonymous-draft'
 
@@ -172,8 +203,14 @@
   }
 
   const todayDateKey = computed(() => formatDate(new Date()))
-  const datePickerDisplayFormat = computed(() =>
-    selectedVisitDate.value === todayDateKey.value ? '[今天]' : 'MM-DD'
+  const isTodayFilter = computed(
+    () => dateFilterMode.value === 'date' && selectedVisitDate.value === todayDateKey.value
+  )
+  const isCustomDateFilter = computed(
+    () =>
+      dateFilterMode.value === 'date' &&
+      Boolean(selectedVisitDate.value) &&
+      selectedVisitDate.value !== todayDateKey.value
   )
 
   const disabledVisitDate = (date: Date) => {
@@ -186,8 +223,9 @@
     return target.getTime() > today.getTime()
   }
 
-  // 获取筛选日期范围
+  // 获取筛选日期范围（全部模式返回 null）
   const getSelectedDateRange = () => {
+    if (dateFilterMode.value === 'all') return null
     const date = selectedVisitDate.value || todayDateKey.value
     return { startDate: date, endDate: date }
   }
@@ -203,8 +241,9 @@
   }
 
   const isSelectedDateRegister = (register: any) => {
-    const { startDate } = getSelectedDateRange()
-    return getDateKey(register.visit_date || register.register_time) === startDate
+    const range = getSelectedDateRange()
+    if (!range) return true
+    return getDateKey(register.visit_date || register.register_time) === range.startDate
   }
 
   const getPatientSelectionKey = (patient: any) => {
@@ -274,16 +313,20 @@
   const fetchTodayPatients = async (options: { force?: boolean } = {}) => {
     if (loading.value && !options.force) return
 
+    const currentSeq = ++fetchSeq
     loading.value = true
     try {
-      const { startDate, endDate } = getSelectedDateRange()
+      const range = getSelectedDateRange()
       const params: any = {
-        size: 100,
-        start_date: startDate,
-        end_date: endDate
+        size: 100
+      }
+      if (range) {
+        params.start_date = range.startDate
+        params.end_date = range.endDate
       }
 
       const response: any = await fetchSearchRegisters(params)
+      if (currentSeq !== fetchSeq) return
       const registerList = response?.list || []
 
       patientList.value = registerList.map((register: any) => ({
@@ -320,12 +363,15 @@
         emit('select-patient', null)
       }
     } catch (error: any) {
+      if (currentSeq !== fetchSeq) return
       console.error('获取患者列表失败:', error)
       if (!patientList.value.length) {
         ElMessage.error(error.message || t('menus.outpatient.fetchFailed'))
       }
     } finally {
-      loading.value = false
+      if (currentSeq === fetchSeq) {
+        loading.value = false
+      }
     }
   }
 
@@ -410,6 +456,14 @@
   }
 
   const getPatientVisitLabel = (patient: any) => {
+    if (dateFilterMode.value === 'all') {
+      const visitDateKey = getDateKey(patient.visitDate || patient.registerTime)
+      if (visitDateKey && visitDateKey !== todayDateKey.value) {
+        const currentYear = todayDateKey.value.slice(0, 4)
+        return visitDateKey.startsWith(`${currentYear}-`) ? visitDateKey.slice(5) : visitDateKey
+      }
+    }
+
     const period = {
       am: t('registerWorkbench.period.am'),
       pm: t('registerWorkbench.period.pm'),
@@ -539,13 +593,33 @@
     if (clinicId) echo.leave(`workspace.clinic.${clinicId}.registers`)
   }
 
-  const handleFilterDateChange = () => {
-    selectedVisitDate.value ||= todayDateKey.value
-    fetchTodayPatients()
+  const selectTodayFilter = () => {
+    if (isTodayFilter.value) return
+    dateFilterMode.value = 'date'
+    selectedVisitDate.value = todayDateKey.value
+    void fetchTodayPatients({ force: true })
+  }
+
+  const selectAllFilter = () => {
+    if (dateFilterMode.value === 'all') return
+    dateFilterMode.value = 'all'
+    selectedVisitDate.value = ''
+    void fetchTodayPatients({ force: true })
+  }
+
+  const handleFilterDateChange = (val: string | null) => {
+    if (!val) {
+      selectAllFilter()
+      return
+    }
+    dateFilterMode.value = 'date'
+    selectedVisitDate.value = val
+    void fetchTodayPatients({ force: true })
   }
 
   const showAnonymousDraft = () => {
     searchKeyword.value = ''
+    dateFilterMode.value = 'date'
     selectedVisitDate.value = todayDateKey.value
     selectPatient(anonymousDraft.value)
     // 立即打开空白接诊表单，挂号查询在后台完成。
@@ -728,8 +802,45 @@
       .date-filter-row {
         display: flex;
         align-items: center;
-        justify-content: flex-end;
-        padding-top: 12px;
+        justify-content: space-between;
+        gap: 8px;
+        padding-top: 10px;
+
+        .scope-switch {
+          display: inline-flex;
+          align-items: center;
+          gap: 2px;
+          padding: 2px;
+          background: var(--el-fill-color-light);
+          border-radius: 6px;
+        }
+
+        .scope-tab {
+          height: 26px;
+          padding: 0 10px;
+          font-size: 12px;
+          font-weight: 500;
+          line-height: 26px;
+          color: var(--el-text-color-secondary);
+          cursor: pointer;
+          background: transparent;
+          border: 0;
+          border-radius: 4px;
+          transition:
+            background-color 0.16s ease,
+            color 0.16s ease,
+            box-shadow 0.16s ease;
+
+          &:hover {
+            color: var(--el-text-color-primary);
+          }
+
+          &.active {
+            color: var(--el-color-primary);
+            background: var(--el-bg-color);
+            box-shadow: 0 1px 2px rgb(15 23 42 / 8%);
+          }
+        }
 
         :deep(.date-filter-picker.el-date-editor.el-input) {
           width: fit-content !important;
@@ -740,7 +851,8 @@
         :deep(.date-filter-picker .el-input__wrapper) {
           width: fit-content;
           min-width: 0;
-          padding: 1px 9px;
+          height: 30px;
+          padding: 1px 8px;
           box-shadow: 0 0 0 1px transparent inset;
           transition:
             background-color 0.2s ease,
@@ -753,9 +865,21 @@
           box-shadow: 0 0 0 1px var(--el-border-color) inset;
         }
 
+        :deep(.date-filter-picker.is-custom-date .el-input__wrapper) {
+          background-color: var(--el-color-primary-light-9);
+          box-shadow: 0 0 0 1px var(--el-color-primary-light-5) inset;
+        }
+
+        :deep(.date-filter-picker.is-custom-date .el-input__inner),
+        :deep(.date-filter-picker.is-custom-date .el-input__prefix) {
+          color: var(--el-color-primary);
+          font-weight: 500;
+        }
+
         :deep(.date-filter-picker .el-input__inner) {
-          width: 5ch;
-          flex: 0 0 5ch;
+          width: 5.5ch;
+          flex: 0 0 5.5ch;
+          font-size: 12px;
           cursor: pointer;
         }
       }

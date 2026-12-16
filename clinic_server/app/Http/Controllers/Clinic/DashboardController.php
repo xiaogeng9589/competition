@@ -7,7 +7,6 @@ use App\Services\DashboardService;
 use App\Support\Workspace\WorkspaceContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
@@ -22,10 +21,15 @@ class DashboardController extends Controller
         ]);
 
         $context = app(WorkspaceContext::class);
-        $clinicId = $this->resolveClinicId($context);
+        abort_unless(
+            in_array($context->roleCode, ['ADMIN', 'DOCTOR_ADMIN'], true)
+            && $context->hasAnyPermission(['REPORT_REVENUE']),
+            403,
+            '当前岗位无经营概览权限'
+        );
         $data = $this->dashboardService->overview(
             $request->user('sanctum'),
-            $clinicId,
+            $context->clinicId,
             $validated['range'] ?? '7d'
         );
 
@@ -35,29 +39,27 @@ class DashboardController extends Controller
     public function sidebarBadges(Request $request): JsonResponse
     {
         $context = app(WorkspaceContext::class);
-        $clinicId = $this->resolveClinicId($context);
         $data = $this->dashboardService->sidebarBadges(
             $request->user('sanctum'),
-            $clinicId
+            $context->clinicId
         );
 
-        return $this->success('侧边栏角标数据获取成功', $data);
-    }
-
-    private function resolveClinicId(WorkspaceContext $context): int
-    {
-        if ($context->isClinic() && $context->clinicId) {
-            return (int) $context->clinicId;
+        $permissions = [
+            'register' => 'REGISTER_LIST',
+            'outpatient' => 'OUTPATIENT',
+            'inventory' => 'INVENTORY_OVERVIEW',
+            'pharmacy' => 'DRUG_MANAGE',
+            'execution' => 'EXECUTION_VIEW',
+            'finance' => 'FEE_LIST',
+        ];
+        foreach ($permissions as $key => $permission) {
+            if (! $context->hasAnyPermission([$permission])) {
+                $data['counts'][$key] = 0;
+            }
         }
+        // 挂号包含未来预约，与今日候诊重叠，不计入总数。
+        $data['total'] = array_sum($data['counts']) - $data['counts']['register'];
 
-        $clinicId = DB::table('clinic_infos')
-            ->where('organization_id', $context->organizationId)
-            ->whereNull('deleted_at')
-            ->orderBy('id')
-            ->value('id');
-
-        abort_unless($clinicId, 422, '当前工作空间下暂无可用诊所');
-
-        return (int) $clinicId;
+        return $this->success('侧边栏角标数据获取成功', $data);
     }
 }

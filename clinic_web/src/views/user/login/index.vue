@@ -161,12 +161,9 @@
     if (!showDevQuickLogin) return []
 
     return [
-      { username: 'super', password: '123456', label: '平台管理员' },
-      { username: 'admin', password: '123456', label: '门店管理员' },
-      { username: 'doctor', password: '123456', label: '医生' },
-      { username: 'nurse', password: '123456', label: '护士' },
-      { username: 'reception', password: '123456', label: '前台收费' },
-      { username: 'pharmacist', password: '123456', label: '药师库管' }
+      { username: 'doctor', password: '123456', label: '医生 · 诊所负责人' },
+      { username: 'nurse', password: '123456', label: '护士 · 护理执行' },
+      { username: 'super', password: '123456', label: '平台管理员' }
     ]
   })
 

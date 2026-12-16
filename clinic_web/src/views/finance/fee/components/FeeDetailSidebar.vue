@@ -14,7 +14,8 @@
     </div>
     <ElScrollbar class="detail-scroll">
       <template v-if="activeTab === 'detail'">
-        <ElEmpty v-if="!detail" description="选择收费单查看详情" :image-size="48" />
+        <WorkbenchSkeleton v-if="loading" variant="sidebar-kv" :rows="8" />
+        <ElEmpty v-else-if="!detail" description="选择收费单查看详情" :image-size="48" />
         <template v-else>
           <h3>支付信息</h3>
           <dl class="payment-info">
@@ -73,7 +74,8 @@
             >返回待收</ElButton
           >
         </div>
-        <div v-if="historyFailed" class="history-error"
+        <WorkbenchSkeleton v-if="loading" variant="queue" :rows="4" />
+        <div v-else-if="historyFailed" class="history-error"
           ><span>收费历史加载失败</span>
           <ElButton link type="primary" @click="emit('retry')">重新加载</ElButton>
         </div>
@@ -103,7 +105,9 @@
 <script setup lang="ts">
   import { computed } from 'vue'
   import type { FeeGroup, FeeHistoryItem, PatientFeeDetail } from '@/api/finance'
+  import WorkbenchSkeleton from '@/components/business/WorkbenchSkeleton.vue'
   const props = defineProps<{
+    loading?: boolean
     detail: PatientFeeDetail | null
     groups: FeeGroup[]
     history: FeeHistoryItem[]

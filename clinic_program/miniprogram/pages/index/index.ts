@@ -29,6 +29,7 @@ interface DoctorCardView extends DoctorOption {
   initial: string;
   title: string;
   on_duty_today: boolean;
+  tone: string;
 }
 
 interface ServiceEntry {
@@ -40,15 +41,25 @@ interface ServiceEntry {
   soon?: boolean;
 }
 
-function buildServices(careCount: number): ServiceEntry[] {
+const DOCTOR_TONES = ["mint", "peach", "lavender", "mint"];
+
+function timeGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour < 11) return "早安";
+  if (hour < 14) return "午安";
+  if (hour < 18) return "下午好";
+  return "晚上好";
+}
+
+function buildServices(careCount: number, unreadMessages: number): ServiceEntry[] {
   return [
-    { key: "register", name: "我的挂号", char: "号", tone: "blue" },
+    { key: "register", name: "我的挂号", char: "号", tone: "green" },
     { key: "precheck", name: "诊前补充", char: "诊", tone: "orange" },
     { key: "profile", name: "健康档案", char: "档", tone: "purple" },
+    { key: "messages", name: "消息通知", char: "信", tone: "gray", badge: unreadMessages },
     { key: "care", name: "诊后服务", char: "护", tone: "teal", badge: careCount },
-    { key: "messages", name: "消息通知", char: "信", tone: "blue" },
     { key: "clinic", name: "诊所信息", char: "院", tone: "green" },
-    { key: "ai", name: "AI 身边医生", char: "AI", tone: "teal" },
+    { key: "ai", name: "AI 问诊", char: "AI", tone: "orange" },
     { key: "report", name: "检查报告", char: "报", tone: "gray", soon: true },
   ];
 }
@@ -89,6 +100,8 @@ function clinicInitialOf(clinic: Clinic | null): string {
 
 Page({
   data: {
+    greeting: timeGreeting(),
+    patientName: "",
     clinic: null as Clinic | null,
     clinicInitial: "诊",
     photos: [] as ClinicPhotoView[],
@@ -100,10 +113,12 @@ Page({
     onDutyCount: 0,
     activeQueue: null as DecoratedRegister | null,
     upcomingRegister: null as DecoratedRegister | null,
+    careCount: 0,
+    unreadMessages: 0,
     loggedIn: false,
     loading: true,
     error: "",
-    services: buildServices(0),
+    services: buildServices(0, 0),
   },
 
   onLoad(options?: Record<string, string | undefined>) {
@@ -133,6 +148,7 @@ Page({
   },
 
   onShow() {
+    this.setData({ greeting: timeGreeting() });
     this.load();
   },
 
@@ -155,12 +171,13 @@ Page({
         getDoctors().catch(() => null),
       ]);
       const clinic = clinicRes.clinic;
-      const doctors: DoctorCardView[] = (doctorsRes?.doctors || []).map((d) => ({
+      const doctors: DoctorCardView[] = (doctorsRes?.doctors || []).map((d, idx) => ({
         ...d,
         avatarUrl: resolveAssetUrl(d.avatar),
         initial: (d.name || "医").slice(0, 1),
         title: (d.title || "执业医师").trim(),
         on_duty_today: Boolean(d.on_duty_today),
+        tone: DOCTOR_TONES[idx % DOCTOR_TONES.length],
       }));
       const onDutyCount = doctors.filter((d) => d.on_duty_today).length;
 
@@ -183,17 +200,28 @@ Page({
         const careCount = data.items.filter(
           (i) => i.kind === "care" && i.status !== "understood",
         ).length;
+        const unreadMessages = data.items.filter(
+          (i) => i.kind === "message" && !i.read_at,
+        ).length;
         this.setData({
+          patientName: data.profile?.name || "",
+          careCount,
+          unreadMessages,
           activeQueue: data.active_queue
             ? decorateRegister(data.active_queue)
             : null,
           upcomingRegister: data.upcoming_register
             ? decorateRegister(data.upcoming_register)
             : null,
-          services: buildServices(careCount),
+          services: buildServices(careCount, unreadMessages),
         });
       } else {
-        this.setData({ services: buildServices(0) });
+        this.setData({
+          patientName: "",
+          careCount: 0,
+          unreadMessages: 0,
+          services: buildServices(0, 0),
+        });
       }
     } catch (e) {
       this.setData({ error: errorText(e), loggedIn: hasSession() });
@@ -255,6 +283,21 @@ Page({
 
   openClinicDetail() {
     wx.navigateTo({ url: "/pages/clinic/clinic" });
+  },
+
+  openMessages() {
+    if (!requireLogin()) return;
+    wx.navigateTo({ url: "/pages/messages/messages" });
+  },
+
+  openAiDoctor() {
+    if (requireLogin()) {
+      wx.navigateTo({ url: "/pages/ai-doctor/ai-doctor" });
+    }
+  },
+
+  openCare() {
+    wx.switchTab({ url: "/pages/care/care" });
   },
 
   book() {

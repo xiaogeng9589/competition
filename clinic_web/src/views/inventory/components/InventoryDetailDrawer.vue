@@ -296,7 +296,7 @@
                       <ArtSvgIcon icon="ri:add-line" />
                     </button>
                     <span class="stepper-unit">
-                      / {{ form.unit || drugText('unit') || detail?.item.minimum_unit || '单位' }}
+                      {{ form.unit || drugText('unit') || detail?.item.minimum_unit || '单位' }}
                     </span>
                   </div>
                 </ElFormItem>
@@ -342,7 +342,6 @@
                       <ArtSvgIcon icon="ri:add-line" />
                     </button>
                     <span class="stepper-unit">
-                      /
                       {{
                         form.min_pack_unit ||
                         drugText('min_pack_unit') ||
@@ -1238,9 +1237,10 @@
 
   .detail-card {
     padding: 16px;
-    background: color-mix(in srgb, var(--el-fill-color-light) 35%, var(--el-bg-color));
-    border: 1px solid var(--el-border-color-lighter);
+    background: color-mix(in srgb, var(--el-fill-color-light) 68%, transparent);
+    border: 1px solid var(--el-border-color-light);
     border-radius: calc(var(--custom-radius) / 2 + 4px);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%);
   }
 
   .card-heading {

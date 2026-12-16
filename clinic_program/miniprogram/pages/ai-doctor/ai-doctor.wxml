@@ -1,31 +1,52 @@
 <view class="ai-page">
-  <!-- 顶部主诊医生条（极简大白话，患者 1 秒看懂） -->
-  <view class="doctor-header">
-    <image
-      wx:if="{{doctorAvatar}}"
-      class="doctor-avatar-img"
-      src="{{doctorAvatar}}"
-      mode="aspectFill"
-    />
-    <view wx:else class="doctor-avatar-fallback">{{doctorInitial}}</view>
-    <view class="doctor-info">
-      <view class="doctor-name-line">
-        <text class="doctor-name">{{doctorName}}</text>
-        <text class="doctor-role">{{sessionStatus === 'human_active' ? '本人在线' : 'AI 助手值守'}}</text>
+  <!-- 顶部悬浮值班医生状态卡片 -->
+  <view class="doctor-header-wrap">
+    <view class="doctor-header">
+      <view class="doctor-top-row">
+        <view class="doctor-avatar-wrap">
+          <image
+            wx:if="{{doctorAvatar}}"
+            class="doctor-avatar-img"
+            src="{{doctorAvatar}}"
+            mode="aspectFill"
+          />
+          <view wx:else class="doctor-avatar-fallback">{{doctorInitial}}</view>
+          <view class="doctor-online-dot"></view>
+        </view>
+        <view class="doctor-info">
+          <view class="doctor-name-line">
+            <text class="doctor-name">{{doctorName}}</text>
+            <text class="doctor-role">{{sessionStatus === 'handoff_pending' ? '等待医生' : sessionStatus === 'human_active' ? '医生在线' : 'AI 值守'}}</text>
+          </view>
+          <text class="doctor-sub">{{simpleStatus}}</text>
+        </view>
+        <view wx:if="{{sessionStatus === 'ai' || sessionStatus === 'resolved'}}" class="handoff-pill" bindtap="handoff">找{{doctorName}}</view>
       </view>
-      <text class="doctor-sub">{{simpleStatus}}</text>
+      <view class="doctor-disclaimer">
+        温馨提示：AI 轻问诊仅作日常健康参考与分诊建议，如遇急重症请及时线下就医。
+      </view>
     </view>
-    <view
-      wx:if="{{sessionStatus === 'handoff_pending' || sessionStatus === 'human_active'}}"
-      class="handoff-pill is-back"
-      bindtap="resumeAi"
-    >问 AI</view>
-    <view wx:else class="handoff-pill" bindtap="handoff">找{{doctorName}}</view>
   </view>
 
-  <view wx:if="{{error}}" class="notice-error" style="margin: 16rpx 24rpx 0" bindtap="loadSession">
+  <view wx:if="{{error}}" class="notice-error" style="margin: 0 28rpx 16rpx" bindtap="loadSession">
     {{error}} · 点击重试
   </view>
+
+  <!-- 快捷情景胶囊条 -->
+  <scroll-view wx:if="{{scenarios.length}}" scroll-x enhanced show-scrollbar="{{false}}" class="quick-scroll">
+    <view class="quick-track">
+      <text class="quick-label">常见咨询:</text>
+      <view
+        wx:for="{{scenarios}}"
+        wx:key="key"
+        class="quick-chip {{activeScenario === item.key ? 'is-active' : ''}}"
+        data-key="{{item.key}}"
+        data-prompt="{{item.prompt}}"
+        hover-class="btn-hover"
+        bindtap="tapScenario"
+      >{{item.label}}</view>
+    </view>
+  </scroll-view>
 
   <!-- 对话区 -->
   <scroll-view
@@ -39,11 +60,11 @@
         正在连接…
       </view>
 
-      <!-- 就诊咨询情景卡片 + 咨询流程简明指引 -->
+      <!-- 就诊咨询情景卡片 -->
       <view wx:if="{{scenarios.length}}" class="scenario-panel">
         <view class="scenario-head">
           <text class="scenario-title">选择就诊咨询情景</text>
-          <text class="scenario-flow">问 AI 秒解答 · 不适转{{doctorName}}</text>
+          <text class="scenario-flow">医生离线时由 AI 代答</text>
         </view>
         <view class="scenario-grid">
           <view
@@ -68,7 +89,9 @@
 
         <view wx:else id="msg-{{item.id}}" class="msg-row from-{{item.sender_type}}">
           <view class="msg-sender">
+            <image wx:if="{{item.senderAvatar}}" class="reply-avatar" src="{{item.senderAvatar}}" mode="aspectFill" />
             <text>{{item.senderLabel}}</text>
+            <text wx:if="{{item.sender_type === 'ai'}}" class="ai-reply-tag">AI 回复</text>
             <text class="msg-time">{{item.timeLabel}}</text>
           </view>
           <view class="msg-bubble {{item.is_red_card ? 'is-red-card' : ''}}">
@@ -80,10 +103,11 @@
         </view>
       </block>
 
-      <!-- AI 真实思考中状态气泡 -->
+      <!-- AI 思考中气泡 -->
       <view wx:if="{{thinking}}" id="msg-thinking" class="msg-row from-ai">
         <view class="msg-sender">
-          <text>AI 助手</text>
+          <text>{{doctorName}}</text>
+          <text class="ai-reply-tag">AI 正在回复</text>
         </view>
         <view class="msg-bubble thinking-bubble">
           <view class="thinking-dots">
@@ -91,26 +115,11 @@
             <view class="dot dot-2"></view>
             <view class="dot dot-3"></view>
           </view>
-          <text class="thinking-text">AI 正在思考回复…</text>
+          <text class="thinking-text">正在思考回复…</text>
         </view>
       </view>
 
       <view id="msg-bottom" style="height: 24rpx"></view>
-    </view>
-  </scroll-view>
-
-  <!-- 底部精简情景快捷切换条 -->
-  <scroll-view wx:if="{{scenarios.length}}" scroll-x enhanced show-scrollbar="{{false}}" class="quick-scroll">
-    <view class="quick-track">
-      <view
-        wx:for="{{scenarios}}"
-        wx:key="key"
-        class="quick-chip {{activeScenario === item.key ? 'is-active' : ''}}"
-        data-key="{{item.key}}"
-        data-prompt="{{item.prompt}}"
-        hover-class="btn-hover"
-        bindtap="tapScenario"
-      >{{item.label}}</view>
     </view>
   </scroll-view>
 
@@ -119,7 +128,7 @@
     <input
       class="composer-input"
       value="{{inputText}}"
-      placeholder="有哪里不舒服，或药怎么吃都可以问…"
+      placeholder="描述您的症状或用药疑问（免费咨询）…"
       confirm-type="send"
       maxlength="500"
       bindinput="onInput"

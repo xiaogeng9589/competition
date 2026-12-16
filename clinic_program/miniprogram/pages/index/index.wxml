@@ -1,132 +1,197 @@
 <view class="page">
   <view wx:if="{{error}}" class="notice-error" bindtap="load">{{error}} · 点击重试</view>
 
-  <!-- 诊所门面 Hero 卡片（与 PC 端小程序门店预览一致） -->
-  <view class="hero-card">
-    <view class="hero-media">
-      <block wx:if="{{photos.length}}">
-        <swiper
-          class="hero-swiper"
-          circular
-          autoplay="{{photos.length > 1}}"
-          interval="4500"
-          duration="350"
-          bindchange="onPhotoChange"
-        >
-          <swiper-item wx:for="{{photos}}" wx:key="url">
-            <image
-              class="hero-photo"
-              src="{{item.url}}"
-              mode="aspectFill"
-              data-index="{{index}}"
-              bindtap="previewClinicPhoto"
-            />
-          </swiper-item>
-        </swiper>
-        <view class="hero-photo-badge">{{photos[currentPhoto].label}}</view>
-        <view class="hero-photo-counter">{{currentPhoto + 1}}/{{photos.length}}</view>
-        <view wx:if="{{photos.length > 1}}" class="hero-dots">
-          <view
-            wx:for="{{photos}}"
-            wx:key="url"
-            class="hero-dot {{index === currentPhoto ? 'is-active' : ''}}"
-          ></view>
-        </view>
-      </block>
-
-      <view wx:else class="hero-empty" bindtap="openClinicDetail">
-        <view class="hero-empty-badge">{{clinicInitial}}</view>
-        <text class="hero-empty-text">诊所暂未上传门面照片</text>
-      </view>
+  <!-- 1. 顶部极简问候 + 消息提醒按钮 -->
+  <view class="greet-row">
+    <view class="greet-left">
+      <text class="greet-title ellipsis">{{greeting}}{{patientName ? '，' + patientName : ''}}</text>
+      <text class="greet-sub">今天也要好好照顾自己</text>
     </view>
-
-    <view class="hero-body">
-      <view class="clinic-title-row">
-        <text class="clinic-name ellipsis">{{clinic ? clinic.name : '诊所服务'}}</text>
-        <view wx:if="{{clinic && clinic.audit_status === 2}}" class="verified-tag">✓ 已认证</view>
-      </view>
-
-      <view wx:if="{{clinic && clinic.address}}" class="clinic-addr ellipsis">
-        {{clinic.address}}
-      </view>
-
-      <view wx:if="{{scopes.length}}" class="scope-row">
-        <view wx:for="{{visibleScopes}}" wx:key="*this" class="scope-tag">{{item}}</view>
-        <view wx:if="{{extraScopeCount > 0}}" class="scope-tag">+{{extraScopeCount}}</view>
-      </view>
-
-      <view wx:if="{{clinic && (clinic.phone || clinic.address)}}" class="clinic-actions">
-        <view
-          wx:if="{{clinic.phone}}"
-          class="clinic-btn-light"
-          hover-class="btn-hover"
-          bindtap="callClinic"
-        >拨打电话</view>
-        <view
-          wx:if="{{clinic.address}}"
-          class="clinic-btn-light"
-          hover-class="btn-hover"
-          bindtap="copyAddress"
-        >复制地址</view>
-      </view>
-
-      <view
-        class="btn btn-primary hero-book-btn"
-        hover-class="btn-hover"
-        bindtap="book"
-      >预约挂号</view>
+    <view class="notify-pill" hover-class="btn-hover" bindtap="openMessages">
+      <text class="notify-icon">消息</text>
+      <view wx:if="{{unreadMessages > 0}}" class="notify-badge">{{unreadMessages > 99 ? '99+' : unreadMessages}}</view>
     </view>
   </view>
 
-  <!-- 在店医生展示区 -->
+  <!-- 2. 首屏诊所实景 Hero 轮播卡 -->
+  <view class="hero-photo-card" hover-class="btn-hover">
+    <block wx:if="{{photos.length}}">
+      <swiper
+        class="hero-swiper"
+        circular
+        autoplay="{{photos.length > 1}}"
+        interval="4500"
+        duration="350"
+        bindchange="onPhotoChange"
+      >
+        <swiper-item wx:for="{{photos}}" wx:key="url">
+          <image
+            class="hero-photo"
+            src="{{item.url}}"
+            mode="aspectFill"
+            data-index="{{index}}"
+            bindtap="previewClinicPhoto"
+          />
+        </swiper-item>
+      </swiper>
+      <view class="hero-scrim" bindtap="openClinicDetail"></view>
+      <view class="hero-top-bar">
+        <view class="hero-photo-tag">{{photos[currentPhoto].label}}</view>
+        <view class="hero-detail-pill" bindtap="openClinicDetail">诊所环境 ›</view>
+      </view>
+      <view class="hero-bottom-bar" bindtap="openClinicDetail">
+        <view class="hero-clinic-info">
+          <text class="hero-clinic-name ellipsis">{{clinic ? (clinic.short_name || clinic.name) : '诊所服务'}}</text>
+          <view class="hero-meta-row">
+            <text wx:if="{{clinic && clinic.audit_status === 2}}" class="hero-trust-chip">✓ 已认证</text>
+            <text wx:if="{{clinic && clinic.medical_institution_code}}" class="hero-trust-chip">医保定点</text>
+            <view class="hero-live-pill">
+              <view class="hero-live-dot"></view>
+              <text>{{onDutyCount > 0 ? '今日 ' + onDutyCount + ' 位医生在诊' : '查看营业时间'}}</text>
+            </view>
+          </view>
+        </view>
+        <view class="hero-counter">{{currentPhoto + 1}}/{{photos.length}}</view>
+      </view>
+    </block>
+
+    <view wx:else class="hero-empty" bindtap="openClinicDetail">
+      <view class="hero-empty-top">
+        <view class="hero-empty-badge">{{clinicInitial}}</view>
+        <view class="hero-detail-pill is-light">诊所详情 ›</view>
+      </view>
+      <view class="hero-empty-body">
+        <text class="hero-empty-name ellipsis">{{clinic ? (clinic.short_name || clinic.name) : '诊所服务'}}</text>
+        <view class="hero-meta-row">
+          <text wx:if="{{clinic && clinic.audit_status === 2}}" class="hero-trust-chip is-light">✓ 已认证</text>
+          <view class="hero-live-pill is-light">
+            <view class="hero-live-dot"></view>
+            <text>{{onDutyCount > 0 ? '今日 ' + onDutyCount + ' 位医生在诊' : '查看诊所执业资质与环境'}}</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 3. 紧凑单行候诊 / 挂号提醒条 -->
+  <view wx:if="{{loading}}" class="queue-strip">
+    <text class="queue-strip-text muted">正在同步候诊与挂号信息…</text>
+  </view>
+
+  <view wx:elif="{{!loggedIn}}" class="queue-strip" hover-class="btn-hover" bindtap="login">
+    <view class="queue-strip-left">
+      <view class="queue-dot"></view>
+      <text class="queue-strip-text ellipsis">登录查看我的候诊提醒、挂号与诊后医嘱</text>
+    </view>
+    <view class="queue-strip-pill">去登录</view>
+  </view>
+
+  <view wx:elif="{{activeQueue}}" class="queue-strip" hover-class="btn-hover" bindtap="visits">
+    <view class="queue-strip-left">
+      <view class="queue-dot"></view>
+      <text class="queue-strip-text ellipsis">{{activeQueue.status === 2 ? '正在就诊' : '候诊提醒'}} · {{activeQueue.dept_name}} · {{activeQueue.doctor_name}} · {{activeQueue.status === 2 ? '请前往诊室' : (activeQueue.ahead_count > 0 ? '前方 ' + activeQueue.ahead_count + ' 人' : '即将叫号')}}</text>
+    </view>
+    <view class="queue-strip-pill">{{activeQueue.queue_no}} 排队号</view>
+  </view>
+
+  <view wx:elif="{{upcomingRegister}}" class="queue-strip" hover-class="btn-hover" bindtap="visits">
+    <view class="queue-strip-left">
+      <view class="queue-dot"></view>
+      <text class="queue-strip-text ellipsis">待就诊 · {{upcomingRegister.whenLabel}} · {{upcomingRegister.doctor_name}}</text>
+    </view>
+    <view class="queue-strip-pill">{{upcomingRegister.queue_no}} 排队号</view>
+  </view>
+
+  <view wx:else class="queue-strip" hover-class="btn-hover" bindtap="book">
+    <view class="queue-strip-left">
+      <view class="queue-dot"></view>
+      <text class="queue-strip-text ellipsis">当前暂无待就诊挂号 · 在线选医免排队</text>
+    </view>
+    <view class="queue-strip-pill">立即挂号</view>
+  </view>
+
+  <!-- 4. Bento 核心双列入口 -->
+  <view class="bento-grid">
+    <view class="bento-primary" hover-class="btn-hover" bindtap="book">
+      <view class="bento-primary-glow"></view>
+      <view class="bento-primary-icon">挂</view>
+      <view class="bento-primary-bottom">
+        <view class="bento-primary-title-row">
+          <text class="bento-primary-title">预约挂号</text>
+          <text class="bento-primary-arrow">›</text>
+        </view>
+        <text class="bento-primary-sub">极速选医 · 免排队</text>
+      </view>
+    </view>
+
+    <view class="bento-side">
+      <view class="bento-sub-card is-peach" hover-class="btn-hover" bindtap="openAiDoctor">
+        <view class="bento-sub-glow"></view>
+        <view class="bento-sub-info">
+          <view class="bento-sub-title-row">
+            <text class="bento-sub-title">AI 轻问诊</text>
+            <text class="bento-free-pill">免费</text>
+          </view>
+          <view class="bento-sub-desc">
+            <view class="bento-online-dot"></view>
+            <text>智能分诊 · 在线答疑</text>
+          </view>
+        </view>
+        <view class="bento-sub-icon tone-orange">问</view>
+      </view>
+
+      <view class="bento-sub-card" hover-class="btn-hover" bindtap="openCare">
+        <view class="bento-sub-info">
+          <view class="bento-sub-title-row">
+            <text class="bento-sub-title">健康档案</text>
+            <view wx:if="{{careCount > 0}}" class="bento-alert-dot"></view>
+          </view>
+          <text class="bento-sub-desc">{{careCount > 0 ? careCount + ' 项待确认医嘱' : '就诊摘要与诊后医嘱'}}</text>
+        </view>
+        <view class="bento-sub-icon tone-purple">档</view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 5. 今日推荐医生 -->
   <block wx:if="{{doctors.length}}">
     <view class="section-head">
       <view class="section-title-group">
-        <text class="section-title">在店医生</text>
+        <text class="section-title">今日推荐医生</text>
         <text class="section-sub">{{onDutyCount > 0 ? onDutyCount + ' 位今日在诊' : '共 ' + doctors.length + ' 位'}}</text>
       </view>
-      <text class="section-action" bindtap="book">去挂号 ›</text>
+      <text class="section-action" bindtap="book">全部排班 ›</text>
     </view>
 
     <scroll-view scroll-x enhanced show-scrollbar="{{false}}" class="doctor-scroll">
       <view class="doctor-track">
-        <view
-          wx:for="{{doctors}}"
-          wx:key="doctor_id"
-          class="doctor-card"
-        >
+        <view wx:for="{{doctors}}" wx:key="doctor_id" class="doctor-card">
           <view
-            class="doctor-photo-wrap"
+            class="doctor-top"
             data-id="{{item.doctor_id}}"
             data-avatar="{{item.avatarUrl}}"
             bindtap="onDoctorPhotoTap"
           >
             <image
               wx:if="{{item.avatarUrl}}"
-              class="doctor-photo"
+              class="doctor-avatar-img"
               src="{{item.avatarUrl}}"
               mode="aspectFill"
             />
-            <view wx:else class="doctor-photo-fallback">
-              <view class="doctor-initial-badge">{{item.initial}}</view>
-            </view>
-            <view class="duty-badge {{item.on_duty_today ? 'is-on' : 'is-off'}}">
-              <text wx:if="{{item.on_duty_today}}" class="duty-dot"></text>
-              <text>{{item.on_duty_today ? '今日在诊' : '可预约'}}</text>
+            <view wx:else class="doctor-avatar-box is-{{item.tone}}">{{item.initial}}</view>
+            <view class="doctor-head-info">
+              <text class="doctor-name ellipsis">{{item.name}}</text>
+              <text class="doctor-dept-title ellipsis">{{item.dept_name}} · {{item.title}}</text>
             </view>
           </view>
 
-          <view class="doctor-card-body">
-            <view class="doctor-name-row">
-              <text class="doctor-name ellipsis">{{item.name}}</text>
+          <view class="doctor-foot">
+            <view class="doctor-fee-wrap">
               <text class="doctor-fee">¥{{item.fee}}</text>
-            </view>
-            <view class="doctor-meta-row">
-              <view class="scope-tag doctor-dept-tag">{{item.dept_name}}</view>
-              <text class="doctor-title ellipsis">{{item.title}}</text>
+              <text class="doctor-status-chip">{{item.on_duty_today ? '今日在诊' : '排班可约'}}</text>
             </view>
             <view
-              class="doctor-book-btn"
+              class="doctor-book-pill"
               data-id="{{item.doctor_id}}"
               hover-class="btn-hover"
               bindtap="bookDoctor"
@@ -137,72 +202,11 @@
     </scroll-view>
   </block>
 
-  <!-- 我的就诊 -->
+  <!-- 6. 常用快捷服务 -->
   <view class="section-head">
-    <text class="section-title">我的就诊</text>
-    <text class="section-action" bindtap="visits">全部 ›</text>
+    <text class="section-title">更多服务</text>
   </view>
-
-  <view wx:if="{{loading}}" class="card">
-    <view class="muted">正在加载候诊与挂号信息…</view>
-  </view>
-
-  <view wx:elif="{{!loggedIn}}" class="card">
-    <view class="row">
-      <text class="muted">登录后查看挂号与候诊进度</text>
-      <view class="btn btn-light btn-sm" hover-class="btn-hover" bindtap="login">去登录</view>
-    </view>
-  </view>
-
-  <view wx:elif="{{activeQueue}}" class="card" hover-class="btn-hover" bindtap="visits">
-    <view class="queue-main">
-      <view class="queue-box">
-        <text class="muted">排队号</text>
-        <text class="queue-no">{{activeQueue.queue_no}}</text>
-      </view>
-      <view class="queue-info">
-        <view class="row">
-          <text class="title ellipsis" style="flex: 1">{{activeQueue.doctor_name}} · {{activeQueue.dept_name}}</text>
-          <view class="tag tag-{{activeQueue.tone}}">{{activeQueue.status_label}}</view>
-        </view>
-        <view class="muted" style="margin-top: 12rpx">{{activeQueue.whenLabel}}</view>
-      </view>
-    </view>
-    <view class="queue-tip">
-      {{activeQueue.status === 2 ? '正在就诊，请前往诊室' : (activeQueue.ahead_count > 0 ? '前方 ' + activeQueue.ahead_count + ' 人候诊' : '即将叫号，请留意')}}
-    </view>
-  </view>
-
-  <view wx:elif="{{upcomingRegister}}" class="card" hover-class="btn-hover" bindtap="visits">
-    <view class="queue-main">
-      <view class="queue-box">
-        <text class="muted">排队号</text>
-        <text class="queue-no">{{upcomingRegister.queue_no}}</text>
-      </view>
-      <view class="queue-info">
-        <view class="row">
-          <text class="title ellipsis" style="flex: 1">{{upcomingRegister.doctor_name}} · {{upcomingRegister.dept_name}}</text>
-          <view class="tag tag-{{upcomingRegister.tone}}">{{upcomingRegister.status_label}}</view>
-        </view>
-        <view class="muted" style="margin-top: 12rpx">{{upcomingRegister.whenLabel}}</view>
-      </view>
-    </view>
-    <view class="queue-tip">诊察费 ¥{{upcomingRegister.fee}} · 到店支付</view>
-  </view>
-
-  <view wx:else class="card">
-    <view class="row">
-      <text class="muted">暂无待就诊挂号</text>
-      <view class="btn btn-light btn-sm" hover-class="btn-hover" bindtap="book">去挂号</view>
-    </view>
-  </view>
-
-  <!-- 常用服务 -->
-  <view class="section-head">
-    <text class="section-title">常用服务</text>
-  </view>
-
-  <view class="card" style="padding: 16rpx 12rpx">
+  <view class="card quick-card">
     <view class="grid">
       <view
         wx:for="{{services}}"
@@ -219,6 +223,23 @@
         <text class="grid-name">{{item.name}}</text>
         <text wx:if="{{item.soon}}" class="grid-soon">待开放</text>
       </view>
+    </view>
+  </view>
+
+  <!-- 7. 诊所快捷联系卡 -->
+  <view wx:if="{{clinic && (clinic.address || clinic.phone || scopes.length)}}" class="clinic-footer-card">
+    <view class="clinic-footer-head" bindtap="openClinicDetail">
+      <text class="clinic-footer-name ellipsis">{{clinic.name}}</text>
+      <text class="section-action">详情与实景 ›</text>
+    </view>
+    <view wx:if="{{clinic.address}}" class="clinic-footer-addr ellipsis">{{clinic.address}}</view>
+    <view wx:if="{{scopes.length}}" class="scope-row">
+      <view wx:for="{{visibleScopes}}" wx:key="*this" class="scope-tag">{{item}}</view>
+      <view wx:if="{{extraScopeCount > 0}}" class="scope-tag">+{{extraScopeCount}}</view>
+    </view>
+    <view wx:if="{{clinic.phone || clinic.address}}" class="showcase-actions">
+      <view wx:if="{{clinic.phone}}" class="btn btn-light btn-sm" hover-class="btn-hover" bindtap="callClinic">拨打电话</view>
+      <view wx:if="{{clinic.address}}" class="btn btn-light btn-sm" hover-class="btn-hover" bindtap="copyAddress">复制地址</view>
     </view>
   </view>
 </view>

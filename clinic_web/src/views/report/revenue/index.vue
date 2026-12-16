@@ -558,8 +558,32 @@
     }
   }
 
-  .date-picker {
-    width: 246px;
+  :deep(.date-picker.el-date-editor--daterange) {
+    --el-date-editor-daterange-width: 218px;
+
+    flex: 0 0 auto;
+    width: 218px;
+    padding: 0 8px;
+
+    .el-range__icon {
+      margin-right: 4px;
+    }
+
+    .el-range-input {
+      width: 82px;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .el-range-separator {
+      flex: 0 0 auto;
+      padding: 0 4px;
+      font-size: 12px;
+    }
+
+    .el-range__close-icon {
+      display: none;
+    }
   }
 
   .filter-actions {
@@ -832,8 +856,15 @@
       grid-template-columns: 1fr;
     }
 
-    .date-picker {
+    :deep(.date-picker.el-date-editor--daterange) {
+      --el-date-editor-daterange-width: 100%;
+
       width: 100%;
+
+      .el-range-input {
+        flex: 1;
+        width: auto;
+      }
     }
   }
 </style>

@@ -59,9 +59,6 @@
       >
         带入现病史
       </ElButton>
-      <ElButton size="small" link type="primary" @click="emit('open-portal')">
-        {{ overview.pendingReplies.length > 0 ? '查看 / 回复' : '查看全部' }}
-      </ElButton>
     </div>
   </section>
 </template>
@@ -79,7 +76,6 @@
   const emit = defineEmits<{
     'apply-chief': [text: string]
     'apply-present': [text: string]
-    'open-portal': []
   }>()
 
   const expanded = ref(false)

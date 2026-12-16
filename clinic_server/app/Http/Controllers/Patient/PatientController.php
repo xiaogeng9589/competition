@@ -4,8 +4,11 @@ namespace App\Http\Controllers\Patient;
 use App\Http\Controllers\Controller;
 
 use App\Models\Patient\PatientInfo;
+use App\Models\Patient\PatientVisitRecord;
+use App\Models\Fee\FeeItem;
 use App\Models\Clinic\ClinicInfo;
 use App\Models\System\User;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\PatientsExport;
@@ -286,6 +289,32 @@ class PatientController extends Controller
         $patientData = $patient->toArray();
         $patientData['real_time_age'] = $patient->real_time_age;
         $patientData['birth_date'] = $patient->birth_date;
+
+        // 统计本诊所内的就诊次数、最近到诊、消费金额、待结金额与会员积分
+        $visitQuery = PatientVisitRecord::where('patient_id', $patient->id);
+        $visitCount = (int) (clone $visitQuery)->count();
+        $latestVisitTime = (clone $visitQuery)->max('visit_time')
+            ?? (clone $visitQuery)->max('created_at');
+        $lastVisitDate = $latestVisitTime ? Carbon::parse($latestVisitTime)->format('Y-m-d') : null;
+
+        $feeStats = FeeItem::where('patient_id', $patient->id)
+            ->selectRaw(
+                'COALESCE(SUM(CASE WHEN status = ? THEN COALESCE(settled_amount, actual_amount) ELSE 0 END), 0) as paid_amount, ' .
+                'COALESCE(SUM(CASE WHEN status IN (?, ?) THEN actual_amount ELSE 0 END), 0) as unpaid_amount',
+                [FeeItem::STATUS_PAID, FeeItem::STATUS_UNPAID, FeeItem::STATUS_ARREARS]
+            )
+            ->first();
+
+        $totalAmount = round((float) ($feeStats->paid_amount ?? 0), 2);
+        $unpaidAmount = round((float) ($feeStats->unpaid_amount ?? 0), 2);
+        $points = (int) floor($totalAmount);
+
+        $patientData['visit_count'] = $visitCount;
+        $patientData['last_visit_date'] = $lastVisitDate;
+        $patientData['total_amount'] = $totalAmount;
+        $patientData['unpaid_amount'] = $unpaidAmount;
+        $patientData['points'] = $points;
+        $patientData['member_level'] = ($visitCount >= 3 || $totalAmount >= 300) ? '会员' : '普通';
 
         return $this->success('获取患者详情成功', [
             'patient' => $patientData

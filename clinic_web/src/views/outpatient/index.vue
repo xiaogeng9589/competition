@@ -248,7 +248,7 @@
 
         return {
           id: record.id,
-          visitDate: record.created_at || record.visit_time,
+          visitDate: record.visit_time || record.created_at,
           visitType:
             record.register_type ||
             record.visit_type ||
@@ -258,10 +258,18 @@
           complaint:
             record.chief_complaint || record.complaint || t('menus.outpatient.history.noComplaint'),
           presentIllness: record.present_illness || '',
+          pastHistory: record.past_history || '',
+          allergyHistory: record.allergy_history || '',
+          physicalExam: record.physical_exam || '',
           suggestion: record.suggestion || '',
           prescription: prescriptionInfo || t('menus.outpatient.history.noPrescription'),
           prescriptionItems,
           prescriptionAmount,
+          drugCount: prescriptions.reduce(
+            (sum: number, order: any) => sum + (order.drug_items?.length || 0),
+            0
+          ),
+          onsetDate: record.onset_date?.slice(0, 10),
           doctor: user.real_name || user.name || t('menus.outpatient.history.unknownDoctor'),
           department:
             dept.name || dept.department_name || t('menus.outpatient.history.unknownDepartment'),

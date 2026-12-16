@@ -198,12 +198,12 @@
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    width: 30px;
-    height: 30px;
-    font-size: 16px;
+    width: 40px;
+    height: 40px;
+    font-size: 22px;
     color: var(--kpi-accent);
     background: color-mix(in srgb, var(--kpi-accent) 12%, transparent);
-    border-radius: 9px;
+    border-radius: 11px;
   }
 
   .kpi-value-row {

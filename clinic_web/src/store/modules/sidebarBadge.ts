@@ -59,6 +59,7 @@ export const useSidebarBadgeStore = defineStore('sidebarBadgeStore', () => {
   const total = ref(0)
   const updatedAt = ref('')
 
+  const failed = ref(false)
   let inflight = false
   let lastFetchedAt = 0
   let pollTimer: number | null = null
@@ -69,11 +70,12 @@ export const useSidebarBadgeStore = defineStore('sidebarBadgeStore', () => {
     const workspaceStore = useWorkspaceStore()
     if (!userStore.isLogin) return 'none'
     if (workspaceStore.type === 'platform') return 'platform'
-    if (workspaceStore.type === 'clinic' || workspaceStore.type === 'organization') return 'clinic'
+    if (workspaceStore.type === 'clinic' && workspaceStore.permissions.includes('DASHBOARD')) return 'clinic'
     return 'none'
   }
 
   function reset() {
+    failed.value = false
     counts.value = emptyCounts()
     platformCounts.value = emptyPlatformCounts()
     total.value = 0
@@ -121,7 +123,9 @@ export const useSidebarBadgeStore = defineStore('sidebarBadgeStore', () => {
         updatedAt.value = res?.updated_at || ''
         lastFetchedAt = Date.now()
       }
+      failed.value = false
     } catch {
+      failed.value = true
       // 后台角标轮询静默失败，不干扰主流程
     } finally {
       inflight = false
@@ -302,6 +306,7 @@ export const useSidebarBadgeStore = defineStore('sidebarBadgeStore', () => {
 
   return {
     counts,
+    failed,
     platformCounts,
     total,
     updatedAt,

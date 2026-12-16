@@ -1,21 +1,24 @@
 <view class="page">
   <view wx:if="{{error}}" class="notice-error" bindtap="load">{{error}} · 点击重试</view>
 
+  <!-- 1. 极简个人信息卡 -->
   <view class="card user-card">
     <view class="user-avatar">{{profile ? avatarChar : '?'}}</view>
     <view class="user-info">
       <block wx:if="{{profile}}">
-        <view class="title">{{profile.name}}</view>
-        <view class="muted" style="margin-top: 6rpx">{{maskedPhone}}</view>
+        <view class="user-name-row">
+          <text class="user-name ellipsis">{{profile.name}}</text>
+          <text class="tag tag-success">已建档</text>
+        </view>
+        <view class="muted" style="margin-top: 6rpx">已绑定手机号 · {{maskedPhone}}</view>
       </block>
       <block wx:else>
-        <view class="title">未登录</view>
-        <view class="muted" style="margin-top: 6rpx">登录后查看健康档案</view>
+        <view class="user-name">未登录</view>
+        <view class="muted" style="margin-top: 6rpx">登录后查看健康档案与挂号</view>
       </block>
     </view>
-    <view wx:if="{{profile}}" class="row" hover-class="btn-hover" bindtap="editProfile">
-      <text class="section-action">编辑</text>
-      <text class="list-arrow">›</text>
+    <view wx:if="{{profile}}" class="profile-edit-pill" hover-class="btn-hover" bindtap="editProfile">
+      <text>编辑档案</text>
     </view>
     <view
       wx:elif="{{!loading}}"
@@ -25,27 +28,31 @@
     >登录</view>
   </view>
 
+  <!-- 2. 健康概览卡片 (3列柔和色块 + 详情) -->
   <view wx:if="{{profile}}" class="card">
     <view class="section-head" style="margin-top: 0">
-      <text class="section-title">健康档案</text>
-      <text class="section-action" bindtap="editProfile">编辑</text>
+      <text class="section-title">健康概览</text>
+      <text class="section-action" bindtap="editProfile">完善资料 ›</text>
     </view>
-    <view>
-      <view class="list-item">
-        <text class="list-label">性别</text>
-        <text class="list-value">{{genderText}}</text>
+    <view class="health-tiles">
+      <view class="health-tile">
+        <text class="health-tile-label">性别</text>
+        <text class="health-tile-val">{{genderText}}</text>
       </view>
-      <view class="list-item">
-        <text class="list-label">年龄</text>
-        <text class="list-value">{{ageText}}</text>
+      <view class="health-tile">
+        <text class="health-tile-label">年龄</text>
+        <text class="health-tile-val ellipsis">{{ageShortText}}</text>
       </view>
+      <view class="health-tile">
+        <text class="health-tile-label">过敏史</text>
+        <text class="health-tile-val ellipsis {{allergyPositive ? 'warn-text' : ''}}">{{profile.allergy_history || '无记录'}}</text>
+      </view>
+    </view>
+
+    <view class="profile-meta-list">
       <view class="list-item">
-        <text class="list-label">地址</text>
+        <text class="list-label">常住地址</text>
         <text class="list-value">{{profile.address || '未填写'}}</text>
-      </view>
-      <view class="list-item">
-        <text class="list-label">过敏史</text>
-        <text class="list-value {{allergyPositive ? 'warn-text' : ''}}">{{profile.allergy_history || '未填写'}}</text>
       </view>
       <view class="list-item">
         <text class="list-label">既往史</text>
@@ -54,32 +61,64 @@
     </view>
   </view>
 
-  <view class="card">
-    <view class="list-item" hover-class="btn-hover" bindtap="visits">
-      <text class="list-label" style="color: #1f2d27; width: auto">我的挂号</text>
-      <text class="list-value muted">{{registerCount ? registerCount + ' 条' : ''}}</text>
-      <text class="list-arrow">›</text>
+  <!-- 3. 卡片式功能菜单 -->
+  <view class="card menu-card">
+    <view class="menu-item" hover-class="btn-hover" bindtap="openAiDoctor">
+      <view class="menu-left">
+        <view class="menu-icon tone-orange">问</view>
+        <text class="menu-title">AI 轻问诊</text>
+      </view>
+      <view class="menu-right">
+        <text class="tag tag-warn">免费</text>
+        <text class="list-arrow">›</text>
+      </view>
     </view>
-    <view class="list-item" hover-class="btn-hover" bindtap="messages">
-      <text class="list-label" style="color: #1f2d27; width: auto">消息通知</text>
-      <text class="list-value"></text>
-      <text class="list-arrow">›</text>
+
+    <view class="menu-item" hover-class="btn-hover" bindtap="visits">
+      <view class="menu-left">
+        <view class="menu-icon tone-green">号</view>
+        <text class="menu-title">我的挂号</text>
+      </view>
+      <view class="menu-right">
+        <text wx:if="{{registerCount}}" class="primary-text menu-count">{{registerCount}} 条记录</text>
+        <text class="list-arrow">›</text>
+      </view>
     </view>
-    <view class="list-item" hover-class="btn-hover" bindtap="clinic">
-      <text class="list-label" style="color: #1f2d27; width: auto">诊所信息</text>
-      <text class="list-value"></text>
-      <text class="list-arrow">›</text>
+
+    <view class="menu-item" hover-class="btn-hover" bindtap="messages">
+      <view class="menu-left">
+        <view class="menu-icon tone-purple">信</view>
+        <text class="menu-title">消息通知</text>
+      </view>
+      <view class="menu-right">
+        <text class="list-arrow">›</text>
+      </view>
     </view>
-    <view class="list-item" hover-class="btn-hover" bindtap="privacy">
-      <text class="list-label" style="color: #1f2d27; width: auto">隐私说明</text>
-      <text class="list-value"></text>
-      <text class="list-arrow">›</text>
+
+    <view class="menu-item" hover-class="btn-hover" bindtap="clinic">
+      <view class="menu-left">
+        <view class="menu-icon tone-teal">院</view>
+        <text class="menu-title">诊所信息</text>
+      </view>
+      <view class="menu-right">
+        <text class="list-arrow">›</text>
+      </view>
+    </view>
+
+    <view class="menu-item" hover-class="btn-hover" bindtap="privacy">
+      <view class="menu-left">
+        <view class="menu-icon tone-gray">隐</view>
+        <text class="menu-title">隐私与说明</text>
+      </view>
+      <view class="menu-right">
+        <text class="list-arrow">›</text>
+      </view>
     </view>
   </view>
 
   <view
     wx:if="{{profile}}"
-    class="btn btn-light warn-text"
+    class="btn btn-danger"
     hover-class="btn-hover"
     bindtap="logout"
   >退出登录</view>

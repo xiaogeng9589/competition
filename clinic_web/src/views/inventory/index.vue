@@ -50,7 +50,8 @@
                 </ElDropdown>
               </div>
             </div>
-            <ElTable v-loading="loading" :data="stocks.list" border height="100%" class="stock-table"
+            <WorkbenchSkeleton v-if="loading" variant="table" :rows="9" />
+            <ElTable v-else :data="stocks.list" border height="100%" class="stock-table"
               :row-class-name="stockRowClassName" @row-click="showStock" empty-text="暂无库存数据">
               <ElTableColumn label="药品 / 耗材" min-width="240">
                 <template #default="{ row }">
@@ -120,11 +121,10 @@
                   </ElTag>
                 </template>
               </ElTableColumn>
-              <ElTableColumn label="操作" width="122" align="center" class-name="stock-action-col">
+              <ElTableColumn v-if="canPermission('INVENTORY_RECEIPT')" label="操作" width="72" align="center" class-name="stock-action-col">
                 <template #default="{ row }">
                   <div class="row-actions" @click.stop>
-                    <ElButton link type="primary" @click="showStock(row)">详情</ElButton>
-                    <ElButton v-if="canPermission('INVENTORY_RECEIPT')" link
+                    <ElButton link
                       :type="isRowEnabled(row) ? 'danger' : 'success'"
                       :loading="togglingItemId === row.id"
                       @click="toggleRowEnabled(row)">
@@ -181,9 +181,9 @@
                   <template #dropdown>
                     <ElDropdownMenu>
                       <ElDropdownItem command="manual">手动入库</ElDropdownItem>
-                      <ElDropdownItem command="photo">拍单入库</ElDropdownItem>
+                      <ElDropdownItem command="photo">拍单入库（AI 识图）</ElDropdownItem>
                       <ElDropdownItem command="excel">Excel导入</ElDropdownItem>
-                      <ElDropdownItem command="trace">码上放心入库</ElDropdownItem>
+                      <ElDropdownItem command="trace" disabled divided>码上放心入库（暂未开放）</ElDropdownItem>
                     </ElDropdownMenu>
                   </template>
                 </ElDropdown>
@@ -193,7 +193,8 @@
                 </ElButton>
               </div>
             </div>
-            <ElTable v-loading="loading" :data="documents[tab.type].list" border height="100%" class="stock-table"
+            <WorkbenchSkeleton v-if="loading" variant="table" :rows="9" />
+            <ElTable v-else :data="documents[tab.type].list" border height="100%" class="stock-table"
               :row-class-name="documentRowClassName" @row-click="showDocument" empty-text="暂无业务单据">
               <ElTableColumn label="药品 / 耗材明细" min-width="280">
                 <template #default="{ row }">
@@ -239,20 +240,45 @@
                   }}</ElTag>
                 </template>
               </ElTableColumn>
-              <ElTableColumn label="操作" width="175" align="center" class-name="stock-action-col">
+              <ElTableColumn label="操作" width="156" align="left" fixed="right" class-name="stock-action-col">
                 <template #default="{ row }">
-                  <div class="row-actions" @click.stop>
-                    <ElButton link type="primary" @click="showDocument(row)">详情</ElButton>
-                    <ElButton v-if="tab.type === 'issue' && row.status === 'draft'" link type="success"
-                      @click="documentAction(tab.type, row, 'complete')">完成</ElButton>
-                    <ElButton v-if="
-                      ['damage', 'count'].includes(tab.type) &&
-                      ['draft', 'rejected'].includes(row.status)
-                    " link type="success" @click="documentAction(tab.type, row, 'submit')">提交</ElButton>
-                    <ElButton v-if="['damage', 'count'].includes(tab.type) && row.status === 'submitted'" v-auth="tab.type === 'damage' ? 'INVENTORY_DAMAGE_APPROVE' : 'INVENTORY_COUNT_APPROVE'
-                      " link type="success" @click="documentAction(tab.type, row, 'approve')">审核</ElButton>
-                    <ElButton v-if="['draft', 'inspected', 'submitted', 'rejected'].includes(row.status)" link
-                      type="danger" @click="documentAction(tab.type, row, 'cancel')">取消</ElButton>
+                  <div class="doc-row-actions" @click.stop>
+                    <ElButton
+                      v-if="primaryDocumentAction(tab.type, row)"
+                      link
+                      type="primary"
+                      class="doc-action-primary"
+                      @click="documentAction(tab.type, row, primaryDocumentAction(tab.type, row)!.action)"
+                    >
+                      {{ primaryDocumentAction(tab.type, row)!.label }}
+                    </ElButton>
+                    <span v-if="primaryDocumentAction(tab.type, row)" class="doc-action-divider" aria-hidden="true" />
+                    <ElButton
+                      link
+                      :type="primaryDocumentAction(tab.type, row) ? 'default' : 'primary'"
+                      :class="primaryDocumentAction(tab.type, row) ? 'doc-action-secondary' : 'doc-action-primary'"
+                      @click="showDocument(row)"
+                    >
+                      详情
+                    </ElButton>
+                    <ElDropdown
+                      v-if="['draft', 'inspected', 'submitted', 'rejected'].includes(row.status)"
+                      trigger="click"
+                      placement="bottom-end"
+                      @command="(cmd: string) => cmd === 'cancel' && documentAction(tab.type, row, 'cancel')"
+                    >
+                      <button type="button" class="doc-more-btn" aria-label="更多操作" title="更多操作">
+                        <ArtSvgIcon icon="ri:more-fill" />
+                      </button>
+                      <template #dropdown>
+                        <ElDropdownMenu>
+                          <ElDropdownItem command="cancel" class="doc-danger-item">
+                            <ArtSvgIcon icon="ri:close-circle-line" class="mr-1" />
+                            取消单据
+                          </ElDropdownItem>
+                        </ElDropdownMenu>
+                      </template>
+                    </ElDropdown>
                   </div>
                 </template>
               </ElTableColumn>
@@ -289,7 +315,8 @@
                 </ElButton>
               </div>
             </div>
-            <ElTable v-loading="loading" :data="suppliers.list" border height="100%" class="stock-table"
+            <WorkbenchSkeleton v-if="loading" variant="table" :rows="9" />
+            <ElTable v-else :data="suppliers.list" border height="100%" class="stock-table"
               :row-class-name="supplierRowClassName" empty-text="暂无供应商">
               <ElTableColumn label="供应商" min-width="230">
                 <template #default="{ row }">
@@ -346,8 +373,18 @@
         <ElButton link type="primary" @click="refreshCurrent">重新加载</ElButton>
       </template></ElAlert>
     <InventoryOperationDialog v-model:visible="operationVisible" :operation="operationType" :items="items.list"
-      :suppliers="suppliers.list" :batch-stocks="batchStocks.list" :submitting="submitting" @submit="submitOperation"
+      :suppliers="suppliers.list" :batch-stocks="batchStocks.list" :prefill="purchasePrefill" :submitting="submitting" @submit="submitOperation"
       @item-created="(item) => { if (!items.list.some((i) => i.id === item.id)) items.list = [item, ...items.list] }" />
+
+    <InventoryDrugCreateDialog v-model:visible="drugCreateVisible" @created="handleDrugCreated" />
+
+    <PurchaseReceiptImportDialog
+      v-model:visible="receiptImportVisible"
+      :mode="receiptImportMode"
+      :items="items.list"
+      :suppliers="suppliers.list"
+      @apply="handleReceiptImportApply"
+    />
 
     <ElDrawer v-model="detailVisible" title="库存单据详情" size="min(620px, 92vw)">
       <ElScrollbar height="100%" view-style="height: 100%"><template v-if="selectedDocument">
@@ -454,12 +491,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { useRouter } from 'vue-router'
 import dayjs from 'dayjs'
 import { useWorkspaceStore } from '@/store/modules/workspace'
 import { useSidebarBadgeStore } from '@/store/modules/sidebarBadge'
 import InventoryOperationDialog from './components/InventoryOperationDialog.vue'
 import InventoryDetailDrawer from './components/InventoryDetailDrawer.vue'
+import InventoryDrugCreateDialog from './components/InventoryDrugCreateDialog.vue'
+import PurchaseReceiptImportDialog from './components/PurchaseReceiptImportDialog.vue'
+import WorkbenchSkeleton from '@/components/business/WorkbenchSkeleton.vue'
 import {
   createInventoryDocument,
   createInventoryItem,
@@ -485,12 +524,12 @@ import type {
   InventoryStock,
   InventoryStockPage,
   InventorySupplier,
-  PageResult
+  PageResult,
+  PurchasePrefillDraft
 } from './types'
 
 defineOptions({ name: 'InventoryWorkbench' })
 
-const router = useRouter()
 const workspaceStore = useWorkspaceStore()
 const sidebarBadgeStore = useSidebarBadgeStore()
 const canPermission = (permission: string) => {
@@ -581,6 +620,10 @@ const detailVisible = ref(false)
 const selectedDocument = ref<InventoryDocument | null>(null)
 const supplierDialogVisible = ref(false)
 const itemDialogVisible = ref(false)
+const drugCreateVisible = ref(false)
+const receiptImportVisible = ref(false)
+const receiptImportMode = ref<'photo' | 'excel'>('photo')
+const purchasePrefill = ref<PurchasePrefillDraft | null>(null)
 const supplierForm = reactive({
   supplier_name: '',
   uscc: '',
@@ -742,38 +785,56 @@ const toggleRowEnabled = async (row: InventoryStock) => {
     togglingItemId.value = null
   }
 }
+const generateConsumableCode = () =>
+  `HC${dayjs().format('YYMMDD')}${Math.random().toString(36).slice(2, 6).toUpperCase()}`
+
 const addStockAction = (command: string) => {
-  if (command === 'consumable') itemDialogVisible.value = true
-  else if (command === 'drug') router.push('/drug/list')
-  else if (command === 'purchase') openOperation('purchase')
-}
-const purchaseEntryInfo: Record<string, { title: string; message: string }> = {
-  photo: {
-    title: '拍单入库',
-    message: '拍单入库入口已预留，单据识别功能尚未接入。当前可通过手动入库录入采购明细。'
-  },
-  excel: {
-    title: 'Excel导入',
-    message: 'Excel导入入口已预留，采购单模板和导入功能尚未接入。当前可通过手动入库录入采购明细。'
-  },
-  trace: {
-    title: '码上放心入库',
-    message: '当前尚未连接码上放心平台，暂不能读取平台入库单。当前可通过手动入库录入采购明细。'
-  },
-  yaoshibang: {
-    title: '药师帮订单导入',
-    message: '当前尚未连接药师帮账号，暂不能同步平台订单。当前可通过手动入库录入采购明细。'
+  if (command === 'consumable') {
+    if (!itemForm.item_code.trim()) itemForm.item_code = generateConsumableCode()
+    itemDialogVisible.value = true
+  } else if (command === 'drug') {
+    drugCreateVisible.value = true
+  } else if (command === 'purchase') {
+    purchasePrefill.value = null
+    openOperation('purchase')
   }
 }
+
+const handleDrugCreated = async (item: InventoryItem) => {
+  if (!items.list.some((i) => i.id === item.id)) items.list = [item, ...items.list]
+  await loadStocks()
+  void sidebarBadgeStore.refresh(true)
+}
+
 const handlePurchaseEntry = async (command: string) => {
   if (!canPermission('INVENTORY_RECEIPT')) return
-  if (command === 'manual') return openOperation('purchase')
-  const info = purchaseEntryInfo[command]
-  if (!info) return
-  await ElMessageBox.alert(info.message, info.title, {
-    confirmButtonText: '知道了',
-    type: 'info'
-  }).catch(() => { })
+  if (command === 'manual') {
+    purchasePrefill.value = null
+    return openOperation('purchase')
+  }
+  if (command === 'photo' || command === 'excel') {
+    receiptImportMode.value = command
+    try {
+      const [itemData] = await Promise.all([
+        fetchInventoryItems({ page: 1, size: 100 }),
+        !suppliers.list.length ? loadSuppliers() : Promise.resolve()
+      ])
+      assignPage(items, itemData)
+      receiptImportVisible.value = true
+    } catch (error) {
+      captureError(error)
+    }
+  }
+}
+
+const handleReceiptImportApply = async (draft: PurchasePrefillDraft) => {
+  if (draft.extraItems?.length) {
+    for (const item of draft.extraItems) {
+      if (!items.list.some((i) => i.id === item.id)) items.list = [item, ...items.list]
+    }
+  }
+  purchasePrefill.value = draft
+  await openOperation('purchase')
 }
 const showStock = (row: InventoryStock) => {
   selectedStock.value = row
@@ -945,6 +1006,26 @@ const submitOperation = async (payload: InventoryOperationPayload) => {
   } finally {
     submitting.value = false
   }
+}
+
+const primaryDocumentAction = (
+  type: InventoryDocumentType,
+  row: InventoryDocument
+): { label: string; action: 'complete' | 'submit' | 'approve' } | null => {
+  if (type === 'issue' && row.status === 'draft') {
+    return { label: '完成', action: 'complete' }
+  }
+  if (['damage', 'count'].includes(type) && ['draft', 'rejected'].includes(row.status)) {
+    return { label: '提交', action: 'submit' }
+  }
+  if (
+    ['damage', 'count'].includes(type) &&
+    row.status === 'submitted' &&
+    canPermission(type === 'damage' ? 'INVENTORY_DAMAGE_APPROVE' : 'INVENTORY_COUNT_APPROVE')
+  ) {
+    return { label: '审核', action: 'approve' }
+  }
+  return null
 }
 
 const documentAction = async (
@@ -1334,6 +1415,65 @@ onBeforeUnmount(() => {
   gap: 10px;
   align-items: center;
   justify-content: center;
+}
+
+.doc-row-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-start;
+  padding-left: 4px;
+}
+
+.doc-row-actions .el-button {
+  margin-left: 0;
+  padding: 2px 0;
+  font-size: 13px;
+}
+
+.doc-action-primary {
+  font-weight: 500;
+}
+
+.doc-action-secondary {
+  color: var(--el-text-color-regular);
+
+  &:hover {
+    color: var(--el-color-primary);
+  }
+}
+
+.doc-action-divider {
+  width: 1px;
+  height: 12px;
+  background: var(--el-border-color);
+  flex-shrink: 0;
+}
+
+.doc-more-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-left: auto;
+  color: var(--el-text-color-secondary);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  transition:
+    color 0.16s ease,
+    background-color 0.16s ease;
+
+  &:hover {
+    color: var(--el-text-color-primary);
+    background: var(--el-fill-color-light);
+  }
+}
+
+:global(.doc-danger-item) {
+  color: var(--el-color-danger) !important;
 }
 
 .disabled-summary-pill {

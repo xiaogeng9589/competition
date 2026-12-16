@@ -353,7 +353,7 @@
       "inventorySettings": "Inventory Settings",
       "printingSettings": "Printing Settings",
       "serviceItems": "Clinical Service Settings",
-      "departmentSettings": "Department Settings",
+      "departmentSettings": "Department Management",
       "dataPermissions": "Permission Settings",
       "commercial": "Product & Service Settings",
       "menu": "Menu Settings",
@@ -413,6 +413,8 @@
       "dateRange": {
         "label": "Date Range:",
         "today": "Today",
+        "all": "All",
+        "pickDate": "Date",
         "days3": "Last 3 Days",
         "days7": "Last 7 Days",
         "days30": "Last 30 Days"

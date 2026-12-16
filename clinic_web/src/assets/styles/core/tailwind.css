@@ -48,41 +48,41 @@
   --art-el-active-color: #f2f4f5;
 }
 
-/* ==================== Dark Mode Variables ==================== */
+/* ==================== Dark Mode Variables (Obsidian Smoke Glass) ==================== */
 .dark {
   /* Base Colors */
-  --art-color: #08080a;
+  --art-color: #09090b;
 
-  /* Gray Scale - Dark Mode (Neutral Obsidian Charcoal) */
-  --art-gray-100: #111114;
-  --art-gray-200: #18181c;
-  --art-gray-300: #26262c;
-  --art-gray-400: #383840;
-  --art-gray-500: #666672;
-  --art-gray-600: #9898a3;
-  --art-gray-700: #b8b8c2;
-  --art-gray-800: #d4d4d8;
-  --art-gray-900: #f4f4f5;
+  /* Gray Scale - Dark Mode (Pure Neutral Obsidian Charcoal) */
+  --art-gray-100: #121215;
+  --art-gray-200: #1b1b1f;
+  --art-gray-300: #27272d;
+  --art-gray-400: #3a3a43;
+  --art-gray-500: #7e7e8a;
+  --art-gray-600: #a8a8b3;
+  --art-gray-700: #c6c6cf;
+  --art-gray-800: #dedee4;
+  --art-gray-900: #f4f4f6;
 
   /* Border Colors */
-  --art-card-border: #24242a;
+  --art-card-border: rgb(255 255 255 / 13%);
 
-  --default-border: rgb(255 255 255 / 10%);
-  --default-border-dashed: rgb(255 255 255 / 16%);
+  --default-border: rgb(255 255 255 / 14%);
+  --default-border-dashed: rgb(255 255 255 / 22%);
 
   /* Background Colors */
-  --app-shell-bg: #050507;
-  --default-bg-color: #09090b;
-  --default-box-color: #141417;
+  --app-shell-bg: #08080a;
+  --default-bg-color: #101013;
+  --default-box-color: #17171b;
 
   /* Hover Color */
-  --art-hover-color: #1f1f25;
+  --art-hover-color: rgb(255 255 255 / 8%);
 
   /* Active Color */
-  --art-active-color: #26262d;
+  --art-active-color: rgb(255 255 255 / 13%);
 
   /* Element Component Active Color */
-  --art-el-active-color: #2a2a32;
+  --art-el-active-color: rgb(255 255 255 / 16%);
 }
 
 /* ==================== Tailwind Theme Configuration ==================== */

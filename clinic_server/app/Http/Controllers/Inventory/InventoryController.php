@@ -21,6 +21,7 @@ use App\Services\Inventory\InventoryComplianceService;
 use App\Services\Inventory\InventoryQueryService;
 use App\Services\Inventory\InventoryWorkflowService;
 use App\Services\Inventory\PrescriptionInventoryService;
+use App\Services\Inventory\PurchaseReceiptImportService;
 use App\Support\Workspace\WorkspaceContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -32,7 +33,8 @@ class InventoryController extends Controller
         private readonly InventoryWorkflowService $workflow,
         private readonly InventoryComplianceService $compliance,
         private readonly PrescriptionInventoryService $prescriptions,
-        private readonly MarketDrugCatalogService $marketCatalog
+        private readonly MarketDrugCatalogService $marketCatalog,
+        private readonly PurchaseReceiptImportService $receiptImport
     ) {}
 
     public function searchMarketDrugs(Request $request): JsonResponse
@@ -53,6 +55,86 @@ class InventoryController extends Controller
         ]);
 
         return $this->success('药品档案匹配建档成功', $this->marketCatalog->ensureForClinic($request->user(), $validated));
+    }
+
+    public function createClinicDrug(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'item_code' => 'nullable|string|max:64',
+            'name' => 'required|string|max:120',
+            'generic_name' => 'nullable|string|max:120',
+            'type' => 'nullable|string|max:40',
+            'specification' => 'nullable|string|max:120',
+            'manufacturer' => 'nullable|string|max:120',
+            'minimum_unit' => 'required|string|max:20',
+            'reference_cost' => 'nullable|numeric|min:0',
+            'retail_price' => 'nullable|numeric|min:0',
+            'warning_quantity' => 'nullable|numeric|min:0',
+            'storage_condition' => 'nullable|string|max:60',
+            'usage' => 'nullable|string|max:60',
+            'dosage' => 'nullable|string|max:40',
+            'dosage_unit' => 'nullable|string|max:20',
+            'frequency' => 'nullable|string|max:60',
+            'default_days' => 'nullable|integer|min:1|max:90',
+            'units' => 'nullable|array',
+            'units.*.unit_name' => 'required_with:units|string|max:20',
+            'units.*.conversion_to_minimum' => 'required_with:units|numeric|gt:0',
+        ]);
+
+        $item = $this->receiptImport->createClinicDrug($request->user(), $validated);
+
+        return $this->success('药品库存档案创建成功', $item->toArray());
+    }
+
+    public function visionStatus(): JsonResponse
+    {
+        return $this->success('视觉 AI 状态获取成功', $this->receiptImport->visionStatus());
+    }
+
+    public function recognizeReceiptPhoto(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'image' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:10240',
+            'demo_sample' => 'nullable|boolean',
+        ]);
+
+        $result = $this->receiptImport->recognizePhoto(
+            $request->user(),
+            $request->file('image'),
+            (bool) ($validated['demo_sample'] ?? false)
+        );
+
+        return $this->success('采购单识别完成', $result);
+    }
+
+    public function matchReceiptLines(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'supplier_name' => 'nullable|string|max:120',
+            'invoice_no' => 'nullable|string|max:80',
+            'receipt_date' => 'nullable|string|max:32',
+            'items' => 'required|array|min:1|max:200',
+            'items.*.name' => 'required|string|max:160',
+            'items.*.specification' => 'nullable|string|max:120',
+            'items.*.manufacturer' => 'nullable|string|max:120',
+            'items.*.approval_number' => 'nullable|string|max:60',
+            'items.*.batch_no' => 'nullable|string|max:64',
+            'items.*.expiry_date' => 'nullable|string|max:32',
+            'items.*.quantity' => 'nullable|numeric|gt:0',
+            'items.*.unit' => 'nullable|string|max:20',
+            'items.*.unit_cost' => 'nullable|numeric|min:0',
+        ]);
+
+        $result = $this->receiptImport->matchImportedLines(
+            $request->user(),
+            $validated['supplier_name'] ?? null,
+            $validated['items'],
+            $validated['invoice_no'] ?? null,
+            $validated['receipt_date'] ?? null,
+            'excel'
+        );
+
+        return $this->success('采购单明细匹配完成', $result);
     }
 
     public function dashboard(Request $request): JsonResponse

@@ -34,6 +34,7 @@
 <script setup lang="ts">
   import ArtButtonTable from '@/components/core/forms/art-button-table/index.vue'
   import { useTable } from '@/hooks/core/useTable'
+  import { useWorkspaceStore } from '@/store/modules/workspace'
   import { useAuth } from '@/hooks/core/useAuth'
   import { fetchGetDepartmentList, fetchDeleteDepartment } from '@/api/clinic'
   import DepartmentSearch from './modules/department-search.vue'
@@ -50,6 +51,7 @@
   const dialogVisible = ref(false)
   const currentData = ref<Api.Clinic.DepartmentItem | Record<string, any>>({})
   const { hasAuth } = useAuth()
+  const workspace = useWorkspaceStore()
 
   const searchForm = ref({
     clinic_id: undefined,
@@ -76,24 +78,30 @@
       columnsFactory: () => [
         { type: 'index', width: 60, label: t('table.column.index') },
         { prop: 'name', label: t('clinic.department.name'), minWidth: 150 },
-        {
-          prop: 'clinic',
-          label: t('clinic.department.clinic'),
-          minWidth: 150,
-          formatter: (row: Api.Clinic.DepartmentItem) => row.clinic?.name || '-'
-        },
+        ...(workspace.type === 'clinic'
+          ? []
+          : [
+              {
+                prop: 'clinic',
+                label: t('clinic.department.clinic'),
+                minWidth: 150,
+                formatter: (row: Api.Clinic.DepartmentItem) => row.clinic?.name || '-'
+              }
+            ]),
         {
           prop: 'description',
           label: t('clinic.department.description'),
           minWidth: 200
         },
         { prop: 'sort', label: t('clinic.department.sort'), width: 80 },
-        { prop: 'created_at', label: t('clinic.department.createdAt'), minWidth: 180 },
+        ...(workspace.type === 'clinic'
+          ? []
+          : [{ prop: 'created_at', label: t('clinic.department.createdAt'), minWidth: 180 }]),
         {
           prop: 'operation',
           label: t('clinic.department.actions'),
-          width: 160,
-          fixed: 'right',
+          width: 126,
+          fixed: workspace.type === 'clinic' ? false : 'right',
           formatter: (row: Api.Clinic.DepartmentItem) => {
             const buttons = []
 

@@ -161,6 +161,12 @@ Page({
     this.setData({ precheckNote: e.detail.value || "" });
   },
 
+  openAiDoctor() {
+    if (requireLogin()) {
+      wx.navigateTo({ url: "/pages/ai-doctor/ai-doctor" });
+    }
+  },
+
   async submit() {
     if (this.data.submitting || !this.data.selectedPeriod || !requireLogin()) {
       return;

@@ -91,7 +91,7 @@ export function fetchUpdateNursingRecord(id: number, data: any) {
 }
 
 // 获取患者本诊所就诊记录
-export function fetchGetPatientVisitRecords(patientId: number, params?: { scope?: 'current' }) {
+export function fetchGetPatientVisitRecords(patientId: number, params?: { scope?: 'current'; status?: number; page?: number; size?: number; register_id?: number }) {
   if (!patientId) return Promise.resolve({ list: [], total: 0 })
   return request.get({
     url: `/api/visit-records/patient/${patientId}`,

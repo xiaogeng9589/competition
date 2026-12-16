@@ -24,6 +24,7 @@ export interface AiHandoffMessage {
   id: number
   sender_type: 'patient' | 'ai' | 'staff' | 'system'
   sender_name: string
+  sender_avatar?: string
   content: string
   is_red_card: boolean
   source_tag: string
@@ -83,12 +84,6 @@ export function replyAiHandoff(sessionId: number, content: string) {
   return request.post<AiHandoffSessionDetail>({
     url: `/api/patient-portal-inbox/ai-handoffs/${sessionId}/reply`,
     data: { content }
-  })
-}
-
-export function resolveAiHandoff(sessionId: number) {
-  return request.post<AiHandoffSessionDetail>({
-    url: `/api/patient-portal-inbox/ai-handoffs/${sessionId}/resolve`
   })
 }
 

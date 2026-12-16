@@ -65,6 +65,10 @@ export const useWorkspaceStore = defineStore(
     const type = computed<WorkspaceType | null>(() => current.value?.type ?? null)
     const id = computed<number | null>(() => current.value?.id ?? null)
 
+    const isClinicManager = computed(
+      () => type.value === 'clinic' && ['ADMIN', 'DOCTOR_ADMIN'].includes(role.value?.code || '')
+    )
+
     function hydrate(snapshot: WorkspaceSnapshot): void {
       current.value = snapshot.current_workspace
       workspaces.value = snapshot.workspaces || []
@@ -94,6 +98,7 @@ export const useWorkspaceStore = defineStore(
       permissions,
       buttons,
       homePath,
+      isClinicManager,
       edition,
       enabledFeatures,
       type,

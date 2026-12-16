@@ -1,70 +1,104 @@
-<view class="page">
-  <view wx:if="{{loading}}" class="card">
-    <view class="muted">正在加载…</view>
+<view class="clinic-page">
+  <view wx:if="{{loading}}" class="page">
+    <view class="card">
+      <view class="muted">正在加载诊所环境与信息…</view>
+    </view>
   </view>
-  <view wx:elif="{{error}}" class="notice-error" bindtap="load">{{error}} · 点击重试</view>
+  <view wx:elif="{{error}}" class="page">
+    <view class="notice-error" bindtap="load">{{error}} · 点击重试</view>
+  </view>
 
   <block wx:elif="{{clinic}}">
-    <view class="card">
-      <view class="clinic-head">
-        <text class="clinic-title">{{clinic.name}}</text>
-        <view wx:if="{{clinic.audit_status === 2}}" class="tag tag-success">已认证</view>
-        <view wx:if="{{clinic.medical_institution_code}}" class="tag tag-primary">医保定点</view>
+    <!-- 顶部通顶诊所实景头图 -->
+    <view class="clinic-hero">
+      <image
+        wx:if="{{photos.length}}"
+        class="clinic-hero-img"
+        src="{{photos[0].url}}"
+        mode="aspectFill"
+        data-index="0"
+        bindtap="previewPhoto"
+      />
+      <view wx:else class="clinic-hero-empty">
+        <text class="clinic-hero-empty-text">诊所门面与环境风采</text>
       </view>
-
-      <view wx:if="{{scopes.length}}" class="scope-tags">
-        <view wx:for="{{scopes}}" wx:key="*this" class="tag tag-gray">{{item}}</view>
-      </view>
-
-      <view style="margin-top: 24rpx">
-        <view class="list-item">
-          <text class="list-label">地址</text>
-          <text class="list-value">{{clinic.address || '未填写'}}</text>
-          <text wx:if="{{clinic.address}}" class="section-action" style="margin-left: 14rpx" bindtap="copy">复制</text>
-        </view>
-        <view class="list-item">
-          <text class="list-label">电话</text>
-          <text class="list-value">{{clinic.phone || '暂未提供'}}</text>
-          <text wx:if="{{clinic.phone}}" class="section-action" style="margin-left: 14rpx" bindtap="call">拨打</text>
-        </view>
-        <view class="list-item">
-          <text class="list-label">营业时间</text>
-          <text class="list-value">{{clinic.hours || '请致电确认'}}</text>
-        </view>
-        <view wx:if="{{clinic.medical_institution_code}}" class="list-item">
-          <text class="list-label">定点机构码</text>
-          <text class="list-value">{{clinic.medical_institution_code}}</text>
-        </view>
-        <view class="list-item">
-          <text class="list-label">执业资质</text>
-          <text class="list-value">{{clinic.audit_status === 2 ? '平台已核验营业执照' : (clinic.audit_status === 3 ? '资质待重新核验' : '平台核验中')}}</text>
-        </view>
-        <view wx:if="{{clinic.description}}" class="list-item">
-          <text class="list-label">简介</text>
-          <text class="list-value">{{clinic.description}}</text>
-        </view>
+      <view class="clinic-hero-scrim"></view>
+      <view wx:if="{{photos.length}}" class="clinic-hero-count" data-index="0" bindtap="previewPhoto">
+        实景 {{photos.length}} 张
       </view>
     </view>
 
-    <view class="section-head">
-      <text class="section-title">门面与诊室环境</text>
-      <text class="muted">{{photos.length}} 张</text>
-    </view>
+    <!-- 悬浮圆角诊所信息卡 -->
+    <view class="clinic-content">
+      <view class="clinic-info-card">
+        <view class="clinic-head">
+          <text class="clinic-title">{{clinic.name}}</text>
+        </view>
 
-    <view class="card">
-      <view wx:if="{{photos.length}}" class="gallery-grid">
-        <view
-          wx:for="{{photos}}"
-          wx:key="url"
-          class="gallery-item"
-          data-index="{{index}}"
-          bindtap="previewPhoto"
-        >
-          <image class="gallery-img" src="{{item.url}}" mode="aspectFill" />
-          <view class="gallery-label">{{item.label}}</view>
+        <view class="clinic-badges">
+          <view wx:if="{{clinic.audit_status === 2}}" class="badge-pill is-mint">✓ 已认证</view>
+          <view wx:if="{{clinic.medical_institution_code}}" class="badge-pill is-blue">医保定点</view>
+          <view wx:for="{{scopes}}" wx:key="*this" class="badge-pill is-gray">{{item}}</view>
+        </view>
+
+        <view class="clinic-meta-list">
+          <view class="clinic-meta-row">
+            <text class="meta-label">营业时间</text>
+            <text class="meta-value">{{clinic.hours || '请致电确认'}}</text>
+          </view>
+          <view class="clinic-meta-row">
+            <text class="meta-label">诊所地址</text>
+            <text class="meta-value">{{clinic.address || '未填写'}}</text>
+          </view>
+          <view class="clinic-meta-row">
+            <text class="meta-label">联系电话</text>
+            <text class="meta-value">{{clinic.phone || '暂未提供'}}</text>
+          </view>
+          <view wx:if="{{clinic.medical_institution_code}}" class="clinic-meta-row">
+            <text class="meta-label">定点机构码</text>
+            <text class="meta-value">{{clinic.medical_institution_code}}</text>
+          </view>
+          <view class="clinic-meta-row">
+            <text class="meta-label">执业资质</text>
+            <text class="meta-value">{{clinic.audit_status === 2 ? '平台已核验营业执照' : (clinic.audit_status === 3 ? '资质待重新核验' : '平台核验中')}}</text>
+          </view>
+          <view wx:if="{{clinic.description}}" class="clinic-meta-row">
+            <text class="meta-label">诊所简介</text>
+            <text class="meta-value">{{clinic.description}}</text>
+          </view>
+        </view>
+
+        <view wx:if="{{clinic.phone || clinic.address}}" class="clinic-action-row">
+          <view wx:if="{{clinic.phone}}" class="clinic-pill-btn is-outline" hover-class="btn-hover" bindtap="call">
+            拨打电话
+          </view>
+          <view wx:if="{{clinic.address}}" class="clinic-pill-btn is-mint" hover-class="btn-hover" bindtap="copy">
+            复制地址
+          </view>
         </view>
       </view>
-      <view wx:else class="muted">诊所暂未上传门面与环境照片</view>
+
+      <!-- 2×2 门面与诊室实景画廊 -->
+      <view class="section-head">
+        <text class="section-title">门面与诊室实景</text>
+        <text class="muted">共 {{photos.length}} 张</text>
+      </view>
+
+      <view class="gallery-card">
+        <view wx:if="{{photos.length}}" class="gallery-grid">
+          <view
+            wx:for="{{photos}}"
+            wx:key="url"
+            class="gallery-item"
+            data-index="{{index}}"
+            bindtap="previewPhoto"
+          >
+            <image class="gallery-img" src="{{item.url}}" mode="aspectFill" />
+            <view class="gallery-label">{{item.label}}</view>
+          </view>
+        </view>
+        <view wx:else class="muted">诊所暂未上传门面与环境照片</view>
+      </view>
     </view>
   </block>
 </view>

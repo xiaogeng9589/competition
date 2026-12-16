@@ -1,4 +1,13 @@
 <view class="page has-footer">
+  <!-- 顶部轻问诊分诊导流条 -->
+  <view class="consult-banner" hover-class="btn-hover" bindtap="openAiDoctor">
+    <view class="consult-banner-left">
+      <view class="consult-banner-icon">问</view>
+      <text class="consult-banner-text">不确定挂什么科？试试 <text class="consult-banner-em">AI 轻问诊</text></text>
+    </view>
+    <text class="consult-banner-pill">免费咨询 ›</text>
+  </view>
+
   <view wx:if="{{loading}}" class="card">
     <view class="muted">正在加载医生与号源…</view>
   </view>
@@ -14,9 +23,11 @@
   </view>
 
   <block wx:else>
+    <!-- 选择医生 -->
     <view class="card">
       <view class="section-head" style="margin-top: 0">
-        <text class="section-title">选择医生</text>
+        <text class="section-title">选择出诊医生</text>
+        <text class="muted">共 {{doctors.length}} 位</text>
       </view>
       <view class="doc-list">
         <view
@@ -34,20 +45,28 @@
           />
           <view wx:else class="doc-avatar">{{item.initial}}</view>
           <view class="doc-mid">
-            <text class="title">{{item.name}}</text>
-            <view class="tag tag-gray">{{item.dept_name}}</view>
-            <view wx:if="{{item.on_duty_today}}" class="tag tag-success">今日在诊</view>
+            <view class="doc-name-line">
+              <text class="title">{{item.name}}</text>
+              <view wx:if="{{item.on_duty_today}}" class="tag tag-success">今日在诊</view>
+            </view>
+            <view class="doc-sub-line">
+              <text class="muted">{{item.dept_name}}{{item.title ? ' · ' + item.title : ''}}</text>
+            </view>
           </view>
-          <text class="doc-fee">¥{{item.fee}}</text>
+          <view class="doc-right">
+            <text class="doc-fee">¥{{item.fee}}</text>
+            <text class="doc-fee-sub">诊察费</text>
+          </view>
         </view>
       </view>
     </view>
 
+    <!-- 选择日期 -->
     <view class="card">
       <view class="section-head" style="margin-top: 0">
-        <text class="section-title">选择日期</text>
+        <text class="section-title">选择就诊日期</text>
       </view>
-      <scroll-view scroll-x class="date-scroll">
+      <scroll-view scroll-x enhanced show-scrollbar="{{false}}" class="date-scroll">
         <view class="date-row">
           <view
             wx:for="{{dates}}"
@@ -63,9 +82,10 @@
       </scroll-view>
     </view>
 
+    <!-- 选择时段 -->
     <view class="card">
       <view class="section-head" style="margin-top: 0">
-        <text class="section-title">选择时段</text>
+        <text class="section-title">选择就诊时段</text>
       </view>
       <view wx:if="{{slotsLoading}}" class="muted">正在查询剩余号源…</view>
       <view wx:elif="{{slotsReason}}" class="notice" style="margin-bottom: 0">{{slotsReason}}</view>
@@ -84,7 +104,7 @@
       </view>
 
       <block wx:if="{{bookingMode === 'interval' && selectedTimes.length > 0}}">
-        <view class="field-label">选择时间点</view>
+        <view class="field-label">选择具体时间点</view>
         <view class="chips">
           <view
             wx:for="{{selectedTimes}}"
@@ -97,6 +117,7 @@
       </block>
     </view>
 
+    <!-- 就诊信息 -->
     <view class="card">
       <view class="section-head" style="margin-top: 0">
         <text class="section-title">就诊信息</text>
@@ -137,7 +158,7 @@
         class="btn btn-primary footer-btn {{submitting || !selectedPeriod ? 'btn-disabled' : ''}}"
         hover-class="btn-hover"
         bindtap="submit"
-      >{{submitting ? '提交中…' : '确认挂号'}}</view>
+      >{{submitting ? '提交中…' : '确认预约'}}</view>
     </view>
   </block>
 </view>

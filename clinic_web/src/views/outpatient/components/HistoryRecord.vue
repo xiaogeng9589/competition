@@ -4,109 +4,73 @@
     <div class="history-layout-card">
       <ElTabs v-model="activeView" type="border-card" class="history-tabs">
         <ElTabPane :label="$t('menus.outpatient.history.title')" name="history"
-          ><ElScrollbar height="100%" view-style="height: 100%">
+          ><ElScrollbar height="100%">
             <div v-loading="loading" class="history-list">
               <div v-if="historyRecords.length === 0" class="empty-state">
                 <ElEmpty :description="$t('menus.outpatient.history.empty')" />
               </div>
 
-              <!-- 简洁列表 -->
-              <div v-for="record in historyRecords" :key="record.id" class="history-item">
-                <!-- 折叠行 -->
-                <div
+              <article
+                v-for="record in historyRecords"
+                :key="record.id"
+                class="history-item"
+                :class="{ expanded: expandedRecords.includes(record.id) }"
+              >
+                <button
+                  type="button"
                   class="history-row"
-                  :class="{ expanded: expandedRecords.includes(record.id) }"
+                  :aria-expanded="expandedRecords.includes(record.id)"
                   @click="toggleRecord(record.id)"
                 >
-                  <span class="diagnosis-text">{{ record.diagnosis }}</span>
-                  <span class="doctor-text">{{ record.doctor }}</span>
-                  <span class="date-text">{{ formatShortDate(record.visitDate) }}</span>
-                  <ArtSvgIcon
-                    :icon="
-                      expandedRecords.includes(record.id)
-                        ? 'ri:arrow-up-s-line'
-                        : 'ri:arrow-down-s-line'
-                    "
-                    class="arrow-icon"
-                  />
-                </div>
-
-                <!-- 展开内容 -->
-                <div class="item-content" :class="{ expanded: expandedRecords.includes(record.id) }"
-                  ><ElScrollbar max-height="1200px">
-                    <!-- 操作按钮行 -->
-                    <div class="action-row">
-                      <button class="action-btn" @click.stop="handleCopyRecord(record)">
-                        复制全部医嘱
-                      </button>
-                      <button class="action-btn" @click.stop="handleCopyMedical(record)">
-                        复制病历
-                      </button>
-                      <button class="action-btn" @click.stop>打印</button>
-                    </div>
-
-                    <!-- 病历字段 -->
-                    <div class="record-block">
-                      <div class="record-block-header">
-                        <span>病历</span>
-                        <button class="copy-link" @click.stop="handleCopyMedical(record)"
-                          >复制</button
-                        >
-                      </div>
-                      <div class="record-fields">
-                        <div v-if="record.complaint" class="field-row">
-                          <span class="field-label">主诉</span>
-                          <span class="field-value">{{ record.complaint }}</span>
-                        </div>
-                        <div v-if="record.visitDate" class="field-row">
-                          <span class="field-label">发病日期</span>
-                          <span class="field-value">{{ formatDateOnly(record.visitDate) }}</span>
-                        </div>
-                        <div v-if="record.presentIllness" class="field-row">
-                          <span class="field-label">现病</span>
-                          <span class="field-value">{{ record.presentIllness }}</span>
-                        </div>
-                        <div v-if="record.pastHistory" class="field-row">
-                          <span class="field-label">既往</span>
-                          <span class="field-value">{{ record.pastHistory }}</span>
-                        </div>
-                        <div v-if="record.physicalExam" class="field-row">
-                          <span class="field-label">体查</span>
-                          <span class="field-value highlight">{{ record.physicalExam }}</span>
-                        </div>
-                        <div v-if="record.allergyHistory" class="field-row">
-                          <span class="field-label">过敏</span>
-                          <span class="field-value">{{ record.allergyHistory }}</span>
-                        </div>
-                        <div v-if="record.diagnosis" class="field-row">
-                          <span class="field-label">诊断</span>
-                          <span class="field-value highlight">{{ record.diagnosis }}</span>
-                        </div>
-                        <div v-if="record.diagnosisPlan" class="field-row">
-                          <span class="field-label">方案</span>
-                          <span class="field-value">{{ record.diagnosisPlan }}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <!-- 处方提示 -->
-                    <div
-                      v-if="record.prescriptionItems && record.prescriptionItems.length"
-                      class="rx-notice"
+                  <span class="visit-heading">
+                    <strong>{{ record.diagnosis }}</strong>
+                    <span class="visit-meta"
+                      ><time>{{ record.visitDate }}</time
+                      ><span>{{ record.doctor }}</span></span
                     >
-                      处方已开立，共 {{ record.prescriptionItems.length }} 种药品，¥{{
-                        record.prescriptionAmount.toFixed(2)
-                      }}
-                    </div>
-                    <div v-else class="rx-notice">处方共享已设置为限制浏览</div>
-
-                    <!-- 时间戳 -->
-                    <div class="visit-timestamp">{{
-                      formatRelativeDateTime(record.visitDate)
-                    }}</div>
-                  </ElScrollbar></div
-                >
-              </div>
+                  </span>
+                  <ArtSvgIcon icon="ri:arrow-down-s-line" class="arrow-icon" />
+                </button>
+                <div v-if="expandedRecords.includes(record.id)" class="item-content">
+                  <dl class="record-fields">
+                    <template v-for="field in recordFields(record)" :key="field.label">
+                      <dt>{{ field.label }}</dt
+                      ><dd>{{ field.value }}</dd>
+                    </template>
+                  </dl>
+                  <div class="rx-notice">
+                    <template v-if="record.drugCount">
+                      <span>处方 · {{ record.drugCount }} 项药品</span>
+                      <strong>¥{{ record.prescriptionAmount.toFixed(2) }}</strong>
+                    </template>
+                    <span v-else>暂无可查看的处方</span>
+                  </div>
+                  <div class="action-row">
+                    <button
+                      v-if="patient?.rawStatus !== 3"
+                      type="button"
+                      title="将历史病历和处方套用到当前编辑区"
+                      @click="handleCopyRecord(record)"
+                    >
+                      <ArtSvgIcon icon="ri:file-transfer-line" />套用
+                    </button>
+                    <button
+                      type="button"
+                      title="复制病历文本到剪贴板"
+                      @click="handleCopyMedical(record)"
+                    >
+                      <ArtSvgIcon icon="ri:file-copy-line" />复制
+                    </button>
+                    <button
+                      type="button"
+                      title="预览并打印这次就诊的病历摘要"
+                      @click="previewRecord(record)"
+                    >
+                      <ArtSvgIcon icon="ri:printer-line" />打印
+                    </button>
+                  </div>
+                </div>
+              </article>
             </div>
           </ElScrollbar></ElTabPane
         >
@@ -124,12 +88,20 @@
             /> </ElScrollbar
         ></ElTabPane>
       </ElTabs>
+      <MedicalPrintPreview
+        v-model="previewOpen"
+        :document="previewDocument"
+        :draft="previewDraft"
+      />
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
   import { fetchGetPatientVisitRecords } from '@/api/patient'
+  import { ElMessage } from 'element-plus'
+  import MedicalPrintPreview from './MedicalPrintPreview.vue'
+  import { buildMedicalPrintDocument } from '../utils/medicalPrint'
   import AiAssistPanel from './AiConsultationPanel.vue'
   import type { AiDiagnosisRequest } from '@/api/ai'
   import { useI18n } from 'vue-i18n'
@@ -146,33 +118,6 @@
     const hours = String(date.getHours()).padStart(2, '0')
     const minutes = String(date.getMinutes()).padStart(2, '0')
     return `${year}-${month}-${day} ${hours}:${minutes}`
-  }
-
-  // 格式化简短日期 MM-DD
-  const formatShortDate = (dateStr: string) => {
-    if (!dateStr) return ''
-    const match = dateStr.match(/\d{4}-(\d{2})-(\d{2})/)
-    if (match) return `${match[1]}-${match[2]}`
-    const date = new Date(dateStr)
-    return `${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
-  }
-
-  // 格式化日期部分 YYYY-MM-DD
-  const formatDateOnly = (dateStr: string) => {
-    if (!dateStr) return ''
-    const match = dateStr.match(/(\d{4}-\d{2}-\d{2})/)
-    return match ? match[1] : dateStr
-  }
-
-  // 相对时间戳：今天 HH:MM 或 MM-DD HH:MM
-  const formatRelativeDateTime = (dateStr: string) => {
-    if (!dateStr) return ''
-    const match = dateStr.match(/(\d{4})-(\d{2})-(\d{2})\s+(\d{2}:\d{2})/)
-    if (!match) return dateStr
-    const now = new Date()
-    const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-    if (`${match[1]}-${match[2]}-${match[3]}` === todayStr) return `今天 ${match[4]}`
-    return `${match[2]}-${match[3]} ${match[4]}`
   }
 
   interface DrugItemDetail {
@@ -198,6 +143,8 @@
     suggestion: string
     prescription: string
     prescriptionItems: DrugItemDetail[]
+    drugCount: number
+    onsetDate?: string
     prescriptionAmount: number
     doctor: string
     department: string
@@ -268,20 +215,11 @@
     return undefined
   })
 
-  // 格式化日期时间
-  const formatDateTimeForRecord = (dateStr: string) => {
-    if (!dateStr) return ''
-    const date = new Date(dateStr)
-    const year = date.getFullYear()
-    const month = String(date.getMonth() + 1).padStart(2, '0')
-    const day = String(date.getDate()).padStart(2, '0')
-    const hours = String(date.getHours()).padStart(2, '0')
-    const minutes = String(date.getMinutes()).padStart(2, '0')
-    return `${year}-${month}-${day} ${hours}:${minutes}`
-  }
-
   // 获取就诊历史数据
+  let requestId = 0
   const fetchVisitHistory = async (forceApi = false) => {
+    const request = ++requestId
+    loading.value = false
     if (!patientId.value) {
       historyRecords.value = []
       return
@@ -291,7 +229,7 @@
     if (!forceApi && props.preloadedData && props.preloadedData.length > 0) {
       historyRecords.value = props.preloadedData.map((record: any) => ({
         ...record,
-        visitDate: formatDateTimeForRecord(record.visitDate),
+        visitDate: formatDateTime(record.visitDate),
         status: getVisitStatusText(record.status)
       }))
       return
@@ -302,6 +240,7 @@
 
       // 一次性获取就诊记录（后端已 eager-load 诊断、处方、药品等关联数据）
       const visitData = (await fetchGetPatientVisitRecords(patientId.value)) as any
+      if (request !== requestId) return
       const records = visitData?.list || visitData || []
 
       if (!Array.isArray(records) || records.length === 0) {
@@ -359,7 +298,7 @@
 
         return {
           id: record.id,
-          visitDate: formatDateTime(record.created_at || record.visit_time),
+          visitDate: formatDateTime(record.visit_time || record.created_at),
           visitType:
             record.register_type ||
             record.visit_type ||
@@ -373,6 +312,11 @@
           prescription: prescriptionInfo || t('menus.outpatient.history.noPrescription'),
           prescriptionItems,
           prescriptionAmount,
+          drugCount: prescriptions.reduce(
+            (sum: number, order: any) => sum + (order.drug_items?.length || 0),
+            0
+          ),
+          onsetDate: record.onset_date?.slice(0, 10),
           doctor: user.real_name || user.name || t('menus.outpatient.history.unknownDoctor'),
           department:
             dept.name || dept.department_name || t('menus.outpatient.history.unknownDepartment'),
@@ -389,45 +333,9 @@
     } catch (error) {
       console.error('获取就诊历史失败:', error)
     } finally {
-      loading.value = false
+      if (request === requestId) loading.value = false
     }
   }
-
-  // 组件挂载时获取数据
-  onMounted(() => {
-    if (patientId.value) {
-      fetchVisitHistory()
-    }
-  })
-
-  // 监听患者变化，重新获取数据
-  watch(
-    () => props.patient,
-    (newPatient) => {
-      if (newPatient) {
-        fetchVisitHistory()
-      } else {
-        historyRecords.value = []
-      }
-    },
-    { immediate: false }
-  )
-
-  // 监听预加载数据变化
-  watch(
-    () => props.preloadedData,
-    (newData) => {
-      // 如果有预加载数据，直接使用。预加载数据由后端按当前诊所隔离。
-      if (newData && newData.length > 0 && patientId.value) {
-        historyRecords.value = newData.map((record: any) => ({
-          ...record,
-          visitDate: formatDateTimeForRecord(record.visitDate),
-          status: getVisitStatusText(record.status)
-        }))
-      }
-    },
-    { immediate: true }
-  )
 
   const toggleRecord = (id: number) => {
     const index = expandedRecords.value.indexOf(id)
@@ -450,17 +358,74 @@
     return statusMap[status] || t('menus.outpatient.history.statusUnknown')
   }
 
-  // 复制病历文本到剪贴板
-  const handleCopyMedical = (record: VisitHistoryItem) => {
-    const lines: string[] = []
-    if (record.complaint) lines.push(`主诉：${record.complaint}`)
-    if (record.visitDate) lines.push(`发病日期：${formatDateOnly(record.visitDate)}`)
-    if (record.presentIllness) lines.push(`现病：${record.presentIllness}`)
-    if (record.pastHistory) lines.push(`既往：${record.pastHistory}`)
-    if (record.physicalExam) lines.push(`体查：${record.physicalExam}`)
-    if (record.allergyHistory) lines.push(`过敏：${record.allergyHistory}`)
-    if (record.diagnosis) lines.push(`诊断：${record.diagnosis}`)
-    navigator.clipboard?.writeText(lines.join('\n')).catch(() => {})
+  function recordFields(record: VisitHistoryItem) {
+    return [
+      { label: '主诉', value: record.complaint },
+      { label: '发病日期', value: record.onsetDate },
+      { label: '现病史', value: record.presentIllness },
+      { label: '既往史', value: record.pastHistory },
+      { label: '过敏史', value: record.allergyHistory },
+      { label: '体查', value: record.physicalExam },
+      { label: '方案', value: record.diagnosisPlan || record.suggestion }
+    ].filter((field): field is { label: string; value: string } => Boolean(field.value))
+  }
+
+  const previewOpen = ref(false)
+  const previewDocument = ref('')
+  const previewDraft = ref(false)
+  watch(
+    [patientId, () => props.preloadedData],
+    ([id], [previousId]) => {
+      if (id !== previousId) {
+        historyRecords.value = []
+        expandedRecords.value = []
+        previewOpen.value = false
+        previewDocument.value = ''
+      }
+      void fetchVisitHistory()
+    },
+    { immediate: true }
+  )
+
+  function previewRecord(record: VisitHistoryItem) {
+    const patient = props.patient
+    previewDraft.value = record.status === getVisitStatusText(1)
+    previewDocument.value = buildMedicalPrintDocument({
+      clinicName: record.clinicName || '门诊',
+      clinicContact: '',
+      patientName: patient?.name || patient?.patient_name || '',
+      gender: [1, '1', '男'].includes(patient?.gender)
+        ? '男'
+        : [2, '2', '女'].includes(patient?.gender)
+          ? '女'
+          : '',
+      age: '',
+      department: record.department,
+      doctor: record.doctor,
+      visitDate: record.visitDate,
+      visitType: record.visitType,
+      visitNo: record.registerNo || '',
+      archiveNo: '',
+      draft: previewDraft.value,
+      sections: [{ label: '诊断', value: record.diagnosis }, ...recordFields(record)]
+    })
+    previewOpen.value = true
+  }
+
+  async function handleCopyMedical(record: VisitHistoryItem) {
+    const fields = [
+      { label: '就诊时间', value: record.visitDate },
+      { label: '诊断', value: record.diagnosis },
+      ...recordFields(record)
+    ]
+    try {
+      await navigator.clipboard.writeText(
+        fields.map((field) => field.label + '：' + field.value).join('\n')
+      )
+      ElMessage.success('病历已复制')
+    } catch {
+      ElMessage.warning('复制失败，请检查浏览器剪贴板权限')
+    }
   }
 
   // 复制历史记录到病历编辑区
@@ -594,178 +559,120 @@
       }
     }
 
-    // 就诊记录列表
     .history-list {
-      padding: 0;
-
-      .empty-state {
+      padding: 10px 13px 16px 10px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--el-text-color-primary);
+      overflow-wrap: anywhere;
+    }
+    .history-item {
+      border-radius: 10px;
+      border: 1px solid var(--el-border-color-lighter);
+      overflow: hidden;
+      & + .history-item {
+        margin-top: 9px;
+      }
+      &.expanded {
+        border-color: var(--el-color-primary-light-7);
+      }
+    }
+    .history-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      width: 100%;
+      padding: 11px 12px;
+      text-align: left;
+      cursor: pointer;
+      &:hover,
+      .expanded & {
+        background: var(--el-color-primary-light-9);
+      }
+      &:focus-visible {
+        outline-offset: -3px;
+      }
+    }
+    .visit-heading {
+      min-width: 0;
+      flex: 1;
+    }
+    .visit-heading strong {
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .visit-meta {
+      display: flex;
+      gap: 3px 10px;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--el-text-color-regular);
+      font-variant-numeric: tabular-nums;
+    }
+    .arrow-icon {
+      flex: none;
+      color: var(--el-text-color-secondary);
+      font-size: 16px;
+    }
+    .expanded .arrow-icon {
+      transform: rotate(180deg);
+      color: var(--el-color-primary);
+    }
+    .item-content {
+      padding: 12px;
+    }
+    .record-fields {
+      display: grid;
+      grid-template-columns: 3em minmax(0, 1fr);
+      gap: 8px 10px;
+      margin: 0;
+      dt {
+        color: var(--el-text-color-regular);
+      }
+      dd {
+        margin: 0;
+        white-space: pre-wrap;
+      }
+    }
+    .rx-notice {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 4px;
+      margin-top: 12px;
+      padding: 7px 9px;
+      border-radius: 6px;
+      background: var(--el-fill-color-light);
+      color: var(--el-text-color-regular);
+      font-size: 12px;
+      strong {
+        font-variant-numeric: tabular-nums;
+        color: var(--el-text-color-primary);
+      }
+    }
+    .action-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 12px;
+      button {
         display: flex;
+        flex: 1;
         justify-content: center;
         align-items: center;
-        min-height: 200px;
-      }
-
-      .history-item {
-        border-bottom: 1px solid var(--el-border-color-lighter);
-
-        &:last-child {
-          border-bottom: none;
-        }
-
-        .history-row {
-          display: flex;
-          align-items: center;
-          padding: 12px 16px;
-          cursor: pointer;
-          transition: background-color 0.15s;
-          gap: 8px;
-
-          &:hover {
-            background-color: var(--el-fill-color-lighter);
-          }
-
-          &.expanded {
-            background-color: var(--el-fill-color-lighter);
-          }
-
-          .diagnosis-text {
-            flex: 1;
-            font-size: 14px;
-            font-weight: 600;
-            color: var(--el-text-color-primary);
-            min-width: 0;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            white-space: nowrap;
-          }
-
-          .doctor-text {
-            font-size: 13px;
-            color: var(--el-text-color-secondary);
-            white-space: nowrap;
-          }
-
-          .date-text {
-            font-size: 13px;
-            color: var(--el-text-color-secondary);
-            white-space: nowrap;
-          }
-
-          .arrow-icon {
-            width: 16px;
-            height: 16px;
-            color: var(--el-text-color-placeholder);
-            flex-shrink: 0;
-          }
-        }
-
-        .item-content {
-          max-height: 0;
-          overflow: hidden;
-          transition: max-height 0.3s ease-out;
-          background: #fff;
-
-          &.expanded {
-            max-height: 1200px;
-            overflow: hidden;
-          }
-
-          // 操作按钮行
-          .action-row {
-            display: flex;
-            gap: 8px;
-            padding: 10px 16px;
-            border-bottom: 1px solid var(--el-border-color-lighter);
-
-            .action-btn {
-              flex: 1;
-              height: 28px;
-              border: 1px solid var(--el-border-color);
-              border-radius: 4px;
-              background: #fff;
-              color: var(--el-text-color-regular);
-              font-size: 12px;
-              cursor: pointer;
-              transition: background-color 0.15s;
-
-              &:hover {
-                background: var(--el-fill-color-light);
-              }
-            }
-          }
-
-          // 病历内容块
-          .record-block {
-            padding: 10px 16px;
-            border-bottom: 1px dashed var(--el-border-color-lighter);
-
-            .record-block-header {
-              display: flex;
-              justify-content: space-between;
-              align-items: center;
-              margin-bottom: 8px;
-              font-size: 13px;
-              font-weight: 600;
-              color: var(--el-text-color-regular);
-
-              .copy-link {
-                border: none;
-                background: none;
-                color: var(--el-color-primary);
-                font-size: 13px;
-                cursor: pointer;
-                padding: 0;
-              }
-            }
-
-            .record-fields {
-              display: flex;
-              flex-direction: column;
-              gap: 5px;
-
-              .field-row {
-                display: flex;
-                font-size: 13px;
-                line-height: 1.55;
-                gap: 4px;
-
-                .field-label {
-                  color: var(--el-text-color-secondary);
-                  flex-shrink: 0;
-                  min-width: 52px;
-
-                  &::after {
-                    content: '：';
-                  }
-                }
-
-                .field-value {
-                  color: var(--el-text-color-primary);
-                  flex: 1;
-                  word-break: break-all;
-
-                  &.highlight {
-                    color: #f97316; /* 橙色高亮，对应体查/诊断 */
-                  }
-                }
-              }
-            }
-          }
-
-          // 处方提示行
-          .rx-notice {
-            padding: 8px 16px;
-            font-size: 12px;
-            color: var(--el-text-color-placeholder);
-            border-bottom: 1px dashed var(--el-border-color-lighter);
-          }
-
-          // 时间戳
-          .visit-timestamp {
-            padding: 8px 16px 12px;
-            font-size: 12px;
-            color: var(--el-text-color-placeholder);
-          }
+        gap: 4px;
+        min-height: 30px;
+        border: 1px solid var(--el-border-color-light);
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 12px;
+        &:hover,
+        &:focus-visible {
+          background: var(--el-color-primary-light-9);
+          border-color: var(--el-color-primary-light-5);
+          color: var(--el-color-primary);
         }
       }
     }

@@ -95,7 +95,7 @@ export const systemRoutes: AppRouteRecord = {
         ...settingsPageMeta,
         title: 'menus.system.departmentSettings',
         permission: 'DEPARTMENT_MANAGE',
-        workspaceTypes: ['organization']
+        workspaceTypes: ['organization', 'clinic']
       }
     },
     {

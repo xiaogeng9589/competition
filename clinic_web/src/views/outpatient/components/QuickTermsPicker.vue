@@ -346,7 +346,7 @@
   }
   .group-label {
     font-size: 12px;
-    font-weight: 600;
+    font-weight: 700;
     line-height: 24px;
     color: var(--el-text-color-secondary);
   }

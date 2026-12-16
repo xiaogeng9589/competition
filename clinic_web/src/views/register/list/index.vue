@@ -44,15 +44,15 @@
               :class="{
                 'is-muted': !day.currentMonth,
                 'is-today': day.isToday,
-                'is-selected': day.date === selectedDate,
-                'has-appointment': day.appointmentCount > 0
+                'is-selected': day.date === selectedDate
               }"
               :title="day.tooltip"
+              :aria-label="day.tooltip"
+              :aria-pressed="day.date === selectedDate"
               @click="selectDate(day.date)"
             >
               <span>{{ day.day }}</span>
-              <span v-if="day.appointmentCount > 0" class="appointment-dot" />
-              <i v-else-if="day.hasRecords" />
+              <span v-if="day.hasRecords" class="calendar-record-dot" aria-hidden="true" />
             </button>
           </div>
 
@@ -251,6 +251,7 @@
                   link
                   type="primary"
                   class="registration-patient-link"
+                  :title="t('registerWorkbench.details')"
                   @click.stop="showDialog('view', row)"
                 >
                   <ArtSvgIcon icon="ri:user-3-fill" />
@@ -306,12 +307,14 @@
             <ElTableColumn :label="t('registerWorkbench.visitTime')" min-width="180">
               <template #default="{ row }">{{ formatVisitTime(row) }}</template>
             </ElTableColumn>
-            <ElTableColumn :label="t('registerWorkbench.actions')" width="170" fixed="right">
+            <ElTableColumn
+              :label="t('registerWorkbench.actions')"
+              :width="registerActionColumnWidth"
+              align="center"
+              fixed="right"
+            >
               <template #default="{ row }">
                 <div class="registration-row-actions" @click.stop>
-                  <ElButton text @click="showDialog('view', row)">
-                    {{ t('registerWorkbench.details') }}
-                  </ElButton>
                   <ElButton
                     v-if="row.status === 1 && hasAuth('REGISTER_CALL')"
                     type="primary"
@@ -342,46 +345,68 @@
             v-else
             class="queue-board app-scrollbar"
             v-loading="loading"
-            view-style="display: grid"
+            view-class="queue-board-grid"
           >
-            <article v-for="row in registerRows" :key="row.id" class="queue-card">
+            <article
+              v-for="(row, cardIndex) in registerRows"
+              :key="row.id"
+              class="queue-card"
+              :class="`status-${statusConfig(row.status).type}`"
+              :style="{ '--card-delay': `${Math.min(cardIndex, 10) * 35}ms` }"
+              @click="showDialog('view', row)"
+            >
               <div class="queue-card-head">
                 <span class="queue-number">{{ row.queue_no || '--' }}</span>
-                <ElTag :type="statusConfig(row.status).type" effect="light">
-                  {{ statusConfig(row.status).text }}
-                </ElTag>
+                <span class="queue-status-pill" :class="`is-${statusConfig(row.status).type}`">
+                  <span class="queue-status-dot" aria-hidden="true" />
+                  <span>{{ statusConfig(row.status).text }}</span>
+                </span>
               </div>
+
               <div class="queue-patient">
-                <span>{{ row.patient?.name?.slice(0, 1) || '?' }}</span>
-                <div>
+                <span class="queue-avatar">{{ row.patient?.name?.slice(0, 1) || '?' }}</span>
+                <div class="queue-patient-info">
                   <strong>{{ row.patient?.name || '--' }}</strong>
                   <small>{{ row.patient?.phone || t('registerWorkbench.noPhone') }}</small>
                 </div>
               </div>
-              <dl>
-                <div
-                  ><dt>{{ t('registerWorkbench.doctor') }}</dt
-                  ><dd>{{ row.doctor?.real_name || '--' }}</dd></div
-                >
-                <div
-                  ><dt>{{ t('registerWorkbench.department') }}</dt
-                  ><dd>{{ row.department?.name || '--' }}</dd></div
-                >
-                <div
-                  ><dt>{{ t('registerWorkbench.expectedTime') }}</dt
-                  ><dd>{{ formatVisitTime(row) }}</dd></div
-                >
-              </dl>
+
+              <div class="queue-meta">
+                <div class="queue-meta-row">
+                  <span class="queue-meta-label">
+                    <ArtSvgIcon icon="ri:stethoscope-line" />
+                    {{ t('registerWorkbench.doctor') }}
+                  </span>
+                  <span class="queue-meta-value">
+                    {{ row.doctor?.real_name || '--' }}
+                    <em v-if="row.department?.name"> · {{ row.department.name }}</em>
+                  </span>
+                </div>
+                <div class="queue-meta-row">
+                  <span class="queue-meta-label">
+                    <ArtSvgIcon icon="ri:time-line" />
+                    {{ t('registerWorkbench.expectedTime') }}
+                  </span>
+                  <span class="queue-meta-value is-tabular">{{ formatVisitTime(row) }}</span>
+                </div>
+              </div>
+
               <div class="queue-card-actions">
-                <ElButton text @click="showDialog('view', row)">{{
-                  t('registerWorkbench.details')
-                }}</ElButton>
+                <button
+                  type="button"
+                  class="queue-detail-link"
+                  @click.stop="showDialog('view', row)"
+                >
+                  <span>{{ t('registerWorkbench.details') }}</span>
+                  <ArtSvgIcon icon="ri:arrow-right-s-line" class="detail-arrow" />
+                </button>
                 <ElButton
                   v-if="row.status === 1 && hasAuth('REGISTER_CALL')"
                   type="primary"
                   size="small"
+                  class="queue-call-btn"
                   :loading="callingIds.has(row.id)"
-                  @click="handleCall(row)"
+                  @click.stop="handleCall(row)"
                 >
                   {{ t('registerWorkbench.call') }}
                 </ElButton>
@@ -389,6 +414,7 @@
             </article>
             <ElEmpty
               v-if="!loading && !registerRows.length"
+              class="queue-board-empty"
               :description="t('registerWorkbench.noRecords')"
             />
           </ElScrollbar>
@@ -458,7 +484,6 @@
     currentMonth: boolean
     isToday: boolean
     hasRecords: boolean
-    appointmentCount: number
     tooltip: string
   }
 
@@ -526,6 +551,13 @@
     data.value.reduce((sum: number, row: any) => sum + Number(row.fee || 0), 0)
   )
   const registerRows = computed<any[]>(() => data.value as any[])
+  const registerActionColumnWidth = computed(() => {
+    const hasTwoActions =
+      hasAuth('REGISTER_CALL') &&
+      hasAuth('REGISTER_CANCEL') &&
+      registerRows.value.some((row) => row.status === 1)
+    return hasTwoActions ? 126 : 72
+  })
   const statusCounts = computed<Record<number, number>>(() =>
     data.value.reduce((counts: Record<number, number>, row: any) => {
       counts[row.status] = (counts[row.status] || 0) + 1
@@ -557,9 +589,6 @@
     const month = calendarCursor.value.getMonth()
     const first = new Date(year, month, 1)
     const cursor = new Date(year, month, 1 - first.getDay())
-    const recordDates = new Set(
-      data.value.map((row: any) => String(row.visit_date || '').slice(0, 10))
-    )
     return Array.from({ length: 42 }, (_, index) => {
       const date = new Date(cursor)
       date.setDate(cursor.getDate() + index)
@@ -567,20 +596,18 @@
       const summary = calendarSummaryDays.value[dateString]
       const appointmentCount = summary?.appointment_count || 0
       const totalCount = summary?.total || 0
-      const hasRecords = totalCount > 0 || recordDates.has(dateString)
-      const tooltip =
-        appointmentCount > 0
-          ? `${dateString}：有 ${appointmentCount} 人预约${totalCount > appointmentCount ? `（共 ${totalCount} 条挂号）` : ''}`
-          : totalCount > 0
-            ? `${dateString}：共 ${totalCount} 条挂号`
-            : dateString
+      const isAppointment = serviceType.value === 'appointment'
+      const count = isAppointment ? appointmentCount : Math.max(0, totalCount - appointmentCount)
+      const hasRecords = count > 0
+      const tooltip = hasRecords
+        ? `${dateString}：${count} 条${isAppointment ? '预约' : '现场挂号'}`
+        : dateString
       return {
         date: dateString,
         day: date.getDate(),
         currentMonth: date.getMonth() === month,
         isToday: dateString === today,
         hasRecords,
-        appointmentCount,
         tooltip
       }
     })
@@ -591,7 +618,9 @@
     return dateString.slice(5).replace('-', '/')
   }
 
+  let calendarRequest = 0
   async function loadCalendarSummary() {
+    const request = ++calendarRequest
     const days = calendarDays.value
     if (!days.length) return
     try {
@@ -600,11 +629,15 @@
         end_date: days[days.length - 1].date,
         doctor_id: selectedDoctorId.value
       })
+      if (request !== calendarRequest) return
       calendarSummaryDays.value = res?.days || {}
       upcomingAppointments.value = res?.upcoming_appointments || []
       upcomingAppointmentTotal.value = Number(res?.upcoming_appointment_total || 0)
     } catch {
-      // 月历摘要失败不影响主表格加载
+      if (request !== calendarRequest) return
+      calendarSummaryDays.value = {}
+      upcomingAppointments.value = []
+      upcomingAppointmentTotal.value = 0
     }
   }
 
@@ -740,17 +773,6 @@
     )
   }
   const selectDate = (date: string) => {
-    const summary = calendarSummaryDays.value[date]
-    const appointmentCount = summary?.appointment_count || 0
-    const totalCount = summary?.total || 0
-    const walkInCount = Math.max(0, totalCount - appointmentCount)
-
-    if (serviceType.value === 'register' && walkInCount === 0 && appointmentCount > 0) {
-      serviceType.value = 'appointment'
-    } else if (serviceType.value === 'appointment' && appointmentCount === 0 && walkInCount > 0) {
-      serviceType.value = 'register'
-    }
-
     selectedDate.value = date
     calendarCursor.value = new Date(`${date}T00:00:00`)
     applyFilters()
@@ -990,43 +1012,15 @@
       box-shadow: 0 4px 10px color-mix(in srgb, var(--el-color-primary) 28%, transparent);
     }
 
-    &.has-appointment:not(.is-selected) {
-      font-weight: 600;
-      color: var(--el-color-danger);
-      background: color-mix(in srgb, var(--el-color-danger) 10%, transparent);
-    }
-
-    .appointment-dot {
-      position: absolute;
-      top: 2px;
-      right: 2px;
-      width: 6px;
-      height: 6px;
-      background: linear-gradient(135deg, #ff6370 0%, #ef4444 100%);
-      border: 1px solid rgb(255 255 255 / 92%);
-      border-radius: 50%;
-      box-shadow: 0 1px 4px rgb(239 68 68 / 42%);
-    }
-
-    &.is-selected .appointment-dot {
-      background: #fff;
-      border-color: transparent;
-      box-shadow: none;
-    }
-
-    i {
+    .calendar-record-dot {
       position: absolute;
       bottom: 2px;
       left: 50%;
-      width: 3px;
-      height: 3px;
-      background: var(--el-color-success);
+      width: 4px;
+      height: 4px;
       border-radius: 50%;
+      background: currentColor;
       transform: translateX(-50%);
-    }
-
-    &.is-selected i {
-      background: var(--el-color-white);
     }
   }
 
@@ -1611,22 +1605,124 @@
   }
 
   .queue-board {
-    display: grid;
     flex: 1;
-    grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
-    gap: 12px;
-    align-content: start;
     min-height: 0;
-    padding: 14px;
     overflow: hidden;
     background: transparent;
+
+    :deep(.queue-board-grid) {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(264px, 1fr));
+      gap: 14px;
+      align-content: start;
+      padding: 16px;
+    }
+  }
+
+  .queue-board-empty {
+    grid-column: 1 / -1;
   }
 
   .queue-card {
-    padding: 14px;
-    background: var(--el-bg-color);
+    --card-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --card-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 16px;
+    overflow: hidden;
+    cursor: pointer;
+    background: color-mix(in srgb, var(--el-bg-color) 90%, transparent);
     border: 1px solid var(--el-border-color-lighter);
-    border-radius: 12px;
+    border-radius: calc(var(--custom-radius) + 2px);
+    box-shadow: 0 1px 2px rgb(15 23 42 / 4%);
+    transition:
+      transform 0.32s var(--card-ease),
+      border-color 0.28s var(--card-ease),
+      box-shadow 0.32s var(--card-ease),
+      opacity 0.28s var(--card-ease);
+    animation: queue-card-enter 0.42s var(--card-ease) var(--card-delay, 0ms) both;
+
+    &::before {
+      position: absolute;
+      inset: 0 16px auto;
+      height: 2px;
+      pointer-events: none;
+      content: '';
+      background: linear-gradient(
+        90deg,
+        transparent,
+        var(--el-color-primary),
+        transparent
+      );
+      opacity: 0;
+      transform: scaleX(0.35);
+      transition:
+        transform 0.36s var(--card-ease),
+        opacity 0.28s var(--card-ease);
+    }
+
+    &:hover {
+      border-color: color-mix(in srgb, var(--el-color-primary) 34%, var(--el-border-color-lighter));
+      box-shadow:
+        0 10px 24px -10px color-mix(in srgb, var(--el-color-primary) 22%, rgb(15 23 42 / 14%)),
+        0 2px 6px rgb(15 23 42 / 4%);
+      transform: translateY(-3px);
+
+      &::before {
+        opacity: 0.9;
+        transform: scaleX(1);
+      }
+
+      .queue-avatar {
+        transform: scale(1.05);
+      }
+
+      .queue-detail-link {
+        color: var(--el-color-primary);
+      }
+
+      .detail-arrow {
+        transform: translateX(3px);
+      }
+    }
+
+    &:active {
+      transform: translateY(-1px) scale(0.992);
+      transition-duration: 0.12s;
+      transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+    }
+
+    &.status-info {
+      opacity: 0.84;
+
+      &:hover {
+        opacity: 1;
+      }
+
+      .queue-number {
+        color: var(--el-text-color-secondary);
+      }
+
+      .queue-avatar {
+        color: var(--el-text-color-secondary);
+        background: var(--el-fill-color);
+      }
+    }
+  }
+
+  @keyframes queue-card-enter {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.985);
+    }
+
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
   }
 
   .queue-card-head,
@@ -1638,63 +1734,201 @@
   }
 
   .queue-number {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
     font-size: 20px;
-    font-weight: 800;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    line-height: 1;
+    letter-spacing: -0.02em;
     color: var(--el-color-primary);
+  }
+
+  .queue-status-pill {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1;
+    border-radius: 999px;
+
+    .queue-status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+    }
+
+    &.is-warning {
+      color: var(--el-color-warning);
+      background: color-mix(in srgb, var(--el-color-warning) 12%, transparent);
+
+      .queue-status-dot {
+        background: var(--el-color-warning);
+      }
+    }
+
+    &.is-primary {
+      color: var(--el-color-primary);
+      background: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+
+      .queue-status-dot {
+        background: var(--el-color-primary);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--el-color-primary) 22%, transparent);
+      }
+    }
+
+    &.is-success {
+      color: var(--el-color-success);
+      background: color-mix(in srgb, var(--el-color-success) 12%, transparent);
+
+      .queue-status-dot {
+        background: var(--el-color-success);
+      }
+    }
+
+    &.is-info,
+    &.is-danger {
+      color: var(--el-text-color-secondary);
+      background: var(--el-fill-color-light);
+
+      .queue-status-dot {
+        background: var(--el-text-color-placeholder);
+      }
+    }
   }
 
   .queue-patient {
-    gap: 10px;
+    gap: 12px;
     justify-content: flex-start;
-    margin: 14px 0;
   }
 
-  .queue-patient > span {
+  .queue-avatar {
     display: grid;
+    flex-shrink: 0;
     place-items: center;
-    width: 38px;
-    height: 38px;
-    font-weight: 700;
+    width: 40px;
+    height: 40px;
+    font-size: 15px;
+    font-weight: 600;
     color: var(--el-color-primary);
-    background: color-mix(in srgb, var(--el-color-primary) 12%, var(--el-bg-color));
-    border-radius: 11px;
+    background: color-mix(in srgb, var(--el-color-primary) 11%, transparent);
+    border-radius: 12px;
+    transition: transform 0.34s var(--card-spring);
   }
 
-  .queue-patient div {
+  .queue-patient-info {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+
+    strong {
+      overflow: hidden;
+      font-size: 15px;
+      font-weight: 600;
+      line-height: 1.3;
+      color: var(--el-text-color-primary);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    small {
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      color: var(--el-text-color-secondary);
+    }
+  }
+
+  .queue-meta {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 7px;
+    padding: 10px 12px;
+    background: color-mix(in srgb, var(--el-fill-color-light) 72%, transparent);
+    border-radius: calc(var(--custom-radius) / 2 + 2px);
   }
 
-  .queue-patient small {
-    font-size: 11px;
-    color: var(--el-text-color-secondary);
-  }
-
-  .queue-card dl {
-    padding: 9px 0;
-    margin: 0;
-    border-top: 1px solid var(--el-border-color-lighter);
-    border-bottom: 1px solid var(--el-border-color-lighter);
-  }
-
-  .queue-card dl div {
+  .queue-meta-row {
     display: flex;
+    gap: 10px;
+    align-items: center;
     justify-content: space-between;
-    padding: 3px 0;
-    font-size: 11px;
+    font-size: 12px;
+    line-height: 1.4;
   }
 
-  .queue-card dt {
+  .queue-meta-label {
+    display: inline-flex;
+    flex-shrink: 0;
+    gap: 5px;
+    align-items: center;
     color: var(--el-text-color-secondary);
   }
 
-  .queue-card dd {
-    margin: 0;
+  .queue-meta-value {
+    overflow: hidden;
+    font-weight: 500;
+    color: var(--el-text-color-primary);
+    text-align: right;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+
+    em {
+      font-style: normal;
+      font-weight: 400;
+      color: var(--el-text-color-secondary);
+    }
+
+    &.is-tabular {
+      font-variant-numeric: tabular-nums;
+    }
   }
 
   .queue-card-actions {
-    margin-top: 10px;
+    gap: 8px;
+    padding-top: 2px;
+    margin-top: auto;
+  }
+
+  .queue-detail-link {
+    display: inline-flex;
+    gap: 2px;
+    align-items: center;
+    padding: 4px 0;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--el-text-color-regular);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    transition: color 0.24s var(--card-ease);
+
+    .detail-arrow {
+      font-size: 16px;
+      transition: transform 0.3s var(--card-spring);
+    }
+  }
+
+  .queue-call-btn {
+    border-radius: 8px;
+    transition: transform 0.18s var(--card-ease);
+
+    &:active {
+      transform: scale(0.95);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .queue-card,
+    .queue-card::before,
+    .queue-avatar,
+    .queue-detail-link,
+    .detail-arrow {
+      animation: none;
+      transition: none;
+    }
   }
 
   .content-footer {

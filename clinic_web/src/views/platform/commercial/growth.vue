@@ -230,6 +230,11 @@
   const sidebarBadgeStore = useSidebarBadgeStore()
 
   const activeTab = ref<'coupons' | 'upgrades'>('coupons')
+  const route = useRoute()
+  watch(() => route.query.tab, (value) => {
+    activeTab.value = value === 'upgrades' ? 'upgrades' : 'coupons'
+  }, { immediate: true })
+
   const loading = ref(false)
   const saving = ref(false)
   const coupons = ref<PlatformCoupon[]>([])

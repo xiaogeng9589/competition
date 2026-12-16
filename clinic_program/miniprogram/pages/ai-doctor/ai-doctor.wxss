@@ -2,40 +2,64 @@
   display: flex;
   flex-direction: column;
   height: 100vh;
-  background: #f2f5fb;
+  background: #f6f8f7;
+}
+
+.doctor-header-wrap {
+  padding: 12rpx 28rpx 16rpx;
+  flex-shrink: 0;
 }
 
 .doctor-header {
+  padding: 24rpx 26rpx;
+  background: #ffffff;
+  border-radius: 40rpx;
+  border: 1rpx solid rgba(16, 185, 129, 0.2);
+  box-shadow: 0 8rpx 32rpx -4rpx rgba(15, 23, 42, 0.045);
+}
+
+.doctor-top-row {
   display: flex;
   align-items: center;
   gap: 18rpx;
-  padding: 20rpx 24rpx;
-  background: #ffffff;
-  border-bottom: 1rpx solid #e8edf5;
+}
+
+.doctor-avatar-wrap {
+  position: relative;
   flex-shrink: 0;
 }
 
 .doctor-avatar-img,
 .doctor-avatar-fallback {
-  width: 80rpx;
-  height: 80rpx;
+  width: 84rpx;
+  height: 84rpx;
   border-radius: 50%;
-  flex-shrink: 0;
 }
 
 .doctor-avatar-img {
   display: block;
-  background: #eef3ff;
+  background: #ecfdf5;
 }
 
 .doctor-avatar-fallback {
-  background: linear-gradient(135deg, #5d87ff 0%, #4b74f5 100%);
-  color: #ffffff;
-  font-size: 32rpx;
+  background: #e8f8f3;
+  color: #059669;
+  font-size: 34rpx;
   font-weight: 700;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.doctor-online-dot {
+  position: absolute;
+  right: -4rpx;
+  bottom: -4rpx;
+  width: 20rpx;
+  height: 20rpx;
+  border-radius: 50%;
+  background: #10b981;
+  border: 4rpx solid #ffffff;
 }
 
 .doctor-info {
@@ -50,41 +74,82 @@
 }
 
 .doctor-name {
-  font-size: 30rpx;
+  font-size: 29rpx;
   font-weight: 700;
-  color: #1f2937;
+  color: #1e293b;
 }
 
 .doctor-role {
-  font-size: 21rpx;
-  padding: 2rpx 12rpx;
-  border-radius: 8rpx;
-  background: #eef3ff;
-  color: #5d87ff;
+  font-size: 20rpx;
+  font-weight: 600;
+  padding: 4rpx 14rpx;
+  border-radius: 999rpx;
+  background: #ecfdf5;
+  color: #059669;
 }
 
 .doctor-sub {
   display: block;
   margin-top: 6rpx;
   font-size: 22rpx;
-  color: #7987a1;
+  font-weight: 500;
+  color: #059669;
 }
 
 .handoff-pill {
   flex-shrink: 0;
   padding: 10rpx 22rpx;
   border-radius: 999rpx;
-  background: linear-gradient(135deg, #5d87ff 0%, #4b74f5 100%);
-  color: #ffffff;
-  font-size: 23rpx;
-  font-weight: 600;
-  box-shadow: 0 4rpx 12rpx rgba(93, 135, 255, 0.24);
+  background: #fff7ed;
+  color: #ea580c;
+  font-size: 22rpx;
+  font-weight: 700;
 }
 
-.handoff-pill.is-back {
-  background: #eef3ff;
-  color: #5d87ff;
-  box-shadow: none;
+.doctor-disclaimer {
+  margin-top: 18rpx;
+  padding: 12rpx 18rpx;
+  border-radius: 20rpx;
+  background: #f6f8f7;
+  color: #64748b;
+  font-size: 21rpx;
+  line-height: 1.45;
+}
+
+.quick-scroll {
+  flex-shrink: 0;
+  padding: 4rpx 0 14rpx;
+}
+
+.quick-track {
+  display: inline-flex;
+  align-items: center;
+  gap: 12rpx;
+  padding: 0 28rpx;
+}
+
+.quick-label {
+  font-size: 22rpx;
+  color: #64748b;
+  flex-shrink: 0;
+}
+
+.quick-chip {
+  flex-shrink: 0;
+  padding: 10rpx 24rpx;
+  border-radius: 999rpx;
+  background: #ffffff;
+  border: 1rpx solid #e2e8f0;
+  color: #1e293b;
+  font-size: 22rpx;
+  font-weight: 500;
+}
+
+.quick-chip.is-active {
+  background: #00b894;
+  border-color: #00b894;
+  color: #ffffff;
+  font-weight: 600;
 }
 
 .chat-scroll {
@@ -93,17 +158,16 @@
 }
 
 .chat-body {
-  padding: 24rpx 24rpx 16rpx;
+  padding: 8rpx 28rpx 20rpx;
 }
 
-/* 就诊咨询情景卡片区 */
 .scenario-panel {
-  margin-bottom: 24rpx;
-  padding: 22rpx;
-  border-radius: 22rpx;
+  margin-bottom: 26rpx;
+  padding: 24rpx;
+  border-radius: 36rpx;
   background: #ffffff;
-  border: 1rpx solid rgba(93, 135, 255, 0.09);
-  box-shadow: 0 6rpx 18rpx rgba(30, 64, 175, 0.05);
+  border: 1rpx solid rgba(15, 23, 42, 0.05);
+  box-shadow: 0 8rpx 30rpx -4rpx rgba(15, 23, 42, 0.04);
 }
 
 .scenario-head {
@@ -111,18 +175,18 @@
   align-items: center;
   justify-content: space-between;
   gap: 12rpx;
-  margin-bottom: 16rpx;
+  margin-bottom: 18rpx;
 }
 
 .scenario-title {
   font-size: 26rpx;
   font-weight: 700;
-  color: #1f2937;
+  color: #1e293b;
 }
 
 .scenario-flow {
   font-size: 21rpx;
-  color: #7987a1;
+  color: #64748b;
 }
 
 .scenario-grid {
@@ -135,26 +199,26 @@
   display: flex;
   flex-direction: column;
   gap: 6rpx;
-  padding: 18rpx 20rpx;
-  border-radius: 16rpx;
-  background: #f4f7fc;
+  padding: 20rpx 22rpx;
+  border-radius: 26rpx;
+  background: #f6f8f7;
   border: 2rpx solid transparent;
 }
 
 .scenario-card.is-active {
-  background: #eef3ff;
-  border-color: #5d87ff;
+  background: #ecfdf5;
+  border-color: #00b894;
 }
 
 .scenario-card-title {
   font-size: 26rpx;
-  font-weight: 600;
-  color: #5d87ff;
+  font-weight: 700;
+  color: #059669;
 }
 
 .scenario-card-desc {
   font-size: 21rpx;
-  color: #7987a1;
+  color: #64748b;
   line-height: 1.4;
 }
 
@@ -167,7 +231,7 @@
 .system-pill {
   padding: 6rpx 22rpx;
   border-radius: 999rpx;
-  background: #e8edf5;
+  background: #e2e8f0;
   color: #64748b;
   font-size: 21rpx;
 }
@@ -191,55 +255,73 @@
   align-items: center;
 }
 
+.reply-avatar {
+  width: 40rpx;
+  height: 40rpx;
+  border-radius: 50%;
+}
+
+.ai-reply-tag {
+  padding: 3rpx 12rpx;
+  border-radius: 8rpx;
+  background: #e0edff;
+  color: #194da5;
+  font-size: 22rpx;
+  font-weight: 600;
+}
+
 .msg-sender {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: 12rpx;
   font-size: 21rpx;
-  color: #7987a1;
+  color: #64748b;
   margin-bottom: 8rpx;
 }
 
 .msg-bubble {
-  max-width: 84%;
-  padding: 22rpx 24rpx;
-  border-radius: 20rpx;
+  max-width: 82%;
+  padding: 22rpx 26rpx;
+  border-radius: 30rpx;
+  border-top-left-radius: 8rpx;
   font-size: 26rpx;
   line-height: 1.65;
   background: #ffffff;
-  color: #1f2937;
-  border: 1rpx solid rgba(93, 135, 255, 0.08);
-  box-shadow: 0 4rpx 14rpx rgba(30, 64, 175, 0.05);
+  color: #1e293b;
+  border: 1rpx solid rgba(15, 23, 42, 0.05);
+  box-shadow: 0 8rpx 28rpx -4rpx rgba(15, 23, 42, 0.045);
 }
 
 .from-patient .msg-bubble {
-  background: linear-gradient(135deg, #5d87ff 0%, #4b74f5 100%);
+  background: #00b894;
   border-color: transparent;
   color: #ffffff;
-  border-bottom-right-radius: 6rpx;
+  border-top-left-radius: 30rpx;
+  border-top-right-radius: 8rpx;
+  box-shadow: 0 12rpx 28rpx -6rpx rgba(0, 184, 148, 0.34);
 }
 
 .from-staff .msg-bubble {
-  background: #eef3ff;
-  border: 1rpx solid #c7d7ff;
-  color: #1e3a8a;
-  border-bottom-left-radius: 6rpx;
+  background: #ecfdf5;
+  border: 1rpx solid rgba(16, 185, 129, 0.28);
+  color: #065f46;
 }
 
 .from-system .msg-bubble {
   max-width: 92%;
   padding: 14rpx 22rpx;
-  background: #e8edf5;
+  background: #e2e8f0;
   border-color: transparent;
-  color: #4d5875;
+  color: #475569;
   font-size: 23rpx;
   box-shadow: none;
 }
 
 .msg-bubble.is-red-card {
-  background: #fef2f2;
-  border: 2rpx solid #fca5a5;
-  color: #b91c1c;
+  background: #fff1f2;
+  border: 2rpx solid #fda4af;
+  color: #be123c;
 }
 
 .msg-content {
@@ -247,7 +329,6 @@
   word-break: break-all;
 }
 
-/* AI 思考中气泡 */
 .thinking-bubble {
   display: flex;
   align-items: center;
@@ -265,7 +346,7 @@
   width: 10rpx;
   height: 10rpx;
   border-radius: 50%;
-  background: #5d87ff;
+  background: #00b894;
   opacity: 0.35;
   animation: aiDotPulse 1.2s infinite ease-in-out;
 }
@@ -280,7 +361,7 @@
 
 .thinking-text {
   font-size: 24rpx;
-  color: #7987a1;
+  color: #64748b;
 }
 
 @keyframes aiDotPulse {
@@ -297,40 +378,12 @@
 .red-card-call {
   margin-top: 14rpx;
   padding: 12rpx 18rpx;
-  border-radius: 12rpx;
-  background: #ef4444;
+  border-radius: 20rpx;
+  background: #e11d48;
   color: #ffffff;
   font-size: 23rpx;
   font-weight: 600;
   text-align: center;
-}
-
-.quick-scroll {
-  flex-shrink: 0;
-  background: #ffffff;
-  border-top: 1rpx solid #e8edf5;
-  padding: 14rpx 0 8rpx;
-}
-
-.quick-track {
-  display: inline-flex;
-  gap: 14rpx;
-  padding: 0 24rpx;
-}
-
-.quick-chip {
-  flex-shrink: 0;
-  padding: 10rpx 24rpx;
-  border-radius: 999rpx;
-  background: #eef3ff;
-  color: #5d87ff;
-  font-size: 23rpx;
-  font-weight: 500;
-}
-
-.quick-chip.is-active {
-  background: #5d87ff;
-  color: #ffffff;
 }
 
 .composer {
@@ -338,33 +391,36 @@
   display: flex;
   align-items: center;
   gap: 16rpx;
-  background: #ffffff;
-  padding: 14rpx 24rpx calc(18rpx + env(safe-area-inset-bottom));
+  background: rgba(255, 255, 255, 0.96);
+  border-top: 1rpx solid rgba(15, 23, 42, 0.06);
+  padding: 18rpx 26rpx calc(20rpx + env(safe-area-inset-bottom));
 }
 
 .composer-input {
   flex: 1;
-  height: 76rpx;
-  background: #f4f7fc;
-  border: 1rpx solid #e6ebf5;
-  border-radius: 38rpx;
-  padding: 0 28rpx;
-  font-size: 27rpx;
-  color: #1f2937;
+  height: 80rpx;
+  background: #f6f8f7;
+  border: 1rpx solid rgba(15, 23, 42, 0.06);
+  border-radius: 28rpx;
+  padding: 0 26rpx;
+  font-size: 26rpx;
+  color: #1e293b;
 }
 
 .send-btn {
   flex-shrink: 0;
-  height: 76rpx;
-  line-height: 76rpx;
-  padding: 0 32rpx;
-  border-radius: 38rpx;
-  background: linear-gradient(135deg, #5d87ff 0%, #4b74f5 100%);
+  height: 80rpx;
+  line-height: 80rpx;
+  padding: 0 34rpx;
+  border-radius: 28rpx;
+  background: #00b894;
   color: #ffffff;
   font-size: 26rpx;
-  font-weight: 600;
+  font-weight: 700;
+  box-shadow: 0 10rpx 24rpx -6rpx rgba(0, 184, 148, 0.34);
 }
 
 .send-btn.is-disabled {
   opacity: 0.45;
+  box-shadow: none;
 }

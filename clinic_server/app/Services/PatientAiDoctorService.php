@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -97,6 +98,17 @@ class PatientAiDoctorService
         return $this->formatPatientSessionPayload($session);
     }
 
+    // 医生端每 10 秒刷新一次会话列表，允许漏掉两次轮询。
+    public function markOnline(int $clinicId, int $userId): void
+    {
+        Cache::put("patient-chat:online:{$clinicId}:{$userId}", true, 30);
+    }
+
+    private function doctorOnline(int $clinicId, ?int $doctorId): bool
+    {
+        return $doctorId && Cache::has("patient-chat:online:{$clinicId}:{$doctorId}");
+    }
+
     public function sendPatientMessage(object $account, string $rawContent, ?string $scenario = null): array
     {
         $content = trim($rawContent);
@@ -107,7 +119,7 @@ class PatientAiDoctorService
         $session = $this->findOrCreateSessionRow($clinicId, $patientId);
         $now = now();
 
-        DB::table('patient_portal_ai_messages')->insert([
+        $messageId = DB::table('patient_portal_ai_messages')->insertGetId([
             'session_id' => $session->id,
             'clinic_id' => $clinicId,
             'patient_id' => $patientId,
@@ -120,26 +132,9 @@ class PatientAiDoctorService
             'updated_at' => $now,
         ]);
 
-        // 已在等待医生或医生接管中：直接发给医生，AI 不抢答
-        if (in_array($session->status, ['handoff_pending', 'human_active'], true)) {
-            $redCardCheck = $this->detectRedCard($content);
-            $update = [
-                'unread_by_staff' => (int) $session->unread_by_staff + 1,
-                'last_message' => mb_substr($content, 0, 200),
-                'last_message_at' => $now,
-                'updated_at' => $now,
-            ];
-            if ($redCardCheck['triggered']) {
-                $update['red_card_flag'] = true;
-                $update['red_card_reason'] = $redCardCheck['reason'];
-            }
-            DB::table('patient_portal_ai_sessions')->where('id', $session->id)->update($update);
-
-            return $this->formatPatientSessionPayload($this->reloadSession((int) $session->id));
-        }
-
         $doctor = $this->resolvePrimaryDoctor($clinicId);
         $doctorName = $doctor['name'];
+        $online = $this->doctorOnline($clinicId, $doctor['id']);
 
         // 第二重锁优先：硬红牌安全拦截（绝不让大模型冒医疗风险）
         $redCard = $this->detectRedCard($content);
@@ -150,7 +145,8 @@ class PatientAiDoctorService
                 'clinic_id' => $clinicId,
                 'patient_id' => $patientId,
                 'sender_type' => 'ai',
-                'sender_name' => "{$doctorName}的 AI 助手",
+                'reply_account_id' => $doctor['id'],
+                'sender_name' => $doctorName,
                 'content' => $replyText,
                 'is_red_card' => true,
                 'source_tag' => "红牌安全拦截 · 已转交{$doctorName}",
@@ -171,28 +167,55 @@ class PatientAiDoctorService
             return $this->formatPatientSessionPayload($this->reloadSession((int) $session->id));
         }
 
+        // 患者明确要求人工或已有风险提醒时，离线也保留医生待办。
+        $pending = $session->status === 'handoff_pending' || $session->red_card_flag;
+        if ($pending || $online) {
+            DB::table('patient_portal_ai_sessions')->where('id', $session->id)->update([
+                'status' => $pending ? 'handoff_pending' : 'human_active',
+                'assigned_staff_id' => $doctor['id'],
+                'assigned_staff_name' => $doctorName,
+                'unread_by_staff' => DB::raw('unread_by_staff + 1'),
+                'last_message' => mb_substr($content, 0, 200),
+                'last_message_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            return $this->formatPatientSessionPayload($this->reloadSession((int) $session->id));
+        }
+
         // 调用真实百川 M3 Plus 医疗大模型（按四步就诊咨询流程 + 双锁安全提示词生成）
         $aiResult = $this->generatePatientReplyWithBaichuan($clinicId, $patientId, (int) $session->id, $content, $doctor, $scenario);
 
-        DB::table('patient_portal_ai_messages')->insert([
-            'session_id' => $session->id,
-            'clinic_id' => $clinicId,
-            'patient_id' => $patientId,
-            'sender_type' => 'ai',
-            'sender_name' => "{$doctorName}的 AI 助手",
-            'content' => $aiResult['content'],
-            'is_red_card' => false,
-            'source_tag' => $aiResult['source_tag'],
-            'created_at' => $now->copy()->addSecond(),
-            'updated_at' => $now->copy()->addSecond(),
-        ]);
+        DB::transaction(function () use ($session, $messageId, $clinicId, $patientId, $doctor, $doctorName, $aiResult, $now, $content) {
+            // 生成期间若医生已回复、患者追加了消息或请求人工，丢弃过时的回答。
+            $current = DB::table('patient_portal_ai_sessions')->where('id', $session->id)->lockForUpdate()->first();
+            if (!$current || $current->status === 'handoff_pending' || $current->red_card_flag
+                || DB::table('patient_portal_ai_messages')->where('session_id', $session->id)->where('id', '>', $messageId)->exists()) {
+                return;
+            }
+            DB::table('patient_portal_ai_messages')->insert([
+                'session_id' => $session->id,
+                'clinic_id' => $clinicId,
+                'patient_id' => $patientId,
+                'sender_type' => 'ai',
+                'reply_account_id' => $doctor['id'],
+                'sender_name' => $doctorName,
+                'content' => $aiResult['content'],
+                'is_red_card' => false,
+                'source_tag' => $aiResult['source_tag'],
+                'created_at' => $now->copy()->addSecond(),
+                'updated_at' => $now->copy()->addSecond(),
+            ]);
 
-        DB::table('patient_portal_ai_sessions')->where('id', $session->id)->update([
-            'status' => 'ai',
-            'last_message' => mb_substr($content, 0, 200),
-            'last_message_at' => $now,
-            'updated_at' => $now,
-        ]);
+            DB::table('patient_portal_ai_sessions')->where('id', $session->id)->update([
+                'status' => 'ai',
+                'assigned_staff_id' => null,
+                'assigned_staff_name' => null,
+                'last_message' => mb_substr($content, 0, 200),
+                'last_message_at' => $now,
+                'updated_at' => $now,
+            ]);
+        });
 
         return $this->formatPatientSessionPayload($this->reloadSession((int) $session->id));
     }
@@ -205,7 +228,7 @@ class PatientAiDoctorService
         $doctor = $this->resolvePrimaryDoctor($clinicId);
         $now = now();
 
-        if (!in_array($session->status, ['handoff_pending', 'human_active'], true)) {
+        if ($session->status !== 'handoff_pending') {
             $reasonText = trim((string) $reason) !== '' ? trim((string) $reason) : "患者主动联系{$doctor['name']}咨询";
             DB::table('patient_portal_ai_messages')->insert([
                 'session_id' => $session->id,
@@ -229,24 +252,6 @@ class PatientAiDoctorService
                 'updated_at' => $now,
             ]);
         }
-
-        return $this->formatPatientSessionPayload($this->reloadSession((int) $session->id));
-    }
-
-    public function resumeAiByPatient(object $account): array
-    {
-        $clinicId = (int) $account->clinic_id;
-        $patientId = (int) $account->patient_id;
-        $session = $this->findOrCreateSessionRow($clinicId, $patientId);
-        $now = now();
-
-        DB::table('patient_portal_ai_sessions')->where('id', $session->id)->update([
-            'status' => 'ai',
-            'red_card_flag' => false,
-            'red_card_reason' => null,
-            'unread_by_staff' => 0,
-            'updated_at' => $now,
-        ]);
 
         return $this->formatPatientSessionPayload($this->reloadSession((int) $session->id));
     }
@@ -353,7 +358,7 @@ class PatientAiDoctorService
             ]);
         abort_unless($session, 404, '未找到该患者咨询会话');
 
-        $messages = $this->loadMessages((int) $session->id);
+        $messages = $this->loadMessages((int) $session->id, $this->resolvePrimaryDoctor($clinicId));
         $clinicalContext = $this->loadPatientClinicalContext($clinicId, (int) $session->patient_id);
         $aiSuggestions = $this->buildDoctorReplySuggestions($session, $clinicalContext);
 
@@ -460,6 +465,8 @@ PROMPT;
             ->first();
         abort_unless($session, 404, '未找到该患者咨询会话');
 
+        $this->markOnline($clinicId, (int) $staffUser->id);
+        $doctorReplied = $this->resolvePrimaryDoctor($clinicId)['id'] === (int) $staffUser->id;
         $text = trim($content);
         $staffName = trim((string) ($staffUser->real_name ?: $staffUser->username ?: '本诊所医师'));
         $now = now();
@@ -469,6 +476,7 @@ PROMPT;
             'clinic_id' => $clinicId,
             'patient_id' => $session->patient_id,
             'sender_type' => 'staff',
+            'reply_account_id' => (int) $staffUser->id,
             'sender_name' => $staffName,
             'content' => $text,
             'is_red_card' => false,
@@ -481,6 +489,9 @@ PROMPT;
             'status' => 'human_active',
             'assigned_staff_id' => (int) $staffUser->id,
             'assigned_staff_name' => $staffName,
+            // 主诊医生已回复，原风险消息仍保留在会话记录中。
+            'red_card_flag' => $doctorReplied ? false : $session->red_card_flag,
+            'red_card_reason' => $doctorReplied ? null : $session->red_card_reason,
             'unread_by_staff' => 0,
             'last_message' => mb_substr($text, 0, 200),
             'last_message_at' => $now,
@@ -546,46 +557,10 @@ PROMPT;
         ]);
     }
 
-    public function staffResolve(int $clinicId, object $staffUser, int $sessionId): array
-    {
-        $session = DB::table('patient_portal_ai_sessions')
-            ->where('id', $sessionId)
-            ->where('clinic_id', $clinicId)
-            ->first();
-        abort_unless($session, 404, '未找到该患者咨询会话');
-
-        $staffName = trim((string) ($staffUser->real_name ?: $staffUser->username ?: '本诊所医师'));
-        $now = now();
-
-        DB::table('patient_portal_ai_messages')->insert([
-            'session_id' => $session->id,
-            'clinic_id' => $clinicId,
-            'patient_id' => $session->patient_id,
-            'sender_type' => 'system',
-            'sender_name' => '系统提示',
-            'content' => "{$staffName}已完成本次解答，已交回 AI 助手继续值守。",
-            'is_red_card' => false,
-            'source_tag' => '已交回 AI 助手',
-            'created_at' => $now,
-            'updated_at' => $now,
-        ]);
-
-        DB::table('patient_portal_ai_sessions')->where('id', $session->id)->update([
-            'status' => 'resolved',
-            'red_card_flag' => false,
-            'unread_by_staff' => 0,
-            'assigned_staff_id' => (int) $staffUser->id,
-            'assigned_staff_name' => $staffName,
-            'updated_at' => $now,
-        ]);
-
-        return $this->staffDetail($clinicId, $sessionId);
-    }
-
     /**
      * 调用真实 Baichuan-M3-Plus，结合四步就诊咨询流程与安全双锁提示词回复患者
      *
-     * @param  array{name: string, avatar: string, title: string, dept_name: string}  $doctor
+     * @param  array{id: int|null, name: string, avatar: string, title: string, dept_name: string}  $doctor
      * @return array{content: string, source_tag: string}
      */
     private function generatePatientReplyWithBaichuan(
@@ -624,7 +599,7 @@ PROMPT;
         };
 
         $instruction = <<<PROMPT
-你是「{$clinicName}」主诊医生「{$doctor['name']}（{$doctor['dept_name']}）」的 24 小时 AI 身边医生助手。
+你是「{$clinicName}」主诊医生「{$doctor['name']}（{$doctor['dept_name']}）」的 24 小时 AI 身边医生助手。不得自称医生本人，也不得声称医生已审阅或确认本条回复。
 
 【你的定位】
 帮「{$doctor['name']}」优先接待患者的日常咨询，用大白话把问题讲清楚，让患者安心，并把信任沉淀回本诊所和{$doctor['name']}本人。
@@ -788,24 +763,30 @@ PROMPT;
         $doctor = $this->resolvePrimaryDoctor($clinicId);
         $doctorName = $doctor['name'];
         $now = now();
+        $online = $this->doctorOnline($clinicId, $doctor['id']);
         $id = DB::table('patient_portal_ai_sessions')->insertGetId([
             'clinic_id' => $clinicId,
             'patient_id' => $patientId,
-            'status' => 'ai',
+            'status' => $online ? 'human_active' : 'ai',
             'red_card_flag' => false,
             'unread_by_staff' => 0,
-            'last_message' => "您好，我是{$doctorName}的 AI 助手",
+            'last_message' => $online ? '' : "您好，我是{$doctorName}的 AI 助手",
             'last_message_at' => $now,
             'created_at' => $now,
             'updated_at' => $now,
         ]);
+
+        if ($online) {
+            return $this->reloadSession($id);
+        }
 
         DB::table('patient_portal_ai_messages')->insert([
             'session_id' => $id,
             'clinic_id' => $clinicId,
             'patient_id' => $patientId,
             'sender_type' => 'ai',
-            'sender_name' => "{$doctorName}的 AI 助手",
+            'reply_account_id' => $doctor['id'],
+            'sender_name' => $doctorName,
             'content' => "您好！我是{$doctorName}的 AI 助手。\n您可以直接点下面的情景按钮，或打字问我用药、忌口、看诊准备等问题；如果突然不舒服或想直接问{$doctorName}，随时点右上角「找{$doctorName}」。",
             'is_red_card' => false,
             'source_tag' => 'Baichuan-M3-Plus · 诊所守护',
@@ -821,37 +802,50 @@ PROMPT;
         return DB::table('patient_portal_ai_sessions')->where('id', $sessionId)->first();
     }
 
-    private function loadMessages(int $sessionId): array
+    private function loadMessages(int $sessionId, array $doctor): array
     {
         return DB::table('patient_portal_ai_messages')
             ->where('session_id', $sessionId)
-            ->orderBy('id')
+            ->orderByDesc('id')
             ->limit(100)
             ->get()
-            ->map(fn (object $m) => [
-                'id' => (int) $m->id,
-                'sender_type' => (string) $m->sender_type,
-                'sender_name' => (string) ($m->sender_name ?? ''),
-                'content' => (string) $m->content,
-                'is_red_card' => (bool) $m->is_red_card,
-                'source_tag' => (string) ($m->source_tag ?? ''),
-                'created_at' => (string) $m->created_at,
-            ])
+            ->reverse()
+            ->map(function (object $m) use ($doctor) {
+                $name = (string) ($m->sender_name ?? '');
+                if ($m->sender_type === 'ai') {
+                    $name = preg_replace('/的\s*AI\s*助手$/u', '', $name) ?: $doctor['name'];
+                }
+                $isDoctor = in_array($m->sender_type, ['ai', 'staff'], true)
+                    && ($m->reply_account_id !== null
+                        ? (int) $m->reply_account_id === $doctor['id']
+                        : $name === $doctor['name']);
+
+                return [
+                    'id' => (int) $m->id,
+                    'sender_type' => (string) $m->sender_type,
+                    'sender_name' => $name,
+                    'sender_avatar' => $isDoctor ? $doctor['avatar'] : '',
+                    'content' => (string) $m->content,
+                    'is_red_card' => (bool) $m->is_red_card,
+                    'source_tag' => (string) ($m->source_tag ?? ''),
+                    'created_at' => (string) $m->created_at,
+                ];
+            })
             ->values()
             ->all();
     }
 
     /**
-     * @return array{name: string, avatar: string, title: string, dept_name: string}
+     * @return array{id: int|null, name: string, avatar: string, title: string, dept_name: string}
      */
     private function resolvePrimaryDoctor(int $clinicId): array
     {
-        $fallback = ['name' => '本诊所医师', 'avatar' => '', 'title' => '主治医师', 'dept_name' => '全科'];
+        $fallback = ['id' => null, 'name' => '本诊所医师', 'avatar' => '', 'title' => '主治医师', 'dept_name' => '全科'];
         if (!Schema::hasTable('dept_doctor_relations') || !Schema::hasTable('clinic_departments') || !Schema::hasTable('users')) {
             return $fallback;
         }
 
-        $select = ['u.real_name', 'd.name as dept_name'];
+        $select = ['u.id', 'u.real_name', 'd.name as dept_name'];
         if (Schema::hasColumn('users', 'avatar')) {
             $select[] = 'u.avatar';
         }
@@ -867,6 +861,10 @@ PROMPT;
         if (Schema::hasTable('roles') && Schema::hasColumn('users', 'role_id')) {
             $query->leftJoin('roles as role', 'role.id', '=', 'u.role_id');
             $select[] = 'role.name as role_name';
+            if (Schema::hasColumn('roles', 'code')) {
+                $query->whereIn('role.code', ['DOCTOR_ADMIN', 'DOCTOR'])
+                    ->orderByRaw("CASE WHEN role.code = 'DOCTOR_ADMIN' THEN 0 ELSE 1 END");
+            }
         }
 
         $row = $query->orderByDesc('r.is_primary')->orderBy('r.doctor_id')->first($select);
@@ -875,6 +873,7 @@ PROMPT;
         }
 
         return [
+            'id' => (int) $row->id,
             'name' => trim((string) ($row->real_name ?: '本诊所医师')),
             'avatar' => trim((string) ($row->avatar ?? '')),
             'title' => trim((string) ($row->role_name ?? '')) ?: '执业医师',
@@ -955,20 +954,22 @@ PROMPT;
     {
         $doctor = $this->resolvePrimaryDoctor((int) $session->clinic_id);
         $scenarios = self::consultationScenarios();
+        $online = $this->doctorOnline((int) $session->clinic_id, $doctor['id']);
+        $pending = $session->status === 'handoff_pending' || $session->red_card_flag;
 
         return [
             'session' => [
                 'id' => (int) $session->id,
-                'status' => (string) $session->status,
+                'status' => $pending ? 'handoff_pending' : ($online ? 'human_active' : 'ai'),
                 'red_card_flag' => (bool) $session->red_card_flag,
                 'red_card_reason' => (string) ($session->red_card_reason ?? ''),
-                'assigned_staff_name' => (string) ($session->assigned_staff_name ?? ''),
+                'assigned_staff_name' => $online ? $doctor['name'] : '',
             ],
-            'doctor' => $doctor,
+            'doctor' => array_diff_key($doctor, ['id' => true]),
             'ai_model' => 'Baichuan-M3-Plus',
             'scenarios' => $scenarios,
             'quick_questions' => array_column($scenarios, 'prompt'),
-            'messages' => $this->loadMessages((int) $session->id),
+            'messages' => $this->loadMessages((int) $session->id, $doctor),
         ];
     }
 

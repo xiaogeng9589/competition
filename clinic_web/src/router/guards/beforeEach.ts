@@ -298,7 +298,7 @@ async function handleDynamicRoutes(
       (menu) => menu.path === '/dashboard' || menu.name === 'Dashboard'
     )
 
-    if (!hasDashboard && useWorkspaceStore().type === 'clinic') {
+    if (!hasDashboard && useWorkspaceStore().type === 'clinic' && useWorkspaceStore().permissions.includes('DASHBOARD')) {
       menuList.unshift({
         id: 1,
         pid: 0,

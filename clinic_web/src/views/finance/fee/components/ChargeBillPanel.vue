@@ -1,35 +1,58 @@
 <template>
-  <main class="bill-main art-card-xs">
-    <header class="bill-toolbar"><strong>收费</strong> </header>
-    <ElScrollbar class="bill-scroll" v-loading="loading || operating">
-      <div v-if="failed || historyUnavailable" class="bill-error"
+  <main class="bill-main">
+    <ElScrollbar class="bill-scroll" v-loading="operating">
+      <WorkbenchSkeleton v-if="loading" variant="bill-detail" />
+      <div v-else-if="failed || historyUnavailable" class="bill-error"
         ><span>{{ historyUnavailable ? '收费历史加载失败' : '收费明细加载失败' }}</span>
         <ElButton type="primary" plain @click="refresh">重新加载</ElButton>
       </div>
       <div v-else-if="detail" class="bill-body">
-        <div v-if="activeHistory?.status === 2" class="paid-stamp">已收费</div>
-        <div v-if="activeHistory?.status === 4" class="paid-stamp refunded">已退费</div>
-        <div class="visit-context">
-          <div class="patient-info">
-            <ElIcon :class="{ female: detail.patient.gender === 2 }"><UserFilled /></ElIcon>
-            <strong>{{ detail.patient.name }}</strong>
-            <span>{{ gender(detail.patient.gender) }}</span>
-            <span
-              >{{ detail.patient.age }} 岁<template v-if="detail.patient.age_months">
-                {{ detail.patient.age_months }} 月</template
-              ></span
-            >
-            <ElTag v-if="detail.current_visit?.department_name" size="small" effect="plain">
-              {{ detail.current_visit.department_name }}
-            </ElTag>
-            <span v-if="detail.current_visit?.diagnosis" class="visit-diagnosis">
-              诊断：{{ detail.current_visit.diagnosis }}
+        <section class="visit-context-card art-card-xs">
+          <div class="visit-context-main">
+            <div class="patient-info">
+              <span class="patient-avatar" :class="{ female: detail.patient.gender === 2 }">
+                <ElIcon><UserFilled /></ElIcon>
+              </span>
+              <strong class="patient-name">{{ detail.patient.name }}</strong>
+              <span class="patient-meta">
+                {{ gender(detail.patient.gender) }} · {{ detail.patient.age }} 岁<template
+                  v-if="detail.patient.age_months"
+                >
+                  {{ detail.patient.age_months }} 月</template
+                >
+              </span>
+              <ElTag v-if="detail.current_visit?.department_name" size="small" effect="light">
+                {{ detail.current_visit.department_name }}
+              </ElTag>
+              <span v-if="detail.current_visit?.diagnosis" class="visit-diagnosis">
+                诊断：{{ detail.current_visit.diagnosis }}
+              </span>
+            </div>
+            <div class="contact-info">
+              <span class="phone-chip">
+                <ElIcon><Phone /></ElIcon>
+                <span>{{ detail.patient.phone || '未登记电话' }}</span>
+              </span>
+              <ElTag v-if="activeHistory?.status === 2" size="small" effect="light" type="success">
+                已收费
+              </ElTag>
+              <ElTag
+                v-else-if="activeHistory?.status === 4"
+                size="small"
+                effect="light"
+                type="danger"
+              >
+                已退费
+              </ElTag>
+            </div>
+          </div>
+          <div v-if="categoryBreakdown.length" class="category-summary-strip">
+            <span v-for="cat in categoryBreakdown" :key="cat.type" class="category-pill">
+              <span>{{ cat.type }}</span>
+              <strong>¥{{ money(cat.amount) }}</strong>
             </span>
           </div>
-          <div class="contact-info">
-            <ElIcon><Phone /></ElIcon><span>{{ detail.patient.phone || '未登记电话' }}</span>
-          </div>
-        </div>
+        </section>
         <div v-if="!activeHistory" class="item-entry">
           <ElInput
             :model-value="query"
@@ -39,26 +62,18 @@
             @update:model-value="emit('query', $event)"
             @keyup.enter="emit('catalog')"
           />
-          <ElButton :icon="List" :disabled="!canAdd" @click="emit('catalog')"
-            >加收项目</ElButton
-          >
-        </div>
-        <div v-if="categoryBreakdown.length" class="category-summary-strip">
-          <span
-            v-for="cat in categoryBreakdown"
-            :key="cat.type"
-            class="category-pill"
-          >
-            <span>{{ cat.type }}</span>
-            <strong>¥{{ money(cat.amount) }}</strong>
-          </span>
+          <ElButton :icon="List" :disabled="!canAdd" @click="emit('catalog')">加收项目</ElButton>
         </div>
         <ElEmpty
           v-if="!displayGroups.length"
           description="该患者暂无待收费项目，可点击「加收项目」录入"
           :image-size="70"
         />
-        <section v-if="displayGroups.length" class="charge-group art-card-xs">
+        <section
+          v-if="displayGroups.length"
+          class="charge-group art-card-xs"
+          :class="{ 'drug-receipt': isDrugReceipt }"
+        >
           <div class="group-heading">
             <strong>{{ activeHistory ? `${activeHistory.type}凭证` : '待收费用明细' }}</strong>
             <span
@@ -66,28 +81,52 @@
               class="group-doctor"
               >接诊：{{ detail.current_visit?.doctor_name || '未指定医生' }}</span
             >
-            <span class="group-time"
-              >开单：{{ date(displayGroups.at(-1)?.created_at || '') }}</span
-            >
+            <span class="group-time">开单：{{ date(displayGroups.at(-1)?.created_at || '') }}</span>
             <span
               class="group-state"
               :class="{
                 returned: activeHistory?.status === 4,
                 arrears: !activeHistory && hasArrearsSelected
               }"
-            >{{
-              activeHistory?.status_text ||
-              (hasArrearsSelected ? '欠费待补' : allHeld ? '已挂单' : '待收款')
-            }}</span>
+              >{{
+                activeHistory?.status_text ||
+                (hasArrearsSelected ? '欠费待补' : allHeld ? '已挂单' : '待收款')
+              }}</span
+            >
           </div>
+          <table v-if="isDrugReceipt" class="receipt-lines" aria-label="药品费明细">
+            <thead>
+              <tr>
+                <th scope="col">药品名称 / 规格</th>
+                <th scope="col">单价</th>
+                <th scope="col">数量</th>
+                <th scope="col">金额</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(row, index) in tableRows" :key="row.line_id ?? index">
+                <th scope="row">
+                  {{ row.name }}
+                  <small v-if="row.detail">{{ row.detail }}</small>
+                </th>
+                <td><span>单价</span>¥{{ money(row.unit_price) }}</td>
+                <td><span>数量</span>{{ formatQty(row.quantity) }} {{ row.unit }}</td>
+                <td>
+                  <span>金额</span>
+                  <strong>¥{{ money(row.amount) }}</strong>
+                </td>
+              </tr>
+            </tbody>
+          </table>
           <ElTable
+            v-else
             :data="tableRows"
             class="charge-grid"
             border
             size="small"
             :row-class-name="rowClass"
           >
-            <ElTableColumn width="36" align="center"
+            <ElTableColumn width="34" align="center"
               ><template #default="{ row }">
                 <ElCheckbox
                   :model-value="Boolean(activeHistory) || selectedIds.includes(row.group.fee_id)"
@@ -97,24 +136,30 @@
                   @change="toggle(row.group.fee_id, Boolean($event))"
                 /> </template
             ></ElTableColumn>
-            <ElTableColumn type="index" width="38" align="center" />
-            <ElTableColumn label="类别" width="76" align="center">
+            <ElTableColumn type="index" width="34" align="center" />
+            <ElTableColumn label="类别" width="88" align="center">
               <template #default="{ row }">
-                <ElTag size="small" effect="light" :type="categoryTagType(row.category || row.group.type)">
+                <ElTag
+                  size="small"
+                  effect="light"
+                  :type="categoryTagType(row.category || row.group.type)"
+                >
                   {{ row.category || row.group.type }}
                 </ElTag>
               </template>
             </ElTableColumn>
             <ElTableColumn label="收费项目" min-width="200"
               ><template #default="{ row }">
-                <span class="line-name">{{ row.name }}</span
-                ><small v-if="row.detail" class="line-spec">{{ row.detail }}</small>
-                <ElTag v-if="row.group.status === 4" type="danger" size="small" effect="plain"
-                  >已退费</ElTag
-                >
+                <div class="line-item-cell">
+                  <span class="line-name">{{ row.name }}</span>
+                  <small v-if="row.detail" class="line-spec">{{ row.detail }}</small>
+                  <ElTag v-if="row.group.status === 4" type="danger" size="small" effect="plain"
+                    >已退费</ElTag
+                  >
+                </div>
               </template></ElTableColumn
             >
-            <ElTableColumn label="单价" width="76" align="right"
+            <ElTableColumn label="单价" width="84" align="right"
               ><template #default="{ row }">
                 <ElButton
                   v-if="
@@ -125,24 +170,22 @@
                   "
                   link
                   type="primary"
+                  class="tabular-num"
                   :aria-label="`修改${row.name}单价`"
                   @click="editLine(row.group, row)"
                   >{{ money(row.unit_price) }}</ElButton
                 >
-                <span v-else>{{ money(row.unit_price) }}</span>
+                <span v-else class="tabular-num">{{ money(row.unit_price) }}</span>
               </template></ElTableColumn
             >
-            <ElTableColumn label="数量" width="76" align="right">
-              <template #default="{ row }">{{ row.quantity }} {{ row.unit }}</template>
+            <ElTableColumn label="数量" width="84" align="right">
+              <template #default="{ row }">
+                <span class="tabular-num">{{ formatQty(row.quantity) }} {{ row.unit }}</span>
+              </template>
             </ElTableColumn>
-            <ElTableColumn label="金额" width="82" align="right"
+            <ElTableColumn label="金额" width="96" align="right"
               ><template #default="{ row }">
-                <strong>¥{{ money(row.amount) }}</strong>
-              </template></ElTableColumn
-            >
-            <ElTableColumn label="用法 / 说明" min-width="140" show-overflow-tooltip
-              ><template #default="{ row }">
-                <span class="line-remark">{{ row.remark || row.detail || '—' }}</span>
+                <strong class="tabular-num">¥{{ money(row.amount) }}</strong>
               </template></ElTableColumn
             >
           </ElTable>
@@ -151,47 +194,59 @@
           >
         </section>
       </div>
-      <ElEmpty v-else description="从左侧选择患者收费单，或点击「＋收费」快速开单" :image-size="85" />
+      <ElEmpty
+        v-else
+        description="从左侧选择患者收费单，或点击「＋收费」快速开单"
+        :image-size="85"
+      />
     </ElScrollbar>
-    <div class="bill-total"
-      ><span>{{ activeHistory ? '本单实收' : `已选 ${selectedGroups.length} 项 · 应收合计` }}：</span
-      ><strong>¥{{ money(displayedTotal) }}</strong></div
-    >
-    <footer class="bill-bottom">
+    <footer class="bill-footer-card art-card-xs">
       <span class="save-status"
         ><ElIcon><Refresh /></ElIcon>{{ savedAt ? `${savedAt} 同步` : '暂无收费单' }}</span
       >
-      <div class="bottom-actions">
-        <template v-if="!activeHistory">
-          <ElButton
-            link
-            :disabled="!canOperate"
-            @click="applyAction(allHeld ? 'resume' : 'hold')"
-            >{{ allHeld ? '恢复收款' : '暂挂单' }}</ElButton
+      <div class="footer-right">
+        <div class="bill-total-inline">
+          <span>{{ activeHistory ? '本单实收' : `已选 ${selectedGroups.length} 项 · 应收` }}</span>
+          <strong :class="{ 'is-paid': Boolean(activeHistory) }"
+            >¥{{ money(displayedTotal) }}</strong
           >
-          <ElButton
-            v-if="detail?.fee_policy.arrears_enabled"
-            link
-            :disabled="!canOperate"
-            @click="applyAction('arrears')"
-            >记欠费</ElButton
-          >
-          <ElButton link :disabled="!canClose" @click="applyAction('close')">作废关闭</ElButton>
-          <ElButton link type="primary" :disabled="!canPrint" @click="printBill">打印清单</ElButton>
-          <ElButton type="primary" :disabled="!canOperate" @click="settle">
-            去收费 ¥{{ money(displayedTotal) }}
-          </ElButton>
-        </template>
-        <template v-else>
-          <ElButton link type="danger" :disabled="!canRefund" @click="refund">办理退费</ElButton>
-          <ElButton type="primary" plain :disabled="!canPrint" @click="printBill">打印凭证</ElButton>
-        </template>
+        </div>
+        <span class="footer-divider" aria-hidden="true" />
+        <div class="bottom-actions">
+          <template v-if="!activeHistory">
+            <ElButton
+              link
+              :disabled="!canOperate"
+              @click="applyAction(allHeld ? 'resume' : 'hold')"
+              >{{ allHeld ? '恢复收款' : '暂挂单' }}</ElButton
+            >
+            <ElButton
+              v-if="detail?.fee_policy.arrears_enabled"
+              link
+              :disabled="!canOperate"
+              @click="applyAction('arrears')"
+              >记欠费</ElButton
+            >
+            <ElButton link :disabled="!canClose" @click="applyAction('close')">作废关闭</ElButton>
+            <ElButton link type="primary" :disabled="!canPrint" @click="printBill"
+              >打印清单</ElButton
+            >
+            <ElButton type="primary" :disabled="!canOperate" @click="settle"> 收费 </ElButton>
+          </template>
+          <template v-else>
+            <ElButton link type="danger" :disabled="!canRefund" @click="refund">办理退费</ElButton>
+            <ElButton type="primary" plain :disabled="!canPrint" @click="printBill"
+              >打印凭证</ElButton
+            >
+          </template>
+        </div>
       </div>
     </footer>
   </main>
   <FeeDetailSidebar
     v-model:active-tab="sidebarTab"
     class="fee-details art-card-xs"
+    :loading="loading"
     :detail="detail"
     :groups="summaryGroups"
     :history="history"
@@ -220,6 +275,7 @@
     type FeeWorkbenchAction
   } from '@/api/finance'
   import FeeDetailSidebar from './FeeDetailSidebar.vue'
+  import WorkbenchSkeleton from '@/components/business/WorkbenchSkeleton.vue'
   import type { ClinicServiceItem } from '@/api/clinic-service-items'
 
   const props = defineProps<{ patientId: number | null; query: string; historyMode: boolean }>()
@@ -285,6 +341,11 @@
   const adding = ref(false)
   let requestId = 0
   const money = (value: number | string) => Number(value || 0).toFixed(2)
+  const formatQty = (value: number | string) => {
+    const n = Number(value || 0)
+    if (Number.isNaN(n)) return String(value ?? '')
+    return Number.isInteger(n) ? String(n) : String(Number(n.toFixed(2)))
+  }
   const date = (value: string) => value?.replace('T', ' ').slice(0, 16) || ''
   const gender = (value: number) => (value === 1 ? '男' : value === 2 ? '女' : '性别未登记')
   const selectedGroups = computed(
@@ -312,8 +373,8 @@
   const canClose = computed(
     () => canOperate.value && selectedGroups.value.every((group) => group.status === 1)
   )
-  const hasArrearsSelected = computed(
-    () => selectedGroups.value.some((group) => group.status === 3)
+  const hasArrearsSelected = computed(() =>
+    selectedGroups.value.some((group) => group.status === 3)
   )
   const categoryBreakdown = computed(() => {
     const map = new Map<string, number>()
@@ -361,6 +422,11 @@
     !activeHistory.value && !selectedIds.value.includes(row.group.fee_id) ? 'unselected-line' : ''
   const tableRows = computed<ChargeTableRow[]>(() =>
     displayGroups.value.flatMap((group) => lines(group).map((line) => ({ ...line, group })))
+  )
+  const isDrugReceipt = computed(
+    () =>
+      activeHistory.value?.type === '药品费' &&
+      tableRows.value.every((row) => !row.category || row.category === '药品费')
   )
   const summaryDiscount = computed(
     () =>
@@ -565,26 +631,16 @@
   .bill-main {
     display: flex;
     flex-direction: column;
+    gap: 12px;
     min-width: 0;
     min-height: 0;
     overflow: hidden;
-    background: var(--el-bg-color);
+    background: transparent;
   }
 
-  .bill-toolbar {
-    position: relative;
-    display: flex;
+  .bill-footer-card {
     flex-shrink: 0;
-    align-items: center;
-    justify-content: space-between;
-    height: 48px;
-    padding: 0 16px;
-    border-bottom: 1px solid var(--el-border-color-lighter);
-  }
-
-  .bill-toolbar > strong {
-    font-size: 16px;
-    font-weight: 600;
+    overflow: hidden;
   }
 
   .bill-scroll {
@@ -594,73 +650,76 @@
 
   .bill-body {
     position: relative;
-    max-width: 1100px;
-    padding: 20px;
-    margin: 0 auto;
+    padding: 0 12px 12px 2px;
   }
 
-  .visit-context {
+  .visit-context-card {
     display: flex;
-    flex-wrap: wrap;
-    gap: 12px;
-    align-items: center;
-    margin-bottom: 18px;
-    font-size: 12px;
+    flex-direction: column;
+    gap: 10px;
+    padding: 13px 16px;
+    margin-bottom: 12px;
   }
 
-  .patient-info,
-  .contact-info {
+  .visit-context-main {
     display: flex;
     flex-wrap: wrap;
-    gap: 18px;
+    gap: 10px 16px;
     align-items: center;
-    min-height: 40px;
-    padding: 10px 12px;
-    background: var(--el-bg-color);
-    border: 1px solid var(--el-border-color-lighter);
-    border-radius: 7px;
+    justify-content: space-between;
   }
 
   .patient-info {
-    min-width: 270px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    min-width: 0;
+    font-size: 13px;
   }
 
-  .patient-info strong {
-    font-weight: 500;
+  .patient-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+    color: var(--el-color-primary);
+    background: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+    border-radius: 50%;
+
+    &.female {
+      color: var(--el-color-danger);
+      background: color-mix(in srgb, var(--el-color-danger) 12%, transparent);
+    }
   }
 
-  .patient-info .el-icon {
-    color: var(--el-color-primary-light-3);
+  .patient-name {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
   }
 
-  .patient-info .el-icon.female {
-    color: var(--el-color-danger);
-  }
-
-  .contact-info {
-    min-width: 240px;
+  .patient-meta {
+    font-size: 12px;
     color: var(--el-text-color-secondary);
   }
 
-  .paid-stamp {
-    position: absolute;
-    top: 12px;
-    right: 42px;
-    z-index: 1;
-    padding: 10px 14px;
-    font-size: 18px;
-    color: var(--el-color-success-light-3);
-    letter-spacing: 3px;
-    pointer-events: none;
-    background: var(--el-bg-color);
-    border: 2px solid var(--el-color-success-light-3);
-    border-radius: 50%;
-    transform: rotate(-25deg);
+  .contact-info {
+    display: inline-flex;
+    gap: 10px;
+    align-items: center;
+    flex-shrink: 0;
   }
 
-  .paid-stamp.refunded {
-    color: var(--el-color-danger-light-3);
-    border-color: var(--el-color-danger-light-3);
+  .phone-chip {
+    display: inline-flex;
+    gap: 5px;
+    align-items: center;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--el-text-color-secondary);
   }
 
   .item-entry {
@@ -690,7 +749,7 @@
     align-items: center;
     min-height: 43px;
     padding: 8px 12px;
-    background: var(--el-bg-color);
+    background: transparent;
   }
 
   .group-heading > strong {
@@ -718,9 +777,137 @@
     color: var(--el-color-danger);
   }
 
-  .charge-grid {
-    border-left: 0;
+  .drug-receipt {
+    container-type: inline-size;
 
+    .group-heading {
+      gap: 4px 12px;
+      padding: 12px 16px;
+    }
+
+    .group-time,
+    .group-doctor {
+      display: inline;
+      font-size: 12px;
+      color: var(--el-text-color-regular);
+    }
+
+    .group-state:not(.returned) {
+      font-size: 12px;
+      color: color-mix(in srgb, var(--el-color-success) 50%, var(--el-text-color-primary));
+    }
+  }
+
+  .receipt-lines {
+    width: 100%;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    color: var(--el-text-color-primary);
+    text-align: right;
+    border-collapse: collapse;
+    overflow-wrap: anywhere;
+
+    th,
+    td {
+      padding: 10px 16px;
+      font-weight: 500;
+      text-align: inherit;
+      vertical-align: middle;
+      border-top: 1px solid var(--el-border-color-lighter);
+    }
+
+    th:first-child {
+      width: 46%;
+      text-align: left;
+    }
+
+    thead th,
+    small,
+    td span {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--el-text-color-regular);
+    }
+
+    thead th {
+      padding-block: 7px;
+      background: var(--el-fill-color-light);
+    }
+
+    small {
+      display: block;
+      margin-top: 2px;
+    }
+
+    td span {
+      display: none;
+    }
+
+    tbody tr:hover {
+      background: var(--el-color-primary-light-9);
+    }
+  }
+
+  @container (width < 480px) {
+    .drug-receipt .group-heading {
+      strong {
+        order: -2;
+      }
+
+      .group-state {
+        order: -1;
+      }
+
+      .group-doctor {
+        flex-basis: 100%;
+      }
+    }
+
+    .receipt-lines {
+      &,
+      tbody,
+      td span {
+        display: block;
+      }
+
+      thead {
+        display: none;
+      }
+
+      tr {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+        padding: 12px 16px;
+        border-top: 1px solid var(--el-border-color-lighter);
+      }
+
+      th:first-child {
+        grid-column: 1 / -1;
+        width: auto;
+      }
+
+      th,
+      td {
+        padding: 0;
+        border: 0;
+      }
+
+      td:first-of-type {
+        text-align: left;
+      }
+
+      td:nth-of-type(2) {
+        text-align: center;
+      }
+    }
+  }
+
+  .charge-grid.el-table--scrollable-x :deep(.el-scrollbar__view) {
+    padding-bottom: 12px;
+  }
+
+  .charge-grid {
     --el-table-border-color: var(--el-border-color-lighter);
     --el-table-row-hover-bg-color: var(--el-color-primary-light-9);
   }
@@ -780,15 +967,26 @@
     background: var(--el-color-primary-light-9);
   }
 
+  .line-item-cell {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    align-items: baseline;
+  }
+
   .line-name {
-    font-size: 12px;
+    font-size: 12.5px;
     font-weight: 500;
+    color: var(--el-text-color-primary);
   }
 
   .line-spec {
-    margin-left: 8px;
     font-size: 11px;
     color: var(--el-text-color-secondary);
+  }
+
+  .tabular-num {
+    font-variant-numeric: tabular-nums;
   }
 
   .line-remark {
@@ -809,19 +1007,19 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
-    margin-bottom: 12px;
+    padding-top: 8px;
+    border-top: 1px solid var(--el-border-color-extra-light);
   }
 
   .category-pill {
     display: inline-flex;
     gap: 6px;
     align-items: center;
-    padding: 4px 10px;
+    padding: 3px 10px;
     font-size: 12px;
     color: var(--el-text-color-secondary);
-    background: var(--el-fill-color-light);
-    border: 1px solid var(--el-border-color-lighter);
-    border-radius: 6px;
+    background: color-mix(in srgb, var(--el-color-primary) 7%, transparent);
+    border-radius: 999px;
   }
 
   .category-pill strong {
@@ -844,50 +1042,71 @@
     color: var(--el-text-color-secondary);
   }
 
-  .bill-total {
-    display: flex;
-    gap: 8px;
-    align-items: baseline;
-    justify-content: flex-end;
-    padding: 8px 18px;
-    font-size: 12px;
-    background: var(--el-color-warning-light-9);
-  }
-
-  .bill-total strong {
-    font-size: 20px;
-    font-weight: 500;
-    color: var(--el-color-warning);
-  }
-
-  .bill-bottom {
+  .bill-footer-card {
     display: flex;
     flex-wrap: wrap;
-    gap: 10px;
+    flex-shrink: 0;
+    gap: 12px;
     align-items: center;
-    min-height: 48px;
+    justify-content: space-between;
     padding: 10px 16px;
-    font-size: 11px;
+    overflow: hidden;
   }
 
   .save-status {
-    display: flex;
+    display: inline-flex;
     gap: 6px;
     align-items: center;
+    font-size: 12px;
     color: var(--el-text-color-secondary);
+  }
+
+  .footer-right {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 14px;
+    align-items: center;
+    margin-left: auto;
+  }
+
+  .bill-total-inline {
+    display: inline-flex;
+    gap: 8px;
+    align-items: baseline;
+
+    span {
+      font-size: 12px;
+      color: var(--el-text-color-secondary);
+    }
+
+    strong {
+      font-size: 18px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--el-color-warning);
+
+      &.is-paid {
+        color: var(--el-color-primary);
+      }
+    }
+  }
+
+  .footer-divider {
+    width: 1px;
+    height: 18px;
+    background: var(--el-border-color-lighter);
   }
 
   .bottom-actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 16px;
+    gap: 14px;
     align-items: center;
-    margin-left: auto;
   }
 
   .bottom-actions .el-button {
     margin: 0;
-    font-size: 12px;
+    font-size: 13px;
   }
 
   .bill-error {

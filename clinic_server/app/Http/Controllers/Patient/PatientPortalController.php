@@ -105,6 +105,13 @@ class PatientPortalController extends Controller
         ])));
     }
 
+    public function wechatPhoneLogin(Request $request)
+    {
+        return $this->success('登录成功', $this->portal->wechatPhoneLogin($request->validate([
+            'code' => ['required', 'string', 'max:128'],
+        ])));
+    }
+
     public function me(Request $request)
     {
         return $this->success('获取成功', $this->portal->snapshot($this->portal->account($request)));
@@ -230,15 +237,10 @@ class PatientPortalController extends Controller
         return $this->success('已为您转接本诊所医师', $this->aiDoctor->requestManualHandoff($account, $data['reason'] ?? null));
     }
 
-    public function aiDoctorResume(Request $request)
-    {
-        $account = $this->portal->account($request);
-        return $this->success('已恢复 AI 身边医生', $this->aiDoctor->resumeAiByPatient($account));
-    }
-
     public function aiHandoffList(Request $request)
     {
         $clinicId = $this->resolveStaffClinicId($request);
+        $this->aiDoctor->markOnline($clinicId, (int) $request->user()->id);
         return $this->success('获取成功', $this->aiDoctor->staffList($clinicId));
     }
 
@@ -255,12 +257,6 @@ class PatientPortalController extends Controller
             'content' => 'required|string|min:1|max:2000',
         ]);
         return $this->success('已回复患者', $this->aiDoctor->staffReply($clinicId, $request->user(), $sessionId, (string) $data['content']));
-    }
-
-    public function aiHandoffResolve(Request $request, int $sessionId)
-    {
-        $clinicId = $this->resolveStaffClinicId($request);
-        return $this->success('已结单并交回 AI 身边医生', $this->aiDoctor->staffResolve($clinicId, $request->user(), $sessionId));
     }
 
     public function aiHandoffDraft(Request $request, int $sessionId)

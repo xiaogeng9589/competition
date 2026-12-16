@@ -12,6 +12,18 @@
     </ElResult>
 
     <template v-else-if="summary">
+      <header class="hero-strip">
+        <div class="hero-copy"><h2>平台运营</h2></div>
+        <nav class="hero-actions" aria-label="平台待办">
+          <ElButton v-for="task in tasks" :key="task.path" @click="router.push(task.path)">
+            {{ task.label }}<strong class="task-number">{{ task.count }}</strong>
+          </ElButton>
+          <ElButton circle :loading="loading" aria-label="刷新平台概览" @click="loadAll">
+            <ArtSvgIcon icon="ri:refresh-line" />
+          </ElButton>
+        </nav>
+      </header>
+      <ElAlert v-if="loadError || partialError" type="warning" :closable="false" title="部分数据未更新，请刷新后再核对待办" />
       <!-- Row 1: 4 核心指标 KPI 卡片 -->
       <ElRow :gutter="16" class="bento-row">
         <ElCol v-for="card in kpiCards" :key="card.key" :xs="24" :sm="12" :lg="6">
@@ -173,7 +185,7 @@
               </ElButton>
             </div>
             <div v-if="!priorityClinics.length" class="empty-box">
-              <ElEmpty :image-size="64" description="未来 30 天暂无临期或逾期诊所" />
+              <ElEmpty :image-size="64" :description="queueFailed ? '续期队列加载失败' : '未来 30 天暂无临期或逾期诊所'" />
             </div>
             <ElScrollbar v-else max-height="310px">
               <div class="queue-list">
@@ -270,7 +282,8 @@
               </ElButton>
             </div>
 
-            <div class="health-mini-grid">
+            <ElEmpty v-if="!health" :image-size="44" description="暂时无法获取系统状态" />
+            <div v-else class="health-mini-grid">
               <div
                 v-for="item in healthNodes"
                 :key="item.label"
@@ -376,7 +389,15 @@
 
   const canEdit = computed(() => workspace.buttons.includes('PLATFORM_SUBSCRIPTION_EDIT'))
   const canAudit = computed(() => workspace.permissions.includes('PLATFORM_AUDIT_VIEW'))
-  const canReview = computed(() => workspace.buttons.includes('PLATFORM_APPLICATION_REVIEW'))
+  const partialError = ref(false)
+  const queueFailed = ref(false)
+  const tasks = computed(() => [
+    { label: '入驻审核', path: '/platform/organizations', count: pendingApps.value },
+    { label: '客户工单', path: '/platform/tickets', count: summary.value?.pending?.tickets ?? 0 },
+    { label: '升级申请', path: '/platform/commercial/growth?tab=upgrades', count: summary.value?.pending?.upgrades ?? 0 },
+    { label: '发票申请', path: '/platform/commercial/orders?tab=invoices', count: summary.value?.pending?.invoices ?? 0 },
+    { label: '临期与逾期', path: '/platform/expiry', count: (summary.value?.expiring_30 ?? 0) + (summary.value?.expired ?? 0) }
+  ].filter(task => router.getRoutes().some(route => route.path === task.path.split('?')[0])))
 
   const pendingApps = computed(
     () => summary.value?.pending?.applications ?? summary.value?.pending_applications ?? 0
@@ -456,12 +477,7 @@
         subText: `入驻 ${pendingApps.value} · 工单 ${pendingTickets} · 财务 ${pendingCommercial}`,
         pillText: pendingAll > 0 ? '待即时响应' : '全部清零',
         pillTone: pendingAll > 0 ? 'is-alert' : 'is-up',
-        route:
-          pendingApps.value > 0
-            ? '/platform/organizations'
-            : pendingTickets > 0
-              ? '/platform/tickets'
-              : '/platform/commercial/orders'
+        route: tasks.value.find(task => task.path !== '/platform/expiry' && task.count > 0)?.path ?? '/platform/tickets'
       }
     ]
   })
@@ -512,14 +528,7 @@
 
   const healthNodes = computed(() => {
     const h = health.value
-    if (!h) {
-      return [
-        { label: '应用引擎', value: '检测中', ok: true },
-        { label: 'MySQL', value: '检测中', ok: true },
-        { label: 'Redis', value: '检测中', ok: true },
-        { label: '失败队列', value: '—', ok: true }
-      ]
-    }
+    if (!h) return []
     return [
       { label: '应用引擎', value: h.application.status === 'ok' ? '运行正常' : '异常', ok: h.application.status === 'ok' },
       { label: 'MySQL', value: h.database.status === 'ok' ? '连接正常' : '断开', ok: h.database.status === 'ok' },
@@ -552,7 +561,7 @@
       badge: summary.value?.pending?.tickets ?? 0
     },
     {
-      label: '订单与发票',
+      label: '订单与财务',
       icon: 'ri:bill-line',
       path: '/platform/commercial/orders',
       badge: summary.value?.pending?.invoices ?? 0
@@ -665,6 +674,8 @@
       loadError.value = true
     }
 
+    queueFailed.value = expRes.status === 'rejected' || expiredRes.status === 'rejected'
+    partialError.value = queueFailed.value || healthRes.status === 'rejected'
     expiringList.value = expRes.status === 'fulfilled' ? expRes.value.list : []
     expiredList.value = expiredRes.status === 'fulfilled' ? expiredRes.value.list : []
     health.value = healthRes.status === 'fulfilled' ? healthRes.value : null
@@ -687,6 +698,8 @@
     overflow-x: clip;
     background: transparent;
   }
+
+  .task-number { margin-left: 8px; color: var(--el-color-primary); }
 
   .hero-strip {
     display: flex;

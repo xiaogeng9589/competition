@@ -2,8 +2,11 @@
   <section ref="editorElement" class="rx-editor" aria-label="开处方">
     <header v-if="!primarySectionKind" class="rx-toolbar art-card-xs">
       <strong>开处方</strong>
-      <ElButton size="small" :disabled="readonly" @click="showTemplates = true">处方模板</ElButton>
+      <ElButton v-if="!templateMode" size="small" :disabled="readonly" @click="showTemplates = true"
+        >处方模板</ElButton
+      >
       <ElButton
+        v-if="!templateMode"
         class="icon-button"
         size="small"
         :disabled="readonly"
@@ -254,7 +257,7 @@
                   v-if="!readonly && regimen.form === '饮片'"
                   trigger="click"
                   placement="bottom-start"
-                  :width="236"
+                  :width="284"
                   :show-arrow="false"
                   popper-class="herb-footnote-popper"
                 >
@@ -468,8 +471,10 @@
           </ElTooltip>
           <div class="herbal-summary">
             <span class="herbal-count">共 {{ herbalCount }} 味</span>
-            <span class="herbal-sep">·</span>
-            <span class="herbal-weight">单剂 {{ formatHerbWeight(herbWeight) }}g</span>
+            <template v-if="herbQuantitySummary">
+              <span class="herbal-sep">·</span>
+              <span class="herbal-weight">单剂 {{ herbQuantitySummary }}</span>
+            </template>
             <span v-if="herbalDoses > 1" class="herbal-unit-price">
               单剂 ¥{{ herbalAmount.toFixed(2) }}
             </span>
@@ -494,7 +499,7 @@
           <ElInput
             ref="herbalSearchInputRef"
             :model-value="activeSearch === 'herbal' ? keyword : ''"
-            placeholder="输入中药名称 / 编码 / 医保码搜索，回车添加后直接输入克数"
+            placeholder="输入中药名称 / 编码 / 医保码搜索，回车添加后直接输入用量"
             @focus="openSearch('herbal', $event)"
             @click="openSearch('herbal', $event)"
             @update:model-value="searchChanged"
@@ -678,43 +683,45 @@
       :existing-service-ids="services.map((item) => item.id)"
       @add="addCatalogDrugs"
     />
-    <ElDialog v-model="showTemplates" title="处方模板" width="520px" append-to-body>
-      <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
-        ><div class="template-create"
-          ><ElInput v-model="templateName" placeholder="模板名称" maxlength="40" /><ElButton
-            :disabled="!items.length || !templateName.trim()"
-            @click="saveTemplate"
-            >将当前药品存为模板</ElButton
-          ></div
-        >
-        <ElEmpty
-          v-if="!templates.length"
-          description="暂无模板，可将当前药品处方保存为模板"
-          :image-size="60"
-        />
-        <div v-for="(entry, index) in templates" :key="index" class="template-entry"
-          ><span>{{ entry.name }} · {{ entry.items.length }} 种药品</span
-          ><ElButton link type="primary" :loading="applyingTemplate" @click="applyTemplate(entry)"
-            >添加</ElButton
-          ><ElButton link type="danger" @click="deleteTemplate(index)">删除</ElButton></div
-        ></ElScrollbar
-      >
-    </ElDialog>
+    <PrescriptionTemplateDialog
+      v-if="!templateMode"
+      v-model:visible="showTemplates"
+      :editor-component="selfEditorComponent"
+      :personal-store="personalTemplateStore"
+      :clinic-store="clinicTemplateStore"
+      :current-items="items"
+      :current-services="services"
+      :current-regimen="regimen"
+      :applying-id="applyingTemplateId"
+      @update:personal-store="updatePersonalTemplateStore"
+      @update:clinic-store="updateClinicTemplateStore"
+      @apply="applyTemplate"
+    />
   </section>
 </template>
 
 <script setup lang="ts">
   import { herbalStockIssue } from '../utils/aiHerbalPrescription'
-  import { computed, onBeforeUnmount, reactive, ref, watch } from 'vue'
+  import { computed, getCurrentInstance, onBeforeUnmount, reactive, ref, watch, type Component } from 'vue'
   import { ElMessage, ElMessageBox, useZIndex } from 'element-plus'
   import { useEventListener, useResizeObserver } from '@vueuse/core'
   import { fetchGetDrugList, fetchGetDrugDetail } from '@/api/drug'
   import { fetchClinicServiceItems } from '@/api/clinic-service-items'
   import DrugCatalogDialog from './DrugCatalogDialog.vue'
+  import PrescriptionTemplateDialog from './PrescriptionTemplateDialog.vue'
+  import {
+    DEFAULT_CLINIC_FOLDERS,
+    DEFAULT_PERSONAL_FOLDERS,
+    buildDefaultClinicTemplates,
+    buildDefaultPersonalTemplates,
+    type PrescriptionTemplateRecord,
+    type ScopeTemplateStore
+  } from '../config/prescriptionTemplates'
   import ClinicServiceEditor from '@/components/business/clinic-service-editor/index.vue'
   import PrescriptionDrugRows from './PrescriptionDrugRows.vue'
   import InfusionPrescriptionRows from './InfusionPrescriptionRows.vue'
   import { useWorkspaceStore } from '@/store/modules/workspace'
+  import { useUserStore } from '@/store/modules/user'
   import {
     HERBAL_DECOCTION_FOOTNOTES,
     HERBAL_PROCESSING_OPTIONS,
@@ -733,7 +740,10 @@
     type CatalogEntry
   } from './prescriptionTypes'
 
-  const props = defineProps<{ readonly: boolean }>()
+  const props = withDefaults(defineProps<{ readonly: boolean; templateMode?: boolean }>(), {
+    templateMode: false
+  })
+  const selfEditorComponent = getCurrentInstance()?.type as Component | undefined
   const editorElement = ref<HTMLElement>()
   const emit = defineEmits<{ save: []; 'clear-herbal': [] }>()
   const items = defineModel<PrescriptionLine[]>({ required: true })
@@ -804,7 +814,7 @@
     { key: 'external', label: '外治', title: '外治处方', icon: 'ri:heart-pulse-fill' },
     { key: 'service', label: '项目', title: '诊疗项目', icon: 'ri:hand-heart-fill' }
   ]
-  const shown = ref<PrescriptionKind[]>(['western'])
+  const shown = ref<PrescriptionKind[]>(props.templateMode ? [] : ['western'])
   const visibleKinds = computed(() =>
     kinds.filter(
       (k) =>
@@ -814,6 +824,7 @@
     )
   )
   const primarySectionKind = computed(() => {
+    if (props.templateMode) return null
     const first = visibleKinds.value[0]
     return first && first.key !== 'service' ? first : null
   })
@@ -832,9 +843,18 @@
   const herbalLines = computed(() => sectionLines('herbal'))
   const herbalCount = computed(() => herbalLines.value.length)
   const herbalDoses = computed(() => Math.max(1, Number(regimen.value.doses || 1)))
-  const herbWeight = computed(() =>
-    herbalLines.value.reduce((sum, item) => sum + (item.quantity || 0), 0)
-  )
+  const herbQuantitySummary = computed(() => {
+    const totals = new Map<string, number>()
+    for (const item of herbalLines.value) {
+      const qty = Number(item.quantity || 0)
+      if (!Number.isFinite(qty) || qty <= 0) continue
+      const unit = displayHerbUnit(item)
+      totals.set(unit, (totals.get(unit) || 0) + qty)
+    }
+    return [...totals.entries()]
+      .map(([unit, total]) => `${formatHerbWeight(total)}${unit}`)
+      .join(' + ')
+  })
   const linePrice = (item: PrescriptionLine) =>
     (item.isSplitSale ? item.splitPrice || 0 : item.price || 0) * (item.quantity || 0)
   const herbalAmount = computed(() =>
@@ -912,6 +932,73 @@
     item.isSplitSale = isSplit
     item.unit = isSplit ? item.minPackUnit : item.originalUnit || item.unit || 'g'
   }
+
+  let syncingHerbalUnits = false
+  async function syncHerbalInventoryUnits() {
+    if (props.readonly || syncingHerbalUnits) return
+    const targetIds = [
+      ...new Set(
+        herbalLines.value
+          .map((item) => item.drugId)
+          .filter((id): id is number => typeof id === 'number' && id > 0)
+      )
+    ]
+    if (!targetIds.length) return
+    syncingHerbalUnits = true
+    try {
+      const res = await fetchGetDrugList({
+        prescription_kind: 'herbal',
+        status: 1,
+        page: 1,
+        size: 200
+      })
+      if (disposed) return
+      const drugMap = new Map<number, DrugResult>(
+        ((res?.list || []) as DrugResult[]).map((drug) => [drug.id, drug])
+      )
+      for (const item of herbalLines.value) {
+        if (!item.drugId) continue
+        const drug = drugMap.get(item.drugId)
+        if (!drug) continue
+        const invUnit = drug.unit || 'g'
+        const allowSplit = drug.allow_split_sale === 1
+        const minPackUnit = drug.min_pack_unit || invUnit
+        item.originalUnit = invUnit
+        item.allowSplitSale = allowSplit
+        item.minPackUnit = minPackUnit
+        item.minPackQty = drug.min_pack_qty || 1
+        item.splitPrice = Number(drug.split_price || 0)
+        if (item.isSplitSale && allowSplit && minPackUnit && minPackUnit !== invUnit) {
+          item.unit = minPackUnit
+        } else {
+          item.isSplitSale = false
+          item.unit = invUnit
+        }
+        item.dosageUnit = drug.dosage_unit || drug.medicine?.default_dosage_unit || item.unit
+      }
+    } catch {
+      // 忽略静默同步失败，保留已有单位
+    } finally {
+      syncingHerbalUnits = false
+    }
+  }
+
+  const herbalDrugIdsKey = computed(() =>
+    herbalLines.value
+      .map((item) => item.drugId || '')
+      .filter(Boolean)
+      .join(',')
+  )
+  watch(
+    () => [props.readonly, herbalDrugIdsKey.value],
+    ([isReadonly, key]) => {
+      if (!isReadonly && key) void syncHerbalInventoryUnits()
+    },
+    { immediate: true }
+  )
+  onActivated(() => {
+    if (!props.readonly && herbalDrugIdsKey.value) void syncHerbalInventoryUnits()
+  })
   const addSection = (kind: PrescriptionKind) => {
     if (!shown.value.includes(kind)) shown.value.push(kind)
   }
@@ -1211,7 +1298,7 @@
     const resolvedDosageUnit =
       drug.dosage_unit ||
       drug.medicine?.default_dosage_unit ||
-      (herbal ? 'g' : '') ||
+      (herbal ? drug.unit || 'g' : '') ||
       (drug.min_pack_unit && drug.min_pack_unit !== '盒' ? drug.min_pack_unit : '') ||
       drug.min_pack_unit ||
       drug.unit ||
@@ -1256,7 +1343,7 @@
       allowSplitSale: drug.allow_split_sale === 1,
       splitPrice: Number(drug.split_price || 0),
       minPackQty: drug.min_pack_qty || 1,
-      minPackUnit: drug.min_pack_unit || '片',
+      minPackUnit: drug.min_pack_unit || (herbal ? drug.unit || 'g' : '片'),
       isSplitSale: false
     }
   }
@@ -1270,7 +1357,8 @@
         { ...drug.service, quantity: 1, frequency: '1日1次', days: 1, remark: '' }
       ]
     } else {
-      if (Number(drug.stock || 0) <= 0) return ElMessage.warning('该药品暂无库存')
+      if (!props.templateMode && Number(drug.stock || 0) <= 0)
+        return ElMessage.warning('该药品暂无库存')
       if (
         items.value.some(
           (item) =>
@@ -1326,81 +1414,289 @@
     closeSearch()
   })
 
-  interface SavedTemplate {
-    name: string
-    items: PrescriptionLine[]
-  }
   const workspace = useWorkspaceStore()
-  const templateKey = computed(() => `prescription_templates_${workspace.type}_${workspace.id}`)
-  const templates = ref<SavedTemplate[]>([])
-  const showTemplates = ref(false),
-    templateName = ref(''),
-    applyingTemplate = ref(false)
-  watch(showTemplates, (value) => {
-    if (value) {
-      try {
-        templates.value = JSON.parse(localStorage.getItem(templateKey.value) || '[]')
-      } catch {
-        templates.value = []
+  const userStore = useUserStore()
+  const personalTemplateKey = computed(
+    () =>
+      `prescription_templates_v3_personal_${workspace.type}_${workspace.id}_${userStore.info?.id || 'default'}`
+  )
+  const clinicTemplateKey = computed(
+    () => `prescription_templates_v3_clinic_${workspace.type}_${workspace.id}`
+  )
+  const legacyV2TemplateKey = computed(
+    () => `prescription_templates_v2_${workspace.type}_${workspace.id}`
+  )
+  const legacyTemplateKey = computed(
+    () => `prescription_templates_${workspace.type}_${workspace.id}`
+  )
+  const personalTemplateStore = ref<ScopeTemplateStore>({
+    folders: DEFAULT_PERSONAL_FOLDERS.map((f) => ({ ...f })),
+    templates: buildDefaultPersonalTemplates()
+  })
+  const clinicTemplateStore = ref<ScopeTemplateStore>({
+    folders: DEFAULT_CLINIC_FOLDERS.map((f) => ({ ...f })),
+    templates: buildDefaultClinicTemplates()
+  })
+  const showTemplates = ref(false)
+  const applyingTemplateId = ref<string | null>(null)
+
+  function cloneScopeStore(store: ScopeTemplateStore): ScopeTemplateStore {
+    return {
+      folders: store.folders.map((f) => ({ ...f })),
+      templates: store.templates.map((t) => ({
+        ...t,
+        items: t.items.map((item) => ({ ...item })),
+        services: t.services ? t.services.map((s) => ({ ...s })) : undefined,
+        herbalRegimen: t.herbalRegimen ? { ...t.herbalRegimen } : undefined
+      }))
+    }
+  }
+
+  function migrateLegacyCustomTemplates(): PrescriptionTemplateRecord[] {
+    const migrated: PrescriptionTemplateRecord[] = []
+    const seenNames = new Set<string>()
+    try {
+      const v2Raw = JSON.parse(localStorage.getItem(legacyV2TemplateKey.value) || '[]')
+      if (Array.isArray(v2Raw)) {
+        v2Raw
+          .filter((entry: any) => entry?.name && entry?.category === 'custom' && Array.isArray(entry?.items))
+          .forEach((entry: any, idx: number) => {
+            if (seenNames.has(entry.name)) return
+            seenNames.add(entry.name)
+            const hasHerbal = entry.items.some((i: any) => i.kind === 'herbal')
+            migrated.push({
+              id: entry.id || `legacy-v2-${idx}`,
+              scope: 'personal',
+              folderId: hasHerbal ? 'pf-tcm' : 'pf-default',
+              name: entry.name,
+              medicineSystem: hasHerbal ? 'tcm' : 'western',
+              indication: entry.indication || '',
+              applicableDisease: '',
+              modification: '',
+              items: entry.items.map((i: any) => ({ ...i }))
+            })
+          })
+      }
+    } catch {
+      // ignore invalid legacy v2 storage
+    }
+    try {
+      const legacy = JSON.parse(localStorage.getItem(legacyTemplateKey.value) || '[]')
+      if (Array.isArray(legacy)) {
+        legacy
+          .filter((entry: any) => entry?.name && Array.isArray(entry?.items))
+          .forEach((entry: any, idx: number) => {
+            if (seenNames.has(entry.name)) return
+            seenNames.add(entry.name)
+            const hasHerbal = entry.items.some((i: any) => prescriptionKind(i) === 'herbal')
+            migrated.push({
+              id: `legacy-${idx}-${entry.name}`,
+              scope: 'personal',
+              folderId: hasHerbal ? 'pf-tcm' : 'pf-default',
+              name: entry.name,
+              medicineSystem: hasHerbal ? 'tcm' : 'western',
+              indication: entry.indication || '',
+              applicableDisease: '',
+              modification: '',
+              items: entry.items.map((line: PrescriptionLine) => ({
+                drugId: line.drugId,
+                drugName: line.name,
+                spec: line.spec || '',
+                kind: prescriptionKind(line),
+                quantity: line.quantity || 1,
+                unit: line.unit || (prescriptionKind(line) === 'herbal' ? 'g' : '盒'),
+                usage: line.usage,
+                dosage: line.dosage ? Number(line.dosage) || line.dosage : undefined,
+                dosageUnit: line.dosageUnit,
+                frequency: line.frequency,
+                days: line.days,
+                remark: line.remark
+              }))
+            })
+          })
+      }
+    } catch {
+      // ignore invalid legacy storage
+    }
+    return migrated
+  }
+
+  function loadTemplatesFromStorage() {
+    if (props.templateMode) return
+    try {
+      const savedPersonal = localStorage.getItem(personalTemplateKey.value)
+      if (savedPersonal) {
+        const parsed = JSON.parse(savedPersonal) as ScopeTemplateStore
+        if (Array.isArray(parsed?.folders) && Array.isArray(parsed?.templates)) {
+          personalTemplateStore.value = parsed
+        }
+      } else {
+        const migrated = migrateLegacyCustomTemplates()
+        personalTemplateStore.value = {
+          folders: DEFAULT_PERSONAL_FOLDERS.map((f) => ({ ...f })),
+          templates: [...migrated, ...buildDefaultPersonalTemplates()]
+        }
+        localStorage.setItem(
+          personalTemplateKey.value,
+          JSON.stringify(personalTemplateStore.value)
+        )
+      }
+    } catch {
+      personalTemplateStore.value = {
+        folders: DEFAULT_PERSONAL_FOLDERS.map((f) => ({ ...f })),
+        templates: buildDefaultPersonalTemplates()
       }
     }
-  })
-  function persistTemplates() {
-    localStorage.setItem(templateKey.value, JSON.stringify(templates.value))
-  }
-  function saveTemplate() {
-    templates.value.push({
-      name: templateName.value.trim(),
-      items: JSON.parse(JSON.stringify(items.value))
-    })
+
     try {
-      persistTemplates()
-      templateName.value = ''
-      ElMessage.success('模板已保存在此浏览器')
+      const savedClinic = localStorage.getItem(clinicTemplateKey.value)
+      if (savedClinic) {
+        const parsed = JSON.parse(savedClinic) as ScopeTemplateStore
+        if (Array.isArray(parsed?.folders) && Array.isArray(parsed?.templates)) {
+          clinicTemplateStore.value = parsed
+        }
+      } else {
+        clinicTemplateStore.value = {
+          folders: DEFAULT_CLINIC_FOLDERS.map((f) => ({ ...f })),
+          templates: buildDefaultClinicTemplates()
+        }
+        localStorage.setItem(clinicTemplateKey.value, JSON.stringify(clinicTemplateStore.value))
+      }
     } catch {
-      templates.value.pop()
-      ElMessage.error('模板保存失败')
+      clinicTemplateStore.value = {
+        folders: DEFAULT_CLINIC_FOLDERS.map((f) => ({ ...f })),
+        templates: buildDefaultClinicTemplates()
+      }
     }
   }
-  function deleteTemplate(index: number) {
-    templates.value.splice(index, 1)
-    persistTemplates()
-  }
-  async function applyTemplate(entry: SavedTemplate) {
-    if (applyingTemplate.value) return
-    applyingTemplate.value = true
+
+  watch(showTemplates, (value) => {
+    if (value) loadTemplatesFromStorage()
+  })
+
+  function updatePersonalTemplateStore(next: ScopeTemplateStore) {
+    personalTemplateStore.value = cloneScopeStore(next)
     try {
-      const pending = entry.items.filter(
-        (line) => line.drugId && !items.value.some((item) => item.drugId === line.drugId)
-      )
-      const fresh = await Promise.all(
-        pending.map(async (line) => {
-          const drug = (await fetchGetDrugDetail(line.drugId!)) as DrugResult & { status: number }
-          if (!drug.status || Number(drug.stock || 0) <= 0)
-            throw new Error(`${line.name}已下架或无库存`)
-          const base = toLine(drug, prescriptionKind(line))
-          return {
-            ...base,
-            quantity: line.quantity || base.quantity,
-            usage: line.usage || base.usage,
-            dosage: line.dosage || base.dosage,
-            dosageUnit: line.dosageUnit || base.dosageUnit,
-            groupNo: line.groupNo ?? base.groupNo,
-            dropRate: line.dropRate || base.dropRate,
-            skinTest: line.skinTest || base.skinTest,
-            remark: line.remark || base.remark,
-            frequency: line.frequency || base.frequency,
-            days: line.days || base.days
-          }
+      localStorage.setItem(personalTemplateKey.value, JSON.stringify(personalTemplateStore.value))
+    } catch {
+      ElMessage.error('个人模板保存失败')
+    }
+  }
+
+  function updateClinicTemplateStore(next: ScopeTemplateStore) {
+    clinicTemplateStore.value = cloneScopeStore(next)
+    try {
+      localStorage.setItem(clinicTemplateKey.value, JSON.stringify(clinicTemplateStore.value))
+    } catch {
+      ElMessage.error('诊所通用模板保存失败')
+    }
+  }
+
+  async function applyTemplate(template: PrescriptionTemplateRecord) {
+    if (applyingTemplateId.value) return
+    applyingTemplateId.value = template.id
+    try {
+      const added: PrescriptionLine[] = []
+      const skipped: string[] = []
+      for (const spec of template.items || []) {
+        const res = await fetchGetDrugList({ keyword: spec.drugName, status: 1, page: 1, size: 10 })
+        const list = (res?.list || []) as (DrugResult & { status?: number })[]
+        const drug =
+          (spec.drugId ? list.find((d) => d.id === spec.drugId && Number(d.stock || 0) > 0) : null) ||
+          list.find((d) => d.name === spec.drugName && Number(d.stock || 0) > 0) ||
+          list.find((d) => d.name.includes(spec.drugName) && Number(d.stock || 0) > 0) ||
+          list.find((d) => Number(d.stock || 0) > 0)
+        if (!drug) {
+          skipped.push(spec.drugName)
+          continue
+        }
+        if (
+          items.value.some((existing) => existing.drugId === drug.id) ||
+          added.some((existing) => existing.drugId === drug.id)
+        ) {
+          continue
+        }
+        const base = toLine(drug, spec.kind)
+        added.push({
+          ...base,
+          quantity: spec.quantity || base.quantity,
+          usage: spec.usage || base.usage,
+          dosage: spec.dosage !== undefined && spec.dosage !== '' ? String(spec.dosage) : base.dosage,
+          dosageUnit:
+            spec.kind === 'herbal' ? base.dosageUnit : spec.dosageUnit || base.dosageUnit,
+          frequency: spec.frequency || base.frequency,
+          days: spec.days || base.days,
+          groupNo: spec.groupNo ?? base.groupNo,
+          dropRate: spec.dropRate || base.dropRate,
+          skinTest: spec.skinTest || base.skinTest,
+          remark: spec.remark || base.remark
         })
-      )
+      }
+
+      const addedServices: PrescriptionService[] = []
+      if (template.services?.length) {
+        try {
+          const svcRes = await fetchClinicServiceItems(true)
+          const svcList = svcRes?.list || []
+          for (const svc of template.services) {
+            const matched =
+              (svc.id ? svcList.find((s) => s.id === svc.id) : null) ||
+              svcList.find((s) => s.name === svc.name)
+            if (!matched) continue
+            if (
+              services.value.some((s) => s.id === matched.id) ||
+              addedServices.some((s) => s.id === matched.id)
+            ) {
+              continue
+            }
+            addedServices.push({
+              ...matched,
+              quantity: svc.quantity || 1,
+              frequency: svc.frequency || '1日1次',
+              days: svc.days || 1,
+              remark: svc.remark || ''
+            })
+          }
+        } catch {
+          // 忽略服务项拉取异常
+        }
+      }
+
       if (disposed) return
-      items.value = [...items.value, ...fresh]
+      if (!added.length && !addedServices.length) {
+        ElMessage.warning(
+          skipped.length
+            ? `模板药品在本院暂无可用库存：${skipped.join('、')}`
+            : '该模板中的项目均已在当前处方中'
+        )
+        return
+      }
+      if (added.length) {
+        items.value = [...items.value, ...added]
+        const hasHerbal = added.some((line) => prescriptionKind(line) === 'herbal')
+        if (hasHerbal && template.herbalRegimen) {
+          regimen.value = {
+            ...regimen.value,
+            ...template.herbalRegimen
+          }
+        }
+      }
+      if (addedServices.length) {
+        services.value = [...services.value, ...addedServices]
+      }
       showTemplates.value = false
+      const totalCount = added.length + addedServices.length
+      if (skipped.length) {
+        ElMessage.warning(
+          `已带入 ${totalCount} 项，以下药品在本院暂无库存已跳过：${skipped.join('、')}`
+        )
+      } else {
+        ElMessage.success(`已带入「${template.name}」（共 ${totalCount} 项）`)
+      }
     } catch (error) {
       ElMessage.error(error instanceof Error ? error.message : '模板药品加载失败')
     } finally {
-      applyingTemplate.value = false
+      applyingTemplateId.value = null
     }
   }
 </script>
@@ -2053,7 +2349,8 @@
       align-items: center;
       justify-content: center;
       align-self: stretch;
-      width: 34px;
+      min-width: 34px;
+      padding: 0 4px;
       background: transparent;
       border: 1px solid transparent;
       border-radius: 0;
@@ -2101,6 +2398,7 @@
     .herb-unit {
       flex-shrink: 0;
       font-size: 13px;
+      white-space: nowrap;
       color: var(--el-text-color-regular);
       transition: color 0.15s ease;
     }
@@ -2400,24 +2698,33 @@
     border-top: 1px solid var(--el-border-color-lighter);
   }
   .el-popover.herb-footnote-popper {
-    padding: 10px 12px;
+    padding: 12px;
     border-color: var(--art-card-border, var(--el-border-color-light));
     border-radius: calc(var(--custom-radius) / 2 + 4px);
   }
   .herb-footnote-panel {
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 10px;
   }
   .herb-footnote-header {
     display: flex;
+    gap: 8px;
     align-items: center;
     justify-content: space-between;
     font-size: 12px;
     font-weight: 600;
     color: var(--el-text-color-primary);
+
+    > span {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   }
   .herb-footnote-clear {
+    flex-shrink: 0;
     padding: 0;
     font-size: 11px;
     color: var(--el-text-color-secondary);
@@ -2432,12 +2739,17 @@
   .herb-footnote-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
+    gap: 7px;
   }
   .herb-footnote-option {
-    padding: 4px 2px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 30px;
+    padding: 0 6px;
     font-size: 12px;
     color: var(--el-text-color-regular);
+    white-space: nowrap;
     cursor: pointer;
     background: var(--el-fill-color-light);
     border: 1px solid transparent;

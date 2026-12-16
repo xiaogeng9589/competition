@@ -19,6 +19,8 @@ use App\Filters\GetPatientVisitRecordsFilter;
 use Illuminate\Support\Facades\Log;
 use App\Jobs\BroadcastRegisterUpdateJob;
 use App\Services\PatientHealthProfileService;
+use App\Support\RevisitContext;
+use App\Services\PatientFollowUpService;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -158,6 +160,10 @@ class PatientVisitRecordController extends Controller
             $clinicId = $register->clinic_id;
         }
 
+        if (!empty($validated['revisit']) && (int) ($validated['status'] ?? 1) === 2) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['status' => '请通过完成就诊提交复诊记录']);
+        }
+        RevisitContext::verify($validated['revisit'] ?? null, $clinicId, $patient->id, $register?->id);
         $visitRecord = DB::transaction(function () use ($validated, $clinicId, $register) {
             // 创建就诊记录
             $visitRecord = PatientVisitRecord::create([
@@ -194,6 +200,7 @@ class PatientVisitRecordController extends Controller
                 'advice_precautions' => $validated['advice_precautions'] ?? null,
                 'template_type' => $validated['template_type'] ?? 'western',
                 'prescription_editor' => $validated['prescription_editor'] ?? null,
+                'revisit' => $validated['revisit'] ?? null,
                 'record_format' => $validated['record_format'] ?? null,
                 'status' => $validated['status'] ?? 1,
             ]);
@@ -201,7 +208,11 @@ class PatientVisitRecordController extends Controller
             app(PatientHealthProfileService::class)->sync($visitRecord, $validated);
 
             // 更新挂号状态为已就诊
-            $register?->update(['status' => 2]);
+            $registerUpdate = ['status' => 2];
+            if (array_key_exists('revisit', $validated)) {
+                $registerUpdate['visit_kind'] = $validated['revisit'] ? '复诊' : '初诊';
+            }
+            $register?->update($registerUpdate);
             return $visitRecord;
         });
 
@@ -313,6 +324,8 @@ class PatientVisitRecordController extends Controller
 
         $validated = $request->validated();
 
+        RevisitContext::verify($validated['revisit'] ?? null, $visitRecord->clinic_id, $visitRecord->patient_id, $visitRecord->register_id);
+
         // 收集所有可更新的病历字段
         $updateData = [];
         $medicalFields = [
@@ -345,6 +358,7 @@ class PatientVisitRecordController extends Controller
             'template_type',
             'prescription_editor',
             'record_format',
+            'revisit',
             'status',
         ];
 
@@ -354,7 +368,15 @@ class PatientVisitRecordController extends Controller
             }
         }
 
-        DB::transaction(function () use ($visitRecord, $updateData) {
+        DB::transaction(function () use (&$visitRecord, $updateData) {
+            $visitRecord = PatientVisitRecord::lockForUpdate()->findOrFail($visitRecord->id);
+            if (($visitRecord->revisit || !empty($updateData['revisit'])) && (int) ($updateData['status'] ?? 0) === 2) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['status' => '请通过完成就诊提交复诊记录']);
+            }
+            if (array_key_exists('revisit', $updateData)) {
+                abort_if((int) $visitRecord->status === 2, 409, '已完成的复诊记录不可修改');
+                $visitRecord->register()->update(['visit_kind' => $updateData['revisit'] ? '复诊' : '初诊']);
+            }
             if (!empty($updateData)) $visitRecord->update($updateData);
             app(PatientHealthProfileService::class)->sync($visitRecord, $updateData);
         });
@@ -412,48 +434,66 @@ class PatientVisitRecordController extends Controller
             return $error;
         }
 
-        // 从诊断单中同步诊断信息
-        $diagnosisText = '';
-        if ($visitRecord->diagnosisOrders->isNotEmpty()) {
-            $firstDiagnosis = $visitRecord->diagnosisOrders->first();
-            $diagnosisText = $firstDiagnosis->conclusion
-                ?? $firstDiagnosis->diagnosis_name
-                ?? '';
-        }
-
-        // 更新就诊记录状态为已完成，并同步诊断信息
-        $visitRecord->update([
-            'status' => 2,
-            'diagnosis' => $diagnosisText ?: $visitRecord->diagnosis
-        ]);
-
-        // 更新挂号记录状态为已完成
-        if ($visitRecord->register) {
-            $visitRecord->register->update(['status' => 3]);
-            BroadcastRegisterUpdateJob::dispatch($visitRecord->register->id, 'completed');
-        } else {
-            // 兜底：通过 patient_id 查找当天就诊中的挂号记录
-            $fallbackRegister = RegisterRecord::where('patient_id', $visitRecord->patient_id)
-                ->where('status', 2)
-                ->orderBy('register_time', 'desc')
-                ->first();
-
-            if ($fallbackRegister) {
-                $fallbackRegister->update(['status' => 3]);
-                // 补充关联
-                $visitRecord->update(['register_id' => $fallbackRegister->id]);
-                BroadcastRegisterUpdateJob::dispatch($fallbackRegister->id, 'completed');
-            } else {
-                Log::warning('就诊记录完成但没有关联的挂号记录', [
-                    'visit_record_id' => $visitRecord->id,
-                    'patient_id' => $visitRecord->patient_id,
-                    'register_id' => $visitRecord->register_id
-                ]);
+        DB::transaction(function () use (&$visitRecord, $user) {
+            $visitRecord = PatientVisitRecord::with(['register', 'diagnosisOrders', 'prescriptionOrders'])
+                ->lockForUpdate()->findOrFail($visitRecord->id);
+            if ((int) $visitRecord->status === 2) {
+                return;
             }
-        }
+            $context = $visitRecord->revisit;
+            if ($visitRecord->register?->visit_kind === '复诊' && !$context) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['revisit' => '请补全复诊记录']);
+            }
+            RevisitContext::verify($context, $visitRecord->clinic_id, $visitRecord->patient_id, $visitRecord->register_id, true);
+            if (!empty($context['plan_id'])) {
+                app(PatientFollowUpService::class)->complete($visitRecord->clinic_id, $visitRecord->patient_id,
+                    $context['plan_id'], $user->id, $context['changes']);
+            }
 
-        // ========== 自动生成费用项 ==========
-        $this->generateFeeItems($visitRecord);
+            // 从诊断单中同步诊断信息
+            $diagnosisText = '';
+            if ($visitRecord->diagnosisOrders->isNotEmpty()) {
+                $firstDiagnosis = $visitRecord->diagnosisOrders->first();
+                $diagnosisText = $firstDiagnosis->conclusion
+                    ?? $firstDiagnosis->diagnosis_name
+                    ?? '';
+            }
+
+            // 更新就诊记录状态为已完成，并同步诊断信息
+            $visitRecord->update([
+                'status' => 2,
+                'diagnosis' => $diagnosisText ?: $visitRecord->diagnosis
+            ]);
+
+            // 更新挂号记录状态为已完成
+            if ($visitRecord->register) {
+                $visitRecord->register->update(['status' => 3]);
+                BroadcastRegisterUpdateJob::dispatch($visitRecord->register->id, 'completed')->afterCommit();
+            } elseif (!$context) {
+                // 旧版初诊记录可能缺少挂号关联。复诊仅完成本次明确关联的挂号。
+                $fallbackRegister = RegisterRecord::where('patient_id', $visitRecord->patient_id)
+                    ->where('clinic_id', $visitRecord->clinic_id)
+                    ->where('status', 2)
+                    ->orderBy('register_time', 'desc')
+                    ->first();
+
+                if ($fallbackRegister) {
+                    $fallbackRegister->update(['status' => 3]);
+                    // 补充关联
+                    $visitRecord->update(['register_id' => $fallbackRegister->id]);
+                    BroadcastRegisterUpdateJob::dispatch($fallbackRegister->id, 'completed')->afterCommit();
+                } else {
+                    Log::warning('就诊记录完成但没有关联的挂号记录', [
+                        'visit_record_id' => $visitRecord->id,
+                        'patient_id' => $visitRecord->patient_id,
+                        'register_id' => $visitRecord->register_id
+                    ]);
+                }
+            }
+
+            // ========== 自动生成费用项 ==========
+            $this->generateFeeItems($visitRecord);
+        });
 
         $visitRecord->load(['patient', 'department', 'doctor', 'register']);
         return $this->success('就诊完成', $visitRecord->toArray());

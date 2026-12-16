@@ -3,10 +3,11 @@
     v-model="dialogVisible"
     :title="title"
     width="960px"
+    align-center
     class="inventory-operation-dialog"
     destroy-on-close
   >
-    <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
+    <ElScrollbar class="app-dialog-scroll" max-height="min(620px, calc(80dvh - 130px))"
       ><ElAlert :title="description" type="info" :closable="false" show-icon />
 
       <ElForm
@@ -244,7 +245,8 @@
     InventoryOperationLine,
     InventoryOperationPayload,
     InventorySupplier,
-    MarketDrugMatch
+    MarketDrugMatch,
+    PurchasePrefillDraft
   } from '../types'
 
   const props = defineProps<{
@@ -253,6 +255,7 @@
     items: InventoryItem[]
     suppliers: InventorySupplier[]
     batchStocks: InventoryBatchStock[]
+    prefill?: PurchasePrefillDraft | null
     submitting?: boolean
   }>()
 
@@ -413,11 +416,14 @@
       if (!visible) return
       form.operation = props.operation
       form.status = 'draft'
-      form.supplierId = undefined
+      const draft = props.operation === 'purchase' ? props.prefill : null
+      form.supplierId = draft?.supplierId ?? undefined
       form.departmentName = ''
-      form.remark = ''
-      form.lines = [createLine()]
-      extraItems.value = []
+      form.remark = draft?.remark || ''
+      form.lines = draft?.lines?.length
+        ? draft.lines.map((line) => ({ ...line }))
+        : [createLine()]
+      extraItems.value = draft?.extraItems ? [...draft.extraItems] : []
       selectedMarketKey.value = undefined
       marketOptions.value = []
       requestAnimationFrame(() => formRef.value?.clearValidate())
@@ -517,6 +523,12 @@
   .line-table {
     border-radius: 8px;
     overflow: hidden;
+  }
+  .line-table :deep(.el-table__body-wrapper .el-scrollbar__view) {
+    padding-bottom: 14px;
+  }
+  .line-table :deep(.el-scrollbar__bar.is-horizontal) {
+    bottom: 3px;
   }
   .line-table :deep(.el-select),
   .line-table :deep(.el-date-editor) {

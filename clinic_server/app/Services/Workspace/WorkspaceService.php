@@ -110,7 +110,7 @@ class WorkspaceService
             ],
             'permissions' => $context->permissionCodes(1),
             'buttons' => $context->accessMode === 'read_only' ? [] : $context->permissionCodes(2),
-            'home_path' => $context->isPlatform() ? '/platform/dashboard' : ($context->isOrganization() ? '/clinic/list' : '/dashboard/console'),
+            'home_path' => $this->homePath($context),
             'roles' => [$context->roleCode],
             'role_id' => $context->roleId,
             'role' => $role,
@@ -122,6 +122,30 @@ class WorkspaceService
             'is_clinic_admin' => $context->isClinic() && in_array($context->roleCode, ['ADMIN', 'DOCTOR_ADMIN'], true),
             ...$editionData,
         ];
+    }
+
+    private function homePath(WorkspaceContext $context): string
+    {
+        if ($context->isPlatform()) {
+            return '/platform/dashboard';
+        }
+        if ($context->isOrganization()) {
+            return '/clinic/list';
+        }
+
+        [$path, $permissions] = match ($context->roleCode) {
+            'DOCTOR', 'DOCTOR_TCM' => ['/outpatient/manage', ['OUTPATIENT_MANAGE', 'OUTPATIENT']],
+            'NURSE' => ['/execution/workbench', ['EXECUTION_VIEW']],
+            'RECEPTIONIST' => ['/register/list', ['REGISTER_MANAGE', 'REGISTER_LIST']],
+            'PHARMACIST' => ['/pharmacy/workbench', ['DRUG_MANAGE']],
+            default => ['/dashboard/console', ['DASHBOARD']],
+        };
+
+        if (! array_diff($permissions, $context->permissionCodes(1))) {
+            return $path;
+        }
+
+        return $context->hasAnyPermission(['DASHBOARD']) ? '/dashboard/console' : '/system/user-center';
     }
 
     public function assertClinicBelongsToOrganization(int $clinicId, int $organizationId): ClinicInfo

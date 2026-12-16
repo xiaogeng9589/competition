@@ -106,7 +106,6 @@
     min-width: 0;
     min-height: 0;
     overflow: hidden;
-    background: var(--el-bg-color);
   }
 
   @media (width <= 1200px) {

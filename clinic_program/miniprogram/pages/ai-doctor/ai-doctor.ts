@@ -8,12 +8,12 @@ import {
   requestAiDoctorHandoff,
   requireLogin,
   resolveAssetUrl,
-  resumeAiDoctor,
   sendAiDoctorMessage,
 } from "../../api/portal";
 
 type DecoratedMsg = AiDoctorMessage & {
   senderLabel: string;
+  senderAvatar?: string;
   timeLabel: string;
 };
 
@@ -51,17 +51,19 @@ function nowTimeLabel(): string {
   return `${hh}:${mm}`;
 }
 
-function decorateMessages(list: AiDoctorMessage[]): DecoratedMsg[] {
-  return (list || []).map((m) => ({
-    ...m,
-    senderLabel:
-      m.sender_type === "patient"
-        ? "我"
-        : m.sender_type === "staff"
-          ? m.sender_name || "医生"
-          : "AI 助手",
-    timeLabel: (m.created_at || "").slice(11, 16),
-  }));
+function decorateMessages(list: AiDoctorMessage[], doctorName: string, avatar: string): DecoratedMsg[] {
+  return (list || []).map((m) => {
+    const isAi = m.sender_type === "ai";
+    const senderLabel = isAi
+      ? m.sender_name?.replace(/的\s*AI\s*助手$/, "") || doctorName
+      : m.sender_type === "patient" ? "我" : m.sender_name || "医生";
+    return {
+      ...m,
+      senderLabel,
+      senderAvatar: resolveAssetUrl(m.sender_avatar ?? (senderLabel === doctorName ? avatar : "")),
+      timeLabel: (m.created_at || "").slice(11, 16),
+    };
+  });
 }
 
 function buildSimpleStatus(payload: AiDoctorPayload): string {
@@ -71,9 +73,9 @@ function buildSimpleStatus(payload: AiDoctorPayload): string {
     return `已通知${name}，请稍候回复`;
   }
   if (s.status === "human_active") {
-    return `${s.assigned_staff_name || name}正在亲自回复您`;
+    return `${s.assigned_staff_name || name}在线，消息将直接发给医生`;
   }
-  return `AI 先帮您解答，随时可找${name}`;
+  return `医生暂时离线，AI 可代答，也可找${name}`;
 }
 
 Page({
@@ -83,7 +85,7 @@ Page({
     thinking: false,
     error: "",
     sessionStatus: "ai" as "ai" | "handoff_pending" | "human_active" | "resolved",
-    simpleStatus: "AI 先帮您解答，随时可找医生",
+    simpleStatus: "正在连接…",
     doctorName: "本诊所医师",
     doctorTitle: "主治医师",
     doctorAvatar: "",
@@ -96,6 +98,7 @@ Page({
     clinicPhone: "",
   },
 
+  sessionRevision: 0,
   pollTimer: 0 as unknown as number,
 
   onLoad() {
@@ -121,11 +124,7 @@ Page({
   startPolling() {
     this.stopPolling();
     this.pollTimer = setInterval(() => {
-      if (
-        !this.data.sending &&
-        (this.data.sessionStatus === "handoff_pending" ||
-          this.data.sessionStatus === "human_active")
-      ) {
+      if (!this.data.sending) {
         this.loadSession(true);
       }
     }, 5000) as unknown as number;
@@ -139,10 +138,10 @@ Page({
   },
 
   applyPayload(payload: AiDoctorPayload) {
-    const msgs = decorateMessages(payload.messages);
-    const last = msgs[msgs.length - 1];
     const doc = payload.doctor;
     const doctorName = (doc?.name || "本诊所医师").trim();
+    const msgs = decorateMessages(payload.messages, doctorName, doc?.avatar || "");
+    const last = msgs[msgs.length - 1];
     const scenarios =
       payload.scenarios && payload.scenarios.length > 0
         ? payload.scenarios
@@ -161,11 +160,13 @@ Page({
   },
 
   async loadSession(silent = false) {
+    const revision = ++this.sessionRevision;
     if (!silent) {
       this.setData({ loading: true, error: "" });
     }
     try {
       const payload = await getAiDoctorSession();
+      if (revision !== this.sessionRevision || this.data.sending) return;
       this.applyPayload(payload);
     } catch (e) {
       if (!silent) {
@@ -202,6 +203,7 @@ Page({
   },
 
   async dispatchMessage(content: string, scenario?: AiConsultationScenario["key"]) {
+    this.sessionRevision++;
     const prevMessages = this.data.messages;
     const optimisticMsg: DecoratedMsg = {
       id: -Date.now(),
@@ -241,26 +243,13 @@ Page({
   },
 
   async handoff() {
+    this.sessionRevision++;
     if (this.data.sending) return;
     this.setData({ sending: true, error: "" });
     try {
       const payload = await requestAiDoctorHandoff();
       this.applyPayload(payload);
       wx.showToast({ title: "已转接本诊所医师", icon: "none" });
-    } catch (e) {
-      this.setData({ error: errorText(e) });
-    } finally {
-      this.setData({ sending: false });
-    }
-  },
-
-  async resumeAi() {
-    if (this.data.sending) return;
-    this.setData({ sending: true, error: "" });
-    try {
-      const payload = await resumeAiDoctor();
-      this.applyPayload(payload);
-      wx.showToast({ title: "已恢复 AI 身边医生", icon: "none" });
     } catch (e) {
       this.setData({ error: errorText(e) });
     } finally {

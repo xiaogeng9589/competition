@@ -14,23 +14,53 @@
       </ElInput>
       <ElButton type="primary" :icon="Plus" @click="emit('create')">收费</ElButton>
     </div>
-    <div class="queue-tabs">
-      <button
-        v-for="tab in tabs"
-        :key="tab.key"
-        :class="{ active: activeTab === tab.key }"
-        @click="switchTab(tab.key)"
-        >{{ tab.label }}<sup>{{ counts[tab.key] || 0 }}</sup></button
+    <div class="queue-tabs app-tab-header">
+      <ElScrollbar
+        class="queue-tab-items app-scrollbar"
+        role="tablist"
+        aria-label="收费状态"
+        view-style="display: flex"
       >
-      <ElPopover trigger="click" width="240" placement="bottom-end">
-        <template #reference
-          ><ElButton link class="filter-button"
-            >{{ filterDate === today() ? '今天' : filterDate || '全部' }} ▾</ElButton
-          ></template
+        <button
+          v-for="tab in tabs"
+          :key="tab.key"
+          type="button"
+          role="tab"
+          :aria-selected="activeTab === tab.key"
+          :aria-label="
+            tab.showBadge && counts[tab.key]
+              ? `${tab.label}，${counts[tab.key]} 个待处理`
+              : tab.label
+          "
+          :class="{ active: activeTab === tab.key }"
+          @click="switchTab(tab.key)"
         >
-        <div class="filter-form"
-          ><span>按日期筛选</span
-          ><ElDatePicker
+          <ElBadge
+            v-if="tab.showBadge"
+            class="pending-badge"
+            :value="counts[tab.key] || 0"
+            :max="99"
+            :hidden="!(counts[tab.key] > 0)"
+            :type="tab.badgeType"
+          >
+            <span>{{ tab.label }}</span>
+          </ElBadge>
+          <span v-else>{{ tab.label }}</span>
+        </button>
+      </ElScrollbar>
+    </div>
+    <div class="queue-filters">
+      <ElPopover trigger="click" width="240" placement="bottom-start">
+        <template #reference>
+          <button type="button" class="fee-date-trigger" aria-label="按日期筛选收费单">
+            <ArtSvgIcon icon="ri:calendar-line" />
+            <span>{{ filterDate === today() ? '今天' : filterDate || '全部日期' }}</span>
+            <ArtSvgIcon icon="ri:arrow-down-s-fill" />
+          </button>
+        </template>
+        <div class="filter-form">
+          <span>按日期筛选</span>
+          <ElDatePicker
             v-model="filterDate"
             type="date"
             value-format="YYYY-MM-DD"
@@ -44,13 +74,15 @@
           </div>
         </div>
       </ElPopover>
+      <span class="queue-count">共 {{ counts[activeTab] ?? list.length }} 条</span>
     </div>
-    <ElScrollbar class="patient-items" v-loading="loading">
-      <div v-if="failed" class="list-error"
+    <ElScrollbar ref="scrollbarRef" class="patient-items">
+      <WorkbenchSkeleton v-if="loading" variant="queue" :rows="6" />
+      <div v-else-if="failed" class="list-error"
         ><span>收费单加载失败</span
         ><ElButton link type="primary" @click="refresh">重新加载</ElButton></div
       >
-      <ElEmpty v-else-if="!loading && !list.length" :description="emptyText" :image-size="52" />
+      <ElEmpty v-else-if="!list.length" :description="emptyText" :image-size="52" />
       <div v-else class="patient-card-list">
         <button
           v-for="item in list"
@@ -65,7 +97,7 @@
               <strong class="patient-name">{{ item.patient_name }}</strong>
               <span class="patient-gender">{{ item.gender === 2 ? '女' : '男' }}</span>
             </span>
-            <ElTag size="small" effect="light" :type="statusType(item)">
+            <ElTag class="patient-status-tag" size="small" effect="light" :type="statusType(item)">
               {{ statusLabel(item) }}
             </ElTag>
           </span>
@@ -87,10 +119,12 @@
   </div>
 </template>
 <script setup lang="ts">
-  import { computed, ref, onMounted, onUnmounted, onActivated, onDeactivated } from 'vue'
+  import { computed, nextTick, ref, onMounted, onUnmounted, onActivated, onDeactivated } from 'vue'
+  import type { ScrollbarInstance } from 'element-plus'
   import { Search, Plus, Tickets, ArrowRight } from '@element-plus/icons-vue'
   import { fetchGetPatientFeeList, type PatientFeeSummary } from '@/api/finance'
   import { useWorkspaceStore } from '@/store/modules/workspace'
+  import WorkbenchSkeleton from '@/components/business/WorkbenchSkeleton.vue'
   import echo from '@/utils/echo'
   const props = defineProps<{ pauseRefresh?: boolean }>()
   const emit = defineEmits<{
@@ -99,6 +133,7 @@
     dashboard: []
   }>()
   const workspaceStore = useWorkspaceStore()
+  const scrollbarRef = ref<ScrollbarInstance>()
   const list = ref<PatientFeeSummary[]>([])
   const selectedId = ref<number | null>(null)
   const loading = ref(false)
@@ -107,10 +142,10 @@
   const activeTab = ref('pending')
   const counts = ref<Record<string, number>>({})
   const tabs = [
-    { key: 'pending', label: '待收' },
-    { key: 'held', label: '挂单' },
-    { key: 'repay', label: '欠费' },
-    { key: 'history', label: '已收' }
+    { key: 'pending', label: '待收', showBadge: true, badgeType: 'danger' as const },
+    { key: 'held', label: '挂单', showBadge: true, badgeType: 'warning' as const },
+    { key: 'repay', label: '欠费', showBadge: true, badgeType: 'danger' as const },
+    { key: 'history', label: '已收', showBadge: false, badgeType: 'info' as const }
   ]
   const today = () => {
     const now = new Date()
@@ -164,9 +199,18 @@
   let searchTimer: ReturnType<typeof setTimeout> | undefined
   let active = true
   let channel = ''
-  const selectPatient = (item: PatientFeeSummary | null) => {
+  const scrollActiveIntoView = () => {
+    nextTick(() => {
+      const wrap = scrollbarRef.value?.wrapRef
+      if (!wrap) return
+      const activeEl = wrap.querySelector<HTMLElement>('.patient-card.active')
+      activeEl?.scrollIntoView({ block: 'nearest' })
+    })
+  }
+  const selectPatient = (item: PatientFeeSummary | null, scrollIntoView = false) => {
     selectedId.value = item?.patient_id ?? null
     emit('select', item, activeTab.value === 'history')
+    if (scrollIntoView && item) scrollActiveIntoView()
   }
   const loadList = async (silent = false) => {
     if (silent && (loading.value || failed.value || props.pauseRefresh || !active)) return
@@ -186,7 +230,8 @@
       counts.value = result.tabs || {}
       failed.value = false
       selectPatient(
-        list.value.find((item) => item.patient_id === selectedId.value) || list.value[0] || null
+        list.value.find((item) => item.patient_id === selectedId.value) || list.value[0] || null,
+        !silent
       )
     } catch {
       if (id === requestId && !silent) {
@@ -255,15 +300,14 @@
     flex-direction: column;
     height: 100%;
     min-height: 0;
-    background: var(--el-bg-color);
+    background: transparent;
   }
 
   .search-bar {
     display: flex;
     gap: 8px;
     align-items: center;
-    min-height: 56px;
-    padding: 12px;
+    padding: 14px 12px 8px;
   }
 
   .search-bar .el-input {
@@ -276,40 +320,97 @@
   }
 
   .queue-tabs {
-    display: flex;
-    gap: 8px;
-    align-items: center;
-    padding: 0 12px 6px;
+    flex-shrink: 0;
+    background: transparent;
+    backdrop-filter: none;
     border-bottom: 1px solid var(--el-border-color-lighter);
   }
 
-  .queue-tabs > button {
-    position: relative;
-    padding: 4px 0;
-    font-size: 12px;
-    color: var(--el-text-color-secondary);
+  .queue-tab-items {
+    display: flex;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .queue-tabs button {
+    flex: 1 0 auto;
+    min-width: max-content;
+    padding: 16px 10px 10px;
+    font-size: 13px;
+    color: var(--el-text-color-regular);
     white-space: nowrap;
     cursor: pointer;
     background: transparent;
     border: 0;
+    border-bottom: 2px solid transparent;
     outline: none;
+    transition:
+      color 0.2s,
+      border-color 0.2s;
   }
 
-  .queue-tabs > button.active {
-    font-weight: 600;
-    color: var(--el-text-color-primary);
+  .queue-tabs button:hover {
+    color: var(--el-color-primary);
   }
 
-  .queue-tabs sup {
-    margin-left: 1px;
+  .queue-tabs button.active {
+    font-weight: 500;
+    color: var(--el-color-primary);
+    border-bottom-color: var(--el-color-primary);
+  }
+
+  .pending-badge :deep(.el-badge__content.is-fixed) {
+    right: 0;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 4px;
     font-size: 10px;
+    line-height: 15px;
+    transform: translate(50%, -55%);
   }
 
-  .filter-button {
-    max-width: 80px;
-    margin-left: auto;
-    overflow: hidden;
-    font-size: 11px;
+  .queue-filters {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px 4px;
+  }
+
+  .fee-date-trigger {
+    display: inline-flex;
+    gap: 5px;
+    align-items: center;
+    max-width: 100%;
+    min-height: 28px;
+    padding: 0 8px;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+    cursor: pointer;
+    background: color-mix(in srgb, var(--el-color-primary) 6%, transparent);
+    border: 0;
+    border-radius: 6px;
+    transition:
+      color 0.18s ease,
+      background-color 0.18s ease;
+
+    span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    &:hover {
+      color: var(--el-color-primary);
+      background: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
+    }
+  }
+
+  .queue-count {
+    flex-shrink: 0;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--el-text-color-secondary);
   }
 
   .filter-form {
@@ -419,6 +520,7 @@
       }
 
       .patient-name,
+      .patient-card-meta,
       .patient-amount {
         color: #fff;
       }
@@ -426,12 +528,6 @@
       .patient-gender,
       .patient-time {
         color: rgb(255 255 255 / 86%);
-      }
-
-      :deep(.el-tag) {
-        color: #fff;
-        background: rgb(255 255 255 / 18%);
-        border-color: rgb(255 255 255 / 40%);
       }
     }
   }

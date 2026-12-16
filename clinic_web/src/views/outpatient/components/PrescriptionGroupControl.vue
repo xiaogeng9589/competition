@@ -149,23 +149,36 @@
 
   .rx-group-cell :deep(.el-dropdown) {
     display: flex;
+    align-items: stretch;
+    justify-content: stretch;
+    width: 100%;
+    height: 100%;
+    min-height: 39px;
+  }
+
+  .rx-group-cell :deep(.el-tooltip__trigger) {
+    display: flex;
     align-items: center;
     justify-content: center;
     width: 100%;
     height: 100%;
+    min-height: 39px;
   }
 
   .rx-group-trigger,
   .rx-group-static {
-    display: inline-flex;
+    display: flex;
     align-items: center;
     justify-content: center;
     width: 100%;
     height: 100%;
+    min-height: 39px;
     padding: 0;
     background: transparent;
     border: 0;
+    border-radius: 0;
     outline: none;
+    box-shadow: none;
   }
 
   .rx-group-trigger {
@@ -173,50 +186,31 @@
   }
 
   .rx-group-badge {
-    display: inline-grid;
-    place-items: center;
-    min-width: 22px;
-    height: 22px;
-    padding: 0 4px;
-    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     line-height: 1;
-    border: 1px solid transparent;
-    border-radius: 6px;
-    transition:
-      color 0.15s ease,
-      background-color 0.15s ease,
-      border-color 0.15s ease;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    transition: color 0.15s ease;
   }
 
   .is-grouped .rx-group-badge {
     color: var(--el-color-primary);
-    background: color-mix(in srgb, var(--el-color-primary) 12%, transparent);
-    border-color: color-mix(in srgb, var(--el-color-primary) 24%, transparent);
   }
 
   .is-ungrouped .rx-group-badge {
     font-weight: 500;
     color: var(--el-text-color-placeholder);
-    background: transparent;
-    border-color: transparent;
-    border-style: dashed;
   }
 
-  .rx-group-trigger.is-grouped:hover .rx-group-badge,
-  .rx-group-trigger.is-grouped:focus-visible .rx-group-badge,
-  .rx-group-cell:focus-within .rx-group-trigger.is-grouped .rx-group-badge {
-    background: color-mix(in srgb, var(--el-color-primary) 20%, transparent);
-    border-color: color-mix(in srgb, var(--el-color-primary) 46%, transparent);
-  }
-
-  .rx-group-trigger.is-ungrouped:hover .rx-group-badge,
-  .rx-group-trigger.is-ungrouped:focus-visible .rx-group-badge,
-  .rx-group-cell:focus-within .rx-group-trigger.is-ungrouped .rx-group-badge {
+  .rx-group-cell:not(.is-readonly):hover .is-ungrouped .rx-group-badge,
+  .rx-group-cell:not(.is-readonly):focus-within .is-ungrouped .rx-group-badge {
     color: var(--el-color-primary);
-    background: color-mix(in srgb, var(--el-color-primary) 8%, transparent);
-    border-color: color-mix(in srgb, var(--el-color-primary) 42%, transparent);
   }
 </style>
 

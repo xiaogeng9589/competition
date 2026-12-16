@@ -18,6 +18,7 @@
     type ExecutionItem
   } from '@/api/execution'
   import ExecutionOrderDialog from './modules/execution-order-dialog.vue'
+  import WorkbenchSkeleton from '@/components/business/WorkbenchSkeleton.vue'
 
   defineOptions({ name: 'ExecutionWorkbench' })
 
@@ -337,6 +338,16 @@
         <ElInput v-model="keyword" placeholder="搜索患者或执行单号" clearable>
           <template #prefix><ArtSvgIcon icon="ri:search-line" /></template>
         </ElInput>
+        <ElButton
+          v-if="canCreate"
+          type="primary"
+          v-ripple
+          title="开立执行单"
+          aria-label="开立执行单"
+          @click="dialogVisible = true"
+        >
+          <ArtSvgIcon icon="ri:add-line" class="mr-1" />开单
+        </ElButton>
       </div>
 
       <div class="queue-tabs app-tab-header" role="tablist" aria-label="执行队列分类">
@@ -399,17 +410,16 @@
             <ArtSvgIcon icon="ri:arrow-down-s-fill" />
           </button>
         </div>
-        <ElButton v-if="canCreate" type="primary" v-ripple @click="dialogVisible = true">
-          <ArtSvgIcon icon="ri:add-line" class="mr-1" /> 开立执行单
-        </ElButton>
+        <span class="queue-count">共 {{ visibleOrders.length }} 条</span>
       </div>
 
-      <ElScrollbar class="queue-scroll" view-style="min-height: 100%" v-loading="loading">
-        <div v-if="failed" class="empty-state">
+      <ElScrollbar class="queue-scroll" view-style="min-height: 100%">
+        <WorkbenchSkeleton v-if="loading" variant="queue" :rows="6" show-progress />
+        <div v-else-if="failed" class="empty-state">
           <ElEmpty description="执行队列加载失败" :image-size="60" />
           <ElButton type="primary" link @click="loadQueue">重新加载</ElButton>
         </div>
-        <div v-else-if="!loading && !visibleOrders.length" class="empty-state">
+        <div v-else-if="!visibleOrders.length" class="empty-state">
           <ElEmpty :description="dates ? '当前日期范围内暂无执行单' : '暂无执行单'" :image-size="64" />
           <ElButton v-if="dates" type="primary" link @click="showAllDates">查看全部历史记录</ElButton>
         </div>
@@ -458,8 +468,13 @@
     </aside>
 
     <!-- 中栏：执行单详情与临床操作 -->
-    <main class="execution-main" v-loading="detailLoading">
-      <section v-if="detail" class="execution-header art-card-xs">
+    <main class="execution-main">
+      <WorkbenchSkeleton
+        v-if="detailLoading || (loading && !detail)"
+        variant="execution-detail"
+      />
+      <template v-else>
+        <section v-if="detail" class="execution-header art-card-xs">
         <div class="patient-summary">
           <span class="patient-avatar"><ArtSvgIcon icon="ri:user-3-line" /></span>
           <div class="patient-info">
@@ -504,14 +519,18 @@
         </div>
       </section>
 
-      <section class="execution-content art-card-xs">
-        <ElScrollbar class="detail-scroll" view-style="min-height: 100%">
-          <div v-if="detail" class="detail-body">
-            <section class="items-panel">
+      <section class="execution-content">
+        <ElScrollbar v-if="detail" class="detail-scroll" view-style="min-height: 100%">
+          <div class="detail-body">
+            <section class="items-panel art-card-xs">
               <div class="items-heading">
                 <div class="items-heading-left">
-                  <h3>待执行诊疗项目</h3>
-                  <span>勾选已完成操作的项目，每次点击「确认执行」登记 1 次</span>
+                  <h3>{{ detail.completed_at ? '已执行诊疗项目' : '待执行诊疗项目' }}</h3>
+                  <span>{{
+                    detail.completed_at
+                      ? '该执行单所有诊疗项目均已完成执行'
+                      : '勾选已完成操作的项目，每次点击「确认执行」登记 1 次'
+                  }}</span>
                 </div>
                 <div
                   v-if="canPerform && executableItems.length && !detail.completed_at"
@@ -538,6 +557,7 @@
                 @selection-change="selection = $event"
               >
                 <ElTableColumn
+                  v-if="canPerform && executableItems.length && !detail.completed_at"
                   type="selection"
                   width="44"
                   :selectable="(row) => canPerform && !saving && remaining(row)"
@@ -582,48 +602,49 @@
               </ElTable>
             </section>
           </div>
-          <div v-else class="empty-state">
-            <ElEmpty :description="detailFailed ? '执行单加载失败' : '请选择左侧执行单'" />
-            <ElButton v-if="detailFailed" type="primary" link @click="loadDetail">重新加载</ElButton>
-          </div>
         </ElScrollbar>
-
-        <footer v-if="detail" class="execution-footer">
-          <div class="operator">
-            <span class="operator-badge"><ArtSvgIcon icon="ri:nurse-line" /></span>
-            <div class="operator-text">
-              <strong>{{ user.info.real_name || user.info.username }}</strong>
-              <span>{{ workspace.role?.name || user.info.username }}</span>
-            </div>
-          </div>
-          <ElInput
-            v-if="canPerform && !detail.completed_at"
-            v-model="remark"
-            maxlength="500"
-            placeholder="填写本次护理执行观察与备注（可选）"
-            :disabled="saving"
-            class="execution-remark"
-          />
-          <div class="footer-buttons">
-            <ElButton :disabled="saving" @click="printOrder">打印执行单</ElButton>
-            <ElButton
-              v-if="canPerform"
-              type="primary"
-              :loading="saving"
-              :disabled="!selection.length || !!detail.completed_at"
-              @click="execute"
-            >
-              {{
-                detail.completed_at
-                  ? '已全部完成'
-                  : selection.length
-                    ? `确认执行 (${selection.length})`
-                    : '确认执行'
-              }}
-            </ElButton>
-          </div>
-        </footer>
+        <div v-else class="empty-state art-card-xs">
+          <ElEmpty :description="detailFailed ? '执行单加载失败' : '请选择左侧执行单'" />
+          <ElButton v-if="detailFailed" type="primary" link @click="loadDetail">重新加载</ElButton>
+        </div>
       </section>
+
+      <footer v-if="detail" class="execution-footer art-card-xs">
+        <div class="operator">
+          <span class="operator-badge"><ArtSvgIcon icon="ri:nurse-line" /></span>
+          <div class="operator-text">
+            <strong>{{ user.info.real_name || user.info.username }}</strong>
+            <span>{{ workspace.role?.name || user.info.username }}</span>
+          </div>
+        </div>
+        <ElInput
+          v-if="canPerform && !detail.completed_at"
+          v-model="remark"
+          maxlength="500"
+          placeholder="填写本次护理执行观察与备注（可选）"
+          :disabled="saving"
+          class="execution-remark"
+        />
+        <div class="footer-buttons">
+          <ElButton :disabled="saving" @click="printOrder">打印执行单</ElButton>
+          <ElButton
+            v-if="canPerform"
+            type="primary"
+            :loading="saving"
+            :disabled="!selection.length || !!detail.completed_at"
+            @click="execute"
+          >
+            {{
+              detail.completed_at
+                ? '已全部完成'
+                : selection.length
+                  ? `确认执行 (${selection.length})`
+                  : '确认执行'
+            }}
+          </ElButton>
+        </div>
+      </footer>
+      </template>
     </main>
 
     <!-- 右栏：执行记录时间轴（与左栏严格等宽） -->
@@ -632,8 +653,9 @@
         <h3>执行记录</h3>
         <span v-if="detail" class="record-count-pill">共 {{ timelineCount }} 条</span>
       </header>
-      <ElScrollbar class="records-scroll" view-style="min-height: 100%" v-loading="detailLoading">
-        <div v-if="detail" class="record-timeline">
+      <ElScrollbar class="records-scroll" view-style="min-height: 100%">
+        <WorkbenchSkeleton v-if="detailLoading || (loading && !detail)" variant="timeline" :rows="4" />
+        <div v-else-if="detail" class="record-timeline">
           <article class="timeline-node is-created">
             <span class="timeline-dot" aria-hidden="true" />
             <div class="timeline-card">
@@ -720,11 +742,25 @@
 
   .execution-content {
     flex: 1;
+    background: transparent;
   }
 
   /* 左栏：搜索、标签与筛选 */
   .queue-search {
-    padding: 12px 12px 8px;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    padding: 14px 12px 8px;
+
+    :deep(.el-input) {
+      min-width: 0;
+    }
+
+    .el-button {
+      flex-shrink: 0;
+      padding: 0 12px;
+      margin: 0;
+    }
   }
 
   .queue-tabs {
@@ -781,7 +817,14 @@
     gap: 8px;
     align-items: center;
     justify-content: space-between;
-    padding: 10px 12px;
+    padding: 8px 12px 4px;
+  }
+
+  .queue-count {
+    flex-shrink: 0;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--el-text-color-secondary);
   }
 
   .execution-date-filter {
@@ -952,12 +995,6 @@
         &.is-done {
           background: #6ee7b7;
         }
-      }
-
-      :deep(.el-tag) {
-        color: #fff;
-        background: rgb(255 255 255 / 18%);
-        border-color: rgb(255 255 255 / 40%);
       }
     }
   }
@@ -1197,7 +1234,49 @@
   }
 
   .detail-body {
-    padding: 16px 18px 20px;
+    padding: 0;
+  }
+
+  .items-panel {
+    padding: 16px 18px 18px;
+
+    :deep(.el-table) {
+      --el-table-header-bg-color: transparent;
+      --el-table-border-color: var(--el-border-color-extra-light);
+
+      border: 0;
+      border-radius: 0;
+
+      .el-table__inner-wrapper::before,
+      .el-table__inner-wrapper::after {
+        display: none;
+      }
+
+      .el-table__header-wrapper th.el-table__cell {
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--el-text-color-secondary);
+        background-color: transparent !important;
+        border-bottom: 1px solid var(--el-border-color-extra-light);
+      }
+
+      .el-table__body td.el-table__cell {
+        border-bottom: 1px solid var(--el-border-color-extra-light);
+        transition: background-color 0.16s ease;
+      }
+
+      .el-table__body tr:last-child td.el-table__cell {
+        border-bottom: 0;
+      }
+
+      .el-table__body td.el-table__cell:first-child {
+        border-radius: calc(var(--custom-radius) / 2) 0 0 calc(var(--custom-radius) / 2);
+      }
+
+      .el-table__body td.el-table__cell:last-child {
+        border-radius: 0 calc(var(--custom-radius) / 2) calc(var(--custom-radius) / 2) 0;
+      }
+    }
   }
 
   .items-heading {
@@ -1298,7 +1377,6 @@
     gap: 12px;
     align-items: center;
     padding: 12px 16px;
-    border-top: 1px solid var(--el-border-color-lighter);
   }
 
   .operator {
@@ -1547,7 +1625,7 @@
       max-height: 420px;
     }
 
-    .detail-body,
+    .items-panel,
     .patient-summary {
       padding: 14px;
     }

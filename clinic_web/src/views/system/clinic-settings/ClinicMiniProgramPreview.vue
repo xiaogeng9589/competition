@@ -43,10 +43,15 @@
           </div>
           <div class="wx-nav-bar">
             <span class="wx-nav-left">
-              <ArtSvgIcon v-if="activeView === 'detail'" icon="ri:arrow-left-s-line" />
+              <ArtSvgIcon
+                v-if="activeView === 'detail'"
+                icon="ri:arrow-left-s-line"
+                class="wx-back-icon"
+                @click="activeView = 'home'"
+              />
             </span>
             <span class="wx-nav-title">{{
-              activeView === 'home' ? clinic.name || '桂诊云诊所管家' : '诊所信息'
+              activeView === 'home' ? clinic.name || '社区诊所' : '诊所环境'
             }}</span>
             <div class="wx-capsule" aria-hidden="true">
               <span class="wx-capsule-dots">•••</span>
@@ -58,201 +63,267 @@
 
         <!-- 小程序可滚动主体 -->
         <ElScrollbar class="wx-scroll" view-style="display: block">
+          <!-- 首页视图（与重构后的患者端小程序 1:1 同步） -->
           <div v-if="activeView === 'home'" class="wx-page">
-            <!-- 门店实景轮播封面 -->
-            <div class="wx-hero-card">
-              <div class="wx-hero-media">
-                <template v-if="orderedPhotos.length">
-                  <img
-                    :src="activePhoto.url"
-                    :alt="photoTypeLabel(activePhoto.type)"
-                    class="wx-hero-img"
-                  />
+            <!-- 1. 顶部问候 + 消息提醒胶囊 -->
+            <div class="wx-greet-row">
+              <div class="wx-greet-left">
+                <strong class="wx-greet-title">下午好，林晓</strong>
+                <span class="wx-greet-sub">今天也要好好照顾自己</span>
+              </div>
+              <span class="wx-notify-pill">消息</span>
+            </div>
+
+            <!-- 2. 首屏诊所实景 Hero 轮播卡 -->
+            <div class="wx-hero-photo-card">
+              <template v-if="orderedPhotos.length">
+                <img
+                  :src="activePhoto.url"
+                  :alt="photoTypeLabel(activePhoto.type)"
+                  class="wx-hero-img"
+                />
+                <div class="wx-hero-scrim" />
+                <div class="wx-hero-top">
                   <span class="wx-photo-badge">{{ photoTypeLabel(activePhoto.type) }}</span>
+                  <button type="button" class="wx-detail-pill" @click="activeView = 'detail'">
+                    诊所环境 ›
+                  </button>
+                </div>
+                <div class="wx-hero-bottom">
+                  <div class="wx-hero-info">
+                    <strong class="wx-hero-name">{{ clinic.name || '示例诊所' }}</strong>
+                    <div class="wx-hero-meta">
+                      <span v-if="clinic.audit_status === 2" class="wx-trust-chip">✓ 已认证</span>
+                      <span v-if="clinic.medical_institution_code?.trim()" class="wx-trust-chip">
+                        医保定点
+                      </span>
+                      <span class="wx-live-pill">
+                        <i class="wx-live-dot" aria-hidden="true" />
+                        {{
+                          onDutyDoctorCount > 0
+                            ? `今日 ${onDutyDoctorCount} 位医生在诊`
+                            : '查看营业时间'
+                        }}
+                      </span>
+                    </div>
+                  </div>
                   <span class="wx-photo-counter"
                     >{{ currentSlide + 1 }}/{{ orderedPhotos.length }}</span
                   >
-                  <div v-if="orderedPhotos.length > 1" class="wx-hero-dots">
-                    <button
-                      v-for="(photo, idx) in orderedPhotos"
-                      :key="photo.url"
-                      type="button"
-                      class="wx-dot"
-                      :class="{ 'is-active': idx === currentSlide }"
-                      :aria-label="`查看第 ${idx + 1} 张照片`"
-                      @click="currentSlide = idx"
-                    />
-                  </div>
-                </template>
-                <div v-else class="wx-hero-empty">
-                  <ArtSvgIcon icon="ri:image-add-line" class="wx-hero-empty-icon" />
+                </div>
+                <div v-if="orderedPhotos.length > 1" class="wx-hero-dots">
+                  <button
+                    v-for="(photo, idx) in orderedPhotos"
+                    :key="photo.url"
+                    type="button"
+                    class="wx-dot"
+                    :class="{ 'is-active': idx === currentSlide }"
+                    :aria-label="`查看第 ${idx + 1} 张照片`"
+                    @click="currentSlide = idx"
+                  />
+                </div>
+              </template>
+              <div v-else class="wx-hero-empty" @click="activeView = 'detail'">
+                <div class="wx-hero-empty-top">
+                  <span class="wx-empty-badge">{{ (clinic.name || '诊').slice(0, 1) }}</span>
+                  <span class="wx-detail-pill is-light">诊所详情 ›</span>
+                </div>
+                <div class="wx-hero-empty-body">
+                  <strong>{{ clinic.name || '示例诊所' }}</strong>
                   <span>上传诊所照片后实时展示门店实景</span>
                 </div>
               </div>
+            </div>
 
-              <div class="wx-clinic-body">
-                <div class="wx-clinic-title-row">
-                  <strong class="wx-clinic-name">{{ clinic.name || '示例诊所' }}</strong>
-                  <span v-if="clinic.audit_status === 2" class="wx-verified-tag">
-                    <ArtSvgIcon icon="ri:verified-badge-fill" />已认证
-                  </span>
+            <!-- 3. 紧凑单行候诊提醒条 -->
+            <div class="wx-queue-strip">
+              <div class="wx-queue-left">
+                <i class="wx-queue-dot" aria-hidden="true" />
+                <span>候诊提醒 · {{ scopes[0] || '全科' }} · 林医生 · 前方 2 人</span>
+              </div>
+              <span class="wx-queue-pill">A08 排队号</span>
+            </div>
+
+            <!-- 4. Bento 核心双列入口 -->
+            <div class="wx-bento-grid">
+              <div class="wx-bento-primary">
+                <span class="wx-bento-icon">挂</span>
+                <div class="wx-bento-bottom">
+                  <div class="wx-bento-title-row">
+                    <strong>预约挂号</strong>
+                    <span>›</span>
+                  </div>
+                  <small>极速选医 · 免排队</small>
                 </div>
-                <p class="wx-clinic-addr">
-                  <ArtSvgIcon icon="ri:map-pin-2-line" />
-                  <span>{{ clinic.address || '暂未填写诊所地址' }}</span>
-                </p>
-
-                <div v-if="scopes.length" class="wx-scope-row">
-                  <span v-for="item in scopes.slice(0, 6)" :key="item" class="wx-tag">
-                    {{ item }}
-                  </span>
-                  <span v-if="scopes.length > 6" class="wx-tag">+{{ scopes.length - 6 }}</span>
+              </div>
+              <div class="wx-bento-side">
+                <div class="wx-bento-sub is-peach">
+                  <div class="wx-bento-sub-info">
+                    <div class="wx-bento-sub-head">
+                      <strong>AI 轻问诊</strong>
+                      <em class="wx-free-pill">免费</em>
+                    </div>
+                    <small>智能分诊 · 在线答疑</small>
+                  </div>
+                  <span class="wx-sub-icon tone-orange">问</span>
                 </div>
-
-                <div class="wx-clinic-actions">
-                  <span class="wx-btn-light"><ArtSvgIcon icon="ri:phone-line" />拨打电话</span>
-                  <span class="wx-btn-light"><ArtSvgIcon icon="ri:file-copy-line" />复制地址</span>
+                <div class="wx-bento-sub">
+                  <div class="wx-bento-sub-info">
+                    <div class="wx-bento-sub-head">
+                      <strong>健康档案</strong>
+                    </div>
+                    <small>就诊摘要与诊后医嘱</small>
+                  </div>
+                  <span class="wx-sub-icon tone-purple">档</span>
                 </div>
-
-                <div class="wx-btn-primary">预约挂号</div>
               </div>
             </div>
 
-            <!-- 在店医生（与真实小程序首页同步） -->
+            <!-- 5. 今日推荐医生 -->
             <template v-if="previewDoctors.length">
               <div class="wx-section-head">
                 <div class="wx-section-title-group">
-                  <strong>在店医生</strong>
-                  <small>{{ onDutyDoctorCount > 0 ? `${onDutyDoctorCount} 位今日在诊` : `共 ${previewDoctors.length} 位` }}</small>
+                  <strong>今日推荐医生</strong>
+                  <small>{{
+                    onDutyDoctorCount > 0
+                      ? `${onDutyDoctorCount} 位今日在诊`
+                      : `共 ${previewDoctors.length} 位`
+                  }}</small>
                 </div>
-                <span>去挂号 ›</span>
+                <span>全部排班 ›</span>
               </div>
               <ElScrollbar class="wx-doctor-scroll">
                 <div class="wx-doctor-track">
                   <div v-for="doc in previewDoctors" :key="doc.doctor_id" class="wx-doctor-card">
-                    <div class="wx-doctor-photo-wrap">
+                    <div class="wx-doctor-top">
                       <img
                         v-if="doc.avatar"
                         :src="doc.avatar"
                         :alt="doc.name"
-                        class="wx-doctor-photo"
+                        class="wx-doctor-avatar"
                       />
-                      <div v-else class="wx-doctor-photo-fallback">
-                        <span>{{ doc.name.slice(0, 1) || '医' }}</span>
-                      </div>
-                      <span class="wx-duty-badge" :class="doc.on_duty_today ? 'is-on' : 'is-off'">
-                        <i v-if="doc.on_duty_today" class="wx-duty-dot" aria-hidden="true" />
-                        {{ doc.on_duty_today ? '今日在诊' : '可预约' }}
+                      <span v-else class="wx-doctor-avatar is-fallback">
+                        {{ doc.name.slice(0, 1) || '医' }}
                       </span>
-                    </div>
-                    <div class="wx-doctor-body">
-                      <div class="wx-doctor-top">
+                      <div class="wx-doctor-info">
                         <strong>{{ doc.name }}</strong>
-                        <span>¥{{ doc.fee }}</span>
+                        <small>{{ doc.dept_name }} · {{ doc.title || '执业医师' }}</small>
                       </div>
-                      <div class="wx-doctor-meta">
-                        <span class="wx-tag">{{ doc.dept_name }}</span>
-                        <small>{{ doc.title || '执业医师' }}</small>
+                    </div>
+                    <div class="wx-doctor-foot">
+                      <div class="wx-doctor-price">
+                        <strong>¥{{ doc.fee }}</strong>
+                        <span>{{ doc.on_duty_today ? '今日在诊' : '可预约' }}</span>
                       </div>
-                      <div class="wx-doctor-btn">预约</div>
+                      <span class="wx-doctor-btn">预约</span>
                     </div>
                   </div>
                 </div>
               </ElScrollbar>
             </template>
 
-            <!-- 我的就诊 -->
-            <div class="wx-section-head">
-              <strong>我的就诊</strong>
-              <span>全部 ›</span>
-            </div>
-            <div class="wx-card wx-queue-card">
-              <div class="wx-queue-box">
-                <small>排队号</small>
-                <strong>A08</strong>
+            <!-- 6. 快捷联系卡 -->
+            <div class="wx-footer-card">
+              <div class="wx-footer-head">
+                <strong>{{ clinic.name || '示例诊所' }}</strong>
+                <button type="button" class="wx-link-btn" @click="activeView = 'detail'">
+                  详情与实景 ›
+                </button>
               </div>
-              <div class="wx-queue-info">
-                <div class="wx-queue-top">
-                  <strong>林医生 · {{ scopes[0] || '全科' }}</strong>
-                  <span class="wx-status-tag">候诊中</span>
-                </div>
-                <p>今日上午 · 前方 2 人候诊</p>
-              </div>
-            </div>
-
-            <!-- 常用服务 4×2 宫格（还原患者端小程序） -->
-            <div class="wx-section-head">
-              <strong>常用服务</strong>
-            </div>
-            <div class="wx-card wx-service-card">
-              <div class="wx-service-grid">
-                <div v-for="srv in services" :key="srv.name" class="wx-service-item">
-                  <span class="wx-service-icon" :class="`tone-${srv.tone}`">{{ srv.char }}</span>
-                  <span class="wx-service-name">{{ srv.name }}</span>
-                </div>
+              <p class="wx-footer-addr">{{ clinic.address || '暂未填写诊所地址' }}</p>
+              <div v-if="scopes.length" class="wx-scope-row">
+                <span v-for="item in scopes.slice(0, 5)" :key="item" class="wx-scope-tag">
+                  {{ item }}
+                </span>
+                <span v-if="scopes.length > 5" class="wx-scope-tag">+{{ scopes.length - 5 }}</span>
               </div>
             </div>
           </div>
 
-          <!-- 诊所详情视图 -->
-          <div v-else class="wx-page">
-            <div class="wx-card wx-detail-card">
-              <div class="wx-clinic-title-row">
-                <strong class="wx-clinic-name">{{ clinic.name || '示例诊所' }}</strong>
-                <span v-if="clinic.medical_institution_code?.trim()" class="wx-medicare-tag">
-                  医保定点
-                </span>
+          <!-- 诊所详情视图（通顶实景头图 + 悬浮信息卡 + 2×2 画廊） -->
+          <div v-else class="wx-detail-page">
+            <div class="wx-detail-hero">
+              <img
+                v-if="orderedPhotos.length"
+                :src="orderedPhotos[0].url"
+                :alt="photoTypeLabel(orderedPhotos[0].type)"
+                class="wx-hero-img"
+              />
+              <div v-else class="wx-detail-hero-empty">
+                <span>诊所门面与环境风采</span>
               </div>
+              <div class="wx-detail-hero-scrim" />
+              <span v-if="orderedPhotos.length" class="wx-detail-hero-count">
+                实景 {{ orderedPhotos.length }} 张
+              </span>
+            </div>
 
-              <div v-if="scopes.length" class="wx-scope-row">
-                <span v-for="item in scopes" :key="item" class="wx-tag">{{ item }}</span>
-              </div>
-
-              <div class="wx-detail-list">
-                <div class="wx-detail-row">
-                  <span class="wx-detail-label">诊所地址</span>
-                  <span class="wx-detail-value">{{ clinic.address || '未填写' }}</span>
-                </div>
-                <div class="wx-detail-row">
-                  <span class="wx-detail-label">联系电话</span>
-                  <span class="wx-detail-value">{{ clinic.phone || '暂未提供' }}</span>
-                </div>
-                <div class="wx-detail-row">
-                  <span class="wx-detail-label">营业时间</span>
-                  <span class="wx-detail-value">{{ clinic.hours || '08:30 - 18:00' }}</span>
-                </div>
-                <div v-if="clinic.medical_institution_code?.trim()" class="wx-detail-row">
-                  <span class="wx-detail-label">定点机构码</span>
-                  <span class="wx-detail-value is-mono">{{ clinic.medical_institution_code }}</span>
-                </div>
-                <div class="wx-detail-row">
-                  <span class="wx-detail-label">执业资质</span>
-                  <span class="wx-detail-value">
-                    {{
-                      clinic.audit_status === 2
-                        ? '平台已核验营业执照'
-                        : clinic.audit_status === 3
-                          ? '资质待重新核验'
-                          : '平台核验中'
-                    }}
+            <div class="wx-detail-body">
+              <div class="wx-detail-card">
+                <strong class="wx-detail-name">{{ clinic.name || '示例诊所' }}</strong>
+                <div class="wx-detail-badges">
+                  <span v-if="clinic.audit_status === 2" class="wx-badge is-mint">✓ 已认证</span>
+                  <span v-if="clinic.medical_institution_code?.trim()" class="wx-badge is-blue">
+                    医保定点
+                  </span>
+                  <span v-for="item in scopes.slice(0, 6)" :key="item" class="wx-badge is-gray">
+                    {{ item }}
                   </span>
                 </div>
-              </div>
-            </div>
 
-            <!-- 门店实景相册 -->
-            <div class="wx-section-head">
-              <strong>门店环境</strong>
-              <span>{{ orderedPhotos.length }} 张</span>
-            </div>
-            <div class="wx-card wx-gallery-card">
-              <div v-if="orderedPhotos.length" class="wx-gallery-grid">
-                <div v-for="photo in orderedPhotos" :key="photo.url" class="wx-gallery-item">
-                  <img :src="photo.url" :alt="photoTypeLabel(photo.type)" />
-                  <span>{{ photoTypeLabel(photo.type) }}</span>
+                <div class="wx-detail-list">
+                  <div class="wx-detail-row">
+                    <span class="wx-detail-label">营业时间</span>
+                    <span class="wx-detail-value">{{ clinic.hours || '08:30 - 18:00' }}</span>
+                  </div>
+                  <div class="wx-detail-row">
+                    <span class="wx-detail-label">诊所地址</span>
+                    <span class="wx-detail-value">{{ clinic.address || '未填写' }}</span>
+                  </div>
+                  <div class="wx-detail-row">
+                    <span class="wx-detail-label">联系电话</span>
+                    <span class="wx-detail-value">{{ clinic.phone || '暂未提供' }}</span>
+                  </div>
+                  <div v-if="clinic.medical_institution_code?.trim()" class="wx-detail-row">
+                    <span class="wx-detail-label">定点机构码</span>
+                    <span class="wx-detail-value is-mono">{{
+                      clinic.medical_institution_code
+                    }}</span>
+                  </div>
+                  <div class="wx-detail-row">
+                    <span class="wx-detail-label">执业资质</span>
+                    <span class="wx-detail-value">
+                      {{
+                        clinic.audit_status === 2
+                          ? '平台已核验营业执照'
+                          : clinic.audit_status === 3
+                            ? '资质待重新核验'
+                            : '平台核验中'
+                      }}
+                    </span>
+                  </div>
+                </div>
+
+                <div class="wx-detail-actions">
+                  <span class="wx-pill-btn is-outline">拨打电话</span>
+                  <span class="wx-pill-btn is-mint">复制地址</span>
                 </div>
               </div>
-              <p v-else class="wx-gallery-empty">暂未上传门店照片</p>
+
+              <!-- 2×2 门面与诊室实景相册 -->
+              <div class="wx-section-head">
+                <strong>门面与诊室实景</strong>
+                <span>共 {{ orderedPhotos.length }} 张</span>
+              </div>
+              <div class="wx-gallery-card">
+                <div v-if="orderedPhotos.length" class="wx-gallery-grid">
+                  <div v-for="photo in orderedPhotos" :key="photo.url" class="wx-gallery-item">
+                    <img :src="photo.url" :alt="photoTypeLabel(photo.type)" />
+                    <span>{{ photoTypeLabel(photo.type) }}</span>
+                  </div>
+                </div>
+                <p v-else class="wx-gallery-empty">暂未上传门店照片</p>
+              </div>
             </div>
           </div>
         </ElScrollbar>
@@ -269,12 +340,12 @@
             <span>首页</span>
           </button>
           <span class="wx-tab-item">
-            <ArtSvgIcon icon="ri:file-list-3-line" />
+            <ArtSvgIcon icon="ri:stethoscope-line" />
             <span>就诊</span>
           </span>
           <span class="wx-tab-item">
-            <ArtSvgIcon icon="ri:heart-3-line" />
-            <span>诊后</span>
+            <ArtSvgIcon icon="ri:file-text-line" />
+            <span>档案</span>
           </span>
           <button
             type="button"
@@ -341,17 +412,6 @@
     }
   )
 
-  const services = [
-    { name: '我的挂号', char: '号', tone: 'blue' },
-    { name: '诊前补充', char: '诊', tone: 'orange' },
-    { name: '健康档案', char: '档', tone: 'purple' },
-    { name: '诊后服务', char: '护', tone: 'teal' },
-    { name: '消息通知', char: '信', tone: 'blue' },
-    { name: '诊所信息', char: '院', tone: 'green' },
-    { name: 'AI 助手', char: 'AI', tone: 'gray' },
-    { name: '检查报告', char: '报', tone: 'gray' }
-  ] as const
-
   const typeOrder: Record<ClinicPhoto['type'], number> = {
     front: 0,
     interior: 1,
@@ -417,9 +477,9 @@
   .live-dot {
     width: 7px;
     height: 7px;
-    background: #10b981;
+    background: #00b894;
     border-radius: 50%;
-    box-shadow: 0 0 0 3px rgb(16 185 129 / 20%);
+    box-shadow: 0 0 0 3px rgb(0 184 148 / 22%);
   }
 
   .mp-view-switch {
@@ -466,15 +526,14 @@
     flex-direction: column;
     height: 586px;
     overflow: hidden;
-    color: #1f2937;
-    background: linear-gradient(180deg, #edf2fc 0%, #f4f7fc 120px, #f2f5fb 100%);
+    color: #1e293b;
+    background: #f6f8f7;
     border-radius: 28px;
   }
 
   .wx-top-chrome {
     flex-shrink: 0;
-    background: #fff;
-    border-bottom: 1px solid #e8edf5;
+    background: #f6f8f7;
   }
 
   .wx-status-bar {
@@ -485,7 +544,7 @@
     padding: 0 16px;
     font-size: 11px;
     font-weight: 600;
-    color: #1f2937;
+    color: #1e293b;
   }
 
   .wx-notch {
@@ -506,7 +565,7 @@
     display: grid;
     grid-template-columns: 62px minmax(0, 1fr) 62px;
     align-items: center;
-    height: 36px;
+    height: 34px;
     padding: 0 10px;
   }
 
@@ -514,14 +573,18 @@
     display: flex;
     align-items: center;
     font-size: 18px;
-    color: #1f2937;
+    color: #1e293b;
+  }
+
+  .wx-back-icon {
+    cursor: pointer;
   }
 
   .wx-nav-title {
     overflow: hidden;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 600;
-    color: #1f2937;
+    color: #1e293b;
     text-align: center;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -543,7 +606,7 @@
   .wx-capsule-dots {
     font-size: 10px;
     line-height: 1;
-    color: #1f2937;
+    color: #1e293b;
     letter-spacing: -1px;
   }
 
@@ -557,14 +620,14 @@
     position: relative;
     width: 10px;
     height: 10px;
-    border: 1.5px solid #1f2937;
+    border: 1.5px solid #1e293b;
     border-radius: 50%;
 
     &::after {
       position: absolute;
       inset: 2px;
       content: '';
-      background: #1f2937;
+      background: #1e293b;
       border-radius: 50%;
     }
   }
@@ -575,25 +638,56 @@
   }
 
   .wx-page {
-    padding: 10px 11px 16px;
+    padding: 8px 12px 14px;
   }
 
-  /* 首页顶部门店卡片 + 实景头图 */
-  .wx-hero-card {
+  /* 1. 问候栏 */
+  .wx-greet-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     margin-bottom: 10px;
-    overflow: hidden;
-    background: #fff;
-    border: 1px solid rgb(93 135 255 / 9%);
-    border-radius: 14px;
-    box-shadow: 0 3px 11px rgb(30 64 175 / 5%);
   }
 
-  .wx-hero-media {
+  .wx-greet-left {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .wx-greet-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #1e293b;
+    line-height: 1.25;
+  }
+
+  .wx-greet-sub {
+    margin-top: 2px;
+    font-size: 10px;
+    color: #64748b;
+  }
+
+  .wx-notify-pill {
+    padding: 4px 10px;
+    font-size: 10px;
+    font-weight: 600;
+    color: #1e293b;
+    background: #fff;
+    border: 1px solid rgb(15 23 42 / 6%);
+    border-radius: 999px;
+    box-shadow: 0 2px 8px rgb(15 23 42 / 5%);
+  }
+
+  /* 2. 首屏诊所实景 Hero 轮播卡 */
+  .wx-hero-photo-card {
     position: relative;
     width: 100%;
-    height: 146px;
+    height: 138px;
+    margin-bottom: 10px;
     overflow: hidden;
-    background: #eef3ff;
+    background: linear-gradient(145deg, #ecfdf5 0%, #d1fae5 100%);
+    border-radius: 16px;
+    box-shadow: 0 8px 20px -8px rgb(15 23 42 / 22%);
   }
 
   .wx-hero-img {
@@ -603,36 +697,129 @@
     object-fit: cover;
   }
 
-  .wx-photo-badge {
+  .wx-hero-scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      180deg,
+      rgb(15 23 42 / 14%) 0%,
+      rgb(15 23 42 / 4%) 40%,
+      rgb(15 23 42 / 74%) 100%
+    );
+    pointer-events: none;
+  }
+
+  .wx-hero-top {
     position: absolute;
     top: 8px;
+    right: 8px;
     left: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .wx-photo-badge,
+  .wx-detail-pill {
     padding: 2px 8px;
-    font-size: 10px;
+    font-size: 9px;
     font-weight: 500;
     color: #fff;
-    background: rgb(15 23 42 / 58%);
+    background: rgb(15 23 42 / 44%);
     backdrop-filter: blur(6px);
+    border: 0;
     border-radius: 999px;
   }
 
-  .wx-photo-counter {
+  .wx-detail-pill {
+    cursor: pointer;
+
+    &.is-light {
+      color: #059669;
+      background: rgb(255 255 255 / 80%);
+      font-weight: 600;
+    }
+  }
+
+  .wx-hero-bottom {
     position: absolute;
-    right: 8px;
-    bottom: 8px;
-    padding: 1px 7px;
-    font-size: 10px;
+    right: 10px;
+    bottom: 9px;
+    left: 10px;
+    display: flex;
+    gap: 8px;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+
+  .wx-hero-info {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .wx-hero-name {
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 700;
     color: #fff;
-    background: rgb(15 23 42 / 55%);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .wx-hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    align-items: center;
+  }
+
+  .wx-trust-chip {
+    padding: 1px 6px;
+    font-size: 9px;
+    font-weight: 600;
+    color: #fff;
+    background: rgb(255 255 255 / 22%);
+    border-radius: 999px;
+  }
+
+  .wx-live-pill {
+    display: inline-flex;
+    gap: 4px;
+    align-items: center;
+    padding: 1px 6px;
+    font-size: 9px;
+    font-weight: 600;
+    color: #ecfdf5;
+    background: rgb(0 184 148 / 34%);
+    border-radius: 999px;
+  }
+
+  .wx-live-dot {
+    width: 5px;
+    height: 5px;
+    background: #34d399;
+    border-radius: 50%;
+  }
+
+  .wx-photo-counter {
+    flex-shrink: 0;
+    padding: 2px 6px;
+    font-size: 9px;
+    font-weight: 600;
+    color: #fff;
+    background: rgb(15 23 42 / 52%);
     border-radius: 999px;
   }
 
   .wx-hero-dots {
     position: absolute;
-    bottom: 9px;
+    top: 10px;
     left: 50%;
     display: flex;
-    gap: 5px;
+    gap: 4px;
     transform: translateX(-50%);
   }
 
@@ -644,9 +831,6 @@
     background: rgb(255 255 255 / 55%);
     border: 0;
     border-radius: 999px;
-    transition:
-      width 0.18s ease,
-      background-color 0.18s ease;
 
     &.is-active {
       width: 14px;
@@ -657,321 +841,590 @@
   .wx-hero-empty {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    justify-content: space-between;
+    height: 100%;
+    padding: 12px;
+    cursor: pointer;
+  }
+
+  .wx-hero-empty-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+  }
+
+  .wx-empty-badge {
+    display: flex;
     align-items: center;
     justify-content: center;
-    width: 100%;
-    height: 100%;
-    font-size: 11px;
-    color: #64748b;
-    background: linear-gradient(145deg, #eef3ff 0%, #e4ecff 100%);
+    width: 34px;
+    height: 34px;
+    font-size: 15px;
+    font-weight: 700;
+    color: #fff;
+    background: linear-gradient(135deg, #00b894 0%, #10b981 100%);
+    border-radius: 10px;
   }
 
-  .wx-hero-empty-icon {
-    font-size: 24px;
-    color: #5d87ff;
+  .wx-hero-empty-body {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+
+    strong {
+      font-size: 14px;
+      color: #1e293b;
+    }
+
+    span {
+      font-size: 10px;
+      color: #059669;
+    }
   }
 
-  .wx-clinic-body {
-    padding: 12px;
-  }
-
-  .wx-clinic-title-row {
+  /* 3. 紧凑单行候诊提醒条 */
+  .wx-queue-strip {
     display: flex;
     gap: 6px;
     align-items: center;
     justify-content: space-between;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    background: #fff;
+    border: 1px solid rgb(16 185 129 / 18%);
+    border-radius: 12px;
+    box-shadow: 0 3px 10px -4px rgb(15 23 42 / 6%);
   }
 
-  .wx-clinic-name {
-    overflow: hidden;
-    font-size: 15px;
-    font-weight: 700;
-    line-height: 1.3;
-    color: #1f2937;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .wx-verified-tag,
-  .wx-medicare-tag {
-    display: inline-flex;
-    flex-shrink: 0;
-    gap: 3px;
-    align-items: center;
-    padding: 2px 6px;
-    font-size: 10px;
-    font-weight: 600;
-    color: #5d87ff;
-    background: #eef3ff;
-    border-radius: 6px;
-  }
-
-  .wx-clinic-addr {
+  .wx-queue-left {
     display: flex;
-    gap: 4px;
+    flex: 1;
+    gap: 6px;
     align-items: center;
-    margin: 5px 0 0;
-    font-size: 11px;
-    color: #7987a1;
+    min-width: 0;
 
     span {
       overflow: hidden;
+      font-size: 10px;
+      color: #334155;
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+  }
+
+  .wx-queue-dot {
+    flex-shrink: 0;
+    width: 6px;
+    height: 6px;
+    background: #00b894;
+    border-radius: 50%;
+  }
+
+  .wx-queue-pill {
+    flex-shrink: 0;
+    padding: 2px 7px;
+    font-size: 9px;
+    font-weight: 700;
+    color: #059669;
+    background: #ecfdf5;
+    border-radius: 999px;
+  }
+
+  /* 4. Bento 核心双列入口 */
+  .wx-bento-grid {
+    display: grid;
+    grid-template-columns: 0.94fr 1.06fr;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .wx-bento-primary {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    min-height: 112px;
+    padding: 12px;
+    color: #fff;
+    background: linear-gradient(135deg, #00b894 0%, #10b981 55%, #34d399 100%);
+    border-radius: 16px;
+    box-shadow: 0 8px 18px -6px rgb(0 184 148 / 38%);
+  }
+
+  .wx-bento-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    font-size: 13px;
+    font-weight: 700;
+    background: rgb(255 255 255 / 22%);
+    border-radius: 9px;
+  }
+
+  .wx-bento-bottom {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+
+    small {
+      font-size: 9px;
+      color: rgb(255 255 255 / 88%);
+    }
+  }
+
+  .wx-bento-title-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    strong {
+      font-size: 13px;
+      font-weight: 700;
+    }
+  }
+
+  .wx-bento-side {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .wx-bento-sub {
+    display: flex;
+    flex: 1;
+    gap: 6px;
+    align-items: center;
+    justify-content: space-between;
+    padding: 9px 10px;
+    background: #fff;
+    border: 1px solid rgb(15 23 42 / 5%);
+    border-radius: 14px;
+    box-shadow: 0 3px 10px -4px rgb(15 23 42 / 6%);
+
+    &.is-peach {
+      border-color: rgb(255 138 101 / 24%);
+    }
+  }
+
+  .wx-bento-sub-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+
+    small {
+      overflow: hidden;
+      font-size: 9px;
+      color: #64748b;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .wx-bento-sub-head {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+
+    strong {
+      font-size: 11px;
+      font-weight: 700;
+      color: #1e293b;
+    }
+  }
+
+  .wx-free-pill {
+    padding: 1px 5px;
+    font-size: 8px;
+    font-style: normal;
+    font-weight: 700;
+    color: #ea580c;
+    background: #fff7ed;
+    border-radius: 999px;
+  }
+
+  .wx-sub-icon {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    font-size: 11px;
+    font-weight: 700;
+    border-radius: 8px;
+
+    &.tone-orange {
+      color: #ff8a65;
+      background: #fff7ed;
+    }
+
+    &.tone-purple {
+      color: #7c69ef;
+      background: #f5f3ff;
+    }
+  }
+
+  /* 5. 今日推荐医生 */
+  .wx-section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 10px 2px 7px;
+
+    strong {
+      font-size: 12px;
+      font-weight: 700;
+      color: #1e293b;
+    }
+
+    span {
+      font-size: 10px;
+      font-weight: 600;
+      color: #00b894;
+    }
+  }
+
+  .wx-section-title-group {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+
+    small {
+      font-size: 9px;
+      color: #64748b;
+    }
+  }
+
+  .wx-doctor-scroll {
+    margin-bottom: 10px;
+  }
+
+  .wx-doctor-track {
+    display: inline-flex;
+    gap: 8px;
+    padding-bottom: 4px;
+  }
+
+  .wx-doctor-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 152px;
+    padding: 10px;
+    background: #fff;
+    border: 1px solid rgb(15 23 42 / 5%);
+    border-radius: 14px;
+    box-shadow: 0 3px 10px -4px rgb(15 23 42 / 6%);
+  }
+
+  .wx-doctor-top {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .wx-doctor-avatar {
+    flex-shrink: 0;
+    width: 34px;
+    height: 34px;
+    object-fit: cover;
+    border-radius: 50%;
+
+    &.is-fallback {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 700;
+      color: #00b894;
+      background: #ecfdf5;
+    }
+  }
+
+  .wx-doctor-info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+
+    strong {
+      overflow: hidden;
+      font-size: 11px;
+      font-weight: 700;
+      color: #1e293b;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    small {
+      overflow: hidden;
+      font-size: 9px;
+      color: #64748b;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .wx-doctor-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-top: 7px;
+    border-top: 1px solid #f1f5f9;
+  }
+
+  .wx-doctor-price {
+    display: flex;
+    gap: 4px;
+    align-items: baseline;
+
+    strong {
+      font-size: 11px;
+      font-weight: 700;
+      color: #00b894;
+    }
+
+    span {
+      font-size: 9px;
+      color: #64748b;
+    }
+  }
+
+  .wx-doctor-btn {
+    padding: 3px 10px;
+    font-size: 9px;
+    font-weight: 600;
+    color: #fff;
+    background: #00b894;
+    border-radius: 999px;
+  }
+
+  /* 6. 快捷联系卡 */
+  .wx-footer-card {
+    padding: 10px 11px;
+    background: #fff;
+    border: 1px solid rgb(15 23 42 / 5%);
+    border-radius: 14px;
+  }
+
+  .wx-footer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+
+    strong {
+      font-size: 11px;
+      font-weight: 700;
+      color: #1e293b;
+    }
+  }
+
+  .wx-link-btn {
+    padding: 0;
+    font-size: 10px;
+    font-weight: 600;
+    color: #00b894;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+  }
+
+  .wx-footer-addr {
+    margin: 4px 0 0;
+    overflow: hidden;
+    font-size: 10px;
+    color: #64748b;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .wx-scope-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 5px;
-    margin-top: 8px;
-  }
-
-  .wx-tag {
-    padding: 2px 7px;
-    font-size: 10px;
-    font-weight: 500;
-    color: #4d5875;
-    background: #f0f2f5;
-    border-radius: 5px;
-  }
-
-  .wx-clinic-actions {
-    display: flex;
-    gap: 7px;
-    margin-top: 9px;
-  }
-
-  .wx-btn-light {
-    display: inline-flex;
     gap: 4px;
+    margin-top: 6px;
+  }
+
+  .wx-scope-tag {
+    padding: 2px 7px;
+    font-size: 9px;
+    color: #475569;
+    background: #f6f8f7;
+    border-radius: 999px;
+  }
+
+  /* 诊所详情视图 */
+  .wx-detail-page {
+    padding-bottom: 14px;
+  }
+
+  .wx-detail-hero {
+    position: relative;
+    width: 100%;
+    height: 144px;
+    overflow: hidden;
+    background: linear-gradient(145deg, #d1fae5 0%, #ecfdf5 100%);
+  }
+
+  .wx-detail-hero-empty {
+    display: flex;
     align-items: center;
-    padding: 5px 10px;
+    justify-content: center;
+    height: 100%;
     font-size: 11px;
     font-weight: 600;
-    color: #5d87ff;
-    background: #eef3ff;
-    border-radius: 7px;
+    color: #059669;
   }
 
-  .wx-btn-primary {
-    height: 36px;
-    margin-top: 10px;
-    font-size: 13px;
+  .wx-detail-hero-scrim {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(180deg, rgb(15 23 42 / 6%) 0%, rgb(15 23 42 / 35%) 100%);
+  }
+
+  .wx-detail-hero-count {
+    position: absolute;
+    right: 12px;
+    bottom: 28px;
+    padding: 2px 8px;
+    font-size: 9px;
     font-weight: 600;
-    line-height: 36px;
     color: #fff;
-    text-align: center;
-    background: linear-gradient(135deg, #5d87ff 0%, #4b74f5 100%);
-    border-radius: 9px;
-    box-shadow: 0 4px 10px rgb(93 135 255 / 24%);
+    background: rgb(15 23 42 / 52%);
+    border-radius: 999px;
   }
 
-  /* 区块标题与卡片 */
-  .wx-section-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin: 10px 2px 6px;
-
-    strong {
-      font-size: 13px;
-      font-weight: 600;
-      color: #1f2937;
-    }
-
-    span {
-      font-size: 11px;
-      color: #5d87ff;
-    }
+  .wx-detail-body {
+    position: relative;
+    z-index: 2;
+    padding: 0 11px;
+    margin-top: -20px;
   }
 
-  .wx-card {
-    padding: 11px;
-    margin-bottom: 10px;
+  .wx-detail-card {
+    padding: 13px 12px;
     background: #fff;
-    border: 1px solid rgb(93 135 255 / 9%);
-    border-radius: 12px;
-    box-shadow: 0 3px 11px rgb(30 64 175 / 5%);
+    border: 1px solid rgb(15 23 42 / 5%);
+    border-radius: 16px;
+    box-shadow: 0 6px 18px -6px rgb(15 23 42 / 10%);
   }
 
-  .wx-queue-card {
+  .wx-detail-name {
+    display: block;
+    font-size: 14px;
+    font-weight: 700;
+    color: #1e293b;
+  }
+
+  .wx-detail-badges {
     display: flex;
-    gap: 10px;
-    align-items: center;
-  }
-
-  .wx-queue-box {
-    display: flex;
-    flex-direction: column;
-    flex-shrink: 0;
-    align-items: center;
-    min-width: 58px;
-    padding-right: 10px;
-    border-right: 1px solid #e8edf5;
-
-    small {
-      font-size: 10px;
-      color: #7987a1;
-    }
-
-    strong {
-      font-size: 20px;
-      font-weight: 700;
-      line-height: 1.15;
-      color: #5d87ff;
-    }
-  }
-
-  .wx-queue-info {
-    flex: 1;
-    min-width: 0;
-
-    p {
-      margin: 4px 0 0;
-      font-size: 11px;
-      color: #7987a1;
-    }
-  }
-
-  .wx-queue-top {
-    display: flex;
-    gap: 6px;
-    align-items: center;
-    justify-content: space-between;
-
-    strong {
-      overflow: hidden;
-      font-size: 12px;
-      color: #1f2937;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-  }
-
-  .wx-status-tag {
-    flex-shrink: 0;
-    padding: 1px 6px;
-    font-size: 10px;
-    color: #5d87ff;
-    background: #eef3ff;
-    border-radius: 4px;
-  }
-
-  .wx-service-card {
-    padding: 10px 6px;
-  }
-
-  .wx-service-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px 4px;
-  }
-
-  .wx-service-item {
-    display: flex;
-    flex-direction: column;
+    flex-wrap: wrap;
     gap: 5px;
-    align-items: center;
+    margin-top: 7px;
   }
 
-  .wx-service-icon {
-    display: grid;
-    place-items: center;
-    width: 34px;
-    height: 34px;
-    font-size: 12px;
+  .wx-badge {
+    padding: 2px 7px;
+    font-size: 9px;
     font-weight: 600;
-    border-radius: 10px;
+    border-radius: 999px;
 
-    &.tone-green {
+    &.is-mint {
       color: #059669;
       background: #ecfdf5;
     }
 
-    &.tone-blue {
-      color: #5d87ff;
-      background: #eef3ff;
+    &.is-blue {
+      color: #2563eb;
+      background: #eff6ff;
     }
 
-    &.tone-orange {
-      color: #ea580c;
-      background: #fff7ed;
-    }
-
-    &.tone-purple {
-      color: #7c3aed;
-      background: #f5f3ff;
-    }
-
-    &.tone-teal {
-      color: #0891b2;
-      background: #ecfeff;
-    }
-
-    &.tone-gray {
-      color: #7987a1;
-      background: #f0f2f5;
+    &.is-gray {
+      font-weight: 500;
+      color: #475569;
+      background: #f1f5f9;
     }
   }
 
-  .wx-service-name {
-    font-size: 10px;
-    color: #1f2937;
-    white-space: nowrap;
-  }
-
-  /* 诊所详情视图 */
   .wx-detail-list {
     display: flex;
     flex-direction: column;
-    margin-top: 12px;
+    gap: 7px;
+    padding-top: 9px;
+    margin-top: 10px;
+    border-top: 1px solid #f1f5f9;
   }
 
   .wx-detail-row {
     display: flex;
     gap: 10px;
-    align-items: flex-start;
     justify-content: space-between;
-    padding: 8px 0;
-    font-size: 11px;
-    border-bottom: 1px solid #e8edf5;
-
-    &:last-child {
-      padding-bottom: 0;
-      border-bottom: 0;
-    }
+    font-size: 10px;
+    line-height: 1.45;
   }
 
   .wx-detail-label {
     flex-shrink: 0;
-    color: #7987a1;
+    color: #64748b;
   }
 
   .wx-detail-value {
-    color: #1f2937;
+    color: #1e293b;
     text-align: right;
-    overflow-wrap: anywhere;
 
     &.is-mono {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-family: ui-monospace, monospace;
     }
+  }
+
+  .wx-detail-actions {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-top: 11px;
+  }
+
+  .wx-pill-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 30px;
+    font-size: 10px;
+    font-weight: 600;
+    border-radius: 999px;
+
+    &.is-outline {
+      color: #1e293b;
+      background: #fff;
+      border: 1px solid #e2e8f0;
+    }
+
+    &.is-mint {
+      color: #059669;
+      background: #ecfdf5;
+    }
+  }
+
+  .wx-gallery-card {
+    padding: 9px;
+    background: #fff;
+    border: 1px solid rgb(15 23 42 / 5%);
+    border-radius: 14px;
   }
 
   .wx-gallery-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 7px;
   }
 
   .wx-gallery-item {
     position: relative;
     height: 82px;
     overflow: hidden;
-    background: #eef3ff;
-    border-radius: 8px;
+    background: #ecfdf5;
+    border-radius: 10px;
 
     img {
       display: block;
@@ -982,31 +1435,32 @@
 
     span {
       position: absolute;
-      bottom: 4px;
-      left: 4px;
+      bottom: 5px;
+      left: 5px;
       padding: 1px 6px;
       font-size: 9px;
       color: #fff;
-      background: rgb(15 23 42 / 58%);
-      border-radius: 4px;
+      background: rgb(15 23 42 / 56%);
+      border-radius: 999px;
     }
   }
 
   .wx-gallery-empty {
     margin: 0;
+    padding: 14px 0;
     font-size: 11px;
-    color: #7987a1;
+    color: #94a3b8;
     text-align: center;
   }
 
-  /* 小程序底部 TabBar */
+  /* 底部 TabBar */
   .wx-tabbar {
     display: grid;
     flex-shrink: 0;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    padding: 6px 4px 3px;
+    grid-template-columns: repeat(4, 1fr);
+    height: 46px;
     background: #fff;
-    border-top: 1px solid #e8edf5;
+    border-top: 1px solid #eef2f6;
   }
 
   .wx-tab-item {
@@ -1014,9 +1468,11 @@
     flex-direction: column;
     gap: 2px;
     align-items: center;
+    justify-content: center;
     padding: 0;
     font-size: 10px;
-    color: #8c95a8;
+    color: #64748b;
+    cursor: pointer;
     background: transparent;
     border: 0;
 
@@ -1026,19 +1482,16 @@
 
     &.is-active {
       font-weight: 600;
-      color: #5d87ff;
+      color: #00b894;
     }
-  }
-
-  button.wx-tab-item {
-    cursor: pointer;
   }
 
   .wx-home-indicator {
     display: flex;
     flex-shrink: 0;
+    align-items: center;
     justify-content: center;
-    padding: 4px 0 6px;
+    height: 14px;
     background: #fff;
 
     span {
@@ -1050,162 +1503,11 @@
   }
 
   .mp-preview-note {
+    max-width: 304px;
     margin: 0;
     font-size: 11px;
     line-height: 1.5;
     color: var(--el-text-color-secondary);
     text-align: center;
-  }
-
-  .wx-section-title-group {
-    display: flex;
-    gap: 5px;
-    align-items: baseline;
-
-    small {
-      font-size: 10px;
-      color: #7987a1;
-    }
-  }
-
-  .wx-doctor-scroll {
-    margin-bottom: 10px;
-  }
-
-  .wx-doctor-track {
-    display: flex;
-    gap: 8px;
-    padding: 2px 1px 4px;
-  }
-
-  .wx-doctor-card {
-    flex-shrink: 0;
-    width: 112px;
-    overflow: hidden;
-    background: #fff;
-    border: 1px solid rgb(93 135 255 / 9%);
-    border-radius: 11px;
-    box-shadow: 0 3px 10px rgb(30 64 175 / 5%);
-  }
-
-  .wx-doctor-photo-wrap {
-    position: relative;
-    width: 100%;
-    height: 106px;
-    overflow: hidden;
-    background: #eef3ff;
-  }
-
-  .wx-doctor-photo {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  .wx-doctor-photo-fallback {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(145deg, #f0f5ff 0%, #e4ecff 100%);
-
-    span {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 44px;
-      height: 44px;
-      font-size: 18px;
-      font-weight: 700;
-      color: #fff;
-      background: linear-gradient(135deg, #5d87ff 0%, #4b74f5 100%);
-      border-radius: 50%;
-      box-shadow: 0 4px 10px rgb(93 135 255 / 26%);
-    }
-  }
-
-  .wx-duty-badge {
-    position: absolute;
-    top: 6px;
-    left: 6px;
-    display: inline-flex;
-    gap: 3px;
-    align-items: center;
-    padding: 2px 6px;
-    font-size: 9px;
-    font-weight: 600;
-    color: #fff;
-    border-radius: 999px;
-
-    &.is-on {
-      background: rgb(15 23 42 / 62%);
-    }
-
-    &.is-off {
-      background: rgb(15 23 42 / 44%);
-    }
-  }
-
-  .wx-duty-dot {
-    width: 5px;
-    height: 5px;
-    background: #34d399;
-    border-radius: 50%;
-  }
-
-  .wx-doctor-body {
-    padding: 8px;
-  }
-
-  .wx-doctor-top {
-    display: flex;
-    gap: 4px;
-    align-items: baseline;
-    justify-content: space-between;
-
-    strong {
-      overflow: hidden;
-      font-size: 12px;
-      font-weight: 700;
-      color: #1f2937;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-
-    span {
-      flex-shrink: 0;
-      font-size: 10px;
-      font-weight: 700;
-      color: #5d87ff;
-    }
-  }
-
-  .wx-doctor-meta {
-    display: flex;
-    gap: 4px;
-    align-items: center;
-    margin-top: 4px;
-
-    small {
-      overflow: hidden;
-      font-size: 9px;
-      color: #7987a1;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-  }
-
-  .wx-doctor-btn {
-    height: 24px;
-    margin-top: 7px;
-    font-size: 10px;
-    font-weight: 600;
-    line-height: 24px;
-    color: #5d87ff;
-    text-align: center;
-    background: #eef3ff;
-    border-radius: 6px;
   }
 </style>

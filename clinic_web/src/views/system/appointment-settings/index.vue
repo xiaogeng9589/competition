@@ -243,7 +243,7 @@
 
 <script setup lang="ts">
   import { computed, onMounted, reactive, ref, watch } from 'vue'
-  import { useRoute } from 'vue-router'
+  import { useRoute, useRouter } from 'vue-router'
   import { ElMessage } from 'element-plus'
   import { useWorkspaceStore } from '@/store/modules/workspace'
   import {
@@ -274,15 +274,22 @@
 
   const workspace = useWorkspaceStore()
   const route = useRoute()
+  const router = useRouter()
   const tabFromPath = (path: string) =>
-    path === '/system/consultation-settings' ? 'schedule' : 'rules'
+    path === '/system/consultation-settings' || route.query.section === 'schedule' ? 'schedule' : 'rules'
   const activeTab = ref(tabFromPath(route.path))
   watch(
-    () => route.path,
-    (path) => {
-      activeTab.value = tabFromPath(path)
+    () => [route.path, route.query.section],
+    () => {
+      activeTab.value = tabFromPath(route.path)
     }
   )
+
+  watch(activeTab, (tab) => {
+    if (!workspace.isClinicManager || route.path !== '/system/appointment-settings') return
+    if (tab === tabFromPath(route.path)) return
+    void router.replace({ path: route.path, query: { ...route.query, section: tab === 'schedule' ? 'schedule' : undefined } })
+  })
 
   const loading = ref(false)
   const loadError = ref(false)

@@ -3,23 +3,20 @@
 namespace App\Services;
 
 use App\Models\Clinic\ClinicInfo;
-use App\Models\Fee\FeeItem;
 use App\Models\Fee\RefundApply;
 use App\Models\Fee\SettlementRecord;
-use App\Models\Patient\ExecutionOrder;
 use App\Models\Patient\PatientInfo;
 use App\Models\Patient\PatientVisitRecord;
 use App\Models\Patient\PrescriptionOrder;
 use App\Models\Patient\RegisterRecord;
-use App\Services\Inventory\InventoryQueryService;
+use App\Services\Dashboard\WorkloadQuery;
 use Carbon\Carbon;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 class DashboardService
 {
     public function __construct(
-        private readonly InventoryQueryService $inventoryQueryService
+        private readonly WorkloadQuery $workload
     ) {}
 
     public function overview(object $user, int $clinicId, string $range = '7d'): array
@@ -34,16 +31,11 @@ class DashboardService
 
         $clinic = ClinicInfo::query()->find($clinicId);
 
-        // 1. 今日挂号与就诊 KPI
-        $todayRegisterRows = RegisterRecord::query()
-            ->where('clinic_id', $clinicId)
-            ->whereDate('visit_date', $todayStr)
-            ->where('status', '!=', 4)
-            ->get(['id', 'status']);
-
-        $todayRegisters = $todayRegisterRows->count();
-        $todayWaiting = $todayRegisterRows->whereIn('status', [1, 5])->count();
-        $todayVisited = $todayRegisterRows->whereIn('status', [2, 3])->count();
+        // 今日挂号与就诊 KPI
+        $registrations = $this->workload->registrations($clinicId, $todayStr);
+        $todayRegisters = $registrations['total'];
+        $todayWaiting = $registrations['waiting'];
+        $todayVisited = $registrations['visited'];
 
         $yesterdayRegisters = RegisterRecord::query()
             ->where('clinic_id', $clinicId)
@@ -51,7 +43,7 @@ class DashboardService
             ->where('status', '!=', 4)
             ->count();
 
-        // 2. 今日实收营收与待收费单
+        // 今日实收营收与待收费单
         $todayRevenue = round((float) SettlementRecord::query()
             ->where('clinic_id', $clinicId)
             ->where('status', 1)
@@ -64,58 +56,28 @@ class DashboardService
             ->whereBetween('pay_time', [$yesterdayStart, $yesterdayEnd])
             ->sum('actual_pay'), 2);
 
-        $unpaidFeeCount = FeeItem::query()
-            ->where('clinic_id', $clinicId)
-            ->where('status', FeeItem::STATUS_UNPAID)
-            ->where(function ($q) {
-                $q->whereNull('is_held')->orWhere('is_held', false);
-            })
-            ->count();
+        $workload = $this->workload->counts($user, $clinicId);
 
-        // 3. 药房待审方/发药 & 执行待办
-        $pendingPharmacyCount = PrescriptionOrder::query()
-            ->where('clinic_id', $clinicId)
-            ->whereIn('status', [
-                PrescriptionOrder::STATUS_PENDING,
-                PrescriptionOrder::STATUS_AUDITED,
-                PrescriptionOrder::STATUS_DISPENSING,
-                PrescriptionOrder::STATUS_READY,
-            ])
-            ->count();
-
-        $pendingExecutionCount = ExecutionOrder::countActivePending($clinicId);
-
-        // 4. 库存与效期预警（直接复用库存查询服务，确保与库存设置阈值口径一致）
-        $lowStockCount = 0;
-        $expiryAlertCount = 0;
-        try {
-            $inventoryDashboard = $this->inventoryQueryService->dashboard($user);
-            $lowStockCount = (int) ($inventoryDashboard['metrics']['low_stock_count'] ?? 0);
-            $expiryAlertCount = (int) ($inventoryDashboard['metrics']['expiry_alert_count'] ?? 0);
-        } catch (\Throwable) {
-            // 库存未初始化时兜底为 0
-        }
-
-        // 5. 接诊量柱状图（近 7 天）+ 患者概览指标
+        // 接诊量柱状图（近 7 天）+ 患者概览指标
         $visitChart = $this->buildVisitChart($clinicId);
 
-        // 6. 营收趋势折线图（7d / 30d / year）
+        // 营收趋势折线图（7d / 30d / year）
         $revenueChart = $this->buildRevenueChart($clinicId, $range);
 
-        // 7. 今日就诊队列（若今日暂无挂号则回退展示最近 6 条，保证页面始终有真实数据）
+        // 今日就诊队列（若今日暂无挂号则回退展示最近 6 条，保证页面始终有真实数据）
         $todayQueue = $this->buildTodayQueue($clinicId, $todayStr);
 
-        // 8. 诊所实时动态流水
+        // 诊所实时动态流水
         $recentActivities = $this->buildRecentActivities($clinicId);
 
-        // 9. 待处理事项与预警清单
+        // 待处理事项与预警清单
         $todos = $this->buildTodos(
             $todayWaiting,
-            $unpaidFeeCount,
-            $pendingPharmacyCount,
-            $pendingExecutionCount,
-            $lowStockCount,
-            $expiryAlertCount
+            $workload['unpaid_fee_count'],
+            $workload['pending_pharmacy_count'],
+            $workload['pending_execution_count'],
+            $workload['low_stock_count'],
+            $workload['expiry_alert_count'],
         );
 
         return [
@@ -127,12 +89,8 @@ class DashboardService
                 'today_visited' => $todayVisited,
                 'register_change_pct' => $this->calcChangePct($todayRegisters, $yesterdayRegisters),
                 'today_revenue' => $todayRevenue,
-                'unpaid_fee_count' => $unpaidFeeCount,
                 'revenue_change_pct' => $this->calcChangePct($todayRevenue, $yesterdayRevenue),
-                'pending_pharmacy_count' => $pendingPharmacyCount,
-                'pending_execution_count' => $pendingExecutionCount,
-                'low_stock_count' => $lowStockCount,
-                'expiry_alert_count' => $expiryAlertCount,
+                ...$workload,
             ],
             'visit_chart' => $visitChart,
             'revenue_chart' => $revenueChart,
@@ -149,45 +107,18 @@ class DashboardService
     {
         $todayStr = today()->toDateString();
 
-        // 1. 门诊：今日待就诊与过号复呼人数；挂号：今日及未来待就诊挂号/预约数
-        $todayWaiting = RegisterRecord::query()
-            ->where('clinic_id', $clinicId)
-            ->whereDate('visit_date', $todayStr)
-            ->whereIn('status', [1, 5])
-            ->count();
+        // 门诊：今日待就诊与过号复呼人数；挂号：今日及未来待就诊挂号/预约数
+        $registrations = $this->workload->registrations($clinicId, $todayStr);
+        $todayWaiting = $registrations['waiting'];
+        $upcomingRegisterWaiting = $todayWaiting + $this->workload->futureWaiting($clinicId, $todayStr);
 
-        $upcomingRegisterWaiting = RegisterRecord::query()
-            ->where('clinic_id', $clinicId)
-            ->whereDate('visit_date', '>=', $todayStr)
-            ->whereIn('status', [1, 5])
-            ->count();
-
-        // 2. 患者端留言与咨询已统一收口至右上角消息抽屉，左侧「患者」栏不再单独亮待回复角标
+        // 患者端留言与咨询已统一收口至右上角消息抽屉，左侧「患者」栏不再单独亮待回复角标
         $patientPending = 0;
 
-        // 3. 药房：待审方 + 待发药处方数（与药房工作台口径完全一致）
-        $pharmacyPending = PrescriptionOrder::query()
-            ->where('clinic_id', $clinicId)
-            ->whereIn('status', [
-                PrescriptionOrder::STATUS_PENDING,
-                PrescriptionOrder::STATUS_AUDITED,
-                PrescriptionOrder::STATUS_DISPENSING,
-                PrescriptionOrder::STATUS_READY,
-            ])
-            ->count();
-
-        // 4. 执行：仍在有效执行期内的未完成执行单数（今日开立 + 疗程期内跨日单）
-        $executionPending = ExecutionOrder::countActivePending($clinicId);
-
-        // 5. 收费：待收费项目 + 待审核退费申请
-        $unpaidFeeCount = FeeItem::query()
-            ->where('clinic_id', $clinicId)
-            ->where('status', FeeItem::STATUS_UNPAID)
-            ->where(function ($q) {
-                $q->whereNull('is_held')->orWhere('is_held', false);
-            })
-            ->count();
-
+        $workload = $this->workload->counts($user, $clinicId);
+        $pharmacyPending = $workload['pending_pharmacy_count'];
+        $executionPending = $workload['pending_execution_count'];
+        $unpaidFeeCount = $workload['unpaid_fee_count'];
         $pendingRefundCount = 0;
         if (Schema::hasTable('refund_applies')) {
             $pendingRefundCount = RefundApply::query()
@@ -197,15 +128,7 @@ class DashboardService
         }
         $financePending = $unpaidFeeCount + $pendingRefundCount;
 
-        // 6. 库存：低库存 + 近效期预警
-        $inventoryAlerts = 0;
-        try {
-            $inventoryDashboard = $this->inventoryQueryService->dashboard($user);
-            $inventoryAlerts = (int) ($inventoryDashboard['metrics']['low_stock_count'] ?? 0)
-                + (int) ($inventoryDashboard['metrics']['expiry_alert_count'] ?? 0);
-        } catch (\Throwable) {
-            $inventoryAlerts = 0;
-        }
+        $inventoryAlerts = $workload['low_stock_count'] + $workload['expiry_alert_count'];
 
         $total = $todayWaiting + $patientPending + $pharmacyPending + $executionPending + $financePending + $inventoryAlerts;
 
@@ -398,7 +321,7 @@ class DashboardService
                 return [
                     'id' => $row->id,
                     'patient_id' => $row->patient_id,
-                    'queue_no' => $row->queue_no ?: ('#' . $row->id),
+                    'queue_no' => $row->queue_no ?: ('#'.$row->id),
                     'patient_name' => $patient?->name ?? '未知患者',
                     'gender' => (int) ($patient?->gender ?? 0),
                     'age_label' => $ageLabel,
@@ -433,7 +356,7 @@ class DashboardService
             $ts = $reg->created_at ?? now();
             $isOnline = $reg->register_type === 'appointment';
             $events[] = [
-                'id' => 'reg-' . $reg->id,
+                'id' => 'reg-'.$reg->id,
                 'type' => $isOnline ? 'appointment' : 'register',
                 'actor' => $reg->patient?->name ?? '患者',
                 'action' => $isOnline ? '小程序预约挂号' : '完成现场挂号',
@@ -455,11 +378,11 @@ class DashboardService
         foreach ($settlements as $settle) {
             $ts = $settle->pay_time ?? $settle->created_at ?? now();
             $events[] = [
-                'id' => 'settle-' . $settle->id,
+                'id' => 'settle-'.$settle->id,
                 'type' => 'settlement',
                 'actor' => $settle->patient?->name ?? '患者',
                 'action' => '完成收费结算',
-                'target' => '¥' . number_format((float) $settle->actual_pay, 2),
+                'target' => '¥'.number_format((float) $settle->actual_pay, 2),
                 'time' => Carbon::parse($ts)->format('m-d H:i'),
                 'sort_at' => Carbon::parse($ts)->timestamp,
             ];
@@ -478,11 +401,11 @@ class DashboardService
             $ts = $rx->dispense_time ?? $rx->updated_at ?? now();
             $isDispensed = (int) $rx->status === PrescriptionOrder::STATUS_DISPENSED;
             $events[] = [
-                'id' => 'rx-' . $rx->id,
+                'id' => 'rx-'.$rx->id,
                 'type' => 'pharmacy',
                 'actor' => $isDispensed ? '药房' : ($rx->doctor?->real_name ?: '医生'),
                 'action' => $isDispensed ? '完成发药出库' : '开具新处方',
-                'target' => ($rx->patient?->name ?? '患者') . ' · ' . ($rx->no ?? ''),
+                'target' => ($rx->patient?->name ?? '患者').' · '.($rx->no ?? ''),
                 'time' => Carbon::parse($ts)->format('m-d H:i'),
                 'sort_at' => Carbon::parse($ts)->timestamp,
             ];

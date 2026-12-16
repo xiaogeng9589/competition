@@ -12,8 +12,10 @@ use App\Models\Patient\PatientInfo;
 use App\Models\Patient\RegisterRecord;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
@@ -69,10 +71,100 @@ class PatientPortalService
         }
 
         $clinic = $this->clinic();
-        $clinicId = (int) $clinic->id;
-        $phone = trim((string) $input['phone']);
-        $inputName = trim((string) ($input['name'] ?? ''));
 
+        return $this->completePhoneLogin(
+            (int) $clinic->id,
+            trim((string) $input['phone']),
+            trim((string) ($input['name'] ?? ''))
+        );
+    }
+
+    /**
+     * 微信小程序手机号一键登录（使用 wx button open-type="getPhoneNumber" 返回的动态 code 换取手机号）
+     */
+    public function wechatPhoneLogin(array $input): array
+    {
+        $code = trim((string) ($input['code'] ?? ''));
+        if ($code === '') {
+            throw ValidationException::withMessages(['code' => '未获取到微信手机号授权凭证']);
+        }
+
+        $clinic = $this->clinic();
+        $appId = trim((string) config('patient_portal.wechat_mini_app_id', ''));
+        $appSecret = trim((string) config('patient_portal.wechat_mini_app_secret', ''));
+
+        // 若尚未配置真实小程序 AppID/AppSecret，演示模式下允许平滑兜底到演示患者手机号以便比赛/模拟器联调
+        if ($appId === '' || $appSecret === '') {
+            if (config('patient_portal.demo_enabled')) {
+                $result = $this->completePhoneLogin((int) $clinic->id, '19900000901');
+                $result['phone'] = '19900000901';
+                $result['demo_fallback'] = true;
+
+                return $result;
+            }
+            throw ValidationException::withMessages([
+                'code' => '服务端尚未配置 WECHAT_MINI_APP_ID / WECHAT_MINI_APP_SECRET，暂无法解析微信手机号',
+            ]);
+        }
+
+        $accessToken = $this->fetchWechatAccessToken($appId, $appSecret);
+        try {
+            $resp = Http::timeout(15)->acceptJson()->post(
+                'https://api.weixin.qq.com/wxa/business/getuserphonenumber?access_token='.urlencode($accessToken),
+                ['code' => $code]
+            );
+        } catch (\Throwable $e) {
+            Log::warning('WeChat getuserphonenumber request failed', ['error' => $e->getMessage()]);
+            throw ValidationException::withMessages(['code' => '微信手机号服务连接失败，请稍后重试']);
+        }
+
+        $payload = $resp->json();
+        $errcode = (int) ($payload['errcode'] ?? -1);
+        $phone = trim((string) ($payload['phone_info']['purePhoneNumber'] ?? $payload['phone_info']['phoneNumber'] ?? ''));
+        if (! $resp->successful() || $errcode !== 0 || ! preg_match('/^1\d{10}$/', $phone)) {
+            Log::warning('WeChat getuserphonenumber failed', ['status' => $resp->status(), 'errcode' => $errcode, 'errmsg' => $payload['errmsg'] ?? '']);
+            throw ValidationException::withMessages(['code' => '微信手机号解析失败，请重试或改用其他手机号登录']);
+        }
+
+        $result = $this->completePhoneLogin((int) $clinic->id, $phone);
+        $result['phone'] = $phone;
+        $result['demo_fallback'] = false;
+
+        return $result;
+    }
+
+    private function fetchWechatAccessToken(string $appId, string $appSecret): string
+    {
+        $cacheKey = 'wechat_mini_access_token_'.md5($appId);
+        $cached = Cache::get($cacheKey);
+        if (is_string($cached) && $cached !== '') {
+            return $cached;
+        }
+
+        try {
+            $resp = Http::timeout(15)->acceptJson()->get('https://api.weixin.qq.com/cgi-bin/token', [
+                'grant_type' => 'client_credential',
+                'appid' => $appId,
+                'secret' => $appSecret,
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('WeChat access_token request failed', ['error' => $e->getMessage()]);
+            throw ValidationException::withMessages(['code' => '微信服务连接失败，请稍后重试']);
+        }
+
+        $token = (string) ($resp->json('access_token') ?? '');
+        $expiresIn = max(120, (int) ($resp->json('expires_in') ?? 7200) - 300);
+        if (! $resp->successful() || $token === '') {
+            throw ValidationException::withMessages(['code' => '微信凭据获取失败，请检查小程序 AppID 与 AppSecret 配置']);
+        }
+
+        Cache::put($cacheKey, $token, $expiresIn);
+
+        return $token;
+    }
+
+    private function completePhoneLogin(int $clinicId, string $phone, string $inputName = ''): array
+    {
         return DB::transaction(function () use ($clinicId, $phone, $inputName) {
             $patient = DB::table('patient_infos')
                 ->where('clinic_id', $clinicId)

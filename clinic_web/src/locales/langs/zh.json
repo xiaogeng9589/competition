@@ -353,7 +353,7 @@
       "inventorySettings": "库存设置",
       "printingSettings": "打印设置",
       "serviceItems": "诊疗项目设置",
-      "departmentSettings": "科室设置",
+      "departmentSettings": "科室管理",
       "dataPermissions": "权限设置",
       "commercial": "产品服务设置",
       "menu": "菜单设置",
@@ -414,6 +414,8 @@
       "dateRange": {
         "label": "日期范围：",
         "today": "今天",
+        "all": "全部",
+        "pickDate": "选日期",
         "days3": "近3天",
         "days7": "近7天",
         "days30": "近30天"

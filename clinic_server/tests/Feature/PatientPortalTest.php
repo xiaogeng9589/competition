@@ -415,3 +415,68 @@ it('exposes ordered clinic photos and doctor avatars for miniprogram display', f
         ->assertJsonPath('data.doctors.0.avatar', '/storage/avatars/11/doc.jpg')
         ->assertJsonPath('data.doctors.0.on_duty_today', true);
 });
+
+test('doctor and AI share the consultation account but keep distinct message sources', function () {
+    setupRegisterTables();
+    (require database_path('migrations/2026_12_05_000001_create_patient_ai_doctor_tables.php'))->up();
+    (require database_path('migrations/2026_12_14_190100_add_reply_account_to_patient_ai_messages.php'))->up();
+    $service = app(\App\Services\PatientAiDoctorService::class);
+    $account = DB::table('patient_portal_accounts')->find(1);
+    $doctor = DB::table('users')->find(20);
+    $session = $service->getOrCreatePatientSession($account);
+    $detail = $service->staffReply(1, $doctor, $session['session']['id'], '已收到消息');
+    $messages = $service->getOrCreatePatientSession($account)['messages'];
+
+    expect(array_column($messages, 'sender_type'))->toBe(['ai', 'staff'])
+        ->and(array_column($messages, 'sender_name'))->toBe(['林医生', '林医生'])
+        ->and($detail['messages'])->toBe($messages)
+        ->and(DB::table('patient_portal_ai_messages')->orderBy('id')->pluck('reply_account_id')->all())->toBe([20, 20])
+        ->and($messages[0])->not->toHaveKey('reply_account_id');
+
+    DB::table('patient_portal_ai_messages')->where('sender_type', 'ai')->update([
+        'reply_account_id' => null, 'sender_name' => '林医生的 AI 助手',
+    ]);
+    $legacy = $service->getOrCreatePatientSession($account)['messages'][0];
+    expect($legacy['sender_name'])->toBe('林医生')->and($legacy['sender_type'])->toBe('ai');
+});
+
+test('only the clinic doctor heartbeat pauses automatic replies and explicit handoffs stay pending', function () {
+    setupRegisterTables();
+    (require database_path('migrations/2026_12_05_000001_create_patient_ai_doctor_tables.php'))->up();
+    (require database_path('migrations/2026_12_14_190100_add_reply_account_to_patient_ai_messages.php'))->up();
+    Schema::table('clinic_infos', function (Blueprint $table) {
+        foreach (['scope', 'hours', 'phone'] as $key) {
+            $table->string($key)->nullable();
+        }
+    });
+    config(['services.baichuan.api_key' => '']);
+    $service = app(\App\Services\PatientAiDoctorService::class);
+    $account = DB::table('patient_portal_accounts')->find(1);
+    $service->markOnline(1, 20);
+    $online = $service->sendPatientMessage($account, '请问几点开门');
+    expect(array_column($online['messages'], 'sender_type'))->toBe(['patient'])
+        ->and($online['session']['status'])->toBe('human_active');
+    $service->staffReply(1, DB::table('users')->find(20), $online['session']['id'], '已收到');
+    $this->travel(31)->seconds();
+    $service->markOnline(2, 20);
+    $service->markOnline(1, 21);
+    $offline = $service->sendPatientMessage($account, '请问几点开门');
+    expect(array_column($offline['messages'], 'sender_type'))->toBe(['patient', 'staff', 'patient', 'ai'])
+        ->and($offline['session']['status'])->toBe('ai');
+    $service->markOnline(1, 20);
+    $back = $service->sendPatientMessage($account, '您好');
+    expect(array_column($back['messages'], 'sender_type'))->toBe(['patient', 'staff', 'patient', 'ai', 'patient']);
+    $this->travel(31)->seconds();
+    $service->requestManualHandoff($account);
+    $pending = $service->sendPatientMessage($account, '请医生回复');
+    expect($pending['session']['status'])->toBe('handoff_pending')
+        ->and(collect($pending['messages'])->last()['sender_type'])->toBe('patient');
+
+    $risk = $service->sendPatientMessage($account, '胸痛');
+    expect($risk['session']['red_card_flag'])->toBeTrue()
+        ->and($risk['session']['status'])->toBe('handoff_pending');
+    $service->staffReply(1, DB::table('users')->find(20), $online['session']['id'], '已收到');
+    $answered = $service->getOrCreatePatientSession($account);
+    expect($answered['session']['status'])->toBe('human_active')
+        ->and(collect($answered['messages'])->contains('is_red_card', true))->toBeTrue();
+});

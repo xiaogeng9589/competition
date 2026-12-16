@@ -23,6 +23,8 @@
 
   defineOptions({ name: 'ClinicSettings' })
 
+  const ClinicOperations = defineAsyncComponent(() => import('./ClinicOperations.vue'))
+  const ClinicTeam = defineAsyncComponent(() => import('./ClinicTeam.vue'))
   const AppointmentSettings = defineAsyncComponent(
     () => import('@/views/system/appointment-settings/index.vue')
   )
@@ -39,6 +41,8 @@
 
   type Section =
     | 'clinic'
+    | 'team'
+    | 'operations'
     | 'serviceItems'
     | 'appointment'
     | 'registration'
@@ -53,6 +57,7 @@
   const route = useRoute()
   const router = useRouter()
   const workspace = useWorkspaceStore()
+  const isOwner = computed(() => workspace.type === 'clinic' && workspace.role?.code === 'DOCTOR_ADMIN')
   const sectionFromRoute = (): Section => {
     if (
       route.path === '/system/appointment-settings' ||
@@ -68,6 +73,8 @@
     if (route.path === '/system/log') return 'log'
     if (route.path === '/system/commercial') return 'commercial'
     const section = route.query.section
+    if (isOwner.value && section === 'team') return 'team'
+    if (workspace.isClinicManager && section === 'operations') return 'operations'
     return section === 'profile' || section === 'pharmacy' ? section : 'clinic'
   }
   const activeSection = ref<Section>(sectionFromRoute())
@@ -108,29 +115,20 @@
   )
 
   function selectSection(section: Section) {
-    const path =
-      section === 'appointment'
-        ? '/system/appointment-settings'
-        : section === 'serviceItems'
-          ? '/system/service-items'
-          : section === 'registration'
-            ? '/system/fee-settings'
-            : section === 'inventory'
-              ? '/system/inventory-settings'
-              : section === 'printing'
-                ? '/system/printing-settings'
-                : section === 'department'
-                  ? '/system/department-settings'
-                  : section === 'role'
-                    ? '/system/role'
-                    : section === 'log'
-                      ? '/system/log'
-                      : section === 'commercial'
-                        ? '/system/commercial'
-                        : '/system/clinic-settings'
+    const paths: Partial<Record<Section, string>> = {
+      appointment: '/system/appointment-settings',
+      serviceItems: '/system/service-items',
+      registration: '/system/fee-settings',
+      inventory: '/system/inventory-settings',
+      printing: '/system/printing-settings',
+      department: '/system/department-settings',
+      role: '/system/role',
+      log: '/system/log',
+      commercial: '/system/commercial'
+    }
     void router.push({
-      path,
-      query: section === 'profile' || section === 'pharmacy' ? { section } : {}
+      path: paths[section] || '/system/clinic-settings',
+      query: ['team', 'operations', 'profile', 'pharmacy'].includes(section) ? { section } : {}
     })
   }
 
@@ -430,6 +428,31 @@
           <ArtSvgIcon icon="ri:hospital-line" />诊所设置
         </button>
         <button
+          v-if="(workspace.isClinicManager || workspace.type === 'organization') && workspace.permissions.includes('DEPARTMENT_MANAGE')"
+          type="button"
+          :class="{ active: activeSection === 'department' }"
+          @click="selectSection('department')"
+        >
+          <ArtSvgIcon icon="ri:building-line" />科室管理
+        </button>
+        <button
+          v-if="isOwner"
+          type="button"
+          :class="{ active: activeSection === 'team' }"
+          @click="selectSection('team')"
+        >
+          <ArtSvgIcon icon="ri:team-line" />人员与权限
+        </button>
+        <button
+          v-if="workspace.isClinicManager"
+          type="button"
+          :class="{ active: activeSection === 'appointment' && route.query.section === 'schedule' }"
+          @click="router.push('/system/appointment-settings?section=schedule')"
+        >
+          <ArtSvgIcon icon="ri:calendar-schedule-line" />问诊排班
+        </button>
+        <div v-if="workspace.isClinicManager" class="nav-divider" aria-hidden="true"></div>
+        <button
           type="button"
           :class="{ active: activeSection === 'serviceItems' }"
           @click="selectSection('serviceItems')"
@@ -440,7 +463,7 @@
           type="button"
           :class="{
             active:
-              activeSection === 'appointment' && route.path !== '/system/consultation-settings'
+              activeSection === 'appointment' && (!workspace.isClinicManager || route.query.section !== 'schedule') && route.path !== '/system/consultation-settings'
           }"
           @click="selectSection('appointment')"
         >
@@ -474,15 +497,15 @@
         >
           <ArtSvgIcon icon="ri:printer-line" />打印设置
         </button>
+        <button
+          v-if="workspace.isClinicManager"
+          type="button"
+          :class="{ active: activeSection === 'operations' }"
+          @click="selectSection('operations')"
+        >
+          <ArtSvgIcon icon="ri:history-line" />操作记录
+        </button>
         <template v-if="workspace.type === 'organization'">
-          <div class="nav-divider" aria-hidden="true"></div>
-          <button
-            v-if="workspace.permissions.includes('DEPARTMENT_MANAGE')"
-            type="button"
-            :class="{ active: activeSection === 'department' }"
-            @click="selectSection('department')"
-            ><ArtSvgIcon icon="ri:building-line" />科室设置</button
-          >
           <button
             v-if="workspace.permissions.includes('EMPLOYEE_SCHEDULE')"
             type="button"
@@ -542,7 +565,9 @@
         }"
         view-style="display: block"
       >
-        <UserCenter v-if="activeSection === 'profile'" embedded />
+        <ClinicTeam v-if="activeSection === 'team' && isOwner" />
+        <ClinicOperations v-else-if="activeSection === 'operations' && workspace.isClinicManager" />
+        <UserCenter v-else-if="activeSection === 'profile'" embedded />
         <AppointmentSettings v-else-if="activeSection === 'appointment'" />
         <FeeSettings v-else-if="activeSection === 'registration'" />
         <ServiceItems v-else-if="activeSection === 'serviceItems'" />
@@ -1293,6 +1318,13 @@
     :deep(> .el-scrollbar__wrap > .el-scrollbar__view) {
       height: 100%;
     }
+  }
+
+  .embedded-content :deep(.department-page) {
+    height: 100%;
+    min-height: 0;
+    padding-bottom: 10px;
+    box-sizing: border-box;
   }
 
   /* 通用设置主体壳层（与预约设置视觉语言统一） */

@@ -272,6 +272,10 @@ class FeeController extends Controller
                 [FeeItem::STATUS_PAID, FeeItem::STATUS_REFUNDED]
             )
             ->selectRaw('MAX(created_at) as latest_time')
+            ->selectRaw(
+                'MAX(CASE WHEN status IN (?, ?) THEN COALESCE(paid_at, updated_at, created_at) ELSE NULL END) as latest_paid_time',
+                [FeeItem::STATUS_PAID, FeeItem::STATUS_REFUNDED]
+            )
             ->selectRaw('MIN(status) as min_status')
             ->selectRaw('MAX(CASE WHEN status IN (1, 3) AND is_held = 1 THEN 1 ELSE 0 END) as has_held')
             ->selectRaw('MAX(CASE WHEN status IN (2, 4) THEN 1 ELSE 0 END) as has_history')
@@ -392,7 +396,9 @@ class FeeController extends Controller
 
             $unpaidAmount = (float) ($feeData->total_amount ?? 0);
             $paidAmount = (float) ($feeData->paid_amount ?? 0);
-            $latestTime = $feeData->latest_time ?? $registerData->latest_time ?? null;
+            $latestTime = $tab === 'history'
+                ? ($feeData->latest_paid_time ?? $feeData->latest_time ?? $registerData->latest_time ?? null)
+                : ($feeData->latest_time ?? $registerData->latest_time ?? null);
 
             $hasUnpaid = $patientFeeStatus[$patientId]['has_unpaid'] ?? false;
             $hasArrears = $patientFeeStatus[$patientId]['has_arrears'] ?? false;

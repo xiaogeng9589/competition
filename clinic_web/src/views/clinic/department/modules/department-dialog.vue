@@ -8,7 +8,11 @@
   >
     <ElScrollbar class="app-dialog-scroll" max-height="calc(85dvh - 160px)"
       ><ElForm ref="formRef" :model="formData" :rules="rules" label-width="80px">
-        <ElFormItem :label="t('clinic.department.clinic')" prop="clinic_id">
+        <ElFormItem
+          v-if="workspace.type !== 'clinic'"
+          :label="t('clinic.department.clinic')"
+          prop="clinic_id"
+        >
           <ElSelect
             v-model="formData.clinic_id"
             :placeholder="t('clinic.department.selectClinic')"
@@ -45,6 +49,7 @@
 </template>
 
 <script setup lang="ts">
+  import { useWorkspaceStore } from '@/store/modules/workspace'
   import { ref, computed, reactive, watch, nextTick } from 'vue'
   import { ElMessage } from 'element-plus'
   import type { FormInstance, FormRules } from 'element-plus'
@@ -66,6 +71,7 @@
   const emit = defineEmits<Emits>()
   const { t } = useI18n()
 
+  const workspace = useWorkspaceStore()
   const clinicList = ref<Array<{ id: number; name: string }>>([])
 
   const dialogVisible = computed({
@@ -103,10 +109,15 @@
     () => [props.visible, props.type, props.departmentData],
     ([visible]) => {
       if (visible) {
-        getClinicList()
+        if (workspace.type !== 'clinic') void getClinicList()
         const isEdit = props.type === 'edit' && props.departmentData
         Object.assign(formData, {
-          clinic_id: isEdit ? props.departmentData?.clinic_id : undefined,
+          clinic_id:
+            workspace.type === 'clinic'
+              ? workspace.current?.clinic_id
+              : isEdit
+                ? props.departmentData?.clinic_id
+                : undefined,
           name: isEdit ? props.departmentData?.name || '' : '',
           description: isEdit ? props.departmentData?.description || '' : '',
           sort: isEdit ? props.departmentData?.sort || 0 : 0

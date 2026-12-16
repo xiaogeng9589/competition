@@ -35,7 +35,10 @@
               :disabled="handoffStore.listLoading"
               @click="handoffStore.refreshList(false)"
             >
-              <ArtSvgIcon icon="ri:refresh-line" :class="{ 'is-spinning': handoffStore.listLoading }" />
+              <ArtSvgIcon
+                icon="ri:refresh-line"
+                :class="{ 'is-spinning': handoffStore.listLoading }"
+              />
             </button>
             <span class="capsule-divider" aria-hidden="true" />
             <button
@@ -48,18 +51,6 @@
               <ArtSvgIcon icon="ri:close-line" />
             </button>
           </div>
-        </div>
-        <div class="filter-pills">
-          <button
-            v-for="tab in filterTabs"
-            :key="tab.value"
-            type="button"
-            class="filter-pill"
-            :class="{ 'is-active': statusFilter === tab.value }"
-            @click="statusFilter = tab.value"
-          >
-            {{ tab.label }}<span v-if="tab.count > 0"> {{ tab.count }}</span>
-          </button>
         </div>
       </div>
 
@@ -112,9 +103,10 @@
     </section>
 
     <!-- 右板块：分离弹出的独立对话卡片 -->
-    <Transition name="chat-card-pop">
+    <Transition name="chat-card-pop" :css="wide">
       <section
         v-if="isChatOpen"
+        v-show="!showRecord || wide"
         class="floating-panel detached-chat-card"
         aria-label="患者对话窗口"
       >
@@ -142,28 +134,17 @@
             </div>
           </div>
 
-          <div class="chat-header-actions">
-            <ElButton
-              v-if="
-                handoffStore.activeDetail &&
-                (handoffStore.activeDetail.session.status === 'handoff_pending' ||
-                  handoffStore.activeDetail.session.status === 'human_active')
-              "
-              size="small"
-              plain
-              @click="handleResolve"
-            >
-              交回 AI
-            </ElButton>
-            <ElButton
-              :icon="Close"
-              circle
-              size="small"
-              text
-              title="收起对话窗口"
-              @click="closeChatPanel"
-            />
-          </div>
+          <button
+            type="button"
+            class="chat-more"
+            :disabled="!handoffStore.activeDetail"
+            :aria-expanded="showRecord"
+            :aria-label="showRecord ? '收起患者信息与病历' : '查看患者信息与病历'"
+            :title="showRecord ? '收起患者信息与病历' : '查看患者信息与病历'"
+            @click="recordOpen = !showRecord"
+          >
+            <ElIcon :size="21"><MoreFilled /></ElIcon>
+          </button>
         </header>
 
         <!-- 仅在真正红牌急症时显示一行紧凑红条 -->
@@ -192,16 +173,10 @@
 
               <div v-else class="msg-row" :class="`from-${msg.sender_type}`">
                 <div class="msg-avatar" :class="`is-${msg.sender_type}`">
-                  <img
-                    v-if="msg.sender_type === 'ai'"
-                    :src="baichuanLogo"
-                    alt="AI 助手"
-                    class="msg-avatar-ai"
-                  />
                   <ElAvatar
-                    v-else-if="msg.sender_type === 'staff'"
+                    v-if="msg.sender_type === 'staff' || msg.sender_type === 'ai'"
                     :size="34"
-                    :src="staffAvatarUrl"
+                    :src="msg.sender_avatar"
                     class="msg-avatar-staff"
                   >
                     {{ senderInitial(msg) }}
@@ -218,6 +193,7 @@
                 <div class="msg-content-col">
                   <div class="msg-sender-row">
                     <span>{{ senderName(msg) }}</span>
+                    <span v-if="msg.sender_type === 'ai'" class="ai-reply-tag">AI 回复</span>
                     <small>{{ formatTime(msg.created_at) }}</small>
                   </div>
                   <div class="msg-bubble" :class="{ 'is-red-card': msg.is_red_card }">
@@ -238,7 +214,9 @@
               @click="applyAiDraft"
             >
               <ArtSvgIcon icon="ri:sparkling-2-line" />
-              <span>{{ draftGenerating ? '百川 Plus 正在帮写…' : 'AI 帮我写回复（百川 Plus）' }}</span>
+              <span>{{
+                draftGenerating ? '百川 Plus 正在帮写…' : 'AI 帮我写回复（百川 Plus）'
+              }}</span>
             </button>
             <span class="composer-hint">
               {{
@@ -271,32 +249,54 @@
         </div>
       </section>
     </Transition>
+    <aside
+      v-if="wide && isChatOpen && recordOpen !== false && !handoffStore.activeDetail"
+      class="floating-panel record-card record-placeholder"
+    >
+      <ElSkeleton v-if="handoffStore.detailLoading" animated :rows="6" />
+      <ElEmpty v-else description="患者信息加载失败">
+        <ElButton @click="handoffStore.loadDetail(handoffStore.activeSessionId!)">重试</ElButton>
+      </ElEmpty>
+    </aside>
+    <PatientRecordPanel
+      v-if="showRecord && handoffStore.activeDetail"
+      :key="handoffStore.activeDetail.session.id"
+      :session="handoffStore.activeDetail.session"
+      class="floating-panel record-card"
+      @close="recordOpen = false"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
   import { computed, nextTick, ref, watch } from 'vue'
   import { ElMessage, type ScrollbarInstance } from 'element-plus'
-  import { Close, Search } from '@element-plus/icons-vue'
+  import { MoreFilled, Search } from '@element-plus/icons-vue'
   import { usePatientHandoffStore } from '@/store/modules/patientHandoff'
-  import { useUserStore } from '@/store/modules/user'
-  import baichuanLogo from '@/assets/images/baichuan-logo.png'
   import {
     generateAiHandoffDraft,
     type AiHandoffMessage,
     type AiHandoffSessionItem
   } from '@/api/ai-handoff'
 
+  import PatientRecordPanel from './PatientRecordPanel.vue'
+
   defineProps<{ isCompact?: boolean }>()
+  const { width } = useWindowSize()
+  const wide = computed(() => width.value >= 1240)
+  const recordOpen = ref<boolean>()
+  const showRecord = computed(() =>
+    Boolean(handoffStore.activeDetail && (recordOpen.value ?? wide.value))
+  )
+  watch(wide, () => {
+    recordOpen.value = undefined
+  })
   const emit = defineEmits<{ close: [] }>()
 
   const handoffStore = usePatientHandoffStore()
-  const userStore = useUserStore()
   const msgScrollRef = ref<ScrollbarInstance>()
-  const staffAvatarUrl = computed(() => userStore.info?.avatar || '')
   const draft = ref('')
   const keyword = ref('')
-  const statusFilter = ref<'all' | 'pending' | 'ai'>('all')
   const draftGenerating = ref(false)
   const formatStatusBarTime = () => {
     const now = new Date()
@@ -317,38 +317,12 @@
       '患者对话'
   )
 
-  const filterTabs = computed(() => {
-    const list = handoffStore.sessions
-    return [
-      { label: '全部', value: 'all' as const, count: list.length },
-      {
-        label: '待回复',
-        value: 'pending' as const,
-        count: list.filter((s) => s.status === 'handoff_pending' || s.unread_by_staff > 0).length
-      },
-      {
-        label: 'AI代答',
-        value: 'ai' as const,
-        count: list.filter((s) => s.status === 'ai').length
-      }
-    ]
-  })
-
   const filteredSessions = computed(() => {
     const q = keyword.value.trim().toLowerCase()
     return handoffStore.sessions.filter((item) => {
-      if (
-        statusFilter.value === 'pending' &&
-        item.status !== 'handoff_pending' &&
-        item.unread_by_staff <= 0
-      ) {
-        return false
-      }
-      if (statusFilter.value === 'ai' && item.status !== 'ai') return false
       if (!q) return true
       return (
-        item.patient_name.toLowerCase().includes(q) ||
-        item.patient_phone.toLowerCase().includes(q)
+        item.patient_name.toLowerCase().includes(q) || item.patient_phone.toLowerCase().includes(q)
       )
     })
   })
@@ -371,11 +345,13 @@
     draftGenerating.value = true
     try {
       const res = await generateAiHandoffDraft(sid)
+      if (handoffStore.activeSessionId !== sid) return
       if (res?.draft) {
         draft.value = res.draft
         ElMessage.success(res.fallback ? '已填入回复建议' : '已由百川 M3 Plus 生成回复草稿')
       }
     } catch {
+      if (handoffStore.activeSessionId !== sid) return
       const local = handoffStore.activeDetail?.ai_suggestions?.[0]?.text
       if (local) draft.value = local
     } finally {
@@ -399,18 +375,14 @@
 
   function senderName(msg: AiHandoffMessage) {
     if (msg.sender_type === 'patient') return msg.sender_name || '患者'
-    if (msg.sender_type === 'staff') return msg.sender_name || '医生'
-    return 'AI 助手'
+    return msg.sender_name?.replace(/的\s*AI\s*助手$/, '') || '医生'
   }
 
   function senderInitial(msg: AiHandoffMessage) {
     if (msg.sender_type === 'patient') {
       return (msg.sender_name || activePatientName.value || '患').slice(0, 1)
     }
-    if (msg.sender_type === 'staff') {
-      return (msg.sender_name || userStore.info?.real_name || '医').slice(0, 1)
-    }
-    return 'AI'
+    return senderName(msg).slice(0, 1)
   }
 
   function formatTime(val: string) {
@@ -434,6 +406,7 @@
   }
 
   function closeChatPanel() {
+    recordOpen.value = undefined
     draft.value = ''
     handoffStore.clearActive()
   }
@@ -444,20 +417,9 @@
     if (!sid || !content || handoffStore.sending) return
     try {
       await handoffStore.sendReply(sid, content)
+      if (handoffStore.activeSessionId !== sid) return
       draft.value = ''
       ElMessage.success('已发送给患者')
-      scrollToBottom()
-    } catch {
-      // 统一提示
-    }
-  }
-
-  async function handleResolve() {
-    const sid = handoffStore.activeSessionId
-    if (!sid || handoffStore.sending) return
-    try {
-      await handoffStore.resolveSession(sid)
-      ElMessage.success('已交回 AI 助手')
       scrollToBottom()
     } catch {
       // 统一提示
@@ -479,6 +441,27 @@
     height: min(680px, 84vh);
     max-width: 100%;
     color: var(--el-text-color-primary);
+  }
+
+  .record-placeholder {
+    padding: 20px;
+  }
+
+  .record-card {
+    width: clamp(310px, calc(100vw - 1000px), 370px);
+    min-width: 0;
+  }
+
+  @media (width < 1240px) {
+    .record-card {
+      width: min(560px, calc(94vw - 380px));
+    }
+  }
+
+  @media (width <= 860px) {
+    .record-card {
+      width: 100%;
+    }
   }
 
   .floating-panel {
@@ -614,33 +597,6 @@
     }
   }
 
-  .filter-pills {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 3px;
-    padding: 3px;
-    background: var(--el-fill-color);
-    border-radius: 10px;
-  }
-
-  .filter-pill {
-    padding: 5px 0;
-    font-size: 12px;
-    color: var(--el-text-color-secondary);
-    cursor: pointer;
-    background: transparent;
-    border: 0;
-    border-radius: 8px;
-    transition: all 0.15s ease;
-
-    &.is-active {
-      font-weight: 600;
-      color: var(--el-color-primary);
-      background: var(--el-bg-color);
-      box-shadow: 0 1px 3px rgb(15 23 42 / 8%);
-    }
-  }
-
   .phone-home-indicator {
     display: flex;
     flex-shrink: 0;
@@ -661,7 +617,7 @@
   }
 
   .session-list-inner {
-    padding: 6px 8px 10px;
+    padding: 6px 12px 12px 8px;
   }
 
   .session-row {
@@ -869,11 +825,25 @@
     white-space: nowrap;
   }
 
-  .chat-header-actions {
-    display: flex;
+  .chat-more {
     flex-shrink: 0;
-    gap: 6px;
-    align-items: center;
+    display: grid;
+    width: 34px;
+    height: 34px;
+    padding: 0;
+    place-items: center;
+    color: var(--el-text-color-regular);
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: 50%;
+
+    &:hover,
+    &:focus-visible,
+    &[aria-expanded='true'] {
+      color: var(--el-color-primary);
+      background: var(--el-color-primary-light-9);
+    }
   }
 
   .urgent-strip {
@@ -919,11 +889,11 @@
     align-items: flex-start;
     max-width: 88%;
 
-    &.from-patient,
-    &.from-ai {
+    &.from-patient {
       align-self: flex-start;
     }
 
+    &.from-ai,
     &.from-staff {
       flex-direction: row-reverse;
       align-self: flex-end;
@@ -940,19 +910,15 @@
     margin-top: 2px;
     overflow: hidden;
     border-radius: 50%;
-
-    &.is-ai {
-      padding: 4px;
-      background: var(--el-bg-color);
-      border: 1px solid var(--el-border-color-lighter);
-      box-shadow: 0 2px 6px rgb(15 23 42 / 6%);
-    }
   }
 
-  .msg-avatar-ai {
-    width: 100%;
-    height: 100%;
-    object-fit: contain;
+  .ai-reply-tag {
+    flex-shrink: 0;
+    padding: 1px 6px;
+    font-weight: 600;
+    color: var(--el-color-primary);
+    background: var(--el-color-primary-light-9);
+    border-radius: 5px;
   }
 
   .msg-avatar-patient {
@@ -985,6 +951,7 @@
     gap: 4px;
     min-width: 0;
 
+    .from-ai &,
     .from-staff & {
       align-items: flex-end;
     }
@@ -992,6 +959,8 @@
 
   .msg-sender-row {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 6px;
     align-items: center;
     font-size: 11px;
@@ -999,6 +968,7 @@
   }
 
   .msg-bubble {
+    overflow-wrap: anywhere;
     padding: 10px 14px;
     font-size: 13px;
     line-height: 1.6;

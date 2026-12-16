@@ -9,6 +9,7 @@ Route::prefix('patient-portal')->middleware('throttle:60,1')->group(function () 
     Route::get('slots', [Portal::class, 'slots']);
     Route::post('login', [Portal::class, 'login'])->middleware('throttle:patient-login');
     Route::post('phone-login', [Portal::class, 'phoneLogin'])->middleware('throttle:patient-login');
+    Route::post('wechat-phone-login', [Portal::class, 'wechatPhoneLogin'])->middleware('throttle:patient-login');
     Route::get('me', [Portal::class, 'me']);
     Route::put('profile', [Portal::class, 'updateProfile']);
     Route::post('logout', [Portal::class, 'logout']);
@@ -20,7 +21,6 @@ Route::prefix('patient-portal')->middleware('throttle:60,1')->group(function () 
     Route::get('ai-doctor/session', [Portal::class, 'aiDoctorSession']);
     Route::post('ai-doctor/messages', [Portal::class, 'aiDoctorSend']);
     Route::post('ai-doctor/handoff', [Portal::class, 'aiDoctorHandoff']);
-    Route::post('ai-doctor/resume-ai', [Portal::class, 'aiDoctorResume']);
 });
 
 Route::prefix('patient-portal-inbox')->middleware(['auth:sanctum', 'workspace:clinic'])->group(function () {
@@ -30,6 +30,5 @@ Route::prefix('patient-portal-inbox')->middleware(['auth:sanctum', 'workspace:cl
     Route::get('ai-handoffs', [Portal::class, 'aiHandoffList']);
     Route::get('ai-handoffs/{sessionId}', [Portal::class, 'aiHandoffDetail'])->whereNumber('sessionId');
     Route::post('ai-handoffs/{sessionId}/reply', [Portal::class, 'aiHandoffReply'])->whereNumber('sessionId');
-    Route::post('ai-handoffs/{sessionId}/resolve', [Portal::class, 'aiHandoffResolve'])->whereNumber('sessionId');
     Route::post('ai-handoffs/{sessionId}/ai-draft', [Portal::class, 'aiHandoffDraft'])->whereNumber('sessionId');
 });

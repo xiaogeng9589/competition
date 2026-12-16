@@ -33,7 +33,7 @@ Route::middleware(['auth:sanctum'])->group(function () {
         Route::get('/drug-stock-alerts', [ReportController::class, 'getDrugStockAlertReport']);
         Route::get('/patient-growth', [ReportController::class, 'getPatientGrowthReport']);
         Route::get('/patient-disease-distribution', [ReportController::class, 'getPatientDiseaseDistributionReport']);
-        Route::get('/revenue', [ReportController::class, 'getRevenueReport']);
+        Route::get('/revenue', [ReportController::class, 'getRevenueReport'])->middleware('permission:REPORT_REVENUE');
         Route::get('/clinic-comparison', [ReportController::class, 'getClinicComparisonReport']);
         Route::get('/doctor-visit', [ReportController::class, 'getDoctorVisitReport']);
         Route::get('/department-visit', [ReportController::class, 'getDepartmentVisitReport']);

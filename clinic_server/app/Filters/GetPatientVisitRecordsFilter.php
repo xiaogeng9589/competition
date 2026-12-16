@@ -7,6 +7,11 @@ class GetPatientVisitRecordsFilter extends QueryFilter
     /**
      * 按状态筛选
      */
+    public function registerId($value)
+    {
+        return $this->builder->where('register_id', $value);
+    }
+
     public function status($value)
     {
         return $this->builder->where('status', $value);

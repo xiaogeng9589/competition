@@ -1210,9 +1210,6 @@
       const res: any = await fetchGetPatientVisitRecords(patientId, { scope: 'current' })
       if (patientId !== companionPatient.value?.id) return
       visitHistoryList.value = res?.list || res || []
-      if (dialogType.value !== 'view' && patientId === formData.patient_id) {
-        formData.visit_kind = visitHistoryList.value.length ? '复诊' : '初诊'
-      }
     } catch (error) {
       if (patientId !== companionPatient.value?.id) return
       console.error('加载就诊历史失败:', error)

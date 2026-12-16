@@ -17,6 +17,7 @@ Page({
     avatarChar: "?",
     genderText: "未填写",
     ageText: "未填写",
+    ageShortText: "未填写",
     allergyPositive: false,
     registerCount: 0,
   },
@@ -40,12 +41,19 @@ Page({
         } else if (p.birth_date) {
           ageText = p.birth_date;
         }
+        let ageShortText = "未填写";
+        if (typeof p.age === "number" && p.age >= 0) {
+          ageShortText = `${p.age} 岁`;
+        } else if (p.birth_date) {
+          ageShortText = p.birth_date;
+        }
         this.setData({
           profile: p,
           avatarChar: name ? name.slice(-1) : "患",
           maskedPhone: maskPhone(p.phone),
           genderText: p.gender === 2 ? "女" : p.gender === 1 ? "男" : "未填写",
           ageText,
+          ageShortText,
           allergyPositive: isPositiveHistory(p.allergy_history),
           registerCount: (data.registers || []).filter((r) => r.status !== 4)
             .length,
@@ -75,6 +83,10 @@ Page({
 
   visits() {
     wx.switchTab({ url: "/pages/visits/visits" });
+  },
+
+  openAiDoctor() {
+    if (requireLogin()) wx.navigateTo({ url: "/pages/ai-doctor/ai-doctor" });
   },
 
   messages() {

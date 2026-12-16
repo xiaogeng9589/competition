@@ -288,6 +288,26 @@ export async function phoneLogin(
   return data;
 }
 
+export async function wechatPhoneLogin(code: string): Promise<{
+  token: string;
+  is_new: boolean;
+  clinic_id: number;
+  patient_id: number;
+  phone?: string;
+  demo_fallback?: boolean;
+}> {
+  const data = await request<{
+    token: string;
+    is_new: boolean;
+    clinic_id: number;
+    patient_id: number;
+    phone?: string;
+    demo_fallback?: boolean;
+  }>("/wechat-phone-login", "POST", { code });
+  wx.setStorageSync(TOKEN_KEY, data.token);
+  return data;
+}
+
 export async function logout() {
   await request("/logout", "POST");
   clearSession();
@@ -383,6 +403,7 @@ export interface AiDoctorMessage {
   id: number;
   sender_type: "patient" | "ai" | "staff" | "system";
   sender_name: string;
+  sender_avatar?: string;
   content: string;
   is_red_card: boolean;
   source_tag: string;
@@ -438,10 +459,6 @@ export function sendAiDoctorMessage(
 
 export function requestAiDoctorHandoff(reason?: string): Promise<AiDoctorPayload> {
   return request<AiDoctorPayload>("/ai-doctor/handoff", "POST", reason ? { reason } : {});
-}
-
-export function resumeAiDoctor(): Promise<AiDoctorPayload> {
-  return request<AiDoctorPayload>("/ai-doctor/resume-ai", "POST");
 }
 
 export function errorText(error: unknown) {

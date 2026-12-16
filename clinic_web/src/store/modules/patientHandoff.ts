@@ -4,7 +4,6 @@ import {
   fetchAiHandoffDetail,
   fetchAiHandoffList,
   replyAiHandoff,
-  resolveAiHandoff,
   type AiHandoffSessionDetail,
   type AiHandoffSessionItem
 } from '@/api/ai-handoff'
@@ -33,7 +32,10 @@ export const usePatientHandoffStore = defineStore('patientHandoffStore', () => {
     return Boolean(userStore.isLogin && workspaceStore.type === 'clinic')
   }
 
+  let detailRequest = 0
+
   function clearActive() {
+    detailRequest++
     activeSessionId.value = null
     activeDetail.value = null
     detailLoading.value = false
@@ -80,32 +82,26 @@ export const usePatientHandoffStore = defineStore('patientHandoffStore', () => {
   }
 
   async function loadDetail(sessionId: number, silent = false) {
+    if (silent && detailLoading.value) return
+    const request = ++detailRequest
+    if (activeSessionId.value !== sessionId) activeDetail.value = null
     activeSessionId.value = sessionId
     if (!silent) detailLoading.value = true
     try {
-      activeDetail.value = await fetchAiHandoffDetail(sessionId)
+      const result = await fetchAiHandoffDetail(sessionId)
+      if (request === detailRequest && result.session.id === sessionId) activeDetail.value = result
     } catch {
-      if (!silent) activeDetail.value = null
+      if (!silent && request === detailRequest) activeDetail.value = null
     } finally {
-      if (!silent) detailLoading.value = false
+      if (!silent && request === detailRequest) detailLoading.value = false
     }
   }
 
   async function sendReply(sessionId: number, content: string) {
     sending.value = true
     try {
-      activeDetail.value = await replyAiHandoff(sessionId, content)
-      await refreshList(true)
-      return true
-    } finally {
-      sending.value = false
-    }
-  }
-
-  async function resolveSession(sessionId: number) {
-    sending.value = true
-    try {
-      activeDetail.value = await resolveAiHandoff(sessionId)
+      const result = await replyAiHandoff(sessionId, content)
+      if (activeSessionId.value === sessionId) activeDetail.value = result
       await refreshList(true)
       return true
     } finally {
@@ -159,7 +155,6 @@ export const usePatientHandoffStore = defineStore('patientHandoffStore', () => {
     loadDetail,
     clearActive,
     sendReply,
-    resolveSession,
     startPolling,
     stopPolling,
     reset

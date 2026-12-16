@@ -76,4 +76,14 @@ return [
         'temperature' => env('BAICHUAN_TEMPERATURE', 0.3),
     ],
 
+    // 通用 OpenAI 兼容多模态视觉 AI 配置（用于采购拍单入库图片识别，支持 Qwen-VL / GLM-4V / 豆包视觉等）
+    'vision_ai' => [
+        'api_key' => env('VISION_AI_API_KEY'),
+        'base_url' => env('VISION_AI_BASE_URL', 'https://dashscope.aliyuncs.com/compatible-mode/v1'),
+        'model' => env('VISION_AI_MODEL', 'qwen-vl-max-latest'),
+        'timeout' => (int) env('VISION_AI_TIMEOUT', 90),
+        'max_tokens' => (int) env('VISION_AI_MAX_TOKENS', 4096),
+        'temperature' => (float) env('VISION_AI_TEMPERATURE', 0.1),
+    ],
+
 ];

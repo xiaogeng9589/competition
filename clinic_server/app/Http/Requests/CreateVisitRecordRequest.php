@@ -48,6 +48,7 @@ class CreateVisitRecordRequest extends FormRequest
             'advice_follow_up_date' => 'nullable|date',
             'advice_precautions' => 'nullable|string',
             'template_type' => 'nullable|string|in:western,chinese,dental',
+            ...\App\Support\RevisitContext::rules(),
             ...\App\Support\MedicalRecordFormat::rules(),
             'prescription_editor' => 'nullable|array:items,services,regimen',
             'prescription_editor.items' => 'sometimes|array|max:200',

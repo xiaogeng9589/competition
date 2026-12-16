@@ -287,6 +287,11 @@
   const canInvoice = computed(() => workspace.permissions.includes('PLATFORM_INVOICE_MANAGE'))
 
   const activeTab = ref<'orders' | 'invoices' | 'refunds'>('orders')
+  const route = useRoute()
+  watch(() => route.query.tab, (value) => {
+    activeTab.value = value === 'invoices' ? 'invoices' : 'orders'
+  }, { immediate: true })
+
   const orderStatus = ref('')
   const loading = ref(false)
   const loadError = ref(false)

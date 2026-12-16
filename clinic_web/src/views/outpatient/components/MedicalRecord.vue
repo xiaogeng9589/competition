@@ -18,60 +18,111 @@
       @edit-patient="openPatientArchiveDialog"
     >
       <template #patient-popover>
-        <div class="pi-container" v-loading="loadingPatientInfo"
-          ><ElScrollbar max-height="70vh">
-            <div class="pi-stats">
-              <span>
-                门诊 {{ patientProfile.visit_count || 0 }} 次，消费 ¥{{
-                  Number(patientProfile.total_amount || 0).toFixed(2)
-                }}
-              </span>
-              <span v-if="missingRequiredProfileFields.length" class="pi-required-summary">
-                {{ missingRequiredProfileFields.length }} 项必填待完善
-              </span>
+        <div class="pi-container" v-loading="loadingPatientInfo">
+          <ElScrollbar max-height="68vh">
+            <div class="pi-header">
+              <div class="pi-identity">
+                <div class="pi-name-line">
+                  <strong class="pi-name">{{
+                    getProfileValue(['name', 'patient_name']) || '未命名患者'
+                  }}</strong>
+                  <span
+                    class="pi-member-badge"
+                    :class="{ 'is-vip': patientMemberLevel === '会员' }"
+                  >
+                    {{ patientMemberLevel }}
+                  </span>
+                  <span v-if="patientHeaderMeta" class="pi-meta">{{ patientHeaderMeta }}</span>
+                </div>
+                <div v-if="patientUnpaidAmount > 0" class="pi-unpaid-tip">
+                  待结 / 欠费 ¥{{ patientUnpaidAmount.toFixed(2) }}
+                </div>
+              </div>
+              <button class="pi-action-btn" type="button" @click="openPatientArchiveDialog">
+                编辑
+              </button>
             </div>
-            <div class="pi-divider"></div>
-            <div class="pi-section-header">
-              <span>患者资料</span>
-              <button class="pi-action-btn" type="button" @click="openPatientArchiveDialog"
-                >编辑</button
+
+            <div class="pi-metrics">
+              <div class="pi-metric-item">
+                <span class="pi-metric-label">就诊次数</span>
+                <strong class="pi-metric-value">{{ patientVisitCount }} 次</strong>
+              </div>
+              <div class="pi-metric-item">
+                <span class="pi-metric-label">累计消费</span>
+                <strong class="pi-metric-value">¥{{ patientTotalAmount.toFixed(2) }}</strong>
+              </div>
+              <div class="pi-metric-item">
+                <span class="pi-metric-label">会员积分</span>
+                <strong class="pi-metric-value is-accent">{{ patientPoints }} 分</strong>
+              </div>
+              <div class="pi-metric-item">
+                <span class="pi-metric-label">最近到诊</span>
+                <strong class="pi-metric-value">{{ patientLastVisitDate || '暂无' }}</strong>
+              </div>
+            </div>
+
+            <div v-if="patientHealthTags.length" class="pi-tags">
+              <span
+                v-for="tag in patientHealthTags"
+                :key="tag"
+                class="pi-tag"
+                :class="{ 'is-danger': tag === '过敏史' }"
               >
+                {{ tag }}
+              </span>
             </div>
+
+            <div class="pi-divider"></div>
+
             <div class="pi-grid">
               <div
                 v-for="field in patientProfileFields"
                 :key="field.key"
                 class="pi-row"
-                :class="{ 'pi-full': field.full, 'pi-missing': field.required && !field.value }"
-              >
-                <span class="pi-label">
-                  {{ field.label }}
-                  <span v-if="field.required" class="pi-required">*</span>
-                </span>
-                <span class="pi-val" :class="{ empty: !field.value }">
-                  {{ field.value || (field.required ? '待完善' : '—') }}
-                </span>
-              </div>
-            </div>
-            <div class="pi-divider"></div>
-            <div class="pi-section-header">
-              <span>医保信息</span>
-            </div>
-            <div class="pi-grid pi-grid-insurance">
-              <div
-                v-for="field in patientInsuranceFields"
-                :key="field.key"
-                class="pi-row"
                 :class="{ 'pi-full': field.full }"
               >
                 <span class="pi-label">{{ field.label }}</span>
-                <span class="pi-val" :class="{ empty: !field.value }">{{
-                  field.value || '—'
-                }}</span>
+                <span class="pi-val" :class="{ empty: !field.value, 'is-wrap': field.full }">
+                  {{ field.value || '—' }}
+                </span>
               </div>
             </div>
-          </ElScrollbar></div
-        >
+
+            <div class="pi-divider"></div>
+
+            <div class="pi-clinical">
+              <div class="pi-clinical-item" :class="{ 'is-alert': Boolean(patientAllergyHistory) }">
+                <span class="pi-label">过敏史</span>
+                <span class="pi-val is-wrap" :class="{ empty: !patientAllergyHistory }">
+                  {{ patientAllergyHistory || '暂无记录' }}
+                </span>
+              </div>
+              <div class="pi-clinical-item">
+                <span class="pi-label">既往史</span>
+                <span class="pi-val is-wrap" :class="{ empty: !patientPastHistory }">
+                  {{ patientPastHistory || '暂无记录' }}
+                </span>
+              </div>
+            </div>
+
+            <template v-if="patientFamilyMembers.length">
+              <div class="pi-divider"></div>
+              <div class="pi-family">
+                <span class="pi-label">家庭成员</span>
+                <div class="pi-family-list">
+                  <span
+                    v-for="member in patientFamilyMembers"
+                    :key="member.patient_id || member.name"
+                    class="pi-family-chip"
+                  >
+                    {{ member.name }}<em v-if="member.relationship">（{{ member.relationship }}）</em>
+                  </span>
+                </div>
+              </div>
+            </template>
+          </ElScrollbar>
+        </div>
       </template>
     </PatientHeaderBar>
 
@@ -250,14 +301,23 @@
       element-loading-text="加载就诊记录中..."
       view-style="display: flex"
     >
-      <!-- 小程序诊前补充与待回复提醒 -->
+      <!-- 小程序诊前补充与患者反馈提醒 -->
       <OutpatientPortalPrecheckBar
         v-if="activePortalPatientId && canViewPatientPortal"
         :items="portalItems"
         :readonly="isReadOnly"
         @apply-chief="applyPortalPrecheck('chiefComplaint', $event)"
         @apply-present="applyPortalPrecheck('presentIllness', $event)"
-        @open-portal="openOutpatientPortal('history')"
+      />
+
+      <RevisitPanel
+        v-if="visitKind === '复诊'"
+        v-model="revisit"
+        :patient-id="Number(getPatientId(isQuickMode ? selectedExistingPatient : patient)) || undefined"
+        :register-id="Number(getRegisterId(patient)) || undefined"
+        :readonly="isReadOnly"
+        :can-link-plan="canViewPatientPortal && canEditPatientPortal"
+        :key="String(getPatientId(isQuickMode ? selectedExistingPatient : patient) || 0) + '/' + String(getRegisterId(patient) || 0)"
       />
 
       <!-- 写病历卡片 -->
@@ -514,10 +574,10 @@
           [patient?.doctor || '医生', patient?.department].filter(Boolean).join('-')
         }}</span>
         <ElSelect
-          v-model="quickForm.visitType"
+          v-model="visitKind"
           class="footer-visit"
           aria-label="就诊类型"
-          :disabled="!isQuickMode"
+          :disabled="isReadOnly || submittingVisit || loadingVisitData"
           :suffix-icon="OutpatientDropdownArrow"
         >
           <ElOption label="初诊" value="初诊" /><ElOption label="复诊" value="复诊" />
@@ -566,17 +626,6 @@
             </ElDropdownMenu></template
           >
         </ElDropdown>
-        <ElButton
-          v-if="activePortalPatientId && canEditPatientPortal"
-          link
-          type="primary"
-          class="footer-portal-btn"
-          @click="openOutpatientPortal('publish')"
-        >
-          推送患者端<span v-if="portalPendingCount > 0" class="footer-portal-badge">{{
-            portalPendingCount
-          }}</span>
-        </ElButton>
         <ElButton link type="primary" @click="feePreviewVisible = true">费用预览</ElButton>
         <ElButton link type="primary" @click="handlePrint">打印</ElButton>
         <ElButton
@@ -596,26 +645,11 @@
       :document="medicalPrintDocument"
       :draft="isQuickMode || !currentVisitId"
     />
-    <OutpatientPortalPublishDialog
-      v-if="activePortalPatientId"
-      v-model:visible="portalPublishVisible"
-      :patient-id="activePortalPatientId"
-      :patient-name="activePortalPatientName"
-      :can-edit="canEditPatientPortal"
-      :readonly="isReadOnly"
-      :items="portalItems"
-      :loading="portalItemsLoading"
-      :initial-tab="portalDialogTab"
-      :draft-input="outpatientPortalDraftInput"
-      @refresh="loadOutpatientPortalItems"
-      @apply-chief="applyPortalPrecheck('chiefComplaint', $event)"
-      @apply-present="applyPortalPrecheck('presentIllness', $event)"
-    />
     <FeePreviewDialog
       v-model="feePreviewVisible"
       v-model:amount-override="prescriptionAmountOverride"
       :register-fee="registerFee"
-      :register-fee-note="isQuickMode ? quickForm.visitType : props.patient?.rawData?.visit_type"
+      :register-fee-note="visitKind"
       :prescriptions="prescriptionList"
       :services="prescriptionServices"
       :herbal-regimen="herbalRegimen"
@@ -713,6 +747,8 @@
   import { useI18n } from 'vue-i18n'
   import { regionData, codeToText } from 'element-china-area-data'
   import OutpatientDropdownArrow from './OutpatientDropdownArrow.vue'
+  import RevisitPanel from './RevisitPanel.vue'
+  import { emptyRevisit } from '../utils/revisit'
   import PatientHeaderBar from './PatientHeaderBar.vue'
   import PrescriptionEditor from './PrescriptionEditor.vue'
   import AdviceTermsEditor from './AdviceTermsEditor.vue'
@@ -738,11 +774,6 @@
   import { fetchAddFee } from '@/api/finance'
   import { fetchPortalItems, type PortalItem } from '@/api/patient-portal'
   import OutpatientPortalPrecheckBar from './OutpatientPortalPrecheckBar.vue'
-  import OutpatientPortalPublishDialog from './OutpatientPortalPublishDialog.vue'
-  import {
-    summarizePortalItems,
-    type OutpatientPortalDraftInput
-  } from '../utils/patientPortalSummary'
 
   const { t, te } = useI18n()
 
@@ -950,6 +981,21 @@
   const patientSearchLoading = ref(false)
   const patientSearchResults = ref<any[]>([])
   const selectedExistingPatient = ref<any>(null)
+  const revisit = ref(emptyRevisit())
+  const registeredKind = ref<string>()
+  const visitKind = computed({
+    get: () => isQuickMode.value ? quickForm.value.visitType : registeredKind.value || props.patient?.rawData?.visit_kind || props.patient?.visit_kind || '初诊',
+    set: (kind: string) => { if (isQuickMode.value) quickForm.value.visitType = kind
+      else registeredKind.value = kind }
+  })
+  const savedRevisit = () => visitKind.value === '复诊' ? {
+    ...revisit.value,
+    previous_visit_id: revisit.value.source === 'clinic' ? revisit.value.previous_visit_id : null,
+    external_summary: revisit.value.source === 'external' ? revisit.value.external_summary : ''
+  } : null
+  watch(() => selectedExistingPatient.value?.id, (id, oldId) => {
+    if (isQuickMode.value && oldId && id !== oldId) revisit.value = emptyRevisit()
+  }, { flush: 'sync' })
   const quickDraftReady = ref(false)
   let quickModeVersion = 0
   const quickDraftStorageKey = computed(() =>
@@ -999,7 +1045,6 @@
     key: string
     label: string
     value: string
-    required?: boolean
     full?: boolean
   }
 
@@ -1031,84 +1076,139 @@
   const formatProfileUnit = (unit: string) => (value: any) =>
     normalizeProfileValue(value) ? `${value}${unit}` : ''
 
-  const patientProfileFields = computed<PatientProfileField[]>(() => [
-    {
-      key: 'name',
-      label: '姓名',
-      value: getProfileValue(['name', 'patient_name']),
-      required: true
-    },
-    {
-      key: 'gender',
-      label: '性别',
-      value: getProfileValue(['gender'], formatGender),
-      required: true
-    },
-    {
-      key: 'phone',
-      label: '手机',
-      value: getProfileValue(['phone', 'mobile']),
-      required: true
-    },
-    {
-      key: 'birth_date',
-      label: '生日',
-      value: getProfileValue(['birth_date', 'birthDate'], formatProfileDate),
-      required: true
-    },
-    {
-      key: 'age',
-      label: '年龄',
-      value: (() => {
-        const age = getPatientAgeParts(patientProfile.value)
-        return age ? `${age.years}岁${age.months}月` : ''
-      })()
-    },
-    { key: 'id_card', label: '证件', value: getProfileValue(['id_card', 'idCard']), full: true },
-    { key: 'archive_no', label: '档案号', value: getProfileValue(['archive_no', 'archiveNo']) },
-    { key: 'source', label: '来源', value: getProfileValue(['source']) },
-    { key: 'ethnicity', label: '民族', value: getProfileValue(['ethnicity']) },
-    { key: 'marital_status', label: '婚姻', value: getProfileValue(['marital_status']) },
-    { key: 'height', label: '身高', value: getProfileValue(['height'], formatProfileUnit('cm')) },
-    { key: 'weight', label: '体重', value: getProfileValue(['weight'], formatProfileUnit('kg')) },
-    { key: 'nationality', label: '国籍', value: getProfileValue(['nationality']) },
-    { key: 'category', label: '人群分类', value: getProfileValue(['category']) },
-    { key: 'occupation', label: '职业', value: getProfileValue(['occupation']) },
-    { key: 'email', label: '邮箱', value: getProfileValue(['email']) },
-    { key: 'work_unit', label: '单位', value: getProfileValue(['work_unit', 'workUnit']) },
-    { key: 'wechat', label: '微信', value: getProfileValue(['wechat']) },
-    { key: 'enterprise_wechat', label: '企微', value: getProfileValue(['enterprise_wechat']) },
-    { key: 'guardian_name', label: '家长名', value: getProfileValue(['guardian_name']) },
-    { key: 'arrival', label: '到店', value: getProfileValue(['arrival']) },
-    { key: 'created_at', label: '建档', value: getProfileValue(['created_at'], formatProfileDate) },
-    { key: 'insurance_no', label: '医保号', value: getProfileValue(['insurance_no']) },
-    { key: 'remark', label: '备注', value: getProfileValue(['remark']), full: true },
-    { key: 'past_history', label: '既往史', value: getProfileValue(['past_history']), full: true },
-    {
-      key: 'allergy_history',
-      label: '过敏史',
-      value: getProfileValue(['allergy_history']),
-      full: true
-    },
-    { key: 'address', label: '地址', value: getProfileValue(['address']), full: true }
-  ])
+  const patientHeaderMeta = computed(() => {
+    const gender = getProfileValue(['gender'], formatGender)
+    const age = getPatientAgeParts(patientProfile.value)
+    const ageText = age ? (age.months ? `${age.years}岁${age.months}月` : `${age.years}岁`) : ''
+    return [gender, ageText].filter(Boolean).join(' · ')
+  })
 
-  const patientInsuranceFields = computed<PatientProfileField[]>(() => [
-    { key: 'insurance_type', label: '险种', value: getProfileValue(['insurance_type']) },
-    { key: 'insurance_category', label: '类别', value: getProfileValue(['insurance_category']) },
-    { key: 'insurance_unit', label: '单位', value: getProfileValue(['insurance_unit']) },
-    { key: 'insurance_region', label: '区划', value: getProfileValue(['insurance_region']) },
-    {
-      key: 'chronic_disease',
-      label: '慢特病',
-      value: getProfileValue(['chronic_disease', 'special_disease']),
-      full: true
-    }
-  ])
-
-  const missingRequiredProfileFields = computed(() =>
-    patientProfileFields.value.filter((field) => field.required && !field.value)
+  const patientVisitCount = computed(() => Number(patientProfile.value?.visit_count || 0))
+  const patientTotalAmount = computed(() => Number(patientProfile.value?.total_amount || 0))
+  const patientUnpaidAmount = computed(() => Number(patientProfile.value?.unpaid_amount || 0))
+  const patientPoints = computed(() =>
+    patientProfile.value?.points !== undefined && patientProfile.value?.points !== null
+      ? Number(patientProfile.value.points)
+      : Math.floor(patientTotalAmount.value)
   )
+  const patientLastVisitDate = computed(() =>
+    getProfileValue(['last_visit_date', 'lastVisitDate'], formatProfileDate)
+  )
+  const patientMemberLevel = computed(
+    () =>
+      getProfileValue(['member_level', 'memberLevel']) ||
+      (patientVisitCount.value >= 3 || patientTotalAmount.value >= 300 ? '会员' : '普通')
+  )
+  const patientHealthTags = computed<string[]>(() => {
+    const tags = patientProfile.value?.health_tags
+    return Array.isArray(tags) ? tags.filter(Boolean) : []
+  })
+  const patientFamilyMembers = computed<any[]>(() => {
+    const members = patientProfile.value?.family_members
+    return Array.isArray(members) ? members : []
+  })
+  const patientAllergyHistory = computed(() => getProfileValue(['allergy_history']))
+  const patientPastHistory = computed(() => getProfileValue(['past_history']))
+
+  const patientProfileFields = computed<PatientProfileField[]>(() => {
+    const archiveNo =
+      getProfileValue(['archive_no', 'archiveNo']) ||
+      (getPatientId(patientProfile.value) ? String(getPatientId(patientProfile.value)) : '')
+
+    const coreFields: PatientProfileField[] = [
+      {
+        key: 'phone',
+        label: '手机',
+        value: getProfileValue(['phone', 'mobile'])
+      },
+      {
+        key: 'birth_date',
+        label: '生日',
+        value: getProfileValue(['birth_date', 'birthDate'], formatProfileDate)
+      },
+      {
+        key: 'ethnicity',
+        label: '民族',
+        value: getProfileValue(['ethnicity'])
+      },
+      {
+        key: 'marital_status',
+        label: '婚姻',
+        value: getProfileValue(['marital_status'])
+      },
+      {
+        key: 'height',
+        label: '身高',
+        value: getProfileValue(['height'], formatProfileUnit('cm'))
+      },
+      {
+        key: 'weight',
+        label: '体重',
+        value: getProfileValue(['weight'], formatProfileUnit('kg'))
+      },
+      {
+        key: 'occupation',
+        label: '职业',
+        value: getProfileValue(['occupation'])
+      },
+      {
+        key: 'guardian_name',
+        label: '紧急联系人',
+        value: getProfileValue(['guardian_name'])
+      },
+      {
+        key: 'wechat',
+        label: '微信',
+        value: getProfileValue(['wechat'])
+      },
+      {
+        key: 'email',
+        label: '邮箱',
+        value: getProfileValue(['email'])
+      },
+      {
+        key: 'archive_no',
+        label: '档案号',
+        value: archiveNo
+      },
+      {
+        key: 'created_at',
+        label: '建档',
+        value: getProfileValue(['created_at'], formatProfileDate)
+      },
+      {
+        key: 'id_card',
+        label: '身份证号',
+        value: getProfileValue(['id_card', 'idCard']),
+        full: true
+      },
+      {
+        key: 'address',
+        label: '地址',
+        value: getProfileValue(['address']),
+        full: true
+      },
+      {
+        key: 'remark',
+        label: '备注',
+        value: getProfileValue(['remark']),
+        full: true
+      }
+    ]
+
+    const extraFields: PatientProfileField[] = [
+      { key: 'source', label: '来源', value: getProfileValue(['source']) },
+      { key: 'insurance_no', label: '医保号', value: getProfileValue(['insurance_no']) },
+      {
+        key: 'chronic_disease',
+        label: '慢特病',
+        value: getProfileValue(['chronic_disease', 'special_disease']),
+        full: true
+      }
+    ].filter((field) => Boolean(field.value))
+
+    return [...coreFields, ...extraFields]
+  })
 
   const loadPatientDetail = async () => {
     const pid = Number(getPatientId(patientProfile.value))
@@ -1155,6 +1255,7 @@
 
   // 选中已有患者时自动填充表单
   const handlePatientSelect = async (item: any) => {
+    if (getPatientId(item) !== getPatientId(selectedExistingPatient.value)) revisit.value = emptyRevisit()
     patientInfoData.value = null
     loadedPatientInfoId.value = null
     closePatientArchiveDialog()
@@ -1302,8 +1403,10 @@
         dept_id: deptId,
         doctor_id: doctorId,
         type: '普通',
+        visit_kind: quickForm.value.visitType,
+        time_period: new Date().getHours() < 12 ? 'am' : new Date().getHours() < 18 ? 'pm' : 'night',
         fee: Number(quickForm.value.fee) || 0,
-        visit_date: new Date().toISOString().slice(0, 10)
+        visit_date: getTodayOnsetDate()
       })) as any
       registerId = registerData?.id || registerData?.data?.id
     }
@@ -1321,6 +1424,7 @@
       rawStatus: 2
     })
 
+    visitPatient.visit_kind = quickForm.value.visitType
     selectedExistingPatient.value = visitPatient
     isQuickMode.value = false
     emit('quick-registered', visitPatient)
@@ -1583,6 +1687,7 @@
     patientSearchResults.value = []
     selectedExistingPatient.value = null
     quickPatientValidationAttempted.value = false
+    revisit.value = emptyRevisit()
     restoreQuickDraft()
     quickDraftReady.value = true
     // 加载科室列表
@@ -2674,11 +2779,8 @@
     }
   }
 
-  // ========== 门诊接诊 ↔ 患者端小程序双向闭环 ==========
-  const portalPublishVisible = ref(false)
-  const portalDialogTab = ref<'publish' | 'history'>('publish')
+  // ========== 小程序诊前补充读取 ==========
   const portalItems = ref<PortalItem[]>([])
-  const portalItemsLoading = ref(false)
   let portalLoadGeneration = 0
   const canViewPatientPortal = computed(() =>
     [...workspaceStore.permissions, ...workspaceStore.buttons].includes('PATIENT_VIEW')
@@ -2687,39 +2789,14 @@
     [...workspaceStore.permissions, ...workspaceStore.buttons].includes('PATIENT_EDIT')
   )
   const activePortalPatientId = computed(() => Number(getPatientId(patientProfile.value)) || 0)
-  const activePortalPatientName = computed(() =>
-    String(patientProfile.value?.name || quickForm.value.name || '').trim()
-  )
-  const portalPendingCount = computed(
-    () => summarizePortalItems(portalItems.value).pendingReplies.length
-  )
-  const outpatientPortalDraftInput = computed<OutpatientPortalDraftInput>(() => {
-    const doctor = quickDoctorOptions.value.find(
-      (item: any) => item.id === quickForm.value.doctorId
-    )
-    const department = departmentList.value.find((item: any) => item.id === quickForm.value.deptId)
-    return {
-      diagnosis: medicalRecord.value.diagnosis,
-      syndrome: medicalRecord.value.syndrome,
-      advice: getAdviceText(),
-      doctorName:
-        (isQuickMode.value ? doctor?.real_name || doctor?.name : props.patient?.doctor) || '',
-      departmentName: (isQuickMode.value ? department?.name : props.patient?.department) || '',
-      prescriptions: prescriptionList.value,
-      services: prescriptionServices.value,
-      herbalRegimen: herbalRegimen.value
-    }
-  })
 
   const loadOutpatientPortalItems = async () => {
     const pid = activePortalPatientId.value
     const current = ++portalLoadGeneration
     if (!pid || !canViewPatientPortal.value) {
       portalItems.value = []
-      portalItemsLoading.value = false
       return
     }
-    portalItemsLoading.value = true
     try {
       const res = await fetchPortalItems(pid, 1)
       if (current === portalLoadGeneration) {
@@ -2729,20 +2806,7 @@
       if (current === portalLoadGeneration) {
         portalItems.value = []
       }
-    } finally {
-      if (current === portalLoadGeneration) {
-        portalItemsLoading.value = false
-      }
     }
-  }
-
-  const openOutpatientPortal = (tab: 'publish' | 'history' = 'publish') => {
-    if (!activePortalPatientId.value) {
-      ElMessage.warning('请先选定患者后再操作患者端服务')
-      return
-    }
-    portalDialogTab.value = tab
-    portalPublishVisible.value = true
   }
 
   const applyPortalPrecheck = (field: 'chiefComplaint' | 'presentIllness', text: string) => {
@@ -2819,7 +2883,10 @@
   watch(
     () => props.patient,
     (newPatient) => {
+      if (submittingVisit.value && getRegisterId(newPatient) && getRegisterId(newPatient) === getRegisterId(selectedExistingPatient.value)) return
       quickDraftReady.value = false
+      registeredKind.value = undefined
+      revisit.value = emptyRevisit()
       ++quickModeVersion
       currentVisitId.value = null
       selectedExistingPatient.value = null
@@ -2869,7 +2936,8 @@
         return
       }
 
-      const visitData = (await fetchGetPatientVisitRecords(patientId, { scope: 'current' })) as any
+      const visitData = (await fetchGetPatientVisitRecords(patientId, { scope: 'current', register_id: getRegisterId(patient) })) as any
+      if (getRegisterId(patient) !== getRegisterId(props.patient) || getPatientId(patient) !== getPatientId(props.patient)) return
       const records = visitData?.list || visitData || []
 
       if (!Array.isArray(records) || records.length === 0) {
@@ -2904,6 +2972,8 @@
         diagnosis: matchedRecord.diagnosis || ''
       }
 
+      registeredKind.value = matchedRecord.revisit ? '复诊' : matchedRecord.register?.visit_kind
+      revisit.value = { ...emptyRevisit(), ...matchedRecord.revisit }
       restoreRecordFormat(matchedRecord)
 
       // 回填体格检查
@@ -2977,14 +3047,15 @@
       const patientId = patient.id || patient.patient_id
       if (!patientId) return
 
-      const visitData = (await fetchGetPatientVisitRecords(patientId, { scope: 'current' })) as any
+      const visitData = (await fetchGetPatientVisitRecords(patientId, { scope: 'current', register_id: getRegisterId(patient) })) as any
+      if (getRegisterId(patient) !== getRegisterId(props.patient) || getPatientId(patient) !== getPatientId(props.patient)) return
       const records = visitData?.list || visitData || []
 
       if (!Array.isArray(records) || records.length === 0) return
 
       // 通过 register_id 匹配当前挂号对应的就诊记录
       const matchedRecord =
-        records.find((r: any) => r.register_id === patient.registerId) || records[0]
+        records.find((r: any) => r.register_id === patient.registerId)
 
       if (!matchedRecord) return
 
@@ -3009,6 +3080,8 @@
         diagnosis: matchedRecord.diagnosis || ''
       }
 
+      registeredKind.value = matchedRecord.revisit ? '复诊' : matchedRecord.register?.visit_kind
+      revisit.value = { ...emptyRevisit(), ...matchedRecord.revisit }
       restoreRecordFormat(matchedRecord)
 
       // 回填体格检查数据
@@ -3254,13 +3327,22 @@
     const aiFallbackHerbs = tcmPrescriptionData.value?.herbs || []
     let herbalPrescription = null
     if (herbalLines.length) {
-      const weight = herbalLines.reduce((sum, item) => sum + Number(item.quantity || 0), 0)
       const form = herbalRegimen.value.form || '饮片'
       const processing =
         form === '饮片'
           ? herbalRegimen.value.processingMethod ||
             (herbalRegimen.value.processing ? '代煎' : '自煎')
           : ''
+      const unitTotals = new Map<string, number>()
+      herbalLines.forEach((item) => {
+        const qty = Number(item.quantity || 0)
+        if (!Number.isFinite(qty) || qty <= 0) return
+        const unit = (item.isSplitSale ? item.minPackUnit : item.unit) || item.originalUnit || 'g'
+        unitTotals.set(unit, (unitTotals.get(unit) || 0) + qty)
+      })
+      const totalSummary = [...unitTotals.entries()]
+        .map(([unit, total]) => `${Number(total.toFixed(1))}${unit}`)
+        .join(' + ')
       herbalPrescription = {
         form,
         processing,
@@ -3272,7 +3354,7 @@
           herbalRegimen.value.usage !== '外用' && herbalRegimen.value.volume
             ? `每次${herbalRegimen.value.volume}ml`
             : '',
-        totalWeight: weight > 0 ? `${Number(weight.toFixed(1))}g` : '',
+        totalWeight: totalSummary,
         herbs: herbalLines.map((item) => ({
           name: item.name,
           spec: item.spec || '',
@@ -3313,9 +3395,7 @@
       visitDate: String(
         props.patient?.registerTime || props.patient?.register_time || getTodayOnsetDate()
       ).slice(0, 10),
-      visitType: isQuickMode.value
-        ? quickForm.value.visitType
-        : props.patient?.rawData?.visit_type || '门诊',
+      visitType: visitKind.value,
       visitNo: String(getRegisterId(props.patient) || ''),
       archiveNo: profile.archive_no || profile.archiveNo || '',
       draft: isQuickMode.value || !currentVisitId.value,
@@ -3528,6 +3608,7 @@
         advice_precautions: getAdviceText() || '',
         // 模板类型
         template_type: currentTemplate.value,
+        revisit: savedRevisit(),
         record_format: getRecordFormat(),
         prescription_editor: getPrescriptionEditorState()
       }
@@ -3551,6 +3632,7 @@
       const draftData = {
         medicalRecord: { ...medicalRecord.value },
         template_type: currentTemplate.value,
+        revisit: savedRevisit(),
         record_format: getRecordFormat(),
         prescriptionList: [...prescriptionList.value],
         prescriptionServices: [...prescriptionServices.value],
@@ -3590,6 +3672,10 @@
         if (draftData.medicalRecord) {
           Object.assign(medicalRecord.value, draftData.medicalRecord)
         }
+        if ("revisit" in draftData && !currentVisitId.value) {
+          registeredKind.value = draftData.revisit ? '复诊' : '初诊'
+          revisit.value = { ...emptyRevisit(), ...draftData.revisit }
+        }
         if (draftData.record_format) restoreRecordFormat(draftData)
         if (!medicalRecord.value.onsetDate) medicalRecord.value.onsetDate = getTodayOnsetDate()
         if (draftData.prescriptionList) {
@@ -3613,6 +3699,12 @@
 
   // 提交表单（完成就诊）
   const handleSubmit = async () => {
+    const submittedRevisit = savedRevisit()
+    if (submittedRevisit) {
+      if (submittedRevisit.source === 'clinic' && !submittedRevisit.previous_visit_id) return ElMessage.warning('请选择关联病历，或选择外院并填写摘要')
+      if (submittedRevisit.source === 'external' && !submittedRevisit.external_summary?.trim()) return ElMessage.warning('请填写外院就诊摘要')
+      if (!submittedRevisit.changes?.trim()) return ElMessage.warning('请记录本次病情变化')
+    }
     const submittedDraftKey = isQuickMode.value ? quickDraftStorageKey.value : null
     if (importingAiHerbs.value || importingPrescriptionFields.value) {
       ElMessage.warning('正在核对中药库存，请稍候')
@@ -3716,6 +3808,7 @@
           advice_follow_up_date: null,
           advice_precautions: getAdviceText() || null,
           template_type: currentTemplate.value,
+          revisit: submittedRevisit,
           record_format: getRecordFormat(),
           prescription_editor: getPrescriptionEditorState()
         }
@@ -3824,12 +3917,14 @@
           advice_follow_up_date: null,
           advice_precautions: getAdviceText() || null,
           template_type: currentTemplate.value,
+          revisit: submittedRevisit,
           record_format: getRecordFormat(),
           prescription_editor: getPrescriptionEditorState()
         }
         await fetchUpdateVisitRecord(visitId, supplementData)
       } catch (error) {
-        console.warn('更新就诊记录病历字段失败:', error)
+        console.error('保存本次病历失败', error)
+        throw error
       }
 
       // 提交处方到后端
@@ -3903,6 +3998,8 @@
       // 调用完成就诊接口
       await fetchCompleteVisit(visitId)
       if (submittedDraftKey) clearQuickDraft(submittedDraftKey)
+      const completedRegisterId = getRegisterId(activePatient)
+      if (completedRegisterId) localStorage.removeItem(`medical_record_draft_${completedRegisterId}`)
 
       ElMessage.success(t('menus.outpatient.medicalRecord.visitCompleted'))
 
@@ -4017,8 +4114,10 @@
       }
 
       if (matchedDrug) {
-        const isTcmHerb = matchedDrug.category?.name === '中草药'
-        const defaultUnit = isTcmHerb ? 'g' : matchedDrug.unit || '盒'
+        const isTcmHerb = ['中草药', '中药饮片', '中药颗粒'].includes(
+          matchedDrug.category?.name || ''
+        )
+        const defaultUnit = matchedDrug.unit || (isTcmHerb ? 'g' : '盒')
 
         prescriptionList.value.push({
           drugId: matchedDrug.id,
@@ -4029,6 +4128,7 @@
           originalUnit: defaultUnit,
           usage: item.usage || matchedDrug.usage || '',
           dosage: matchedDrug.dosage || '',
+          dosageUnit: matchedDrug.dosage_unit || defaultUnit,
           frequency: item.frequency || matchedDrug.frequency || '',
           days: item.days || 3,
           price: parseFloat(matchedDrug.sell_price) || 0,
@@ -4036,7 +4136,7 @@
           allowSplitSale: matchedDrug.allow_split_sale === 1,
           splitPrice: parseFloat(matchedDrug.split_price) || 0,
           minPackQty: matchedDrug.min_pack_qty || 1,
-          minPackUnit: matchedDrug.min_pack_unit || '片',
+          minPackUnit: matchedDrug.min_pack_unit || (isTcmHerb ? defaultUnit : '片'),
           isSplitSale: false,
           stock: matchedDrug.stock || 0
         })
@@ -4226,15 +4326,23 @@
               line.stockIssue = exact.length ? '同名库存多条，请手动选择' : '无库存（未匹配中药）'
               return line
             }
-            const drug = exact[0]
+            const drug = exact[0] as any
+            const invUnit = drug.unit || 'g'
             line.drugId = drug.id
             line.spec = drug.spec || ''
-            if (!['g', '克'].includes(drug.unit || '')) {
-              line.stockIssue = '库存单位非克，请核对换算'
-              return line
-            }
+            line.unit = invUnit
+            line.originalUnit = invUnit
+            line.dosageUnit = drug.dosage_unit || invUnit
+            line.allowSplitSale = drug.allow_split_sale === 1
+            line.splitPrice = Number(drug.split_price || 0)
+            line.minPackQty = drug.min_pack_qty || 1
+            line.minPackUnit = drug.min_pack_unit || invUnit
+            line.isSplitSale = false
             line.stock = drug.stock == null ? undefined : Number(drug.stock)
             line.price = Number(drug.sell_price) || 0
+            if (!['g', '克'].includes(invUnit)) {
+              line.stockIssue = `库存单位为「${invUnit}」，请核对用量`
+            }
           } catch {
             line.stockIssue = '库存查询失败，请重试'
           }
@@ -4357,6 +4465,7 @@
             medicalRecord: medicalRecord.value,
             physicalExam: physicalExam.value,
             template_type: currentTemplate.value,
+            revisit: savedRevisit(),
             record_format: getRecordFormat(),
             prescription_editor: getPrescriptionEditorState(),
             adviceRecord: adviceRecord.value,
@@ -4400,6 +4509,7 @@
         Object.assign(medicalRecord.value, saved.medicalRecord)
       if (saved.physicalExam && typeof saved.physicalExam === 'object')
         Object.assign(physicalExam.value, saved.physicalExam)
+      revisit.value = { ...emptyRevisit(), ...saved.revisit }
       if (saved.record_format) restoreRecordFormat(saved)
       restorePrescriptionEditor(saved)
       setAdviceRecord(saved.adviceRecord)
@@ -4423,6 +4533,7 @@
     [
       quickForm,
       selectedExistingPatient,
+      revisit,
       patientInfoData,
       medicalRecord,
       physicalExam,
@@ -4570,25 +4681,6 @@
     }
     .el-button + .el-button {
       margin-left: 0;
-    }
-    .footer-portal-btn :deep(> span) {
-      display: inline-flex;
-      gap: 4px;
-      align-items: center;
-    }
-    .footer-portal-badge {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      min-width: 16px;
-      height: 16px;
-      padding: 0 4px;
-      font-size: 10px;
-      font-weight: 600;
-      line-height: 1;
-      color: #fff;
-      background: var(--el-color-danger);
-      border-radius: 999px;
     }
     .footer-more {
       flex-shrink: 0;
@@ -5931,64 +6023,157 @@
     min-height: 60px;
   }
 
-  :global(.patient-info-popover .pi-stats) {
+  :global(.patient-info-popover .pi-header) {
     display: flex;
+    align-items: flex-start;
     justify-content: space-between;
-    gap: 10px;
-    padding: 10px 16px;
-    font-size: 13px;
-    color: var(--el-text-color-regular);
+    gap: 12px;
+    padding: 14px 16px 10px;
   }
 
-  :global(.patient-info-popover .pi-required-summary) {
+  :global(.patient-info-popover .pi-identity) {
+    min-width: 0;
+    flex: 1;
+  }
+
+  :global(.patient-info-popover .pi-name-line) {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  :global(.patient-info-popover .pi-name) {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :global(.patient-info-popover .pi-member-badge) {
     flex-shrink: 0;
-    color: var(--el-color-danger);
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 16px;
+    color: var(--el-text-color-secondary);
+    background: var(--el-fill-color);
+  }
+
+  :global(.patient-info-popover .pi-member-badge.is-vip) {
+    color: var(--el-color-warning);
+    background: var(--el-color-warning-light-9);
+  }
+
+  :global(.patient-info-popover .pi-meta) {
+    flex-shrink: 0;
+    font-size: 12px;
+    color: var(--el-text-color-secondary);
+  }
+
+  :global(.patient-info-popover .pi-unpaid-tip) {
+    margin-top: 4px;
     font-size: 12px;
     font-weight: 500;
+    color: var(--el-color-warning);
+  }
+
+  :global(.patient-info-popover .pi-metrics) {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    padding: 0 16px 12px;
+  }
+
+  :global(.patient-info-popover .pi-metric-item) {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px 6px;
+    border-radius: 8px;
+    background: var(--el-fill-color-light);
+    text-align: center;
+    min-width: 0;
+  }
+
+  :global(.patient-info-popover .pi-metric-label) {
+    font-size: 11px;
+    color: var(--el-text-color-secondary);
+  }
+
+  :global(.patient-info-popover .pi-metric-value) {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--el-text-color-primary);
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  :global(.patient-info-popover .pi-metric-value.is-accent) {
+    color: var(--el-color-primary);
+  }
+
+  :global(.patient-info-popover .pi-tags) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 16px 10px;
+  }
+
+  :global(.patient-info-popover .pi-tag) {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--el-color-warning);
+    background: var(--el-color-warning-light-9);
+  }
+
+  :global(.patient-info-popover .pi-tag.is-danger) {
+    color: var(--el-color-danger);
+    background: var(--el-color-danger-light-9);
   }
 
   :global(.patient-info-popover .pi-divider) {
     height: 1px;
-    background: var(--el-border-color-lighter);
-    margin: 0;
-  }
-
-  :global(.patient-info-popover .pi-section-header) {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding: 10px 16px 6px;
-    font-weight: 600;
-    font-size: 13px;
-    color: var(--el-text-color-regular);
+    background: var(--el-border-color-extra-light);
+    margin: 0 16px;
   }
 
   :global(.patient-info-popover .pi-action-btn) {
+    flex-shrink: 0;
     border: none;
     background: none;
     color: var(--el-color-primary);
     font-size: 13px;
+    font-weight: 500;
     cursor: pointer;
-    padding: 0;
+    padding: 2px 0;
+  }
+
+  :global(.patient-info-popover .pi-action-btn:hover) {
+    opacity: 0.8;
   }
 
   :global(.patient-info-popover .pi-grid) {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    padding: 0 16px 12px;
-    gap: 0;
+    padding: 10px 16px;
+    gap: 6px 12px;
   }
 
   :global(.patient-info-popover .pi-row) {
     display: flex;
-    gap: 4px;
-    padding: 3px 0;
+    gap: 8px;
     font-size: 13px;
+    line-height: 1.5;
     align-items: baseline;
-  }
-
-  :global(.patient-info-popover .pi-missing) {
-    color: var(--el-color-danger);
+    min-width: 0;
   }
 
   :global(.patient-info-popover .pi-full) {
@@ -5997,13 +6182,9 @@
 
   :global(.patient-info-popover .pi-label) {
     color: var(--el-text-color-secondary);
-    min-width: 48px;
+    min-width: 60px;
     flex-shrink: 0;
-  }
-
-  :global(.patient-info-popover .pi-required) {
-    color: var(--el-color-danger);
-    margin-left: 1px;
+    font-size: 12px;
   }
 
   :global(.patient-info-popover .pi-val) {
@@ -6015,11 +6196,68 @@
     white-space: nowrap;
   }
 
+  :global(.patient-info-popover .pi-val.is-wrap) {
+    white-space: normal;
+    word-break: break-word;
+  }
+
   :global(.patient-info-popover .pi-val.empty) {
     color: var(--el-text-color-placeholder);
   }
 
-  :global(.patient-info-popover .pi-missing .pi-val.empty) {
+  :global(.patient-info-popover .pi-clinical) {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 16px 12px;
+  }
+
+  :global(.patient-info-popover .pi-clinical-item) {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  :global(.patient-info-popover .pi-clinical-item.is-alert) {
+    padding: 6px 10px;
+    margin: 0 -2px 2px;
+    border-radius: 6px;
+    background: var(--el-color-danger-light-9);
+  }
+
+  :global(.patient-info-popover .pi-clinical-item.is-alert .pi-label),
+  :global(.patient-info-popover .pi-clinical-item.is-alert .pi-val) {
     color: var(--el-color-danger);
+    font-weight: 500;
+  }
+
+  :global(.patient-info-popover .pi-family) {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    padding: 10px 16px 14px;
+  }
+
+  :global(.patient-info-popover .pi-family-list) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  :global(.patient-info-popover .pi-family-chip) {
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    color: var(--el-text-color-regular);
+    background: var(--el-fill-color-light);
+  }
+
+  :global(.patient-info-popover .pi-family-chip em) {
+    font-style: normal;
+    color: var(--el-text-color-secondary);
   }
 </style>

@@ -46,7 +46,7 @@
 
       <section class="profile-panel photo-showcase-panel" :class="{ 'art-card-sm': !embedded }">
         <h3>
-          <span class="panel-icon"><ArtSvgIcon icon="ri:portrait-line" /></span>个人形象照片
+          <span class="panel-icon"><ArtSvgIcon icon="ri:camera-line" /></span>个人形象照片
           <ElTag
             class="panel-status-tag"
             size="small"
@@ -94,19 +94,9 @@
                   : '上传清晰的正面或半身职业形象照后，系统会在个人中心与患者端小程序首页「在店医生」栏目中为您展示。'
               }}
             </p>
-            <div class="portrait-actions">
-              <ElButton
-                type="primary"
-                plain
-                :loading="avatarSaving"
-                :disabled="!userInfo.id"
-                @click="avatarInput?.click()"
-              >
-                <ArtSvgIcon icon="ri:upload-cloud-2-line" class="mr-1" />
-                {{ userInfo.avatar ? '更换个人照片' : '上传个人照片' }}
-              </ElButton>
-              <span class="portrait-tip">支持 JPG / PNG / WebP，不超过 2MB，建议竖版 3:4 或 1:1 清晰人像</span>
-            </div>
+            <span class="portrait-tip">
+              支持 JPG / PNG / WebP，不超过 2MB，建议竖版 3:4 或 1:1 清晰人像
+            </span>
           </div>
         </div>
       </section>
@@ -553,15 +543,8 @@
     color: var(--el-text-color-regular);
   }
 
-  .portrait-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 12px 16px;
-    align-items: center;
-    margin-top: 6px;
-  }
-
   .portrait-tip {
+    margin-top: 6px;
     font-size: 12px;
     line-height: 1.5;
     color: var(--el-text-color-secondary);

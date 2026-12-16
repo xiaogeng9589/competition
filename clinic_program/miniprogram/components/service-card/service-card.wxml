@@ -4,8 +4,8 @@
     <view class="tag tag-{{item.tone || 'primary'}}">{{item.statusLabel}}</view>
   </view>
   <view class="summary">{{item.content}}</view>
-  <view class="row" style="margin-top: 20rpx">
+  <view class="card-foot">
     <text class="muted">{{item.dateLabel}}</text>
-    <text class="section-action">{{item.reply ? '诊所已回复 ›' : '查看 ›'}}</text>
+    <text class="section-action">{{item.reply ? '诊所已回复 ›' : '查看详情 ›'}}</text>
   </view>
 </view>

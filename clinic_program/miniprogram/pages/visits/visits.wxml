@@ -14,36 +14,45 @@
 
   <block wx:if="{{loggedIn && !loading && !error && filter === 'register'}}">
     <view class="card new-entry" hover-class="btn-hover" bindtap="goRegister">
-      <text class="primary-text" style="font-weight: 600">＋ 预约新的挂号</text>
+      <view class="new-entry-left">
+        <view class="new-entry-icon">＋</view>
+        <view>
+          <text class="new-entry-title">预约新的挂号</text>
+          <text class="new-entry-sub">在线选医选时段 · 到店免排队</text>
+        </view>
+      </view>
       <text class="list-arrow">›</text>
     </view>
 
     <view wx:for="{{registers}}" wx:key="id" class="card">
-      <view class="row" style="margin-bottom: 18rpx">
+      <view class="row" style="margin-bottom: 22rpx">
         <text class="title">{{item.whenLabel}}</text>
         <view class="tag tag-{{item.tone}}">{{item.status_label}}</view>
       </view>
 
-      <view>
-        <view class="list-item">
-          <text class="list-label">医生</text>
-          <text class="list-value">{{item.doctor_name}}</text>
+      <view class="reg-summary-grid">
+        <view class="reg-summary-tile">
+          <text class="reg-tile-label">医生</text>
+          <text class="reg-tile-val ellipsis">{{item.doctor_name}}</text>
         </view>
-        <view class="list-item">
-          <text class="list-label">科室</text>
-          <text class="list-value">{{item.dept_name}}</text>
+        <view class="reg-summary-tile">
+          <text class="reg-tile-label">科室</text>
+          <text class="reg-tile-val ellipsis">{{item.dept_name}}</text>
         </view>
-        <view class="list-item">
-          <text class="list-label">排队号</text>
-          <text class="list-value primary-text" style="font-weight: 600">{{item.queue_no}}</text>
+        <view class="reg-summary-tile is-mint">
+          <text class="reg-tile-label">排队号</text>
+          <text class="reg-tile-val primary-text">{{item.queue_no}}</text>
         </view>
+      </view>
+
+      <view class="reg-meta-rows">
         <view class="list-item">
-          <text class="list-label">类型</text>
+          <text class="list-label">就诊类型</text>
           <text class="list-value">{{item.visit_kind}}</text>
         </view>
         <view class="list-item">
           <text class="list-label">诊察费</text>
-          <text class="list-value">¥{{item.fee}}</text>
+          <text class="list-value">¥{{item.fee}}（到店支付）</text>
         </view>
       </view>
 
@@ -52,7 +61,7 @@
         class="reg-footer"
       >
         <view class="reg-footer-left">
-          <text wx:if="{{item.status === 1 && item.ahead_count > 0}}" class="primary-text">前方 {{item.ahead_count}} 人</text>
+          <text wx:if="{{item.status === 1 && item.ahead_count > 0}}" class="primary-text">前方 {{item.ahead_count}} 人候诊</text>
           <text wx:elif="{{item.status === 4 && item.cancel_reason}}" class="muted">{{item.cancel_reason}}</text>
         </view>
         <view wx:if="{{item.can_cancel}}" class="reg-footer-btns">

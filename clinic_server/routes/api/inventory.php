@@ -7,6 +7,10 @@ Route::middleware(['auth:sanctum', 'workspace:clinic'])->prefix('inventory')->gr
     Route::get('/dashboard', [InventoryController::class, 'dashboard'])->middleware('permission:INVENTORY_OVERVIEW');
     Route::get('/market-drugs/search', [InventoryController::class, 'searchMarketDrugs'])->middleware('permission:INVENTORY_OVERVIEW,INVENTORY_RECEIPT,DRUG_LIST');
     Route::post('/market-drugs/ensure', [InventoryController::class, 'ensureMarketDrug'])->middleware('permission:INVENTORY_RECEIPT,DRUG_LIST');
+    Route::post('/drugs', [InventoryController::class, 'createClinicDrug'])->middleware('permission:INVENTORY_RECEIPT,DRUG_LIST');
+    Route::get('/receipts/vision-status', [InventoryController::class, 'visionStatus'])->middleware('permission:INVENTORY_RECEIPT');
+    Route::post('/receipts/recognize-photo', [InventoryController::class, 'recognizeReceiptPhoto'])->middleware('permission:INVENTORY_RECEIPT');
+    Route::post('/receipts/match-lines', [InventoryController::class, 'matchReceiptLines'])->middleware('permission:INVENTORY_RECEIPT');
     Route::get('/items', [InventoryController::class, 'items'])->middleware('permission:INVENTORY_OVERVIEW,INVENTORY_RECEIPT,INVENTORY_ISSUE');
     Route::get('/items/{id}/detail', [InventoryController::class, 'itemDetail'])->middleware('permission:INVENTORY_OVERVIEW');
     Route::put('/items/{id}/detail', [InventoryController::class, 'updateItemDetail'])->middleware('permission:INVENTORY_RECEIPT');

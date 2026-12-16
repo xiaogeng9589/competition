@@ -1,14 +1,25 @@
 <?php
 
 use App\Http\Controllers\Clinic\ClinicController;
+use App\Http\Controllers\Clinic\ClinicOperationsController;
+use App\Http\Controllers\Clinic\ClinicTeamController;
 use App\Http\Controllers\Clinic\DashboardController;
-use App\Http\Controllers\Clinic\EmployeeScheduleController;
 use App\Http\Controllers\Clinic\DoctorScheduleRequestController;
 use App\Http\Controllers\Clinic\EmployeeSalaryController;
+use App\Http\Controllers\Clinic\EmployeeScheduleController;
 use Illuminate\Support\Facades\Route;
 
+Route::get('/clinic-operations', ClinicOperationsController::class)
+    ->middleware(['auth:sanctum', 'workspace:clinic']);
+
+Route::middleware(['auth:sanctum', 'workspace:clinic'])->prefix('clinic-team')->group(function () {
+    Route::get('/', [ClinicTeamController::class, 'show']);
+    Route::post('/nurses', [ClinicTeamController::class, 'store']);
+    Route::put('/nurses/{membership}', [ClinicTeamController::class, 'update'])->whereNumber('membership');
+});
+
 // ==================== 诊所工作台概览接口 ====================
-Route::middleware(['auth:sanctum', 'workspace:organization,clinic'])->group(function () {
+Route::middleware(['auth:sanctum', 'workspace:clinic', 'permission:DASHBOARD'])->group(function () {
     Route::get('/dashboard/overview', [DashboardController::class, 'overview']);
     Route::get('/dashboard/sidebar-badges', [DashboardController::class, 'sidebarBadges']);
 });

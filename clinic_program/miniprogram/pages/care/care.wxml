@@ -1,15 +1,46 @@
 <view class="page">
+  <!-- 1. 顶部健康概览卡片 -->
+  <view class="card overview-card" hover-class="btn-hover" bindtap="{{profile ? 'editProfile' : 'login'}}">
+    <view class="overview-head">
+      <view class="overview-title-row">
+        <text class="overview-title">健康概览</text>
+        <text wx:if="{{profile}}" class="overview-meta">{{profile.name}}{{ageLabel ? ' · ' + ageLabel : ''}}</text>
+        <text wx:else class="overview-meta">未登录</text>
+      </view>
+      <view class="overview-status-pill">
+        <view class="overview-status-dot"></view>
+        <text>{{profile ? '档案已建' : '去登录'}}</text>
+      </view>
+    </view>
+
+    <view class="overview-tiles">
+      <view class="overview-tile">
+        <text class="overview-tile-label">性别</text>
+        <text class="overview-tile-val">{{profile ? genderText : '—'}}</text>
+      </view>
+      <view class="overview-tile">
+        <text class="overview-tile-label">过敏史</text>
+        <text class="overview-tile-val ellipsis {{allergyPositive ? 'warn-text' : ''}}">{{profile ? allergySummary : '—'}}</text>
+      </view>
+      <view class="overview-tile">
+        <text class="overview-tile-label">最近就诊</text>
+        <text class="overview-tile-val ellipsis">{{profile ? latestVisitDate : '—'}}</text>
+      </view>
+    </view>
+  </view>
+
+  <!-- 2. 分段切换：就诊摘要 / 诊后医嘱 / 我的提问 -->
   <view class="segmented">
     <view
-      class="segmented-item {{filter === 'all' ? 'active' : ''}}"
-      data-filter="all"
+      class="segmented-item {{filter === 'visit' ? 'active' : ''}}"
+      data-filter="visit"
       bindtap="filterItems"
-    >全部</view>
+    >就诊摘要</view>
     <view
       class="segmented-item {{filter === 'care' ? 'active' : ''}}"
       data-filter="care"
       bindtap="filterItems"
-    >诊后事项</view>
+    >诊后医嘱</view>
     <view
       class="segmented-item {{filter === 'question' ? 'active' : ''}}"
       data-filter="question"
@@ -17,22 +48,31 @@
     >我的提问</view>
   </view>
 
+  <!-- 在“我的提问”下提供快捷提问入口 -->
   <view
+    wx:if="{{loggedIn && filter === 'question'}}"
     class="card ask-entry"
     data-kind="question"
     hover-class="btn-hover"
     bindtap="create"
   >
-    <text class="primary-text" style="font-weight: 600">＋ 向诊所提问</text>
+    <view class="ask-entry-left">
+      <view class="ask-entry-icon">问</view>
+      <view>
+        <text class="ask-entry-title">向诊所提问</text>
+        <text class="ask-entry-sub">诊后用药、复诊安排随时留言咨询</text>
+      </view>
+    </view>
     <text class="list-arrow">›</text>
   </view>
 
+  <!-- 3. 档案列表 / 状态展示 -->
   <page-state
     loading="{{loading}}"
     error="{{error}}"
     logged-in="{{loggedIn}}"
     empty="{{!visible.length}}"
-    empty-text="暂无诊后服务记录"
+    empty-text="{{filter === 'visit' ? '暂无已发布的就诊摘要' : (filter === 'care' ? '暂无诊后医嘱记录' : '暂无诊后提问记录')}}"
     bind:retry="load"
     bind:login="login"
   />

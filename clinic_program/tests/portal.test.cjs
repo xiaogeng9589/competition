@@ -129,3 +129,26 @@ test('all pages, TDesign imports, tab icons and UI regression guards pass', () =
     assert.ok(fs.existsSync(path.join(root, tab.selectedIconPath)))
   }
 })
+
+test('AI and human replies share doctor identity and retain per-message source after handoff', () => {
+  let page
+  const file = path.join(root, 'pages/ai-doctor/ai-doctor')
+  const api = load('api/portal.ts')
+  vm.runInNewContext(ts.transpileModule(fs.readFileSync(file + '.ts', 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }
+  }).outputText, { exports: {}, require: () => api, Page: config => { page = config } })
+  page.setData = patch => Object.assign(page.data, patch)
+  page.applyPayload({
+    session: { status: 'human_active' },
+    doctor: { name: '林医生', avatar: 'https://example.org/doctor.jpg' },
+    messages: [
+      { id: 1, sender_type: 'ai', sender_name: '林医生的 AI 助手' },
+      { id: 2, sender_type: 'ai', sender_name: '林医生' },
+      { id: 3, sender_type: 'staff', sender_name: '林医生' }
+    ]
+  })
+  const messages = page.data.messages
+  assert.ok(messages.every(m => m.senderLabel === '林医生' && m.senderAvatar === page.data.doctorAvatar))
+  assert.deepEqual(Array.from(messages, m => m.sender_type), ['ai', 'ai', 'staff'])
+  assert.match(fs.readFileSync(file + '.wxml', 'utf8'), /wx:if="{{item.sender_type === 'ai'}}" class="ai-reply-tag">AI 回复/)
+})

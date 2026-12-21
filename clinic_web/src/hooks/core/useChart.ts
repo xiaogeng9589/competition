@@ -9,7 +9,7 @@
  * 1. 图表生命周期管理 - 自动处理初始化、更新、销毁，支持延迟加载和可见性检测
  * 2. 主题自动适配 - 响应系统主题变化，自动更新图表样式和配色
  * 3. 响应式调整 - 监听窗口大小、菜单展开等变化，自动调整图表尺寸
- * 4. 空状态处理 - 优雅的空数据展示，自动显示"暂无数据"提示
+ * 4. 空数据时保留图表结构
  * 5. 样式配置统一 - 提供坐标轴、图例、提示框等统一的样式配置方法
  * 6. 性能优化 - 防抖处理、样式缓存、requestAnimationFrame 优化
  * 7. 高级组件抽象 - useChartComponent 提供更高层次的图表组件封装
@@ -95,7 +95,6 @@ export function useChart(options: UseChartOptions = {}) {
   let resizeTimeoutId: number | null = null
   let resizeFrameId: number | null = null
   let isDestroyed = false
-  let emptyStateDiv: HTMLElement | null = null
 
   // 清理定时器的统一方法
   const clearTimers = () => {
@@ -167,8 +166,6 @@ export function useChart(options: UseChartOptions = {}) {
   const setupThemeWatcher = () => {
     if (autoTheme) {
       themeStopHandle = watch(isDark, () => {
-        // 更新空状态样式
-        emptyStateManager.updateStyle()
 
         if (chart && !isDestroyed) {
           // 使用 requestAnimationFrame 优化主题更新
@@ -447,73 +444,13 @@ export function useChart(options: UseChartOptions = {}) {
     }
   }
 
-  // 空状态管理器
-  const emptyStateManager = {
-    create: () => {
-      if (!chartRef.value || emptyStateDiv) return
-
-      emptyStateDiv = document.createElement('div')
-      emptyStateDiv.style.cssText = `
-        position: absolute;
-        top: 0;
-        left: 0;
-        right: 0;
-        bottom: 0;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        font-size: 12px;
-        color: ${isDark.value ? '#555555' : '#B3B2B2'};
-        background: transparent;
-        z-index: 10;
-      `
-      emptyStateDiv.innerHTML = `<span>暂无数据</span>`
-
-      // 确保父容器有相对定位
-      if (
-        chartRef.value.style.position !== 'relative' &&
-        chartRef.value.style.position !== 'absolute'
-      ) {
-        chartRef.value.style.position = 'relative'
-      }
-
-      chartRef.value.appendChild(emptyStateDiv)
-    },
-
-    remove: () => {
-      if (emptyStateDiv && chartRef.value) {
-        chartRef.value.removeChild(emptyStateDiv)
-        emptyStateDiv = null
-      }
-    },
-
-    updateStyle: () => {
-      if (emptyStateDiv) {
-        emptyStateDiv.style.color = isDark.value ? '#666' : '#999'
-      }
-    }
-  }
-
   // 初始化图表
-  const initChart = (options: EChartsOption = {}, isEmpty: boolean = false) => {
+  const initChart = (options: EChartsOption = {}) => {
     if (!chartRef.value || isDestroyed) return
 
     const mergedOptions = { ...initOptions, ...options }
 
     try {
-      if (isEmpty) {
-        // 处理空数据情况 - 显示自定义空状态div
-        if (chart) {
-          chart.clear()
-        }
-        emptyStateManager.create()
-        return
-      } else {
-        // 有数据时移除空状态div
-        emptyStateManager.remove()
-      }
-
       if (isContainerVisible(chartRef.value)) {
         // 容器可见，正常初始化
         if (initDelay > 0) {
@@ -575,7 +512,6 @@ export function useChart(options: UseChartOptions = {}) {
     // 清理所有监听器和资源
     cleanupMenuWatchers()
     cleanupThemeWatcher()
-    emptyStateManager.remove()
     cleanupIntersectionObserver()
     clearTimers()
     clearStyleCache()
@@ -609,7 +545,6 @@ export function useChart(options: UseChartOptions = {}) {
     destroyChart,
     getChartInstance,
     isChartInitialized,
-    emptyStateManager,
     getAxisLineStyle,
     getSplitLineStyle,
     getAxisLabelStyle,
@@ -620,6 +555,13 @@ export function useChart(options: UseChartOptions = {}) {
     useChartOps,
     getGridWithLegend
   }
+}
+
+// 柱状图和折线图在没有有效数值时仍绘制刻度和网格。
+export function hasNoChartValues(data: Array<number | { data: number[] }>) {
+  return data.every((item) =>
+    typeof item === 'number' ? item === 0 : !item.data?.some((value) => value !== 0)
+  )
 }
 
 // 高级图表组件抽象
@@ -649,7 +591,7 @@ export function useChartComponent<T extends BaseChartProps>(options: UseChartCom
   } = options
 
   const chart = useChart(chartOptions)
-  const { chartRef, initChart, isDark, emptyStateManager } = chart
+  const { chartRef, initChart, isDark } = chart
 
   // 检查是否为空数据
   const isEmpty = computed(() => {
@@ -661,17 +603,8 @@ export function useChartComponent<T extends BaseChartProps>(options: UseChartCom
   // 更新图表
   const updateChart = () => {
     nextTick(() => {
-      if (isEmpty.value) {
-        // 处理空数据情况 - 显示自定义空状态div
-        if (chart.getChartInstance()) {
-          chart.getChartInstance()?.clear()
-        }
-        emptyStateManager.create()
-      } else {
-        // 有数据时移除空状态div并初始化图表
-        emptyStateManager.remove()
-        initChart(generateOptions())
-      }
+      if (isEmpty.value) chart.getChartInstance()?.clear()
+      initChart(generateOptions())
     })
   }
 
@@ -691,15 +624,12 @@ export function useChartComponent<T extends BaseChartProps>(options: UseChartCom
   const setupWatchers = () => {
     // 监听自定义数据源
     if (watchSources.length > 0) {
-      const stopHandle = watch(watchSources, updateChart, { deep: true })
+      const stopHandle = watch([isEmpty, ...watchSources], updateChart, { deep: true })
       stopHandles.push(stopHandle)
     }
 
     // 监听主题变化
-    const themeStopHandle = watch(isDark, () => {
-      emptyStateManager.updateStyle()
-      updateChart()
-    })
+    const themeStopHandle = watch(isDark, updateChart)
     stopHandles.push(themeStopHandle)
   }
 
@@ -727,8 +657,6 @@ export function useChartComponent<T extends BaseChartProps>(options: UseChartCom
       }
       // 清理所有监听器
       cleanupWatchers()
-      // 清理空状态div
-      emptyStateManager.remove()
     })
   }
 

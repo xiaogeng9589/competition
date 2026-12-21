@@ -4,7 +4,7 @@
 </template>
 
 <script setup lang="ts">
-  import { useChartOps, useChartComponent } from '@/hooks/core/useChart'
+  import { hasNoChartValues, useChartOps, useChartComponent } from '@/hooks/core/useChart'
   import { getCssVar } from '@/utils/ui'
   import { graphic, type EChartsOption } from '@/plugins/echarts'
   import type { BarChartProps, BarDataItem } from '@/types/component/chart'
@@ -110,6 +110,8 @@
     }
   }
 
+  const hasNoValues = computed(() => props.isEmpty || hasNoChartValues(props.data))
+
   // 使用新的图表组件抽象
   const {
     chartRef,
@@ -123,24 +125,7 @@
     getGridWithLegend
   } = useChartComponent({
     props,
-    checkEmpty: () => {
-      // 检查单数据情况
-      if (Array.isArray(props.data) && typeof props.data[0] === 'number') {
-        const singleData = props.data as number[]
-        return !singleData.length || singleData.every((val) => val === 0)
-      }
-
-      // 检查多数据情况
-      if (Array.isArray(props.data) && typeof props.data[0] === 'object') {
-        const multiData = props.data as BarDataItem[]
-        return (
-          !multiData.length ||
-          multiData.every((item) => !item.data?.length || item.data.every((val) => val === 0))
-        )
-      }
-
-      return true
-    },
+    checkEmpty: () => hasNoValues.value,
     watchSources: [() => props.data, () => props.xAxisData, () => props.colors],
     generateOptions: (): EChartsOption => {
       const options: EChartsOption = {
@@ -159,6 +144,8 @@
         },
         yAxis: {
           type: 'value',
+          min: hasNoValues.value ? 0 : undefined,
+          max: hasNoValues.value ? 5 : undefined,
           axisLabel: getAxisLabelStyle(props.showAxisLabel),
           axisLine: getAxisLineStyle(props.showAxisLine),
           splitLine: getSplitLineStyle(props.showSplitLine)

@@ -12,7 +12,7 @@
 <script setup lang="ts">
   import { graphic, type EChartsOption } from '@/plugins/echarts'
   import { getCssVar, hexToRgba } from '@/utils/ui'
-  import { useChartOps, useChartComponent } from '@/hooks/core/useChart'
+  import { hasNoChartValues, useChartOps, useChartComponent } from '@/hooks/core/useChart'
   import type { LineChartProps, LineDataItem } from '@/types/component/chart'
 
   defineOptions({ name: 'ArtLineChart' })
@@ -46,7 +46,6 @@
   })
 
   // 动画状态管理
-  const isAnimating = ref(false)
   const animationTimers = ref<number[]>([])
   const animatedData = ref<number[] | LineDataItem[]>([])
 
@@ -210,7 +209,7 @@
       yAxis: {
         type: 'value',
         min: 0,
-        max: maxValue.value,
+        max: hasNoValues.value ? 5 : maxValue.value,
         axisLabel: getAxisLabelStyle(props.showAxisLabel),
         axisLine: getAxisLineStyle(props.showAxisLine),
         splitLine: getSplitLineStyle(props.showSplitLine)
@@ -265,7 +264,6 @@
   // 初始化动画函数（优化：统一定时器管理，减少内存泄漏风险）
   const initChartWithAnimation = () => {
     clearAnimationTimers()
-    isAnimating.value = true
 
     // 初始化为0值数据
     animatedData.value = initAnimationData()
@@ -289,41 +287,16 @@
         animationTimers.value.push(timer)
       })
 
-      // 标记动画完成
-      const totalDelay = (multiData.length - 1) * props.animationDelay + 1500
-      const finishTimer = window.setTimeout(() => {
-        isAnimating.value = false
-      }, totalDelay)
-      animationTimers.value.push(finishTimer)
     } else {
       // 单数据简单动画 - 使用 nextTick 确保初始状态已渲染
       nextTick(() => {
         animatedData.value = copyRealData()
         updateChartOptions(generateChartOptions(false))
-        isAnimating.value = false
       })
     }
   }
 
-  // 空数据检查函数
-  const checkIsEmpty = () => {
-    // 检查单数据情况
-    if (Array.isArray(props.data) && typeof props.data[0] === 'number') {
-      const singleData = props.data as number[]
-      return !singleData.length || singleData.every((val) => val === 0)
-    }
-
-    // 检查多数据情况
-    if (Array.isArray(props.data) && typeof props.data[0] === 'object') {
-      const multiData = props.data as LineDataItem[]
-      return (
-        !multiData.length ||
-        multiData.every((item) => !item.data?.length || item.data.every((val) => val === 0))
-      )
-    }
-
-    return true
-  }
+  const hasNoValues = computed(() => props.isEmpty || hasNoChartValues(props.data))
 
   // 使用新的图表组件抽象
   const {
@@ -339,7 +312,7 @@
     isEmpty
   } = useChartComponent({
     props,
-    checkEmpty: checkIsEmpty,
+    checkEmpty: () => hasNoValues.value,
     watchSources: [() => props.data, () => props.xAxisData, () => props.colors],
     onVisible: () => {
       // 当图表变为可见时，检查是否为空数据
@@ -347,17 +320,21 @@
         initChartWithAnimation()
       }
     },
-    generateOptions: () => generateChartOptions(false)
+    generateOptions: () => {
+      if (hasNoValues.value) animatedData.value = copyRealData()
+      return generateChartOptions(false)
+    }
   })
 
-  // 图表渲染函数（优化：防止动画期间重复触发）
+  // 切换周期时取消旧动画，避免迟到的数据覆盖空图。
   const renderChart = () => {
-    if (!isAnimating.value && !isEmpty.value) {
+    if (isEmpty.value) {
+      clearAnimationTimers()
+    } else {
       initChartWithAnimation()
     }
   }
 
-  // 使用 VueUse 的 watchDebounced 优化数据监听（避免频繁更新）
   watch([() => props.data, () => props.xAxisData, () => props.colors], renderChart, { deep: true })
 
   // 生命周期

@@ -37,12 +37,12 @@
   })
 
   // 使用新的图表组件抽象
+  const empty = computed(() => props.isEmpty || !props.data.some((item) => item.value !== 0))
+
   const { chartRef, isDark, getAnimationConfig, getTooltipStyle, getLegendStyle } =
     useChartComponent({
       props,
-      checkEmpty: () => {
-        return !props.data?.length || props.data.every((item) => item.value === 0)
-      },
+      checkEmpty: () => empty.value,
       watchSources: [() => props.data, () => props.centerText],
       generateOptions: (): EChartsOption => {
         // 根据图例位置计算环形图中心位置
@@ -102,7 +102,9 @@
                 length2: 25,
                 smooth: true
               },
-              data: props.data,
+              data: empty.value ? [] : props.data,
+              showEmptyCircle: true,
+              emptyCircleStyle: { color: isDark.value ? '#374151' : '#e8edf3' },
               color: props.colors,
               ...getAnimationConfig(),
               animationType: 'expansion'
